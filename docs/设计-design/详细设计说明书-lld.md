@@ -1,5 +1,225 @@
 # 详细设计说明书（LLD）
 
-> 文档定位：类/函数级设计，细化每个模块的内部实现逻辑
-> 状态：待填充
-> 前置：概要设计说明书完成后启动
+> 项目：基于大语言模型的企业知识库智能问答系统设计与实现
+> 版本：v1.0
+> 状态：撰写中（待评审）
+> 前置：概要设计说明书-hld.md
+> 后置：数据库设计说明书-database.md / 接口设计说明书-api.md
+
+---
+
+## 1 核心类与函数设计
+
+### 1.1 document 模块
+
+#### loader.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `load_document` | `(path: str) -> list[Document]` | 按后缀分发：`.pdf`→PyPDFLoader、`.docx`→Docx2txtLoader、其余→TextLoader；返回带 metadata.source 的 Document 列表 |
+
+#### splitter.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `build_splitter` | `(chunk_size, chunk_overlap) -> TextSplitter` | 构造 RecursiveCharacterTextSplitter，配置中文分隔符层级（段落→句→词） |
+| `split_documents` | `(docs, splitter) -> list[Document]` | 切分并保留 metadata（source、节标题） |
+
+#### indexer.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `get_collection` | `(collection_name, persist_dir) -> Chroma` | 连接（不重建）已有 collection |
+| `build_index` | `(docs, embedder, ...) -> None` | 入库前 `collection.count()` 检查，>0 则 `sys.exit` 拦截（幂等保护）；否则 `Chroma.from_documents` 写入 |
+| `delete_by_source` | `(source) -> None` | 按 metadata.source 过滤删除 |
+
+### 1.2 retrieval 模块
+
+#### retriever.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `search` | `(query, collection, top_k) -> list[Document]` | `similarity_search(query, k=top_k)` |
+| `search_with_score` | `(query, collection, top_k) -> list[tuple[Document, float]]` | `similarity_search_with_score`，供拒答判定用最高分 |
+
+### 1.3 qa 模块
+
+#### prompt.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `format_docs` | `(docs) -> str` | 逐块编号：`[1] 内容\n[2] 内容...` |
+| `build_prompt` | `(context, question) -> messages` | 组装 system（仅依据资料回答 + 标注引用编号）+ human（context + 问题） |
+
+#### generator.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `stream_answer` | `(model, messages) -> Iterator[str]` | `model.stream(messages)` 逐块产出 |
+
+### 1.4 guard 模块
+
+#### refuse.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `should_refuse` | `(max_score, threshold) -> bool` | 最高分 < 阈值则拒答 |
+
+#### citation.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `number_docs` | `(docs) -> list[tuple[int, Document]]` | 给片段编 [1][2][3]，编号与 metadata 映射 |
+| `extract_source` | `(doc) -> str` | 提取 metadata.source / 节标题 |
+
+### 1.5 agent 模块
+
+#### graph.py
+
+| 组件 | 逻辑 |
+|---|---|
+| `State`（TypedDict） | 字段：`question` / `route` / `context` / `answer` |
+| `classify_node` | 判定意图：知识库问题 / 闲聊 / 拒答 |
+| `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路） |
+| `casual_node` | 直接生成闲聊回答 |
+| `refuse_node` | 返回拒答提示 |
+| `route_decision` | 条件边：按 `route` 分流 |
+| `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3） |
+
+#### tools.py
+
+| 函数 | 逻辑 |
+|---|---|
+| `bind_tools` | `model.bind_tools(tools)` |
+| `load_mcp_tools` | `langchain_mcp_adapters` 加载 MCP 工具转 LangChain 工具 |
+
+### 1.6 eval 模块
+
+#### dataset.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `load_dataset` | `(path) -> list[EvalItem]` | 读取评测集文件（JSON/CSV），每项含 `question` / `expected_section`（正向题）或 `expect_refusal`（拒答题，FR-039） |
+| `save_dataset` | `(items, path) -> None` | 评测集写盘，供迭代修改与版本留痕 |
+
+#### metrics.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `hit_rate` | `(items, results) -> float` | 命中率 = 正向题命中数 / 正向题数（8 题正向，目标 ≥ 0.75，对应测试用例说明书 §2） |
+| `refusal_accuracy` | `(items, results) -> float` | 拒答题中正确拒答的比例（2 题拒答） |
+| `run_eval` | `(items, collection, config) -> EvalReport` | 逐题走检索→拒答判定链路，汇总两项指标 + 逐题明细，输出命中率报告（FR-040） |
+| `hallucination_compare` | `(items, with_rag: bool) -> float` | 编造率统计：无 RAG 裸调 vs RAG + 拒答闸 + 引用约束两组对照（FR-041） |
+| `grid_tune` | `(param_grid, items) -> TuneReport` | chunk_size / top_k / 阈值网格实验，按命中率选最优参数组合（FR-042） |
+
+### 1.7 utils 模块
+
+#### logger.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `get_logger` | `(name, log_file) -> Logger` | logging.getLogger 封装：控制台 + 文件双输出，统一格式（时间/级别/模块）；引用来源与降级事件均经此记录（FR-021/026/037） |
+
+#### retry.py（外部调用容错，FR-026）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `with_retry` | `(fn, retries=2, backoff=(2,4)) -> Callable` | 装饰器：429/5xx/网络错误退避重试，4xx 直抛；超限后由调用方按接口设计说明书 §4.2 降级 |
+
+### 1.8 db 模块（SQLite 持久化）
+
+#### db.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `init_db` | `(db_path) -> None` | 按数据库设计说明书 §4 DDL 建表（IF NOT EXISTS）；SqliteSaver 检查点表随首次运行自动创建 |
+| `get_conn` | `(db_path) -> sqlite3.Connection` | 连接 `app.db`，`row_factory = sqlite3.Row` |
+| `create_session` | `(thread_id, user_id, title) -> session` | 新会话登记（FR-014/023，session.id == LangGraph thread_id） |
+| `save_qa_record` | `(session_id, question, answer, refused, citations)` | 问答与引用明细落库（FR-021） |
+| `list_sessions` | `(user_id) -> list[session]` | 会话列表查询（FR-033/014） |
+| `get_history` | `(session_id) -> list[qa_record]` | 单会话历史消息（FR-014） |
+
+### 1.9 auth 模块（用户与权限，第四阶段）
+
+#### auth.py
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `register` | `(username, password, role) -> user` | 用户名唯一校验 → bcrypt 哈希 → 入库；首个注册用户默认 admin（FR-027） |
+| `login` | `(username, password) -> user \| None` | bcrypt 校验；通过则绑定 Streamlit session（FR-027） |
+| `visible_sources` | `(user) -> list[str]` | admin 返回全量；employee 查 doc_visibility 表（FR-029） |
+| `has_permission` | `(user, action) -> bool` | 角色权限判定：上传/删除/配置仅 admin（FR-028，权限边界见接口设计说明书 §5.3） |
+
+### 1.10 web 模块（Streamlit 表示层，第四阶段）
+
+| 页面/文件 | 对应功能 | 调用 |
+|---|---|---|
+| `app.py` | 路由与登录态守卫 | 未登录跳登录页；按角色渲染导航 |
+| `pages/1_login.py` | FR-027 | `auth.login` / `auth.register` |
+| `pages/2_chat.py` | FR-030/011/032 | `agent` 图 stream（thread_id=当前会话）流式渲染 + 引用 [n] 点击跳转 |
+| `pages/3_docs.py` | FR-031 | 上传/删除（admin）→ document 模块；列表按 `visible_sources` 过滤 |
+| `pages/4_sessions.py` | FR-033/014 | `db.list_sessions` / `get_history` |
+
+> 页面与操作接口的完整数据流见接口设计说明书 §5；认证用 session 方案（st.session_state + Cookie），JWT 本期不引入。
+
+### 1.11 config.py（顶层配置）
+
+| 项 | 说明 |
+|---|---|
+| `load_config` | `(path) -> Config` | 读取 YAML/JSON 配置 + `.env` 环境变量（python-dotenv），密钥仅从环境变量取（FR-034） |
+| `Config` 数据类 | 集中持有 §4 参数清单全部条目 + API 密钥引用，供各模块统一 import（FR-035） |
+
+### 1.12 main.py（CLI 入口）
+
+| 模式 | 逻辑 |
+|---|---|
+| `build` | document 全链路：加载→切分→向量化→入库 |
+| `chat` | agent 编排：问题→路由→检索→生成（流式）；会话与审计落 db（FR-014/021） |
+| `eval` | eval 模块：加载评测集→跑分→输出报告 |
+
+---
+
+## 2 关键算法
+
+### 2.1 递归切分（FR-003）
+
+按分隔符优先级递归切分：段落（`\n\n`）→ 换行（`\n`）→ 句号 → 逗号 → 字符；块超过 chunk_size 时降级到下一级分隔符，overlap 保留上下文。
+
+### 2.2 相似度检索（FR-009）
+
+问题经 bge-m3 向量化后，与库中向量做余弦相似度计算，取 topK 个最相近片段。HNSW 索引加速近邻搜索。
+
+### 2.3 拒答判定（FR-018）
+
+`similarity_search_with_score` 返回分数（Chroma 默认 L2 距离，**越小越相似**）。取最高相似度（即最小距离）与阈值比较：**距离大于阈值**判定为「知识库未覆盖」，走拒答；否则走生成。`guard.should_refuse(max_score, threshold)` 中的 `max_score` 语义为「最高相似度分数」：实现时统一将距离转换为余弦相似度（`cos_sim = 1 - dist²/2`，Chroma cosine 空间近似），**低于阈值判定拒答**，避免方向歧义。阈值默认值与调优范围见 §4。
+
+> 注：若 collection 距离度量配置为 cosine（见数据库设计说明书 §1），`similarity_search_with_score` 返回的是余弦距离（0~2），`相似度 = 1 - 距离`。
+
+---
+
+## 3 与 src 框架的对应关系
+
+src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / main）一一对应，第三阶段按函数签名填充实现；db（§1.8）/ auth（§1.9）/ web（§1.10）为后续新增模块，编码前落 `src/db.py`（或 src/utils/db.py）、`src/auth.py`、`src/web/`（Streamlit 入口），与第四阶段计划一致。
+
+---
+
+## 4 参数清单（config.py 集中配置，FR-035）
+
+| 参数 | 默认值 | 建议调优范围 | 说明 | 关联功能 |
+|---|---|---|---|---|
+| `chunk_size` | 800 | 400 ~ 1200 | 切分块字符数（中文文档经验值） | FR-003 / FR-042 |
+| `chunk_overlap` | 100 | 50 ~ 200 | 块间重叠字符数，防语义切断 | FR-003 / FR-042 |
+| `top_k` | 4 | 2 ~ 8 | 检索返回片段数 | FR-009 / FR-042 |
+| `refuse_threshold` | 0.30 | 0.20 ~ 0.45 | 余弦相似度拒答阈值，低于则拒答；调优以评测集命中率+拒答正确率双向达标为准 | FR-018 / FR-042 |
+| `chat_model` | `deepseek-chat` | — | 对话模型名（OpenAI 兼容端点） | FR-010 |
+| `chat_temperature` | 0.1 | 0 ~ 0.3 | 低温度保答案忠实检索内容 | FR-010 |
+| `embed_model` | `BAAI/bge-m3` | — | 向量模型名（硅基流动端点，1024 维） | FR-004 |
+| `collection_name` | `kb_collection` | — | 向量库 collection 名 | FR-005 |
+| `persist_dir` | `chroma_db/` | — | Chroma 持久化目录 | FR-005 |
+| `data_dir` | `data/` | — | 原始文档目录 | FR-001 |
+| `log_file` | `logs/run.log` | — | 运行日志文件 | FR-037 |
+| `db_path` | `app.db` | — | SQLite 业务库（用户/会话/审计/检查点），表结构见数据库设计说明书 §3 | FR-014/021/027 |
+| `DEEPSEEK_API_KEY` | 环境变量 | — | 仅从 `.env`/环境变量读取，不入库不进 Git（FR-034） | FR-034 |
+| `SILICONFLOW_API_KEY` | 环境变量 | — | 同上 | FR-034 |
+
+> 离线自检模式（FR-038）下，`embed_model` 项替换为内置哈希向量器，其余参数不变，保证评测口径一致。

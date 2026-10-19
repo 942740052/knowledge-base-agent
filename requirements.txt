@@ -1,13 +1,32 @@
 # 企业知识库 Agent 依赖清单
 # 安装：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
+# --- 编排框架 ---
 langchain
 langchain-core
-langchain-openai
+langchain-community          # TextLoader / PyPDFLoader / Docx2txtLoader 所在包
+langchain-openai             # ChatOpenAI + OpenAIEmbeddings（DeepSeek / 硅基流动，OpenAI 兼容）
 langchain-chroma
 langgraph
 langchain-mcp-adapters
+
+# --- 向量库与文档解析 ---
 chromadb
+pypdf                        # PyPDFLoader 依赖
+docx2txt                     # Docx2txtLoader 依赖（注意：不是 python-docx）
+
+# --- MCP ---
 mcp
-pypdf
-python-docx
+
+# --- 配置 ---
+python-dotenv                # .env 加载 API 密钥（FR-034）
+
+# --- 持久化（SQLite：用户/会话/审计/检查点，见数据库设计说明书 §3）---
+langgraph-checkpoint-sqlite  # SqliteSaver：LangGraph 会话记忆持久化（FR-023）
+bcrypt                       # 用户密码哈希（FR-027）
+
+# --- 表示层（Streamlit，FR-030）---
+streamlit
+
+# --- 测试（测试计划说明书指定 pytest）---
+pytest
