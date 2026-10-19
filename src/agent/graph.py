@@ -1,11 +1,163 @@
-"""Agent 编排图（FR-022 意图分类路由 / FR-023 多轮记忆）。
+"""Agent 编排图（FR-022 意图分类路由 / FR-023 多轮记忆 / FR-012 多轮对话）。
 
-职责：用 LangGraph 组织 Agent 流程——意图分类 → 路由 → 生成/拒答。
-技术要点：StateGraph / 分类节点 / 条件边 / MemorySaver + thread_id。
+职责：用 LangGraph 组织 Agent 流程——意图分类 → 条件边路由 → 生成/拒答。
+设计依据：详细设计说明书 §1.5、接口设计说明书 §4.2。
 
-TODO（第三阶段实现）：
-- 定义 State（TypedDict）
-- classify_node / kb_node / casual_node / refuse_node
-- route_decision 条件边
-- checkpointer 多轮记忆
+路由策略（FR-022，离线可测，无额外 LLM 开销）：
+1. 闲聊规则命中（问候 / 身份类问句）→ casual
+2. 知识库检索（search_with_score）最高相似度 ≥ 阈值 → kb（引用生成）
+3. 低于阈值 → refuse（拒答，防幻觉核心链路）
+   检索异常 → 降级拒答（接口设计说明书 §4.2「检索失败降级为拒答提示」）
+
+多轮记忆（FR-023）：SqliteSaver 检查点持久化到 app.db（checkpoints 表，
+数据库设计说明书 §3.3），thread_id 隔离会话，重启可恢复；
+State.messages 经 add_messages reducer 增量累积历史（FR-012 消费）。
 """
+
+import re
+import sqlite3
+from typing import Annotated, TypedDict
+
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+
+from config import Config
+from document.indexer import get_collection
+from guard.citation import citation_details, extract_source, number_docs
+from guard.refuse import REFUSAL_MESSAGE, distance_to_similarity, should_refuse
+from qa.generator import stream_answer
+from qa.prompt import build_prompt, format_docs
+from retrieval.retriever import search_with_score
+from utils.logger import get_logger
+
+logger = get_logger("agent.graph")
+
+# 闲聊关键词（意图分类第一优先级；命中即走 casual，不进知识库链路）
+_CASUAL_PATTERNS = [
+    re.compile(p)
+    for p in (
+        r"^(你好|您好|hi|hello|嗨|哈喽)[,，。！!～~\s]*$",
+        r"^(再见|拜拜|bye)[,，。！!\s]*$",
+        r"(谢谢|感谢|多谢)",
+        r"(你是谁|你叫什么|你的名字|介绍一?下你(自己)?|你能做什么|你会什么|你能帮我)",
+    )
+]
+
+
+class State(TypedDict):
+    """编排状态（LLD §1.5）。
+
+    context 存 [(Document, 余弦距离)]，由 classify_node 检索产出，
+    kb_node 直接消费（避免二次检索）。
+    """
+
+    question: str                                   # 当前轮问题
+    route: str                                      # 意图路由：kb / casual / refuse
+    context: list                                   # 检索片段（带距离）
+    answer: str                                     # 当前轮回答
+    messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
+
+
+def _is_casual(question: str) -> bool:
+    return any(p.search(question) for p in _CASUAL_PATTERNS)
+
+
+def build_graph(config: Config):
+    """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
+
+    依赖（collection / 模型 / checkpointer）在此集中构造，
+    节点以闭包持有，调用方只需传 Config。
+    """
+    from config import get_chat_model, get_embedder
+
+    embedder = get_embedder(config)
+    chat_model = get_chat_model(config)
+    collection = get_collection(
+        config.collection_name, config.persist_dir_abs, embedder
+    )
+    checkpointer = SqliteSaver(
+        sqlite3.connect(config.db_path_abs, check_same_thread=False)
+    )
+
+    # ---------------- 节点 ----------------
+
+    def classify_node(state: State) -> dict:
+        """意图分类（FR-022）：闲聊规则 → 检索分数路由，产出 route + context。"""
+        question = state["question"]
+        if _is_casual(question):
+            logger.info("意图路由 → 闲聊：%s", question)
+            return {"route": "casual", "context": []}
+        try:
+            scored = search_with_score(question, collection, config.top_k)
+        except Exception as e:  # noqa: BLE001 —— 检索失败降级为拒答（§4.2）
+            logger.warning("检索失败，降级为拒答：%s", e)
+            return {"route": "refuse", "context": []}
+        max_sim = max((distance_to_similarity(d) for _, d in scored), default=0.0)
+        if should_refuse(max_sim, config.effective_refuse_threshold):
+            logger.info("意图路由 → 拒答（最高相似度 %.4f < 阈值 %.2f）",
+                        max_sim, config.effective_refuse_threshold)
+            return {"route": "refuse", "context": scored}
+        logger.info("意图路由 → 知识库（最高相似度 %.4f）", max_sim)
+        return {"route": "kb", "context": scored}
+
+    def kb_node(state: State) -> dict:
+        """知识库问答（FR-009~012）：检索片段 → 编号 → 提示词 → 流式生成。"""
+        docs = [doc for doc, _ in state["context"]]
+        context_str = format_docs(docs)
+        messages = build_prompt(context_str, state["question"])
+        # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）
+        history = state.get("messages", [])
+        if history:
+            messages = [messages[0]] + list(history) + [messages[1]]
+        answer = "".join(stream_answer(chat_model, messages))
+        logger.info(
+            "回答完成 | 引用出处：%s",
+            "; ".join(extract_source(d) for _, d in number_docs(docs)),
+        )
+        return {
+            "answer": answer,
+            "messages": [HumanMessage(content=state["question"]),
+                         AIMessage(content=answer)],
+        }
+
+    def casual_node(state: State) -> dict:
+        """闲聊回应（FR-022 casual 分支）：不走检索，直接生成。"""
+        from langchain_core.messages import SystemMessage
+        messages = [SystemMessage(content="你是企业知识库智能问答助手，请简短友好地回应闲聊。"),
+                    HumanMessage(content=state["question"])]
+        answer = "".join(stream_answer(chat_model, messages))
+        return {"answer": answer,
+                "messages": [HumanMessage(content=state["question"]),
+                             AIMessage(content=answer)]}
+
+    def refuse_node(state: State) -> dict:
+        """拒答（FR-018）：知识库未覆盖，返回统一拒答文案（防幻觉）。"""
+        return {"answer": REFUSAL_MESSAGE,
+                "messages": [HumanMessage(content=state["question"]),
+                            AIMessage(content=REFUSAL_MESSAGE)]}
+
+    def route_decision(state: State) -> str:
+        """条件边（FR-022）：按 route 分流到对应节点。"""
+        return {"kb": "kb_node", "casual": "casual_node", "refuse": "refuse_node"}[
+            state["route"]
+        ]
+
+    # ---------------- 组装 ----------------
+    graph = StateGraph(State)
+    graph.add_node("classify_node", classify_node)
+    graph.add_node("kb_node", kb_node)
+    graph.add_node("casual_node", casual_node)
+    graph.add_node("refuse_node", refuse_node)
+    graph.add_edge(START, "classify_node")
+    graph.add_conditional_edges("classify_node", route_decision)
+    for node in ("kb_node", "casual_node", "refuse_node"):
+        graph.add_edge(node, END)
+    return graph.compile(checkpointer=checkpointer)
+
+
+def cite_sources(state: State) -> list[dict]:
+    """终态引用明细（FR-020/021）：供表示层展示出处 / 落库审计。"""
+    docs = [doc for doc, _ in state.get("context", [])]
+    return citation_details(number_docs(docs))

@@ -1,11 +1,50 @@
 """引用与出处（FR-019 引用编号 / FR-020 出处展示 / FR-021 溯源审计）。
 
 职责：
-- 引用编号：答案标注 [1][2][3]
-- 出处展示：展示来源文件名与位置，可跳转核对
-- 溯源审计：记录每次回答的引用来源（第四阶段）
-
-TODO（第三阶段实现）：
-- 编号与 metadata.source 映射
-- 出处信息随答案返回
+- 引用编号：答案标注 [1][2][3]，编号与检索片段一一对应
+- 出处展示：来源文件名 + 节标题，随答案返回、可核对（TC-012）
+- 溯源审计：引用明细 JSON 落库（FR-021 落库部分第四阶段 db 模块实现，
+  本模块负责产出明细结构 [{"no","source","section"}]）
 """
+
+from langchain_core.documents import Document
+
+
+def number_docs(docs: list[Document]) -> list[tuple[int, Document]]:
+    """给检索片段编号（FR-019）：[(1, doc1), (2, doc2), ...]。
+
+    编号从 1 开始，与提示词 format_docs 的 [1][2][3] 严格对应，
+    是答案引用编号 → 原文的唯一映射依据。
+    """
+    return [(i + 1, doc) for i, doc in enumerate(docs)]
+
+
+def extract_source(doc: Document) -> str:
+    """提取出处（FR-020）：「文件名#节标题」格式，缺失字段自动降级。
+
+    例：AI产品知识库.md#大模型幻觉 —— 文件名取 basename 更可读，
+    完整路径保留在 metadata.source 供删除 / 审计使用。
+    """
+    source = doc.metadata.get("source", "未知来源")
+    try:
+        from pathlib import Path
+        source = Path(source).name
+    except Exception:  # noqa: BLE001 —— source 非路径形态时原样展示
+        pass
+    section = doc.metadata.get("section", "")
+    return f"{source}#{section}" if section else source
+
+
+def citation_details(numbered: list[tuple[int, Document]]) -> list[dict]:
+    """引用明细（FR-021 溯源审计）：编号 + 来源 + 节标题 结构化输出。
+
+    与 qa_record.citations 字段（数据库设计说明书 §3.2，JSON 数组）对齐。
+    """
+    return [
+        {
+            "no": no,
+            "source": doc.metadata.get("source", ""),
+            "section": doc.metadata.get("section", ""),
+        }
+        for no, doc in numbered
+    ]

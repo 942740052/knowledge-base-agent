@@ -1,9 +1,78 @@
 """文档加载解析（FR-001 文档上传 / FR-002 文档加载解析）。
 
-职责：按格式解析文档正文，支持 PDF / MD / TXT / Word。
+职责：按格式解析文档正文，支持 PDF / MD / TXT / Word（验收：4 种格式，TC-001/002）。
 技术要点：TextLoader(md/txt) / PyPDFLoader(pdf) / Docx2txtLoader(docx)。
-
-TODO（第三阶段实现）：
-- 根据文件后缀选择对应 Loader
-- 返回 LangChain Document 对象（含 metadata.source）
+所有 Loader 均来自 langchain-community，统一产出 LangChain Document 对象
+（page_content = 正文，metadata.source = 文件路径）。
 """
+
+from pathlib import Path
+
+from langchain_core.documents import Document
+
+# 支持格式 → Loader 映射（其余后缀视为不支持，FR-001 校验）
+SUPPORTED_SUFFIXES = {".md", ".txt", ".pdf", ".docx"}
+
+
+def is_supported(path: str) -> bool:
+    """格式校验（FR-001）：支持的格式放行，其余提示不支持。"""
+    return Path(path).suffix.lower() in SUPPORTED_SUFFIXES
+
+
+def load_document(path: str) -> list[Document]:
+    """加载单个文档（FR-002）。
+
+    按后缀分发 Loader：
+    - .pdf → PyPDFLoader（pypdf）
+    - .docx → Docx2txtLoader（docx2txt）
+    - .md / .txt → TextLoader
+
+    Returns:
+        Document 列表，metadata.source 为文件绝对路径（出处展示 / 删除的过滤键）。
+    Raises:
+        ValueError: 格式不支持或文件不存在。
+    """
+    p = Path(path)
+    if not p.exists():
+        raise ValueError(f"文件不存在：{path}")
+    suffix = p.suffix.lower()
+    if not is_supported(path):
+        raise ValueError(
+            f"不支持的文档格式：{suffix}（支持：{'/'.join(sorted(SUPPORTED_SUFFIXES))}）"
+        )
+
+    # Loader 惰性导入：不依赖这些包的调用路径不受安装问题影响
+    from langchain_community.document_loaders import (
+        Docx2txtLoader,
+        PyPDFLoader,
+        TextLoader,
+    )
+
+    if suffix == ".pdf":
+        loader = PyPDFLoader(str(p))
+    elif suffix == ".docx":
+        loader = Docx2txtLoader(str(p))
+    else:  # .md / .txt
+        loader = TextLoader(str(p), encoding="utf-8")
+
+    docs = loader.load()
+    # 统一 source 为绝对路径：FR-020 出处展示与 FR-007 按源删除都以它为键
+    for doc in docs:
+        doc.metadata["source"] = str(p.resolve())
+    return docs
+
+
+def load_directory(data_dir: str) -> list[Document]:
+    """批量加载目录（build 模式入口，FR-001）。
+
+    递归扫描目录下全部支持格式的文档并逐个加载，非文档文件自动跳过
+    （如 data/ 下的评测集 eval_dataset.json）。
+    """
+    root = Path(data_dir)
+    if not root.exists():
+        raise ValueError(f"数据目录不存在：{data_dir}")
+    all_docs: list[Document] = []
+    for fp in sorted(root.rglob("*")):
+        if fp.is_file() and is_supported(str(fp)):
+            all_docs.extend(load_document(str(fp)))
+    return all_docs

@@ -1,9 +1,148 @@
-"""程序入口（CLI 三模式）。
+"""程序入口（CLI 三模式，LLD §1.12）。
 
 模式：
-- build：文档加载 → 切分 → 向量化 → 入库（离线索引）
-- chat：交互式问答（在线查询 + 生成）
-- eval：评测集跑分（检索效果 / 幻觉治理验证）
+- build：文档加载 → 切分 → 向量化 → 入库（离线索引，FR-001~005）
+- chat：交互式问答（agent 编排：路由 → 检索/拒答 → 流式生成，FR-009~012/018~023）
+- eval：评测集跑分（FR-038 离线自检 / FR-040 检索效果报告）
 
-TODO（第三阶段实现）：argparse 解析模式，分发到对应模块。
+用法（项目 venv 解释器运行）：
+- python src/main.py build [--rebuild] [--offline]
+- python src/main.py chat [--offline] [--thread-id 会话ID]
+- python src/main.py eval [--offline] [--dataset data/eval_dataset.json]
+
+--offline（FR-038）：假 embedding + 假模型跑通全链路，不依赖外部 API（TC-016）。
 """
+
+import argparse
+import sys
+import uuid
+from pathlib import Path
+
+# 保证「python src/main.py」运行时，src 下各包可按顶层名导入
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from config import get_embedder, load_config  # noqa: E402
+from utils.logger import get_logger  # noqa: E402
+
+
+def _init_logs(cfg) -> None:
+    """日志先行：所有模块共享同一文件（FR-037）。"""
+    for name in ("document", "retrieval", "qa", "guard", "agent", "eval", "main"):
+        get_logger(name, cfg.log_file_abs)
+
+
+def cmd_build(cfg, rebuild: bool) -> None:
+    """build 模式：加载 → 切分 → 向量化 → 入库（幂等保护 TC-005）。"""
+    from document.indexer import build_index, reset_collection
+    from document.loader import load_directory
+    from document.splitter import build_splitter, split_documents
+
+    logger = get_logger("main", cfg.log_file_abs)
+    if rebuild:
+        logger.info("rebuild：清空 collection「%s」", cfg.collection_name)
+        reset_collection(cfg.collection_name, cfg.persist_dir_abs)
+
+    docs = load_directory(cfg.data_dir_abs)
+    logger.info("加载文档 %d 份（data/=%s）", len(docs), cfg.data_dir_abs)
+    chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+    logger.info(
+        "切分完成：%d 块（chunk_size=%d, overlap=%d）",
+        len(chunks), cfg.chunk_size, cfg.chunk_overlap,
+    )
+    embedder = get_embedder(cfg)
+    build_index(chunks, embedder, cfg.collection_name, cfg.persist_dir_abs)
+    mode = "离线自检（哈希向量器）" if cfg.offline else "bge-m3（1024 维）"
+    print(f"[build] 入库完成：{len(chunks)} 块 | 向量化：{mode}")
+
+
+def cmd_chat(cfg, thread_id: str) -> None:
+    """chat 模式：agent 编排交互问答（流式输出 TC-008 / 多轮 TC-009）。"""
+    from agent.graph import build_graph, cite_sources
+
+    graph = build_graph(cfg)
+    invoke_cfg = {"configurable": {"thread_id": thread_id}}
+    mode = "离线自检" if cfg.offline else "在线（deepseek-chat）"
+    print(f"[chat] 会话 {thread_id} | {mode} | 输入 exit 退出")
+    while True:
+        try:
+            question = input("\n你> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if not question or question.lower() in ("exit", "quit", "退出"):
+            break
+        try:
+            final_state = {}
+            printed_stream = False
+            # stream_mode 双通道：messages 拿流式增量，values 拿节点后状态
+            # messages 通道除 LLM token（AIMessageChunk）外还会回放 state 更新
+            # 的 HumanMessage / AIMessage（多轮记忆写入），须过滤避免重复输出
+            from langchain_core.messages import AIMessageChunk
+
+            for mode_key, payload in graph.stream(
+                {"question": question}, invoke_cfg, stream_mode=["messages", "values"]
+            ):
+                if mode_key == "messages":
+                    chunk, _ = payload
+                    if isinstance(chunk, AIMessageChunk) and chunk.content:
+                        printed_stream = True
+                        print(chunk.content, end="", flush=True)
+                else:
+                    final_state = payload
+            # 拒答分支不经模型（无流式 chunk），从终态补打答案
+            if not printed_stream and final_state.get("answer"):
+                print(final_state["answer"], end="")
+            print()  # 本轮回答结束换行
+            # 出处展示（FR-020）：知识库回答附引用来源（文件名#节标题，可核对）
+            if final_state.get("route") == "kb":
+                for c in cite_sources(final_state):
+                    src_name = Path(c["source"]).name if c["source"] else "未知来源"
+                    print(f"  [{c['no']}] {src_name} # {c['section'] or '（无节标题）'}")
+        except Exception as e:  # noqa: BLE001 —— 顶层兜底，避免交互循环崩溃
+            print(f"[错误] {e}")
+            get_logger("main", cfg.log_file_abs).warning("chat 异常：%s", e)
+
+
+def cmd_eval(cfg, dataset_path: str) -> None:
+    """eval 模式：评测集跑分（FR-038 自检 / FR-040 报告，TC-016）。"""
+    from document.indexer import get_collection
+    from eval.dataset import load_dataset
+    from eval.metrics import print_report, run_eval
+
+    items = load_dataset(dataset_path)
+    collection = get_collection(
+        cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg)
+    )
+    report = run_eval(items, collection, cfg)
+    print(f"[eval] 评测集：{dataset_path} | 模式：{'离线自检' if cfg.offline else '在线'}")
+    print_report(report)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 三模式）")
+    parser.add_argument("mode", choices=["build", "chat", "eval"], help="运行模式")
+    parser.add_argument("--offline", action="store_true",
+                        help="离线自检模式（FR-038）：假 embedding，无外部 API")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="build 模式：清空 collection 后重建（绕过幂等拦截）")
+    parser.add_argument("--thread-id", default=str(uuid.uuid4()),
+                        help="chat 模式会话 ID（FR-023 隔离；复用 ID 可续聊/恢复会话）")
+    parser.add_argument("--dataset", default=None, help="eval 模式评测集路径")
+    parser.add_argument("--config", default=None, help="JSON 配置文件（FR-035）")
+    args = parser.parse_args()
+
+    cfg = load_config(path=args.config, offline=args.offline)
+    _init_logs(cfg)
+    logger = get_logger("main", cfg.log_file_abs)
+    logger.info("启动 mode=%s offline=%s", args.mode, args.offline)
+
+    if args.mode == "build":
+        cmd_build(cfg, args.rebuild)
+    elif args.mode == "chat":
+        cmd_chat(cfg, args.thread_id)
+    else:
+        dataset = args.dataset or str(Path(cfg.data_dir_abs) / "eval_dataset.json")
+        cmd_eval(cfg, dataset)
+
+
+if __name__ == "__main__":
+    main()

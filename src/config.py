@@ -1,9 +1,169 @@
 """配置管理（FR-034 密钥管理 / FR-035 配置管理）。
 
 职责：集中管理模型名、API 密钥、base_url、chunk 参数、topK、拒答阈值等。
-说明：API 密钥从环境变量读取，不落库明文。
+设计依据：详细设计说明书 §1.11 / §4 参数清单。
+安全约定：API 密钥仅从环境变量 / .env 读取，不落库、不进 Git（FR-034）。
 
-TODO（第三阶段实现）：
-- 从环境变量读取 DEEPSEEK_API_KEY / SILICONFLOW_API_KEY
-- 暴露统一的 config 对象（模型/向量/检索/拒答参数）
+离线自检（FR-038）：offline=True 时，向量化与对话生成替换为内置
+假实现（utils.offline 的哈希向量器 / 模板模型），全链路不依赖外部 API。
 """
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+# 项目根目录：所有相对路径（data/、chroma_db/、logs/、app.db）以它为基准，
+# 保证从任意工作目录启动程序路径都正确。
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+# 支持 .env 双保险：即使环境变量未配置，项目根的 .env 也能提供密钥
+_ENV_FILE = PROJECT_ROOT / ".env"
+
+
+@dataclass
+class Config:
+    """全局配置（详细设计说明书 §4 参数清单）。
+
+    路径类字段存相对 PROJECT_ROOT 的相对形式，用 abs_* 方法取绝对路径。
+    """
+
+    # --- 文档切分（FR-003） ---
+    chunk_size: int = 600            # 切分块字符数（800→600：主题更聚焦，见 FR-042 调优）
+    chunk_overlap: int = 100          # 块间重叠，防语义切断
+
+    # --- 检索与拒答（FR-009 / FR-018） ---
+    top_k: int = 4                    # 检索返回片段数
+    refuse_threshold: float = 0.39    # 余弦相似度拒答阈值（bge-m3 评测分隔带中点，LLD §4 范围内），低于则拒答
+    # 离线自检（FR-038）专用阈值：哈希向量器的分数分布与真模型不同
+    # （词频重叠的绝对值天然偏低），按正/负分隔带独立校准，保证
+    # 离线链路验证时正向题能走到生成分支、无关题仍被拒答。
+    offline_refuse_threshold: float = 0.10
+
+    # --- 模型（FR-004 / FR-010） ---
+    chat_model: str = "deepseek-chat"
+    chat_temperature: float = 0.1     # 低温度保答案忠实检索内容
+    embed_model: str = "BAAI/bge-m3"  # 硅基流动端点，1024 维
+
+    # --- 向量库（FR-005） ---
+    collection_name: str = "kb_collection"
+    persist_dir: str = "chroma_db"
+
+    # --- 路径 ---
+    data_dir: str = "data"            # 原始文档目录（FR-001）
+    log_file: str = "logs/run.log"    # 运行日志（FR-037）
+    db_path: str = "app.db"           # SQLite（会话/审计/检查点，FR-023）
+
+    # --- 外部接口（接口设计说明书 §1） ---
+    deepseek_base_url: str = "https://api.deepseek.com/v1"
+    siliconflow_base_url: str = "https://api.siliconflow.cn/v1"
+
+    # --- 密钥（FR-034：仅从环境变量取，默认空字符串占位） ---
+    deepseek_api_key: str = ""
+    siliconflow_api_key: str = ""
+
+    # --- 运行模式（FR-038） ---
+    offline: bool = False
+
+    # ---- 路径解析 -------------------------------------------------------
+    def abs_path(self, relative: str) -> str:
+        """相对项目根解析为绝对路径（已存在的绝对路径原样返回）。"""
+        p = Path(relative)
+        return str(p) if p.is_absolute() else str(PROJECT_ROOT / p)
+
+    @property
+    def persist_dir_abs(self) -> str:
+        return self.abs_path(self.persist_dir)
+
+    @property
+    def data_dir_abs(self) -> str:
+        return self.abs_path(self.data_dir)
+
+    @property
+    def log_file_abs(self) -> str:
+        return self.abs_path(self.log_file)
+
+    @property
+    def db_path_abs(self) -> str:
+        return self.abs_path(self.db_path)
+
+    @property
+    def effective_refuse_threshold(self) -> float:
+        """拒答判定实际使用阈值：离线自检用哈希向量器校准值（FR-038）。"""
+        return self.offline_refuse_threshold if self.offline else self.refuse_threshold
+
+
+def load_config(path: str | None = None, offline: bool = False) -> Config:
+    """加载配置（FR-035）。
+
+    优先级：JSON 配置文件（可选） > 代码默认值；密钥仅从环境变量取。
+    Args:
+        path: 可选 JSON 配置文件路径，内容为参数名 → 值，覆盖默认值。
+        offline: FR-038 离线自检模式开关。
+    """
+    # .env 存在则加载（python-dotenv 不覆盖已存在的环境变量）
+    if _ENV_FILE.exists():
+        try:
+            from dotenv import load_dotenv
+            load_dotenv(_ENV_FILE)
+        except ImportError:
+            pass  # 环境变量方案仍可用，仅失去 .env 文件支持
+
+    overrides: dict = {}
+    if path:
+        with open(path, "r", encoding="utf-8") as f:
+            overrides = json.load(f)
+
+    cfg = Config(
+        deepseek_api_key=os.environ.get("DEEPSEEK_API_KEY", ""),
+        siliconflow_api_key=os.environ.get("SILICONFLOW_API_KEY", ""),
+        offline=offline,
+    )
+    for key, value in overrides.items():
+        if hasattr(cfg, key) and key not in ("deepseek_api_key", "siliconflow_api_key"):
+            setattr(cfg, key, value)
+
+    # 离线自检（FR-038）空间隔离：假 embedding 的向量空间与真 bge-m3
+    # 不兼容，混用同一库会导致检索分数失真。离线模式自动切换到独立的
+    # 向量库目录与会话检查点库，与真实库互不污染；显式指定的路径不覆盖。
+    if cfg.offline:
+        if cfg.persist_dir == "chroma_db":
+            cfg.persist_dir = "chroma_db_offline"
+        if cfg.db_path == "app.db":
+            cfg.db_path = "app_offline.db"
+    return cfg
+
+
+def get_embedder(cfg: Config):
+    """向量化器工厂（FR-004 / FR-038）。
+
+    离线模式返回内置哈希向量器（1024 维，与 bge-m3 同维度，
+    保证评测口径一致——详细设计说明书 §4）。
+    """
+    if cfg.offline:
+        from utils.offline import HashEmbeddings
+        return HashEmbeddings(dim=1024)
+    from langchain_openai import OpenAIEmbeddings
+    return OpenAIEmbeddings(
+        model=cfg.embed_model,
+        api_key=cfg.siliconflow_api_key,
+        base_url=cfg.siliconflow_base_url,
+    )
+
+
+def get_chat_model(cfg: Config):
+    """对话模型工厂（FR-010 / FR-038）。
+
+    离线模式返回模板式假模型，支持 stream 流式接口，全链路无 API。
+    """
+    if cfg.offline:
+        from utils.offline import OfflineChatModel
+        return OfflineChatModel()
+    from langchain_openai import ChatOpenAI
+    return ChatOpenAI(
+        model=cfg.chat_model,
+        api_key=cfg.deepseek_api_key,
+        base_url=cfg.deepseek_base_url,
+        temperature=cfg.chat_temperature,
+        streaming=True,
+    )

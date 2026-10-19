@@ -1,11 +1,48 @@
 """提示词构建（FR-010 带引用生成 / FR-013 追问澄清 / FR-015 查询改写）。
 
 职责：
-- format_docs：检索片段编号（[1][2][3]）
-- system 引用条款：仅依据资料回答，标注引用编号
-- 查询改写：多轮指代消解（FR-015，第四阶段）
+- format_docs：检索片段编号（[1][2][3]，FR-019 引用编号的 context 侧）
+- system 引用条款：仅依据资料回答，标注引用编号（幻觉治理核心约束）
+- FR-013 追问澄清 / FR-015 查询改写：第四阶段实现
 
-TODO（第三阶段实现）：
-- format_docs 编号函数
-- 组装 system + human 提示词
+多轮约定（FR-012）：历史消息由 agent 层从 checkpointer 恢复，
+本模块只负责「当前轮」提示词组装（增量消息 + 首轮 system 原则）。
 """
+
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+
+SYSTEM_TEMPLATE = (
+    "你是企业知识库智能问答助手。请严格遵守以下规则：\n"
+    "1. 仅依据【参考资料】回答问题，不得使用资料以外的知识编造答案；\n"
+    "2. 引用资料时在对应语句末尾标注编号，如 [1]、[2]；\n"
+    "3. 若参考资料不足以回答问题，直接回答「知识库中无相关内容」，不得臆测；\n"
+    "4. 回答使用简体中文，条理清晰，先给结论再展开。"
+)
+
+
+def format_docs(docs) -> str:
+    """检索片段编号（FR-010 / FR-019）：逐块编号拼接。
+
+    Args:
+        docs: Document 列表（检索结果，按相关度降序）。
+    Returns:
+        "[1] 内容\\n[2] 内容..." 编号与 guard.number_docs 一致。
+    """
+    return "\n".join(f"[{i}] {doc.page_content}" for i, doc in enumerate(docs, 1))
+
+
+def build_prompt(context: str, question: str) -> list[BaseMessage]:
+    """组装当前轮提示词（FR-010）。
+
+    Args:
+        context: format_docs 产出的编号资料块。
+        question: 用户问题。
+    Returns:
+        [SystemMessage(引用条款), HumanMessage(资料 + 问题)]；
+        多轮历史由调用方在两者之间插入。
+    """
+    human = (
+        f"【参考资料】\n{context}\n\n"
+        f"【问题】\n{question}"
+    )
+    return [SystemMessage(content=SYSTEM_TEMPLATE), HumanMessage(content=human)]

@@ -12,12 +12,14 @@ dist/
 # 密钥与配置（严禁入库）
 .env
 .env.*
+!.env.example
 *.key
 config.local.json
 *.secret
 
-# 向量库数据（本地生成，不入库）
+# 向量库数据（本地生成，不入库；_offline 为 FR-038 离线自检独立库）
 chroma_db/
+chroma_db_offline/
 *.sqlite3
 *.db
 

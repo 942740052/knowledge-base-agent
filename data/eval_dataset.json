@@ -1,0 +1,52 @@
+[
+  {
+    "question": "什么是大模型幻觉？为什么会产生幻觉？",
+    "expected_section": "大模型幻觉",
+    "expect_refusal": false
+  },
+  {
+    "question": "RAG 检索增强生成的标准流程是什么？",
+    "expected_section": "RAG 检索增强生成",
+    "expect_refusal": false
+  },
+  {
+    "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+    "expected_section": "Embedding 向量化",
+    "expect_refusal": false
+  },
+  {
+    "question": "什么是 Agent 智能体？企业级 Agent 有哪些关键设计？",
+    "expected_section": "Agent 智能体",
+    "expect_refusal": false
+  },
+  {
+    "question": "文档切分的块大小和重叠参数是多少？为什么要重叠？",
+    "expected_section": "知识库切分策略",
+    "expect_refusal": false
+  },
+  {
+    "question": "引用编号有什么作用？溯源审计会把哪些信息记录到数据库？",
+    "expected_section": "引用与溯源",
+    "expect_refusal": false
+  },
+  {
+    "question": "系统为什么需要拒答机制？拒答阈值是多少？",
+    "expected_section": "拒答机制",
+    "expect_refusal": false
+  },
+  {
+    "question": "API 密钥应该如何安全存放？",
+    "expected_section": "API 安全",
+    "expect_refusal": false
+  },
+  {
+    "question": "红烧肉怎么做才好吃？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "明天哪几只股票会涨停？",
+    "expected_section": "",
+    "expect_refusal": true
+  }
+]
