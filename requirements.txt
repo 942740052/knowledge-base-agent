@@ -1,0 +1,13 @@
+# 企业知识库 Agent 依赖清单
+# 安装：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+
+langchain
+langchain-core
+langchain-openai
+langchain-chroma
+langgraph
+langchain-mcp-adapters
+chromadb
+mcp
+pypdf
+python-docx

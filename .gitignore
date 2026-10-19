@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.venv/
+venv/
+env/
+build/
+dist/
+
+# 密钥与配置（严禁入库）
+.env
+.env.*
+*.key
+config.local.json
+*.secret
+
+# 向量库数据（本地生成，不入库）
+chroma_db/
+*.sqlite3
+*.db
+
+# 知识库素材缓存
+data/.cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 测试产物
+.pytest_cache/
+.coverage
+htmlcov/
