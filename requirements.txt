@@ -15,6 +15,11 @@ chromadb
 pypdf                        # PyPDFLoader 依赖
 docx2txt                     # Docx2txtLoader 依赖（注意：不是 python-docx）
 
+# --- 混合检索与重排（FR-016/017，v0.4.0）---
+rank-bm25                    # BM25Retriever 依赖（BM25 关键词通道）
+jieba                        # BM25 中文分词预处理
+requests                     # 硅基流动 /v1/rerank HTTP 调用（Cross-Encoder 重排）
+
 # --- MCP ---
 mcp
 

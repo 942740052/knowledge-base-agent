@@ -5,7 +5,9 @@
 
 路由策略（FR-022，离线可测，无额外 LLM 开销）：
 1. 闲聊规则命中（问候 / 身份类问句）→ casual
-2. 知识库检索（search_with_score）最高相似度 ≥ 阈值 → kb（引用生成）
+2. 混合检索（hybrid_retrieve 统一入口，FR-016/017）最高分 ≥ 阈值 → kb（引用生成）
+   - hybrid 模式：RRF 融合 + Cross-Encoder 重排分数 vs rerank_refuse_threshold
+   - 降级/对照/离线：余弦相似度口径 vs effective_refuse_threshold（v0.3.0 行为）
 3. 低于阈值 → refuse（拒答，防幻觉核心链路）
    检索异常 → 降级拒答（接口设计说明书 §4.2「检索失败降级为拒答提示」）
 
@@ -26,10 +28,10 @@ from langgraph.graph.message import add_messages
 from config import Config
 from document.indexer import get_collection
 from guard.citation import citation_details, extract_source, number_docs
-from guard.refuse import REFUSAL_MESSAGE, distance_to_similarity, should_refuse
+from guard.refuse import REFUSAL_MESSAGE, should_refuse
 from qa.generator import stream_answer
 from qa.prompt import build_prompt, format_docs
-from retrieval.retriever import search_with_score
+from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 from utils.logger import get_logger
 
 logger = get_logger("agent.graph")
@@ -77,6 +79,9 @@ def build_graph(config: Config):
     collection = get_collection(
         config.collection_name, config.persist_dir_abs, embedder
     )
+    # 混合检索上下文（FR-016/017）：hybrid 模式预构建 BM25 语料 + 索引，
+    # 逐题复用；vector / 离线模式为 (None, None)，走纯向量零开销
+    hybrid_ctx = build_hybrid_ctx(collection, config)
     checkpointer = SqliteSaver(
         sqlite3.connect(config.db_path_abs, check_same_thread=False)
     )
@@ -84,22 +89,33 @@ def build_graph(config: Config):
     # ---------------- 节点 ----------------
 
     def classify_node(state: State) -> dict:
-        """意图分类（FR-022）：闲聊规则 → 检索分数路由，产出 route + context。"""
+        """意图分类（FR-022）：闲聊规则 → 检索分数路由，产出 route + context。
+
+        检索走 hybrid_retrieve 统一入口（FR-016/017）：分数口径由返回值
+        指示（"rerank" / "cosine"），阈值随口径切换（LLD §2.5）——
+        rerank 分数区分度高于余弦相似度，两者不可共用同一阈值。
+        """
         question = state["question"]
         if _is_casual(question):
             logger.info("意图路由 → 闲聊：%s", question)
             return {"route": "casual", "context": []}
         try:
-            scored = search_with_score(question, collection, config.top_k)
+            scored, metric = hybrid_retrieve(
+                question, collection, config, *hybrid_ctx
+            )
         except Exception as e:  # noqa: BLE001 —— 检索失败降级为拒答（§4.2）
             logger.warning("检索失败，降级为拒答：%s", e)
             return {"route": "refuse", "context": []}
-        max_sim = max((distance_to_similarity(d) for _, d in scored), default=0.0)
-        if should_refuse(max_sim, config.effective_refuse_threshold):
-            logger.info("意图路由 → 拒答（最高相似度 %.4f < 阈值 %.2f）",
-                        max_sim, config.effective_refuse_threshold)
+        max_score = max((s for _, s in scored), default=0.0)
+        if metric == "rerank":
+            threshold = config.rerank_refuse_threshold
+        else:
+            threshold = config.effective_refuse_threshold
+        if should_refuse(max_score, threshold):
+            logger.info("意图路由 → 拒答（口径 %s，最高分 %.4f < 阈值 %.4f）",
+                        metric, max_score, threshold)
             return {"route": "refuse", "context": scored}
-        logger.info("意图路由 → 知识库（最高相似度 %.4f）", max_sim)
+        logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
         return {"route": "kb", "context": scored}
 
     def kb_node(state: State) -> dict:

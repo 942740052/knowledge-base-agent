@@ -1,0 +1,174 @@
+"""混合检索与重排（FR-016 混合检索 / FR-017 重排，v0.4.0）。
+
+职责（详细设计说明书 §2.4 / §2.5）：
+- 双通道召回：向量（bge-m3 语义）+ BM25（jieba 分词关键词），互补措辞差异
+- RRF 倒数排名融合：按排名融合规避两通道分数量纲差异
+- Cross-Encoder 精排：硅基流动 /v1/rerank（bge-reranker-v2-m3），输出 0~1 相关性分数
+- 拒答口径切换：hybrid 正常链路返回 "rerank" 口径；降级（rerank 失败/离线/
+  vector 模式）回退纯向量 "cosine" 口径（FR-026 降级策略预演）
+
+分数语义约定：hybrid_retrieve 返回的分数统一「越大越相关」——
+- rerank 口径：relevance_score（0~1）
+- cosine 口径：余弦相似度（1 - 距离，由距离换算）
+调用方按口径选择拒答阈值（rerank_refuse_threshold / effective_refuse_threshold）。
+"""
+
+import requests
+from langchain_core.documents import Document
+
+from guard.refuse import distance_to_similarity
+from retrieval.retriever import search_with_score
+from utils.logger import get_logger
+from utils.retry import with_retry
+
+logger = get_logger("retrieval.hybrid")
+
+# RRF 融合去重后进入重排的候选上限（LLD §2.4：取前 10 进重排）
+RERANK_CANDIDATES = 10
+
+
+def _jieba_tokenize(text: str) -> list[str]:
+    """BM25 中文分词（jieba 惰性加载：首次 import 构建词典较慢）。"""
+    import jieba
+    return [t for t in jieba.cut(text) if t.strip()]
+
+
+def load_corpus(collection) -> list[Document]:
+    """从向量库拉全量文档（BM25 语料）。
+
+    Chroma collection.get 返回原始 chunks，还原为 LangChain Document
+    （page_content + metadata，供 BM25Retriever 建索引）。
+    """
+    data = collection.get(include=["documents", "metadatas"])
+    return [
+        Document(page_content=text, metadata=meta or {})
+        for text, meta in zip(data["documents"], data["metadatas"])
+    ]
+
+
+def _build_bm25(docs: list[Document], top_k: int):
+    """构建 BM25Retriever（关键词通道，FR-016）。
+
+    语料在 build_graph / run_eval 启动时构建一次，逐题复用，避免重复建索引。
+    """
+    from langchain_community.retrievers import BM25Retriever
+    return BM25Retriever.from_documents(
+        docs, preprocess_func=_jieba_tokenize, k=top_k
+    )
+
+
+def build_hybrid_ctx(collection, cfg):
+    """预构建混合检索上下文：(all_docs, bm25_retriever)。
+
+    非 hybrid 模式 / 离线自检返回 (None, None)——cosine 链路无需 BM25 语料，
+    保证离线测试与 vector 对照链路零额外开销。
+    """
+    if cfg.retrieval_mode != "hybrid" or cfg.offline:
+        return None, None
+    corpus = load_corpus(collection)
+    logger.info("混合检索上下文就绪：BM25 语料 %d 块", len(corpus))
+    return corpus, _build_bm25(corpus, cfg.hybrid_candidate_k)
+
+
+def bm25_search(query: str, docs: list[Document], top_k: int) -> list[Document]:
+    """BM25 关键词通道召回（FR-016，可独立离线测试）。"""
+    return _build_bm25(docs, top_k).invoke(query)[:top_k]
+
+
+def rrf_fuse(vec_hits: list[Document], bm25_hits: list[Document],
+             k: int = 60) -> list[Document]:
+    """RRF 倒数排名融合（FR-016）：score(d) = Σ_通道 1/(k + rank)。
+
+    按排名（而非原始分数）融合，规避向量相似度与 BM25 分数量纲差异；
+    同块（page_content 一致）去重累加，返回按融合分降序的文档列表。
+    """
+    scores: dict[str, float] = {}
+    docs: dict[str, Document] = {}
+    for hits in (vec_hits, bm25_hits):
+        for rank, doc in enumerate(hits, start=1):
+            key = doc.page_content
+            scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank)
+            docs.setdefault(key, doc)
+    ranked = sorted(scores, key=lambda key: -scores[key])
+    return [docs[key] for key in ranked]
+
+
+def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Document, float]]:
+    """Cross-Encoder 精排（FR-017）：硅基流动 POST /v1/rerank。
+
+    bge-reranker-v2-m3 将 query 与文档拼接整体编码，输出 0~1 相关性分数，
+    域内/域外区分度远高于向量余弦相似度（LLD §2.5）。
+    429/5xx/网络错误经 with_retry 退避重试；重试用尽抛出，
+    由 hybrid_retrieve 降级为纯向量链路。
+    """
+    if not docs:
+        return []
+    if not cfg.siliconflow_api_key:
+        raise RuntimeError("SILICONFLOW_API_KEY 未配置（rerank 不可用）")
+    payload = {
+        "model": cfg.rerank_model,
+        "query": query,
+        "documents": [d.page_content for d in docs],
+        "top_n": top_k,
+    }
+
+    def _post():
+        resp = requests.post(
+            f"{cfg.siliconflow_base_url}/rerank",
+            headers={"Authorization": f"Bearer {cfg.siliconflow_api_key}"},
+            json=payload,
+            timeout=30,
+        )
+        resp.raise_for_status()
+        return resp
+
+    resp = with_retry(_post)()
+    results = resp.json()["results"]
+    return [
+        (docs[r["index"]], float(r["relevance_score"]))
+        for r in results[:top_k]
+    ]
+
+
+def _cosine_retrieve(query, collection, cfg) -> list[tuple[Document, float]]:
+    """余弦口径回退链路：[(Document, 相似度)]，分数统一「越大越相关」。"""
+    return [
+        (doc, distance_to_similarity(dist))
+        for doc, dist in search_with_score(query, collection, cfg.top_k)
+    ]
+
+
+def hybrid_retrieve(query, collection, cfg,
+                    all_docs=None, bm25_retriever=None) -> tuple[list, str]:
+    """混合检索统一入口（FR-016/017，LLD §1.2 hybrid.py）。
+
+    Args:
+        query: 用户问题。
+        collection: Chroma collection（向量通道）。
+        cfg: Config（retrieval_mode / hybrid_candidate_k / rrf_k / rerank 参数）。
+        all_docs: BM25 语料（build_hybrid_ctx 预构建，None 则无法走 hybrid）。
+        bm25_retriever: 预构建的 BM25Retriever（可选，惰性构建兜底）。
+
+    Returns:
+        ([(Document, 分数)], 分数口径)：
+        - 口径 "rerank"：分数为 Cross-Encoder 相关性（0~1），拒答阈值用
+          cfg.rerank_refuse_threshold；
+        - 口径 "cosine"：分数为余弦相似度（降级/对照链路），阈值用
+          cfg.effective_refuse_threshold。
+        分数统一「越大越相关」，调用方 max() 后按口径传阈值即可。
+    """
+    # 降级判定：vector 对照模式 / 离线自检 / 无 BM25 语料 → 纯向量
+    if cfg.retrieval_mode != "hybrid" or cfg.offline or all_docs is None:
+        return _cosine_retrieve(query, collection, cfg), "cosine"
+    try:
+        vec_hits = [
+            doc for doc, _ in search_with_score(query, collection, cfg.hybrid_candidate_k)
+        ]
+        retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
+        bm25_hits = retriever.invoke(query)
+        fused = rrf_fuse(vec_hits, bm25_hits, k=cfg.rrf_k)[:RERANK_CANDIDATES]
+        ranked = rerank(query, fused, cfg.top_k, cfg)
+        return ranked, "rerank"
+    except Exception as e:  # noqa: BLE001 —— FR-026 降级：重排失败回退纯向量
+        logger.warning("混合检索降级为纯向量链路（FR-026）：%s", e)
+        return _cosine_retrieve(query, collection, cfg), "cosine"

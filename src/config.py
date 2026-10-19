@@ -40,6 +40,13 @@ class Config:
     # 离线链路验证时正向题能走到生成分支、无关题仍被拒答。
     offline_refuse_threshold: float = 0.10
 
+    # --- 混合检索与重排（FR-016 / FR-017，v0.4.0，LLD §2.4/§2.5） ---
+    retrieval_mode: str = "hybrid"     # hybrid = BM25+向量 RRF 融合 + 重排；vector = 纯向量对照链路
+    hybrid_candidate_k: int = 8       # 混合检索单通道召回数（RRF 融合去重后取前 10 进重排）
+    rrf_k: int = 60                   # RRF 融合常数（业界标准值）
+    rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 重排模型（硅基流动 /v1/rerank）
+    rerank_refuse_threshold: float = 0.50  # rerank 分数口径拒答阈值（v0.4.0 评测分隔带中点定稿：正向最低 0.9995 / 域外最高 0.0009）
+
     # --- 模型（FR-004 / FR-010） ---
     chat_model: str = "deepseek-chat"
     chat_temperature: float = 0.1     # 低温度保答案忠实检索内容
@@ -131,6 +138,9 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
             cfg.persist_dir = "chroma_db_offline"
         if cfg.db_path == "app.db":
             cfg.db_path = "app_offline.db"
+        # 混合检索依赖 rerank 真实 API，离线自检强制纯向量对照链路
+        # （LLD §4：retrieval_mode 离线强制 vector）
+        cfg.retrieval_mode = "vector"
     return cfg
 
 

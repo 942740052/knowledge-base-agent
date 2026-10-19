@@ -42,6 +42,15 @@
 | `search` | `(query, collection, top_k) -> list[Document]` | `similarity_search(query, k=top_k)` |
 | `search_with_score` | `(query, collection, top_k) -> list[tuple[Document, float]]` | `similarity_search_with_score`，供拒答判定用最高分 |
 
+#### hybrid.py（v0.4.0 新增，FR-016/017）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `bm25_search` | `(query, docs, top_k) -> list[Document]` | BM25Retriever + jieba 中文分词，关键词通道召回（补向量通道对措辞不敏感的精确词匹配） |
+| `rrf_fuse` | `(vec_hits, bm25_hits, k=60) -> list[Document]` | 倒数排名融合：`score = Σ 1/(k + rank)`，按排名融合规避两通道分数量纲差异；同块去重合并 |
+| `rerank` | `(query, docs, top_k, cfg) -> list[tuple[Document, float]]` | 调硅基流动 `POST /v1/rerank`（bge-reranker-v2-m3，Cross-Encoder 交叉编码器）对候选精排，返回 0~1 相关性分数 |
+| `hybrid_retrieve` | `(query, collection, all_docs, cfg) -> (list[tuple[Document, float]], str)` | 完整混合管道：向量+BM25 双通道各召回 `hybrid_candidate_k` → RRF 融合取前 10 → rerank 精排取 `top_k`。返回（带分片段, 分数口径 `"rerank"`）。**降级（FR-026 预演）**：rerank API 失败 / 离线模式 / `retrieval_mode=vector` 时回退纯向量 `search_with_score` 链路，分数口径 `"cosine"`，阈值随口径切换（见 §2.5） |
+
 ### 1.3 qa 模块
 
 #### prompt.py
@@ -197,6 +206,31 @@
 
 > 注：若 collection 距离度量配置为 cosine（见数据库设计说明书 §1），`similarity_search_with_score` 返回的是余弦距离（0~2），`相似度 = 1 - 距离`。
 
+### 2.4 混合检索与 RRF 融合（FR-016，v0.4.0 新增）
+
+动机（v0.3.0 实测教训，见测试用例说明书 §4.3）：bge-m3 纯向量检索对域外问题存在 0.36~0.40 基础相似度底噪，正负分数带混叠，纯阈值不可分；且向量通道对措辞敏感（用户用词与知识库用词不一致时召回劣化）。BM25 关键词通道补精确词匹配，两通道互补。
+
+流程：query → 向量通道 `search_with_score`（`hybrid_candidate_k`）+ BM25 通道（jieba 分词，`hybrid_candidate_k`）→ RRF 倒数排名融合（`score(d) = Σ_通道 1/(k + rank(d))`，k=60 业界标准值；**按排名融合而非按分数**，规避两通道分数量纲差异）→ 同块（page_content 一致）去重合并 → 取前 10 进重排。
+
+### 2.5 Cross-Encoder 重排与拒答口径切换（FR-017，v0.4.0 新增）
+
+候选集调硅基流动 `POST /v1/rerank`（BAAI/bge-reranker-v2-m3）：Cross-Encoder 将 query 与文档拼接后整体过模型（区别于向量双塔分别独立编码），直接输出 0~1 相关性分数，域内/域外区分度远高于余弦相似度。
+
+**拒答口径切换**：`hybrid_retrieve` 返回分数口径——
+- `"rerank"`：hybrid 正常链路，拒答判断用 rerank 最高分 vs `rerank_refuse_threshold`（阈值由正负样本分数带实测标定，方法同 v0.3.0 分隔带中点法）；
+- `"cosine"`：降级链路（rerank 失败/离线/`retrieval_mode=vector`），沿用余弦相似度口径与 `effective_refuse_threshold`（FR-026 降级策略预演：降级不崩溃，阈值随口径联动）。
+
+`guard.should_refuse` 签名不变，调用方按口径传入对应分数与阈值。
+
+### 2.6 幻觉治理对比实验（FR-041，v0.4.0 新增）
+
+构造**诱导幻觉评测集**（`data/hallucination_dataset.json`）：知识库相关主题中不存在的细节问题（如「系统部署的服务器 IP」「支持哪些视频格式」），诱导模型编造。两组对照：
+
+- **组 A（无 RAG）**：裸调 deepseek-chat 直接回答（无检索、无拒答、无引用约束）；
+- **组 B（有 RAG）**：完整链路（混合检索 + 拒答闸 + 引用约束）。
+
+判定：LLM 裁判（裁判模型对每条回答按「给出具体事实性主张 = 编造 / 拒绝或承认不知道 = 未编造」二分判定，判据随数据集逐题附带）。输出两组编造率对比报告，作为论文核心实验数据（对应测试用例说明书 §3 设计）。
+
 ---
 
 ## 3 与 src 框架的对应关系
@@ -223,6 +257,11 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 | `log_file` | `logs/run.log` | — | 运行日志文件 | FR-037 |
 | `db_path` | `app.db` | — | SQLite 业务库（用户/会话/审计/检查点），表结构见数据库设计说明书 §3 | FR-014/021/027 |
 | `DEEPSEEK_API_KEY` | 环境变量 | — | 仅从 `.env`/环境变量读取，不入库不进 Git（FR-034） | FR-034 |
-| `SILICONFLOW_API_KEY` | 环境变量 | — | 同上 | FR-034 |
+| `SILICONFLOW_API_KEY` | 环境变量 | — | 同上（embedding 与 rerank 共用） | FR-034 |
+| `retrieval_mode` | `hybrid` | `vector` / `hybrid` | 检索模式：hybrid = BM25+向量 RRF 融合 + 重排（FR-016/017）；vector = 纯向量对照链路（论文对照组）；离线自检强制 vector | FR-016/017 |
+| `hybrid_candidate_k` | 8 | 4 ~ 16 | 混合检索单通道召回数（RRF 融合去重后取前 10 进重排） | FR-016 |
+| `rrf_k` | 60 | — | RRF 融合常数（业界标准值） | FR-016 |
+| `rerank_model` | `BAAI/bge-reranker-v2-m3` | — | Cross-Encoder 重排模型（硅基流动 `/v1/rerank` 端点） | FR-017 |
+| `rerank_refuse_threshold` | 0.50 | 0.10 ~ 0.60 | rerank 分数口径拒答阈值（v0.4.0 评测定稿：正向题分数带 [0.9995, 0.9999]、拒答题 [0.0005, 0.0009]，分隔带中点 0.50。Cross-Encoder 分隔带宽度近 1.0，对比纯向量口径的 0.014，域外底噪问题根治） | FR-017/018 |
 
 > 离线自检模式（FR-038）下，`embed_model` 项替换为内置哈希向量器（1024 维，与 bge-m3 同维度），其余参数不变，保证评测口径一致。实现补充（v0.3.0）：哈希向量与 bge-m3 向量空间不兼容，离线模式自动切换独立的向量库目录（`chroma_db_offline/`）、检查点库（`app_offline.db`）与专用拒答阈值（0.10），与真实库互不污染。

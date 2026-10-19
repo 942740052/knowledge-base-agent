@@ -1,9 +1,11 @@
-"""评测指标（FR-040 检索效果评测，第三阶段落实基础件）。
+"""评测指标（FR-040 检索效果评测 / FR-041 幻觉治理对比）。
 
-职责（第三阶段范围）：
+职责：
 - run_eval：逐题走「检索 → 拒答判定」链路，产出命中率 / 拒答正确率报告
-  —— 离线自检（FR-038 / TC-016）与在线评测（TC 用例 §2）共用同一实现
-- FR-041 幻觉治理对比 / FR-042 网格调优：第四阶段实现
+  —— 检索经 hybrid_retrieve 统一入口（FR-016/017，v0.4.0）：与 chat 链路
+  同口径（hybrid 模式 rerank 分数 / 降级 cosine 相似度），评测即真实行为
+- hallucination：见 eval/hallucination.py（FR-041，v0.4.0）
+- FR-042 网格调优：第四阶段后续迭代
 
 指标口径（测试用例说明书 §2）：
 - 命中率 = 正向题命中数 / 8，目标 ≥ 0.75；命中 = topK 片段的 section
@@ -14,8 +16,8 @@
 from dataclasses import dataclass, field
 
 from eval.dataset import EvalItem
-from guard.refuse import distance_to_similarity, should_refuse
-from retrieval.retriever import search_with_score
+from guard.refuse import should_refuse
+from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 
 
 @dataclass
@@ -35,11 +37,17 @@ class EvalReport:
         )
 
 
-def _judge(item: EvalItem, collection, config) -> dict:
-    """单题走完整判定链路：检索 → 分数换算 → 拒答判定 → 命中核对。"""
-    scored = search_with_score(item.question, collection, config.top_k)
-    max_sim = max((distance_to_similarity(d) for _, d in scored), default=0.0)
-    refused = should_refuse(max_sim, config.effective_refuse_threshold)
+def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
+    """单题走完整判定链路：混合检索 → 口径阈值 → 拒答判定 → 命中核对。"""
+    scored, metric = hybrid_retrieve(
+        item.question, collection, config, *hybrid_ctx
+    )
+    max_score = max((s for _, s in scored), default=0.0)
+    if metric == "rerank":
+        threshold = config.rerank_refuse_threshold
+    else:
+        threshold = config.effective_refuse_threshold
+    refused = should_refuse(max_score, threshold)
 
     if item.expect_refusal:
         ok = refused  # 拒答题：系统拒答 = 正确
@@ -54,7 +62,8 @@ def _judge(item: EvalItem, collection, config) -> dict:
         "question": item.question,
         "expect_refusal": item.expect_refusal,
         "expected_section": item.expected_section,
-        "max_similarity": round(max_sim, 4),
+        "metric": metric,                     # 分数口径：rerank / cosine（LLD §2.5）
+        "max_score": round(max_score, 4),     # 口径内最高分（越大越相关）
         "refused": refused,
         "passed": ok,
     }
@@ -77,8 +86,13 @@ def refusal_accuracy(items: list[EvalItem], results: list[dict]) -> float:
 
 
 def run_eval(items: list[EvalItem], collection, config) -> EvalReport:
-    """逐题评测并汇总（FR-040）：加载链路后的唯一评测入口。"""
-    results = [_judge(item, collection, config) for item in items]
+    """逐题评测并汇总（FR-040）：加载链路后的唯一评测入口。
+
+    hybrid 模式下 BM25 语料 + 索引只构建一次（build_hybrid_ctx），
+    全部题共享；评测口径与 chat 链路完全一致。
+    """
+    hybrid_ctx = build_hybrid_ctx(collection, config)
+    results = [_judge(item, collection, config, hybrid_ctx) for item in items]
     return EvalReport(
         hit_rate=hit_rate(items, results),
         refusal_accuracy=refusal_accuracy(items, results),
@@ -95,6 +109,6 @@ def print_report(report: EvalReport) -> None:
         tag = "拒答题" if d["expect_refusal"] else f"正向题（预期：{d['expected_section']}）"
         mark = "PASS" if d["passed"] else "FAIL"
         print(
-            f"[{mark}] {tag} | 最高相似度 {d['max_similarity']:.4f} | "
+            f"[{mark}] {tag} | 口径 {d['metric']} 最高分 {d['max_score']:.4f} | "
             f"{'已拒答' if d['refused'] else '未拒答'} | {d['question']}"
         )

@@ -1,16 +1,19 @@
-"""程序入口（CLI 三模式，LLD §1.12）。
+"""程序入口（CLI 四模式，LLD §1.12）。
 
 模式：
 - build：文档加载 → 切分 → 向量化 → 入库（离线索引，FR-001~005）
-- chat：交互式问答（agent 编排：路由 → 检索/拒答 → 流式生成，FR-009~012/018~023）
+- chat：交互式问答（agent 编排：路由 → 混合检索/拒答 → 流式生成，FR-009~012/016~023）
 - eval：评测集跑分（FR-038 离线自检 / FR-040 检索效果报告）
+- experiment：幻觉治理对比实验（FR-041：无 RAG 裸调 vs RAG + 拒答闸 + 引用约束）
 
 用法（项目 venv 解释器运行）：
 - python src/main.py build [--rebuild] [--offline]
 - python src/main.py chat [--offline] [--thread-id 会话ID]
 - python src/main.py eval [--offline] [--dataset data/eval_dataset.json]
+- python src/main.py experiment [--dataset data/hallucination_dataset.json]
 
---offline（FR-038）：假 embedding + 假模型跑通全链路，不依赖外部 API（TC-016）。
+--offline（FR-038）：假 embedding + 假模型跑通全链路，不依赖外部 API（TC-016）；
+experiment 依赖真实 LLM（组 A 裸调 + LLM 裁判），不支持 --offline。
 """
 
 import argparse
@@ -113,20 +116,41 @@ def cmd_eval(cfg, dataset_path: str) -> None:
         cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg)
     )
     report = run_eval(items, collection, cfg)
-    print(f"[eval] 评测集：{dataset_path} | 模式：{'离线自检' if cfg.offline else '在线'}")
+    mode = "离线自检" if cfg.offline else (
+        "在线·混合检索" if cfg.retrieval_mode == "hybrid" else "在线·纯向量"
+    )
+    print(f"[eval] 评测集：{dataset_path} | 模式：{mode}")
     print_report(report)
 
 
+def cmd_experiment(cfg, dataset_path: str) -> None:
+    """experiment 模式：幻觉治理对比实验（FR-041，TC-019）。"""
+    from eval.hallucination import (
+        load_hallucination_dataset,
+        print_hallucination_report,
+        run_hallucination_experiment,
+    )
+
+    if cfg.offline:
+        sys.exit("[experiment] 幻觉对比实验依赖真实 LLM（组 A 裸调 + LLM 裁判），不支持 --offline")
+    items = load_hallucination_dataset(dataset_path)
+    report = run_hallucination_experiment(cfg, items)
+    print(f"[experiment] 诱导幻觉评测集：{dataset_path}（{report.total} 题）")
+    print_hallucination_report(report)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 三模式）")
-    parser.add_argument("mode", choices=["build", "chat", "eval"], help="运行模式")
+    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 四模式）")
+    parser.add_argument("mode", choices=["build", "chat", "eval", "experiment"],
+                        help="运行模式")
     parser.add_argument("--offline", action="store_true",
                         help="离线自检模式（FR-038）：假 embedding，无外部 API")
     parser.add_argument("--rebuild", action="store_true",
                         help="build 模式：清空 collection 后重建（绕过幂等拦截）")
     parser.add_argument("--thread-id", default=str(uuid.uuid4()),
                         help="chat 模式会话 ID（FR-023 隔离；复用 ID 可续聊/恢复会话）")
-    parser.add_argument("--dataset", default=None, help="eval 模式评测集路径")
+    parser.add_argument("--dataset", default=None,
+                        help="eval/experiment 模式评测集路径")
     parser.add_argument("--config", default=None, help="JSON 配置文件（FR-035）")
     args = parser.parse_args()
 
@@ -139,6 +163,9 @@ def main() -> None:
         cmd_build(cfg, args.rebuild)
     elif args.mode == "chat":
         cmd_chat(cfg, args.thread_id)
+    elif args.mode == "experiment":
+        dataset = args.dataset or str(Path(cfg.data_dir_abs) / "hallucination_dataset.json")
+        cmd_experiment(cfg, dataset)
     else:
         dataset = args.dataset or str(Path(cfg.data_dir_abs) / "eval_dataset.json")
         cmd_eval(cfg, dataset)
