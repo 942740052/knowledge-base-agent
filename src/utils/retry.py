@@ -6,13 +6,16 @@
 - 重试用尽仍失败：抛出，调用方按接口设计说明书 §4.2 降级（留痕 WARN 日志）
 """
 
-import logging
 import time
 from functools import wraps
 from typing import Any, Callable, TypeVar
 
+from utils.logger import get_logger
+
 T = TypeVar("T")
-logger = logging.getLogger("utils.retry")
+# 统一 get_logger（v0.4.7，FR-037）：_init_logs 补挂文件 handler 后
+# 重试降级 WARN 落 logs/run.log 可追踪（原生 getLogger 只进控制台）
+logger = get_logger("utils.retry")
 
 
 class RetryableError(Exception):

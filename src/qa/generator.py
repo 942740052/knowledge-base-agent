@@ -46,14 +46,16 @@ def stream_answer_safe(model, messages: list[BaseMessage]) -> str:
     （用户可感知部分回答与明确中断，而非整轮丢失）。
     kb / casual / tools 三节点共用。
     """
-    import logging
+    from utils.logger import get_logger
 
     parts: list[str] = []
     try:
         for chunk in stream_answer(model, messages):
             parts.append(chunk)
     except Exception as e:  # noqa: BLE001 —— 生成中断降级，不向上抛
-        logging.getLogger("qa.generator").warning(
+        # 统一 get_logger（v0.4.7，FR-037）：_init_logs 已补挂文件 handler，
+        # 降级 WARN 落 logs/run.log 可追踪（原生 getLogger 只进控制台）
+        get_logger("qa.generator").warning(
             "生成中断（降级：保留已生成部分并附中断标记）：%s", e
         )
         return "".join(parts) + INTERRUPTED_SUFFIX

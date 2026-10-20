@@ -150,7 +150,9 @@
 
 | 函数 | 签名 | 逻辑 |
 |---|---|---|
-| `get_logger` | `(name, log_file) -> Logger` | logging.getLogger 封装：控制台 + 文件双输出，统一格式（时间/级别/模块）；引用来源与降级事件均经此记录（FR-021/026/037） |
+| `get_logger` | `(name, log_file) -> Logger` | logging.getLogger 封装：控制台 + 文件双输出，统一格式（时间/级别/模块）；引用来源与降级事件均经此记录（FR-021/026/037）。**v0.4.7 语义增强**：支持补挂文件 handler——模块级 `get_logger("agent.graph")`（import 时无 log_file）只挂控制台，`_init_logs` 启动时带 log_file 再调同名即补挂（按 baseFilename 幂等） |
+
+> **FR-037 验收口径（v0.4.7 收口固化）**：① **可查**——main 启动时 `_init_logs` 统一给 src 实际使用的 8 个 logger 名（main / agent.graph / agent.tools / qa.generator / qa.rewrite / retrieval.hybrid / eval.hallucination / utils.retry）补挂 `logs/run.log`（UTF-8 可直接检索）；模块名进日志行（`%(name)s`），可按模块过滤。② **可追踪**——关键业务动作均有留痕：启动（mode/offline，INFO）、入库（份数/块数/切分参数，INFO）、路由（分支走向/口径/最高分/阈值，INFO）、降级（8 处故障点全部 WARN）、审计落库失败（WARN）。排障按时间线回放即可定位故障点与降级原因。
 
 #### retry.py（外部调用容错，FR-026）
 
@@ -202,8 +204,10 @@
 
 | 项 | 说明 |
 |---|---|
-| `load_config` | `(path) -> Config` | 读取 YAML/JSON 配置 + `.env` 环境变量（python-dotenv），密钥仅从环境变量取（FR-034） |
+| `load_config` | `(path, offline=False) -> Config` | JSON 配置文件（`utf-8-sig` 读取，兼容 Windows PowerShell 5.1 写入的 BOM）覆盖代码默认值 + `.env` 环境变量（python-dotenv）；密钥仅从环境变量取——JSON 中出现的密钥字段与未知字段一律忽略不生效（FR-034/035） |
 | `Config` 数据类 | 集中持有 §4 参数清单全部条目 + API 密钥引用，供各模块统一 import（FR-035） |
+
+> **参数优先级（FR-035 验收口径，v0.4.7 固化）**：**CLI 显式参数（如 `--collection`）> JSON 配置文件（`--config`）> 代码默认值**；密钥只认环境变量（JSON 与 CLI 均不可注入，FR-034）。JSON 可覆盖项 = Config 全部非密钥字段（chunk/topK/阈值/collection_name/模式开关等），未知键静默忽略。
 
 ### 1.12 main.py（CLI 入口）
 
@@ -212,10 +216,13 @@
 | `build` | document 全链路：加载→切分→向量化→入库 |
 | `chat` | agent 编排：问题→（改写）→路由→检索→生成（流式）；audit_node 自动落库（FR-014/021） |
 | `sessions` | 会话历史（v0.4.4，FR-014）：默认列最近会话（标题/轮数/活跃时间）；`--thread-id` 查看单会话问答明细（含引用与拒答标记） |
+| `user` | 用户与权限管理（v0.4.6，FR-027/028/029）：`--register` 注册 / `--list-users` 列表 / `--grant`/`--revoke` 授权与收回 |
 | `eval` | eval 模块：加载评测集→跑分→输出报告 |
 | `experiment` | 幻觉治理对比实验（FR-041） |
 
-> 启动前检查（v0.4.5，FR-026 降级链路第 8 项）：在线模式下任一 API 密钥缺失（.env / 环境变量）→ 打印引导信息并退出，提示切换 `--offline` 离线自检模式（接口设计说明书 §4.2「全部外部依赖不可用」行）。
+> 启动前检查（v0.4.5，FR-026 降级链路第 8 项）：在线模式下任一 API 密钥缺失（.env / 环境变量）→ 打印引导信息并退出，提示切换 `--offline` 离线自检模式（接口设计说明书 §4.2「全部外部依赖不可用」行）。user 模式纯 db 操作，跳过检查（v0.4.6）。
+>
+> **--collection（v0.4.7，FR-036 知识库空间）**：新增全局可选参数 `--collection <名称>`（默认 `kb_collection`，见 §4）——build / chat / eval 生效，指定本次操作的目标空间；「空间」= 同一 persist_dir 下不同 Chroma collection，数据完全隔离、互不影响（FR-036 验收：空间 A 重建/删除不动空间 B 数据）。CLI 显式指定时优先于 `--config` JSON 的 `collection_name`（优先级口径见 §1.11）。不带参数保持默认空间，向后兼容既有脚本与测试。
 
 ---
 

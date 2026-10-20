@@ -158,3 +158,5 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 ```
 
 > 兼容约定（LLD §1.9）：`--user` 为可选参数，不带时全部命令保持 v0.4.5 行为，既有脚本与 pytest 不受影响。employee 问未授权文档：检索经可见性过滤后恒空 → 拒答文案统一（不泄露未授权文档的存在性，语义与「知识库未覆盖」一致）。
+
+> **--collection 优先级（v0.4.7，FR-036 口径）**：CLI 显式 `--collection` > `--config` JSON 的 `collection_name` > 代码默认值 `kb_collection`。「空间」= 同一 persist_dir 下不同 Chroma collection，数据完全隔离互不影响（TC-033 双空间删除/重建隔离验证）。build/chat/eval 生效。

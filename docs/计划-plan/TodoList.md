@@ -1,8 +1,8 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-10-21（v0.4.6 用户认证 + RBAC + 文档可见性完成）
-> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发进行中 🔄（认证权限已完成，剩配置管理 + 前端卡点）
+> 最后更新：2026-10-21（v0.4.7 配置管理 + 知识库空间 + 日志管理收口完成）
+> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发进行中 🔄（CLI 层功能全部完成，仅剩前端卡点）
 
 ---
 
@@ -30,7 +30,7 @@
 - [x] FR-021 溯源审计落库 + FR-014 会话历史 + FR-015 查询改写（指代消解）（v0.4.4：pytest 22/22 + CLI 实跑验证；audit_node 公共汇聚 + sessions 模式 + rewrite_node）
 - [x] FR-024/025/026 工具调用 + MCP 集成 + 完整降级链路（v0.4.5：pytest 42/42 + 在线 deepseek 真实工具选择 + MCP stdio 离线全链路 + 8 处降级逐一验证；mcp_demo_server.py + tools_node + stream_answer_safe）
 - [x] FR-027/028/029 认证 + RBAC + 文档可见性（v0.4.6：pytest 66/66 + 离线全矩阵验证；auth.py + user 模式 + --user 登录态注入 + 检索三通道过滤）
-- [ ] FR-035/036/037 配置管理 / 知识库空间 / 日志管理
+- [x] FR-035/036/037 配置管理 / 知识库空间 / 日志管理（v0.4.7 收口：pytest 76/76；--collection 参数 + 优先级 CLI>JSON>默认值 + logger 补挂修复路由日志不落文件缺口）
 - [ ] **【卡点】前端 UI 方案确认——以设计师身份出非 AI 风方案，交用户拍板后才开发 FR-030~033**
 
 ---
@@ -47,6 +47,7 @@
 | 审计落库+会话历史+查询改写 | ✅ | 10-20 | v0.4.4 |
 | 工具调用+MCP+完整降级链路 | ✅ | 10-20 | v0.4.5 |
 | 认证+RBAC+文档可见性 | ✅ | 10-21 | v0.4.6 |
+| 配置管理+知识库空间+日志管理 | ✅ | 10-21 | v0.4.7 |
 | 第四阶段 剩余功能 | 🔄 | - | - |
 | 前端（UI 拍板后） | ⬜ | - | - |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
@@ -64,6 +65,7 @@
 | PowerShell 5.1 配置文件 BOM 致 json.load 报错 | load_config 改用 utf-8-sig 读取（Set-Content -Encoding UTF8 必写 BOM） | ✅ 已沉淀经验仓库 |
 | langchain-chroma 过滤参数名为 filter 而非 where | similarity_search_with_score 用 filter 传 Chroma where 语法（传 where 与底层冲突 multiple values） | ✅ 已沉淀经验仓库 |
 | INSERT OR IGNORE 幂等失效 | OR IGNORE 依赖唯一约束——doc_visibility 加 (source, role) UNIQUE INDEX，否则重复映射堆积 rowcount 恒 1 | ✅ 已沉淀经验仓库 |
+| logging 模块级初始化 + _configured 缓存 → agent 路由/降级日志只进控制台不落文件（FR-037 缺口） | get_logger 语义分离「首配」与「补挂」（baseFilename 幂等）+ _init_logs 名单对齐实际 8 个 logger 名 + 原生 getLogger 统一改 get_logger | ✅ 已沉淀经验仓库 |
 
 ---
 

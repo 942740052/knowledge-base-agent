@@ -3,7 +3,7 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：v0.4.6（用户认证 + 角色权限 + 文档可见性已完成，配置管理/知识库空间/日志管理开发中）
+> 当前版本：v0.4.7（配置管理 + 知识库空间 + 日志管理收口完成，核心引擎全部就绪，Web 前端待 UI 方案确认后落地）
 
 ---
 
@@ -59,7 +59,7 @@
 │   └── utils/                       # logger / retry / offline（离线假实现）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 66 项，全绿）
+└── tests/                           # pytest（离线 76 项，全绿）
 ```
 
 ## 五、运行方式
@@ -93,6 +93,7 @@ python src/main.py user --list-users
 python src/main.py user --grant 员工手册.md --role employee   # 授权文档对 employee 可见
 python src/main.py user --revoke 员工手册.md --role employee  # 收回可见性
 #    登录态注入：chat/sessions/build 加 --user 用户名（getpass 输密码），会话归属 + 检索按可见性过滤
+#    知识库空间（v0.4.7）：build/chat/eval 加 --collection 空间名（默认 kb_collection，数据完全隔离）
 
 # 5. 评测跑分（在线混合检索 / --offline 离线自检）
 python src/main.py eval
@@ -104,17 +105,18 @@ python src/main.py experiment
 python -m pytest tests/ -v
 ```
 
-## 六、当前成果（截至 v0.4.6）
+## 六、当前成果（截至 v0.4.7）
 
-- **功能**：42 项功能清单已实现 33 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性）
+- **功能**：42 项功能清单已实现 36 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性 + 配置管理/知识库空间/日志管理）
 - **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
 - **幻觉治理**：对比实验 8 题——裸调编造率 25% vs RAG+拒答闸 0%
 - **工具调用**：deepseek-chat 真实 bind_tools 双工具验证通过；MCP stdio 外部工具（公告查询）离线全链路验证；离线规则选工具降级保证自检可测
 - **降级链路**：8 处故障点全覆盖（检索/分类/改写/工具执行/MCP/生成中断/rerank/密钥检查），全部 WARN 留痕不崩溃；两类拒答文案分离（未收录 vs 暂不可用）
 - **会话与审计**：每轮问答（含拒答/闲聊/工具）自动落 SQLite——问题/回答/拒答标记/引用明细；`sessions` 模式可查会话列表与逐轮明细；多轮指代消解改写已接入编排图
 - **认证与权限（v0.4.6）**：bcrypt 注册/登录（种子用户不可登录）；RBAC 矩阵（employee 越权管理被拦截、会话限本人）；文档可见性三通道过滤——授权文档正常回答带引用、未授权内容正确拒答且内容零泄露（pytest 全离线验证）
-- **测试**：pytest 66/66（离线全绿）+ TC-001~031 全 PASS
-- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑——均沉淀经验仓库
+- **配置 / 空间 / 日志（v0.4.7）**：参数三级优先级（CLI > JSON > 默认值）+ 密钥防注入；`--collection` 多空间隔离（删除/重建互不影响）；日志全链路可查可追踪——修复路由/降级日志只进控制台不落文件的缺口（`logs/run.log` 按模块过滤、时间线回放）
+- **测试**：pytest 76/76（离线全绿）+ TC-001~034 全 PASS
+- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑——均沉淀经验仓库
 
 ## 七、进度
 

@@ -73,6 +73,14 @@
 | TC-030 角色权限 | ① employee 执行 `build --remove 来源` ② admin 执行同一操作 ③ employee `sessions --user` 查看会话 | ① 「权限不足」拒绝退出（FR-028 upload/delete 仅 admin）② 正常删除 ③ 仅见本人会话（user_id 过滤），admin 全量 |
 | TC-031 文档可见性 | ① employee 未授权提问 ② 授权后同题复问 ③ admin 提问 ④ 免登录（不带 --user）提问 | ① 检索恒空 → 统一拒答（不泄露存在性）② 命中带引用 [1] ③ admin 全可见命中 ④ 免登录保持全可见（向后兼容） |
 
+### 1.7 配置 / 空间 / 日志收口（v0.4.7）
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-032 配置管理（FR-035） | ① JSON 覆盖 chunk_size / top_k / collection_name / tools_enabled ② JSON 中放 deepseek_api_key / siliconflow_api_key ③ JSON 放未知参数 ④ 读带 BOM 的 JSON（PS5.1 Set-Content UTF8 产物） | ① 全部生效（参数集中可改）② 密钥字段被忽略，值恒为环境变量口径（JSON 不可注入，FR-034）③ 未知键静默忽略不报错，不影响其他覆盖 ④ utf-8-sig 读取成功 |
+| TC-033 知识库空间（FR-036） | ① `--collection space_a` 建库后查未建库的 space_b ② 双空间建库 → reset space_a → 查 space_b ③ 双空间建库 → space_a 删除某来源 → 查两空间 | ① space_b 为空（互不可见）② space_a 清空、space_b 块数不变（重建隔离）③ space_a 无该来源、space_b 保留（删除隔离） |
+| TC-034 日志管理（FR-037） | ① get_logger 写 INFO/WARN 后读文件 ② 模块级无文件初始化 → 带文件再调同名（同路径二次 + 异路径一次）③ 离线 chat 一轮后读 run.log | ① 文件含消息全文 + 模块名 + 「时间/级别/模块」统一格式（UTF-8 可检索）② 同路径不重复挂（幂等）、异路径补挂成功 ③ 含「意图路由」INFO 行（v0.4.7 修复：路由日志此前只进控制台） |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -242,3 +250,23 @@
 - **空可见 = 检索恒空（非报错）**：employee visible=[] 时 search_with_score 直接返回 []（不调 Chroma），hybrid_retrieve 的 BM25 语料预过滤为空——统一落到「未覆盖」拒答，不泄露未授权文档存在性。
 - **admin 语义 = None（不过滤 = 全可见）**：visible_sources 对 admin/免登录返回 None 而非全量列表——文档库动态增删时 admin 无需同步授权表，且与免登录共用同一条不过滤路径。
 - **免登录向后兼容**：build_graph(config, user=None) 保持 v0.4.5 行为（cli_user 归属 + 全可见），eval/既有测试零改动。
+
+## 9 执行记录（v0.4.7，2026-10-21：FR-035 配置管理 + FR-036 知识库空间 + FR-037 日志管理收口）
+
+> 环境：项目 venv，全离线（FR-035/037 无外部依赖；FR-036 离线哈希向量器临时目录验证）。
+
+### 9.1 功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-032 配置管理 | PASS | test_config_space_log.py 4 项：JSON 覆盖（chunk_size/top_k/collection_name/tools_enabled）+ 密钥防注入（JSON 密钥字段忽略，monkeypatch 置空环境变量后值恒空）+ 未知键忽略（no_such_param 静默）+ BOM 兼容（EF BB BF 头 + utf-8-sig 读取） |
+| TC-033 知识库空间 | PASS | 3 项：space_b 空直到建库（互不可见）+ reset space_a 后 space_b 块数不变（重建隔离）+ space_a 删来源后 space_b 保留（删除隔离） |
+| TC-034 日志管理 | PASS | 3 项：文件写入（INFO/WARN 双落 + 模块名 + 统一格式）+ 补挂幂等（首次无文件 → 同路径不重复 → 异路径可补挂）+ chat 路由落文件（run.log 含「意图路由」INFO） |
+| 全量回归 | PASS | **pytest 76/76**（v0.4.6 存量 66 + 本轮新增 10），CLI 层零回归 |
+
+### 9.2 关键设计决策留痕
+
+- **get_logger 语义增强（补挂而非首次定终身）**：此前 `_configured` 缓存导致「首次无 log_file 调用后，后续带 log_file 的同名调用被短路」，模块级初始化（graph/tools/hybrid/rewrite/hallucination）的日志永远不落文件。修复：把「控制台首配」与「文件 handler 补挂」分离，补挂按 baseFilename 幂等——两条时序（先 import 后 init / 先 init 后 import）均正确。
+- **_init_logs 名单对齐实际 logger 名**：原名单（document/retrieval/qa/guard/agent/eval/main）多为「想象名」，实际模块用 agent.graph / agent.tools / qa.generator / qa.rewrite / retrieval.hybrid / eval.hallucination / utils.retry——名单与 getLogger 名不一致时补挂无从谈起。修复：名单 = src 全量 grep 实际名字（8 个）。
+- **generator/retry 原生 logging.getLogger 统一改走 get_logger**：原生调用无自定义 handler、propagate=True 依赖 root 兜底——统一后 propagate=False + 双输出 + 可被 _init_logs 补挂。
+- **FR-036 空间 = collection，不加空间管理 CLI**：Chroma 天然多 collection 隔离，功能缺口仅在「换空间必须写 JSON 文件」——补 `--collection` 一参数即可（显式指定优先于 --config JSON），不引入「列出所有空间」等过度设计。

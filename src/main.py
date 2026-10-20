@@ -22,6 +22,8 @@
 experiment 依赖真实 LLM（组 A 裸调 + LLM 裁判），不支持 --offline。
 --user（v0.4.6，FR-027）：登录态注入，chat/sessions/build 会话归属该用户 +
 检索按其可见性过滤；缺省保持免登录（cli_user 归属 + 全库可见，向后兼容）。
+--collection（v0.4.7，FR-036）：指定目标知识库空间（默认 kb_collection），
+build/chat/eval 生效；不同空间数据完全隔离，显式指定优先于 --config JSON。
 """
 
 import argparse
@@ -37,8 +39,14 @@ from utils.logger import get_logger  # noqa: E402
 
 
 def _init_logs(cfg) -> None:
-    """日志先行：所有模块共享同一文件（FR-037）。"""
-    for name in ("document", "retrieval", "qa", "guard", "agent", "eval", "main"):
+    """日志先行：全模块统一写同一文件（FR-037，v0.4.7 收口）。
+
+    名单 = src 下实际使用的全部 logger 名（模块级 get_logger 在 import 时
+    无 log_file 只挂控制台，此处统一补挂文件 handler，幂等不重复）。
+    """
+    for name in ("main", "agent.graph", "agent.tools", "qa.generator",
+                 "qa.rewrite", "retrieval.hybrid", "eval.hallucination",
+                 "utils.retry"):
         get_logger(name, cfg.log_file_abs)
 
 
@@ -357,6 +365,10 @@ def main() -> None:
     parser.add_argument("--dataset", default=None,
                         help="eval/experiment 模式评测集路径")
     parser.add_argument("--config", default=None, help="JSON 配置文件（FR-035）")
+    parser.add_argument("--collection", default=None, metavar="名称",
+                        help="知识库空间（FR-036）：本次操作的目标 collection，"
+                             "默认 kb_collection；不同空间数据完全隔离。"
+                             "build/chat/eval 生效，显式指定时优先于 --config JSON 的 collection_name")
     parser.add_argument("--register", default=None, metavar="用户名",
                         help="user 模式：注册用户（默认 employee，--role 可指定 admin）")
     parser.add_argument("--list-users", action="store_true",
@@ -370,6 +382,9 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = load_config(path=args.config, offline=args.offline)
+    # FR-036 知识库空间：CLI 显式 --collection 优先于 --config JSON（LLD §1.11 优先级口径）
+    if args.collection:
+        cfg.collection_name = args.collection
     _init_logs(cfg)
     logger = get_logger("main", cfg.log_file_abs)
     logger.info("启动 mode=%s offline=%s", args.mode, args.offline)
