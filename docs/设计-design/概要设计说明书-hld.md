@@ -17,12 +17,12 @@
 - **输入**：文档文件路径；**输出**：入库后的 Chroma collection
 - **依赖**：bge-m3、Chroma
 
-### 1.2 retrieval 模块（语义检索）
+### 1.2 retrieval 模块（混合检索与重排）
 
-- **职责**：问题向量化 + topK 相似度检索
-- **主要组件**：`retriever.py`
-- **输入**：问题文本；**输出**：topK 个文档片段（含相似度分数、metadata）
-- **依赖**：document（入库结果）
+- **职责**：向量语义检索 + BM25 关键词检索双通道召回、RRF 倒数排名融合、Cross-Encoder 重排、双口径拒答判定（FR-009/016/017）
+- **主要组件**：`retriever.py`（向量通道）/ `hybrid.py`（BM25 + RRF 融合 + bge-reranker-v2-m3 精排 + 降级回退）
+- **输入**：问题文本 + collection + 配置；**输出**：topK 个文档片段（含分数与口径标记 rerank/cosine）
+- **依赖**：document（入库结果）、rank-bm25 + jieba、bge-reranker-v2-m3
 
 ### 1.3 qa 模块（智能问答）
 
@@ -45,11 +45,11 @@
 - **输入**：用户问题；**输出**：路由到对应节点执行
 - **依赖**：qa、guard、retrieval
 
-### 1.6 eval 模块（评测）
+### 1.6 eval 模块（评测与幻觉实验）
 
-- **职责**：评测集管理、检索效果评测、幻觉治理验证、参数调优
-- **主要组件**：`dataset.py`（评测集）/ `metrics.py`（指标计算）
-- **依赖**：retrieval、qa
+- **职责**：评测集管理、检索效果评测、幻觉治理对比实验、参数调优（FR-038~042）
+- **主要组件**：`dataset.py`（评测集）/ `metrics.py`（指标计算）/ `hallucination.py`（无 RAG vs 有 RAG 两组对照 + LLM 裁判判定，FR-041）
+- **依赖**：retrieval、qa、agent
 
 ### 1.7 utils 模块（工具）
 
@@ -87,7 +87,7 @@
 | 接口 | 提供方 | 消费方 | 数据形态 |
 |---|---|---|---|
 | 入库结果（collection） | document | retrieval | Chroma collection 对象 |
-| 检索片段（含分数） | retrieval | guard / qa | List[Document] + 分数 |
+| 检索片段（含分数与口径） | retrieval | guard / qa | List[Document] + 分数 + 口径（rerank / cosine，阈值随口径联动） |
 | 拒答判定 | guard | agent | 布尔 + 提示 |
 | 带引用回答 | qa | agent / main / web | 流式文本 + 出处 |
 | 登录用户上下文 | auth | web / document | User（id / username / role） |

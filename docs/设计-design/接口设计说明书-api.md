@@ -24,6 +24,14 @@
 - 认证：`Authorization: Bearer <SILICONFLOW_API_KEY>`
 - 模型：`BAAI/bge-m3`（输出 1024 维）
 
+### 1.3 硅基流动 rerank 接口（v0.4.0 新增，FR-017）
+
+- 协议：HTTP POST（JSON 请求/响应）
+- 端点：`https://api.siliconflow.cn/v1/rerank`
+- 认证：`Authorization: Bearer <SILICONFLOW_API_KEY>`
+- 模型：`BAAI/bge-reranker-v2-m3`（Cross-Encoder，query 与文档拼接整体编码）
+- 关键参数：query / documents / top_n；响应 `results[].relevance_score`（0~1）
+
 ---
 
 ## 2 内部模块接口
@@ -33,6 +41,7 @@
 | `document.load_document` | `(path) -> list[Document]` | 文件 → Document 列表 |
 | `document.build_index` | `(docs, embedder) -> Chroma` | Document → collection |
 | `retrieval.search_with_score` | `(query, collection, k) -> list[(Document, float)]` | 问题 → 片段+分数 |
+| `retrieval.hybrid_retrieve` | `(query, collection, cfg, all_docs, bm25_retriever) -> (list[(Document, float)], str)` | 混合检索统一入口：双通道 → RRF → 重排；返回分数与口径（rerank / cosine），降级自动回退向量链路（FR-016/017/026） |
 | `guard.should_refuse` | `(max_score, threshold) -> bool` | 分数 → 拒答判定 |
 | `qa.build_prompt` | `(context, question) -> messages` | 片段 → 提示词 |
 | `qa.stream_answer` | `(model, messages) -> Iterator[str]` | 提示词 → 流式回答 |
@@ -64,6 +73,7 @@
 | 场景 | 处理 | 用户可见结果 |
 |---|---|---|
 | embedding 失败（build 时） | 停止入库并回滚本次写入 | 报错提示 + 日志留痕 |
+| rerank 失败（chat/eval 时，v0.4.0 已实现） | 降级回退纯向量链路，分数口径与拒答阈值联动切换（cosine 口径） | 用户无感，回答照常 |
 | 检索失败（chat 时） | 降级为拒答提示 | 「知识库暂不可用，请稍后再试」 |
 | 生成中断（流式中断） | 已生成部分照常展示，尾部附中断标记 | 部分 + 「回答中断」提示 |
 | 意图分类失败 | 默认走知识库链路（宁检索勿闲聊） | 用户无感 |

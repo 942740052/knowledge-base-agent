@@ -2,65 +2,91 @@
 
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
-> 独立仓库：Gitee 单独维护
-> 当前阶段：第一阶段「选题与框架搭建」（10.19 – 10.26）
+> 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
+> 当前版本：v0.4.1（第三阶段核心 + 检索质量升级已完成，前端与用户体系开发中）
 
 ---
 
 ## 一、项目简介
 
-一个基于 **大语言模型（LLM）+ 检索增强生成（RAG）+ Agent 编排** 的企业知识库智能问答系统：用户上传文档后，通过自然语言提问，系统检索知识库中最相关内容，结合大模型生成**带出处、可溯源**的准确回答；对于知识库未覆盖的问题，系统**主动拒答**而非编造，从而缓解大模型幻觉。
+一个基于 **大语言模型（LLM）+ 检索增强生成（RAG）+ Agent 编排** 的企业知识库智能问答系统：用户上传文档后，通过自然语言提问，系统经**混合检索（BM25 关键词 + 向量语义双通道，RRF 融合）+ Cross-Encoder 重排**找到最相关内容，结合大模型生成**带出处、可溯源**的准确回答；对于知识库未覆盖的问题，系统**主动拒答**而非编造——实测将裸调大模型的幻觉编造率从 25% 压至 0%。
 
-## 二、核心能力（四大模块）
+## 二、核心能力
 
 | 模块 | 职责 | 关键技术 |
 |------|------|---------|
-| 文档处理 | 加载、切分、向量化、幂等入库 | TextLoader / RecursiveCharacterTextSplitter / bge-m3 |
-| 检索增强 | 语义检索、拒答判定 | Chroma / similarity_search_with_score |
-| 智能问答 | 提示词构建、带引用流式生成 | ChatOpenAI / StrOutputParser / stream |
-| Agent 编排 | 意图分类路由、多轮记忆、工具集成 | LangGraph / checkpointer / MCP |
+| 文档处理 | 加载（md/txt/pdf/docx）、切分（中文分隔符 + 节标题块头）、幂等入库 | langchain-community Loaders / RecursiveCharacterTextSplitter / bge-m3 |
+| 检索增强 | 混合检索 + 重排 + 双口径拒答判定 | rank-bm25（jieba 分词）/ RRF 融合 / bge-reranker-v2-m3 / Chroma |
+| 智能问答 | 提示词构建、带引用流式生成、多轮对话 | ChatOpenAI 流式 / SqliteSaver 检查点记忆 |
+| Agent 编排 | 意图分类路由（知识库/闲聊/拒答）、多轮记忆 | LangGraph StateGraph / 条件边 / add_messages |
+| 幻觉治理 | 拒答闸 + 引用约束 + 溯源，对比实验验证 | 双分数口径阈值联动 / LLM 裁判评测 |
+| 离线自检 | 无 API 密钥全链路自测 | 哈希向量器 + 模板假模型（与真实库空间隔离） |
 
 ## 三、技术栈
 
-- **对话模型**：DeepSeek（deepseek-chat）
+- **对话模型**：DeepSeek（deepseek-chat，OpenAI 兼容）
 - **向量模型**：硅基流动 BAAI/bge-m3（1024 维）
-- **向量数据库**：Chroma（嵌入式）
+- **重排模型**：硅基流动 BAAI/bge-reranker-v2-m3（Cross-Encoder，`/v1/rerank`）
+- **关键词检索**：rank-bm25 + jieba 中文分词
+- **向量数据库**：Chroma（嵌入式，cosine 距离）
+- **关系数据库**：SQLite（会话 / 审计 / LangGraph 检查点）
 - **编排框架**：LangChain + LangGraph
-- **工具协议**：MCP（Model Context Protocol）
+- **表示层**：Streamlit（开发中）
 - **语言**：Python 3.11+
 
 ## 四、目录结构
 
 ```
 企业知识库Agent-knowledge-base-agent/
-├── README.md                        # 本文件
-├── .gitignore
-├── requirements.txt                 # 依赖清单
+├── README.md / .gitignore / requirements.txt / .env.example
 ├── docs/
-│   ├── 论文-thesis/                 # 毕设论文（三层提纲/开题/任务书/正文）
-│   ├── 设计-design/                 # 企业级设计文档（9 份说明书 + 功能清单）
-│   │   ├── 功能清单-functional-list.xlsx   # ★功能确认表（写需求文档前先定）
-│   │   ├── 需求规格说明书-srs.md
-│   │   ├── 功能规格说明书-functional-spec.md
-│   │   ├── 系统架构说明书-architecture.md
-│   │   ├── 概要设计说明书-hld.md
-│   │   ├── 详细设计说明书-lld.md
-│   │   ├── 数据库设计说明书-database.md
-│   │   ├── 接口设计说明书-api.md
-│   │   ├── 测试计划说明书-test-plan.md
-│   │   └── 测试用例说明书-test-cases.md
-│   └── 计划-plan/                   # 项目管理（长期计划/周期/TodoList）
-├── src/                             # 源代码（后续开发）
-├── data/                            # 知识库素材
-└── tests/                           # 测试
+│   ├── 论文-thesis/                 # 提纲/开题/任务书/正文（正文待学校模板）
+│   ├── 设计-design/                 # 企业级设计文档链（9 份说明书 + 功能清单 xlsx）
+│   └── 计划-plan/                   # 长期计划/毕设周期/TodoList/Git 工作流规范
+├── src/                             # 源代码
+│   ├── config.py                    # 配置中枢（含离线空间隔离、双口径阈值）
+│   ├── main.py                      # CLI 入口（build/chat/eval/experiment 四模式）
+│   ├── document/                    # loader / splitter / indexer
+│   ├── retrieval/                   # retriever（向量）/ hybrid（BM25+RRF+重排+降级）
+│   ├── qa/                          # prompt / generator
+│   ├── guard/                       # refuse（拒答）/ citation（引用溯源）
+│   ├── agent/                       # graph（LangGraph 编排）/ tools
+│   ├── eval/                        # dataset / metrics / hallucination（幻觉实验）
+│   └── utils/                       # logger / retry / offline（离线假实现）
+├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
+└── tests/                           # pytest（离线 13 项，全绿）
 ```
 
 ## 五、运行方式
 
-> 待「第二阶段：代码框架搭建」完成后填写。当前阶段仅完成框架与文档，不编写业务代码。
+> 前置：项目根目录 `.env` 配置 `DEEPSEEK_API_KEY` / `SILICONFLOW_API_KEY`（模板见 `.env.example`，密钥不入 Git）；
+> 使用项目 venv 解释器运行（`.venv\Scripts\python.exe`）。
 
----
+```powershell
+# 1. 文档入库（首次或 --rebuild 重建）
+python src/main.py build --rebuild
 
-## 六、进度
+# 2. 交互问答（流式输出，--thread-id 可跨进程恢复会话）
+python src/main.py chat
+
+# 3. 评测跑分（在线混合检索 / --offline 离线自检）
+python src/main.py eval
+
+# 4. 幻觉治理对比实验（无 RAG 裸调 vs RAG+拒答闸，LLM 裁判）
+python src/main.py experiment
+
+# 5. 全量离线测试（无外部 API 依赖）
+python -m pytest tests/ -v
+```
+
+## 六、当前成果（截至 v0.4.1）
+
+- **功能**：42 项功能清单已实现 21 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验提前落地）
+- **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
+- **幻觉治理**：对比实验 8 题——裸调编造率 25% vs RAG+拒答闸 0%
+- **测试**：pytest 13/13（离线全绿）+ TC-001~019 全 PASS
+- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑——均沉淀经验仓库
+
+## 七、进度
 
 详见 [长期计划](docs/计划-plan/长期计划-long-plan.md)、[毕设周期](docs/计划-plan/毕设周期-schedule.md)、[TodoList](docs/计划-plan/TodoList.md)。
