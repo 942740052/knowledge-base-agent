@@ -102,6 +102,11 @@ chroma_db/
 | `citations` | TEXT | — | 引用明细 JSON：`[{"no":1,"source":"...","section":"..."}]`（FR-021 溯源审计） |
 | `created_at` | TEXT | NOT NULL | 回答时间 |
 
+> **种子用户（v0.4.4）**：`init_db` 幂等建表后，若 `user` 表为空则插入种子用户
+> `cli_user`（id=1，占位密码哈希 `"(seed)"`，角色 admin）。CLI 模式无登录态，
+> `session.user_id` 统一归属该用户；FR-027 认证实现后，注册用户 ID 自 2 起递增，
+> 届时会话按登录用户归属。种子仅首建时插入，重复 `init_db` 不会堆积。
+
 ### 3.3 与 LangGraph checkpointer 的关系（设计决策）
 
 多轮记忆（FR-023）原方案 `MemorySaver` 为**内存态，进程退出即丢失**，与 FR-014「保存并展示历史会话」矛盾。本设计统一改为 **`SqliteSaver`（langgraph-checkpoint-sqlite）**：

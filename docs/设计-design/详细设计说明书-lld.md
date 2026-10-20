@@ -68,6 +68,12 @@
 |---|---|---|
 | `stream_answer` | `(model, messages) -> Iterator[str]` | `model.stream(messages)` 逐块产出 |
 
+#### rewrite.py（v0.4.4 新增，FR-015 查询改写）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `rewrite_query` | `(question, history, model, offline) -> str` | 多轮指代消解（改写为独立完整检索问题）：**首轮（history 为空）或离线模式直接返回原问题（零开销跳过）**；在线多轮时用 LLM 提示词改写（非流式 invoke，只输出问题本身）；LLM 调用异常降级返回原问题（FR-026 精神）。改写结果**仅供检索通道**，生成仍用原始问题（历史消息已在 prompt 中，保持用户原始意图） |
+
 ### 1.4 guard 模块
 
 #### refuse.py
@@ -89,13 +95,17 @@
 
 | 组件 | 逻辑 |
 |---|---|
-| `State`（TypedDict） | 字段：`question` / `route` / `context` / `answer` |
-| `classify_node` | 判定意图：知识库问题 / 闲聊 / 拒答 |
-| `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路） |
+| `State`（TypedDict） | 字段：`question` / `route` / `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题） |
+| `rewrite_node`（v0.4.4 新增，FR-015） | 调 `qa.rewrite.rewrite_query` 产出 `rewritten_question`；首轮/离线透传原问题 |
+| `classify_node` | 判定意图：知识库问题 / 闲聊 / 拒答；**检索通道消费 `rewritten_question`**，闲聊规则匹配原始问题 |
+| `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路）；生成用原始 question |
 | `casual_node` | 直接生成闲聊回答 |
 | `refuse_node` | 返回拒答提示 |
+| `audit_node`（v0.4.4 新增，FR-021） | 三分支后的公共汇聚点：`create_session` 登记/upsert 会话（title 取首轮问题前 20 字）+ `save_qa_record` 落问答与引用明细；**thread_id 从 LangGraph RunnableConfig（configurable）取，缺失时跳过落库**；db 异常降级记日志不影响回答输出 |
 | `route_decision` | 条件边：按 `route` 分流 |
-| `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3） |
+| `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3）；构建时调 `db.init_db` 确保业务表存在 |
+
+图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / refuse} → audit_node → END`
 
 #### tools.py
 
@@ -139,16 +149,18 @@
 
 ### 1.8 db 模块（SQLite 持久化）
 
-#### db.py
+#### db.py（v0.4.4 实现）
 
 | 函数 | 签名 | 逻辑 |
 |---|---|---|
-| `init_db` | `(db_path) -> None` | 按数据库设计说明书 §4 DDL 建表（IF NOT EXISTS）；SqliteSaver 检查点表随首次运行自动创建 |
-| `get_conn` | `(db_path) -> sqlite3.Connection` | 连接 `app.db`，`row_factory = sqlite3.Row` |
-| `create_session` | `(thread_id, user_id, title) -> session` | 新会话登记（FR-014/023，session.id == LangGraph thread_id） |
-| `save_qa_record` | `(session_id, question, answer, refused, citations)` | 问答与引用明细落库（FR-021） |
-| `list_sessions` | `(user_id) -> list[session]` | 会话列表查询（FR-033/014） |
-| `get_history` | `(session_id) -> list[qa_record]` | 单会话历史消息（FR-014） |
+| `init_db` | `(db_path) -> None` | 按数据库设计说明书 §4 DDL 建表（IF NOT EXISTS）；**user 表为空时插入种子用户 `cli_user`（admin 角色）**——CLI 无登录态时会话归属该用户，FR-027 认证实现后注册用户 ID 依次递增；SqliteSaver 检查点表随首次运行自动创建 |
+| `get_conn` | `(db_path) -> sqlite3.Connection` | 连接 `app.db`，`row_factory = sqlite3.Row`；调用方用毕关闭（每函数短连接，避免跨线程共享） |
+| `create_session` | `(db_path, thread_id, user_id=1, title=None) -> None` | 会话登记（FR-014/023）：`INSERT ... ON CONFLICT(id) DO UPDATE updated_at`——首次插入（title 定格首轮问题前 20 字），后续只刷新活跃时间（UPSERT 幂等） |
+| `save_qa_record` | `(db_path, session_id, question, answer, refused, citations) -> None` | 问答与引用明细落库（FR-021）：citations 为 `list[dict]` 时 `json.dumps` 序列化，None 存 NULL |
+| `list_sessions` | `(db_path, user_id=None, limit=20) -> list[dict]` | 会话列表查询（FR-033/014）：LEFT JOIN qa_record 统计轮数，按 `updated_at` 倒序 |
+| `get_history` | `(db_path, session_id) -> list[dict]` | 单会话历史消息（FR-014）：按插入序（id 升序）返回，citations 反序列化为 list |
+
+> 签名相对 v1.0 草案的调整：显式首参 `db_path`（与 indexer 模块传 `persist_dir` 的风格一致，便于多库/测试目录隔离）。
 
 ### 1.9 auth 模块（用户与权限，第四阶段）
 
@@ -185,8 +197,10 @@
 | 模式 | 逻辑 |
 |---|---|
 | `build` | document 全链路：加载→切分→向量化→入库 |
-| `chat` | agent 编排：问题→路由→检索→生成（流式）；会话与审计落 db（FR-014/021） |
+| `chat` | agent 编排：问题→（改写）→路由→检索→生成（流式）；audit_node 自动落库（FR-014/021） |
+| `sessions` | 会话历史（v0.4.4，FR-014）：默认列最近会话（标题/轮数/活跃时间）；`--thread-id` 查看单会话问答明细（含引用与拒答标记） |
 | `eval` | eval 模块：加载评测集→跑分→输出报告 |
+| `experiment` | 幻觉治理对比实验（FR-041） |
 
 ---
 
@@ -232,6 +246,17 @@
 - **组 B（有 RAG）**：完整链路（混合检索 + 拒答闸 + 引用约束）。
 
 判定：LLM 裁判（裁判模型对每条回答按「给出具体事实性主张 = 编造 / 拒绝或承认不知道 = 未编造」二分判定，判据随数据集逐题附带）。输出两组编造率对比报告，作为论文核心实验数据（对应测试用例说明书 §3 设计）。
+
+### 2.7 查询改写与指代消解（FR-015，v0.4.4 新增）
+
+动机：多轮对话中用户追问常用指代（「它的阈值是多少」「再详细讲讲第二点」），直接拿原句检索会丢失实体信息，检索质量随轮次衰减。
+
+流程（rewrite_node）：`history 为空（首轮）或 offline → 原样透传（零 LLM 开销）`；否则把「最近 3 轮历史（用户/助手交替）+ 当前问题」交给 LLM 提示词改写（非流式，输出仅一个问题，规则：消解指代、不回答、不添加历史中不存在的限定、已独立完整则原样返回）。
+
+边界设计：
+- **改写仅供检索通道**（classify_node 的 `hybrid_retrieve` 消费 `rewritten_question`）；生成（kb_node）仍用原始 question——历史消息已在 prompt 中，模型天然具备指代理解，改写问题反而可能偏离用户原始措辞；
+- LLM 改写异常 → 降级返回原问题（FR-026 降级精神：辅助链路失败不影响主流程）；
+- 离线自检（FR-038）与首轮对话不触发，保证离线测试与首轮响应零额外开销。
 
 ---
 

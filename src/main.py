@@ -1,16 +1,18 @@
-"""程序入口（CLI 四模式，LLD §1.12）。
+"""程序入口（CLI 五模式，LLD §1.12）。
 
 模式：
 - build：文档加载 → 切分 → 向量化 → 入库（离线索引，FR-001~005）
 - chat：交互式问答（agent 编排：路由 → 混合检索/拒答 → 流式生成，FR-009~012/016~023）
 - eval：评测集跑分（FR-038 离线自检 / FR-040 检索效果报告）
 - experiment：幻觉治理对比实验（FR-041：无 RAG 裸调 vs RAG + 拒答闸 + 引用约束）
+- sessions：会话历史查询（FR-033 会话列表 / FR-014 单会话明细，消费 FR-021 审计落库）
 
 用法（项目 venv 解释器运行）：
 - python src/main.py build [--rebuild] [--offline]
 - python src/main.py chat [--offline] [--thread-id 会话ID]
 - python src/main.py eval [--offline] [--dataset data/eval_dataset.json]
 - python src/main.py experiment [--dataset data/hallucination_dataset.json]
+- python src/main.py sessions [--thread-id 会话ID]
 
 --offline（FR-038）：假 embedding + 假模型跑通全链路，不依赖外部 API（TC-016）；
 experiment 依赖真实 LLM（组 A 裸调 + LLM 裁判），不支持 --offline。
@@ -152,6 +154,41 @@ def cmd_chat(cfg, thread_id: str) -> None:
             get_logger("main", cfg.log_file_abs).warning("chat 异常：%s", e)
 
 
+def cmd_sessions(cfg, args) -> None:
+    """sessions 模式：会话历史查询（FR-033 列表 / FR-014 明细）。
+
+    - 不带 --thread-id：列出全部会话（ID 前 8 位 / 标题 / 轮数 / 最近活跃）
+    - --thread-id：打印该会话逐轮问答（问题 / 回答 / 拒答标记 / 引用出处）
+    数据来源：audit_node 每轮写入的 qa_record / session 表（FR-021）。
+    """
+    from db import get_history, list_sessions
+
+    if not args.thread_id:
+        rows = list_sessions(cfg.db_path_abs)
+        if not rows:
+            print("[sessions] 暂无会话记录（先运行 chat 产生问答）")
+            return
+        print(f"[sessions] 共 {len(rows)} 个会话（按最近活跃倒序）：")
+        for r in rows:
+            print(f"  - {r['id'][:8]} | {r['title'] or '（无标题）'}"
+                  f" | {r['turns']} 轮 | 活跃 {r['updated_at']}")
+        return
+
+    history = get_history(cfg.db_path_abs, args.thread_id)
+    if not history:
+        sys.exit(f"[sessions] 会话 {args.thread_id} 不存在或无问答记录"
+                 "（不带 --thread-id 可先查看会话列表）")
+    print(f"[sessions] 会话 {args.thread_id}（共 {len(history)} 轮）：")
+    for i, h in enumerate(history, 1):
+        mark = " [拒答]" if h["refused"] else ""
+        print(f"\n—— 第 {i} 轮{mark} {h['created_at']} ——")
+        print(f"问：{h['question']}")
+        print(f"答：{h['answer']}")
+        for c in h["citations"]:
+            src_name = Path(c["source"]).name if c["source"] else "未知来源"
+            print(f"  [{c['no']}] {src_name} # {c['section'] or '（无节标题）'}")
+
+
 def cmd_eval(cfg, dataset_path: str) -> None:
     """eval 模式：评测集跑分（FR-038 自检 / FR-040 报告，TC-016）。"""
     from document.indexer import get_collection
@@ -187,8 +224,8 @@ def cmd_experiment(cfg, dataset_path: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 四模式）")
-    parser.add_argument("mode", choices=["build", "chat", "eval", "experiment"],
+    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 五模式）")
+    parser.add_argument("mode", choices=["build", "chat", "sessions", "eval", "experiment"],
                         help="运行模式")
     parser.add_argument("--offline", action="store_true",
                         help="离线自检模式（FR-038）：假 embedding，无外部 API")
@@ -200,8 +237,9 @@ def main() -> None:
                         help="build 模式：删除指定来源的全部片段（文件名或完整 source，FR-007）")
     parser.add_argument("--list-sources", action="store_true",
                         help="build 模式：列出已入库文档（来源/块数/节标题，FR-008）")
-    parser.add_argument("--thread-id", default=str(uuid.uuid4()),
-                        help="chat 模式会话 ID（FR-023 隔离；复用 ID 可续聊/恢复会话）")
+    parser.add_argument("--thread-id", default=None,
+                        help="chat 模式会话 ID（FR-023 隔离；复用 ID 可续聊/恢复会话，"
+                             "缺省随机生成）；sessions 模式指定则查该会话明细")
     parser.add_argument("--dataset", default=None,
                         help="eval/experiment 模式评测集路径")
     parser.add_argument("--config", default=None, help="JSON 配置文件（FR-035）")
@@ -215,7 +253,9 @@ def main() -> None:
     if args.mode == "build":
         cmd_build(cfg, args)
     elif args.mode == "chat":
-        cmd_chat(cfg, args.thread_id)
+        cmd_chat(cfg, args.thread_id or str(uuid.uuid4()))
+    elif args.mode == "sessions":
+        cmd_sessions(cfg, args)
     elif args.mode == "experiment":
         dataset = args.dataset or str(Path(cfg.data_dir_abs) / "hallucination_dataset.json")
         cmd_experiment(cfg, dataset)

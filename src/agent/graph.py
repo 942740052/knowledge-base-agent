@@ -1,7 +1,13 @@
 """Agent 编排图（FR-022 意图分类路由 / FR-023 多轮记忆 / FR-012 多轮对话）。
 
-职责：用 LangGraph 组织 Agent 流程——意图分类 → 条件边路由 → 生成/拒答。
-设计依据：详细设计说明书 §1.5、接口设计说明书 §4.2。
+职责：用 LangGraph 组织 Agent 流程——查询改写 → 意图分类 → 条件边路由 →
+生成/拒答 → 审计落库。
+设计依据：详细设计说明书 §1.5、§2.7，接口设计说明书 §4.2。
+
+图结构：
+START → rewrite_node（FR-015 指代消解，首轮/离线透传）
+      → classify_node → route_decision → {kb / casual / refuse}
+      → audit_node（FR-014/021 会话登记 + 问答审计落库）→ END
 
 路由策略（FR-022，离线可测，无额外 LLM 开销）：
 1. 闲聊规则命中（问候 / 身份类问句）→ casual
@@ -13,7 +19,8 @@
 
 多轮记忆（FR-023）：SqliteSaver 检查点持久化到 app.db（checkpoints 表，
 数据库设计说明书 §3.3），thread_id 隔离会话，重启可恢复；
-State.messages 经 add_messages reducer 增量累积历史（FR-012 消费）。
+State.messages 经 add_messages reducer 增量累积历史（FR-012 消费，
+亦为 FR-015 查询改写提供指代上下文）。
 """
 
 import re
@@ -21,16 +28,19 @@ import sqlite3
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from config import Config
+from db import SESSION_TITLE_LEN, create_session, init_db, save_qa_record
 from document.indexer import get_collection
 from guard.citation import citation_details, extract_source, number_docs
 from guard.refuse import REFUSAL_MESSAGE, should_refuse
 from qa.generator import stream_answer
 from qa.prompt import build_prompt, format_docs
+from qa.rewrite import rewrite_query
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 from utils.logger import get_logger
 
@@ -52,13 +62,15 @@ class State(TypedDict):
     """编排状态（LLD §1.5）。
 
     context 存 [(Document, 余弦距离)]，由 classify_node 检索产出，
-    kb_node 直接消费（避免二次检索）。
+    kb_node 直接消费（避免二次检索）；rewritten_question 为
+    rewrite_node 产出的检索通道问题（FR-015）。
     """
 
-    question: str                                   # 当前轮问题
-    route: str                                      # 意图路由：kb / casual / refuse
-    context: list                                   # 检索片段（带距离）
-    answer: str                                     # 当前轮回答
+    question: str                                   # 当前轮问题（原始）
+    rewritten_question: str                          # 改写后检索问题（FR-015；首轮/离线等于原问题）
+    route: str                                       # 意图路由：kb / casual / refuse
+    context: list                                    # 检索片段（带距离）
+    answer: str                                      # 当前轮回答
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
 
 
@@ -85,13 +97,29 @@ def build_graph(config: Config):
     checkpointer = SqliteSaver(
         sqlite3.connect(config.db_path_abs, check_same_thread=False)
     )
+    # 业务表（session / qa_record 等）首次构建时幂等建表（LLD §1.8）
+    # db_path 预先取好：audit_node 参数名须为 config（LangGraph 按参数名
+    # 注入 RunnableConfig），会遮蔽外层 Config 对象，故节点内只可用 db_path
+    db_path = config.db_path_abs
+    init_db(db_path)
 
     # ---------------- 节点 ----------------
+
+    def rewrite_node(state: State) -> dict:
+        """查询改写（FR-015，LLD §2.7）：多轮指代消解，首轮/离线透传。
+
+        改写结果仅供检索通道；生成仍用原始问题（历史已在 prompt 中）。
+        """
+        rewritten = rewrite_query(
+            state["question"], state.get("messages", []), chat_model, config.offline
+        )
+        return {"rewritten_question": rewritten}
 
     def classify_node(state: State) -> dict:
         """意图分类（FR-022）：闲聊规则 → 检索分数路由，产出 route + context。
 
-        检索走 hybrid_retrieve 统一入口（FR-016/017）：分数口径由返回值
+        闲聊规则匹配原始问题；检索通道消费 rewritten_question（FR-015）。
+        分数走 hybrid_retrieve 统一入口（FR-016/017）：口径由返回值
         指示（"rerank" / "cosine"），阈值随口径切换（LLD §2.5）——
         rerank 分数区分度高于余弦相似度，两者不可共用同一阈值。
         """
@@ -99,10 +127,9 @@ def build_graph(config: Config):
         if _is_casual(question):
             logger.info("意图路由 → 闲聊：%s", question)
             return {"route": "casual", "context": []}
+        query = state.get("rewritten_question") or question
         try:
-            scored, metric = hybrid_retrieve(
-                question, collection, config, *hybrid_ctx
-            )
+            scored, metric = hybrid_retrieve(query, collection, config, *hybrid_ctx)
         except Exception as e:  # noqa: BLE001 —— 检索失败降级为拒答（§4.2）
             logger.warning("检索失败，降级为拒答：%s", e)
             return {"route": "refuse", "context": []}
@@ -160,16 +187,49 @@ def build_graph(config: Config):
             state["route"]
         ]
 
+    def audit_node(state: State, config: RunnableConfig) -> dict:
+        """审计落库（FR-014/021）：三分支公共汇聚点，每轮问答一条记录。
+
+        参数名必须是 config 且类型注解必须是 RunnableConfig：LangGraph
+        按签名检查，二者缺一都不注入（改名断流；注解为 dict 仅告警不注入）。
+        thread_id 从 config.configurable 取——与 SqliteSaver 检查点同源，
+        session.id 即 thread_id（数据库设计说明书 §3.3）；缺失（未按会话
+        调用）时跳过落库。db 异常只记日志，不影响已产出的回答（FR-026）。
+        注意：本参数遮蔽外层 Config 对象，节点内改用闭包变量 db_path。
+        """
+        tid = (config.get("configurable") or {}).get("thread_id")
+        if not tid:
+            logger.debug("未配置 thread_id，跳过审计落库")
+            return {}
+        try:
+            create_session(
+                db_path, tid,
+                title=state["question"][:SESSION_TITLE_LEN],
+            )
+            save_qa_record(
+                db_path, tid,
+                question=state["question"], answer=state["answer"],
+                refused=state["route"] == "refuse",
+                citations=cite_sources(state) if state["route"] == "kb" else None,
+            )
+        except Exception as e:  # noqa: BLE001 —— 落库失败不影响主流程
+            logger.warning("审计落库失败（降级跳过）：%s", e)
+        return {}
+
     # ---------------- 组装 ----------------
     graph = StateGraph(State)
+    graph.add_node("rewrite_node", rewrite_node)
     graph.add_node("classify_node", classify_node)
     graph.add_node("kb_node", kb_node)
     graph.add_node("casual_node", casual_node)
     graph.add_node("refuse_node", refuse_node)
-    graph.add_edge(START, "classify_node")
+    graph.add_node("audit_node", audit_node)
+    graph.add_edge(START, "rewrite_node")
+    graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
     for node in ("kb_node", "casual_node", "refuse_node"):
-        graph.add_edge(node, END)
+        graph.add_edge(node, "audit_node")
+    graph.add_edge("audit_node", END)
     return graph.compile(checkpointer=checkpointer)
 
 

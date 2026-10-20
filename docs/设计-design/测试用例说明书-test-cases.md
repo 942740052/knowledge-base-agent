@@ -32,6 +32,8 @@
 | TC-009 多轮对话 | 连续追问 | 上下文不丢失 |
 | TC-017 混合检索 | 提问知识库问题，观察双通道召回融合 | BM25（jieba 分词）+ 向量 RRF 融合后 topK 命中目标节（FR-016） |
 | TC-018 重排与口径拒答 | 候选经 Cross-Encoder 精排后判定 | rerank 分数降序精排；域外题 rerank 最高分低于阈值被拒答；rerank 失败降级纯向量不崩溃（FR-017/026） |
+| TC-024 会话历史 | chat 产生多会话多轮问答，sessions 查看列表与明细 | 会话按最近活跃倒序、轮数统计正确；明细含逐轮 Q/A/拒答标记/引用出处；标题取首轮问题（FR-014/021/033） |
+| TC-025 查询改写 | 多轮追问含指代（如「它的拒答阈值是多少？」）；离线模式同题复测 | 在线：LLM 改写为独立完整问题再检索（改写仅供检索，生成用原问题）；离线/首轮：原样透传不调模型；改写异常降级原问题（FR-015） |
 
 ### 1.3 拒答与溯源
 
@@ -41,6 +43,7 @@
 | TC-011 引用编号 | 带引用回答 | 编号 [1][2][3] 正确 |
 | TC-012 出处展示 | 查看出处 | 来源文件可核对 |
 | TC-019 幻觉对比实验 | experiment 模式跑诱导幻觉评测集（8 题） | 输出两组编造率对比报告；组 B（RAG）编造率显著低于组 A（裸调）（FR-041） |
+| TC-023 溯源审计落库 | chat 多轮问答后查 qa_record 表 / sessions --thread-id 明细 | 每轮问答一条记录：kb 轮带引用明细 JSON、拒答轮带 refused=1 无引用；会话表幂等登记、标题首轮定格；未传 thread_id 时跳过落库（FR-021/014） |
 
 ### 1.4 Agent 编排
 
@@ -153,3 +156,26 @@
 - 最难拒答题「系统支持哪些视频格式的文档上传？」（「文档上传/格式」与知识库「文档格式」节存在词重叠）rerank 最高分 0.3584，仍与正向带（≥0.9995）相距 0.64——混合检索 + 重排对「域内词汇、域外语义」的边界题区分充分。
 
 > 实验原始明细：8 题 ×（组 A 回答 + 裁判判定 + 组 B 路由/回答）已随运行输出留痕，可直接用于论文幻觉治理章节的实验表格。
+
+---
+
+## 6 执行记录（v0.4.4，2026-10-20）
+
+> 本轮交付：FR-021 溯源审计落库 + FR-014 会话历史 + FR-015 查询改写（指代消解）。
+> 环境：项目 venv（Python 3.14）；离线链路内置哈希向量器（新功能全链路离线可测）。
+
+### 6.1 新增功能测试结果
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-023 溯源审计落库 | PASS | pytest test_init_db_tables_and_seed_user / test_graph_audit_persistence：离线两轮（kb + refuse）→ session 1 行（标题首轮定格）+ qa_record 2 条（kb 轮引用 JSON 完整、拒答轮 refused=1/NULL）；未传 thread_id 跳过落库；落库异常仅告警不崩溃 |
+| TC-024 会话历史 | PASS | pytest test_create_session_upsert / test_qa_record_roundtrip / test_list_sessions_order_and_turns：同 thread_id UPSERT 一行标题不覆盖；citations JSON 往返一致；列表按活跃倒序 + LEFT JOIN 轮数正确。CLI 实跑：`sessions` 列表 2 会话（2 轮/1 轮）+ `sessions --thread-id demo-sess-001` 明细逐轮 Q/A/引用输出正确 |
+| TC-025 查询改写 | PASS | 离线口径 pytest test_rewrite_passthrough：离线/首轮原样透传（零 LLM 开销）；在线 LLM 改写链路（含异常降级）待联机环境手测补充 TC-025b |
+
+回归验证：离线 pytest 22/22 全 PASS（v0.4.3 存量 16 项 + 本轮新增 6 项）；CLI 实跑 build --offline --rebuild → chat 三轮（kb / 指代追问 / 拒答）→ sessions 列表/明细 → sqlite 抽查 qa_record 全链路一致，无 BOM 污染。
+
+### 6.2 关键设计决策留痕
+
+- **audit_node 公共汇聚点**：三个业务分支（kb/casual/refuse）统一汇入 audit_node 再 END，每轮问答恰好一条审计记录；thread_id 取自 LangGraph RunnableConfig（与 SqliteSaver 检查点同源）。
+- **改写仅供检索通道**：生成仍用原始问题（历史消息已在 prompt 中），避免改写偏离用户原始措辞（LLD §2.7）。
+- **LangGraph config 注入坑**：节点函数第二参数必须字面命名为 `config` 且注解 `RunnableConfig`，二者缺一均不注入（改名直接 TypeError，注解为 dict 仅 UserWarning）——已沉淀经验仓库。
