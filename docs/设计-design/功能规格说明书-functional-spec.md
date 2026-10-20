@@ -167,10 +167,10 @@
 | FR-027 | 用户认证 | bcrypt 哈希注册/登录（auth.register/login）；种子 cli_user 占位哈希不可登录；user 模式 --register/--list-users + chat/sessions/build --user 登录态注入（getpass 输密码）（v0.4.6） | 登录后可识别用户（pytest 15 项：注册哈希/唯一/白名单/登录成败/种子不可登录） |
 | FR-028 | 角色权限 | has_permission 矩阵（upload/delete/config 仅 admin）；build 管理动作 + user 授权管理调用前校验；会话限本人（sessions --user 过滤 user_id）（v0.4.6） | 角色权限正确生效（employee 越权删除被拦截；本人会话隔离） |
 | FR-029 | 文档可见性 | doc_visibility (source, role) 唯一索引映射 + 授权/收回 CLI；检索三通道过滤（向量 filter / BM25 语料预过滤 / rerank 继承）；空可见恒拒答不泄露存在性（v0.4.6） | 不同角色看到不同文档（employee 未授权拒答 / 授权命中；admin 全可见；pytest 9 项） |
-| FR-030 | Web 问答界面 | Streamlit / Gradio | Web 端可正常问答 |
-| FR-031 | 文档管理界面 | Web 表单 + 列表 | Web 端可管理文档 |
-| FR-032 | 引用高亮 | 前端渲染引用链接 | 引用可点击跳转原文 |
-| FR-033 | 会话列表 | 会话列表界面 | 可查看历史会话 |
+| FR-030 | Web 问答界面 | Streamlit（src/web/app.py + pages/chat.py）：st.navigation 角色路由 + 双通道流式（messages 取增量 / values 取终态）+ 引用卡（v0.5.0） | Web 端可正常流式问答（pytest AppTest + 浏览器实测） |
+| FR-031 | 文档管理界面 | pages/docs.py：上传（存 data/ → load_document → split → add_documents 增量入库）/ 删除 delete_by_source / 列表 list_sources + employee 可见性授权（仅 admin，v0.5.0） | Web 端可管理文档（employee 越权拦截） |
+| FR-032 | 引用高亮 | bootstrap.citeify 把 [n] 转为可点击 Trae 绿角标 `<a href="#ref-n">` + refcard_html 引用卡带 id=ref-n（v0.5.0） | 引用可点击跳转原文出处 |
+| FR-033 | 会话列表 | pages/sessions.py + chat 侧栏：db.list_sessions（按 user_id 过滤）/ get_history / 续聊绑定 thread_id（v0.5.0） | 可查看历史会话并续聊 |
 | FR-035 | 配置管理 | Config 数据类集中持有全部参数 + load_config JSON 覆盖（utf-8-sig 兼容 BOM）；优先级：CLI 显式参数 > `--config` JSON > 代码默认值；密钥仅从环境变量取，JSON 中密钥字段一律忽略（FR-034 安全口径，v0.4.7 收口固化） | 参数可集中修改（pytest 4 项：覆盖/密钥防注入/未知键忽略/BOM 兼容） |
 | FR-036 | 知识库空间 | collection_name 全链路参数化（LLD §4），`--collection` CLI 直接指定目标空间（build/chat/eval 生效，默认 kb_collection；v0.4.7） | 多空间互不影响（pytest 3 项双空间删除/重建隔离） |
 | FR-037 | 日志管理 | get_logger 控制台 + 文件双输出（时间/级别/模块统一格式）；main 启动 _init_logs 给 8 个实际 logger 名补挂 logs/run.log（v0.4.7 修复 agent 路由/降级日志只进控制台不落文件的缺口） | 日志可查可追踪（pytest 3 项：文件写入/补挂幂等/chat 路由落文件） |

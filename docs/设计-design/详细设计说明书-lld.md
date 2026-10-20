@@ -188,17 +188,40 @@
 
 > 签名相对 §1.8 草案调整：①显式首参 `db_path`（与 db.py 风格一致）；②「首个注册用户默认 admin」改为「默认 employee」——init_db 种子 cli_user 已占 admin（数据库设计说明书 §4 种子数据），避免双管理员语义混淆；③login 的 session 绑定移出本函数（表示层职责，Web 落地时由 st.session_state 承接）。
 
-### 1.10 web 模块（Streamlit 表示层，第四阶段）
+### 1.10 web 模块（Streamlit 表示层，FR-030~033，v0.5.0）
 
-| 页面/文件 | 对应功能 | 调用 |
+> 目录 `src/web/`：`app.py`（路由与登录态守卫）+ `bootstrap.py`（共享基础设施）+ `pages/`（登录 / 问答 / 文档管理 / 会话列表）。认证用 session 方案（st.session_state + Cookie），JWT 本期不引入（接口设计说明书 §5.1）。页面与操作接口完整数据流见接口设计说明书 §5.2；Trae 风格视觉见 `.streamlit/config.toml` + `bootstrap.inject_theme`（前端 UI 方案-demo-trae.html 的设计落地）。
+
+#### bootstrap.py（共享基础设施）
+
+| 函数 | 签名 | 逻辑 |
 |---|---|---|
-| `app.py` | 路由与登录态守卫 | 未登录跳登录页；按角色渲染导航 |
-| `pages/1_login.py` | FR-027 | `auth.login` / `auth.register` |
-| `pages/2_chat.py` | FR-030/011/032 | `agent` 图 stream（thread_id=当前会话）流式渲染 + 引用 [n] 点击跳转 |
-| `pages/3_docs.py` | FR-031 | 上传/删除（admin）→ document 模块；列表按 `visible_sources` 过滤 |
-| `pages/4_sessions.py` | FR-033/014 | `db.list_sessions` / `get_history` |
+| `load_config` | `() -> Config` | Web 配置加载：密钥齐 → 在线；缺任一密钥 → 自动降级离线（FR-038 自检可跑，与 CLI 缺密钥引导一致）。**测试注入点**：AppTest 用 monkeypatch 覆盖本函数返回「离线 + 临时 db/chroma」cfg，页面 `ensure_app` 走 patched 版本，不污染项目数据 |
+| `ensure_app` | `() -> Config` | 幂等初始化：`init_db` 建表 + cfg 缓存 `st.session_state` + `inject_theme`；返回 cfg |
+| `inject_theme` | `() -> None` | 注入 Trae 风格 CSS（智能绿 `#00D68F` 强调 + 深色画布 + 等宽字体 + 引用角标/引用卡样式），配合 `.streamlit/config.toml` 主题 |
+| `current_user` | `() -> dict \| None` | 取登录态 `st.session_state["user"]` |
+| `require_login` | `() -> dict` | 登录守卫：未登录 `switch_or_stop("login")`（跳登录页） |
+| `require_admin` | `(user) -> bool` | 权限守卫：`auth.has_permission(user, "upload")`（FR-028，upload/delete 仅 admin） |
+| `switch_or_stop` | `(page: str) -> None` | 容错跳页：`st.switch_page` 优先；AppTest/单页直跑无 navigation 注册表抛异常 → 兜底 `st.stop()`（见经验仓库 StreamlitAppTest 三坑之坑 2） |
+| `get_graph` | `(cfg, user) -> CompiledGraph` | 图缓存：`st.session_state` 按 `user.id` 键缓存 `build_graph(cfg, user)`，避免每次提问重建 BM25/collection |
+| `clear_graph_cache` | `() -> None` | 文档增删后清 graph 缓存（BM25 语料重建，向量通道实时可见） |
+| `stream_answer` | `(graph, question, thread_id) -> (gen, final)` | 双通道 stream：`messages` 取 `AIMessageChunk` 流式增量（生成器 yield 文本）、`values` 取节点后终态（写入 final dict）；返回 (文本生成器, 终态 dict) |
+| `citeify` | `(answer: str) -> str` | 把 `[n]` 转为可点击 Trae 绿角标 `<sup class="cite"><a href="#ref-n">[n]</a></sup>`（FR-032 引用跳转） |
 
-> 页面与操作接口的完整数据流见接口设计说明书 §5；认证用 session 方案（st.session_state + Cookie），JWT 本期不引入。
+#### app.py（路由与登录态守卫）
+
+`st.set_page_config`（wide + Trae 主题）→ `inject_theme` → `ensure_app` → 按登录态用 `st.navigation` 注册页面：未登录仅 `login.py`；登录后 `chat.py` + `sessions.py`，`admin` 额外 `docs.py`（FR-028 角色导航）。
+
+#### pages/
+
+| 文件 | 对应功能 | 调用 |
+|---|---|---|
+| `pages/login.py` | FR-027 | `auth.login` / `auth.register`（普通 widget + 按钮，**非 st.form**——form 内 widget 在 AppTest 不可交互，见坑 1） |
+| `pages/chat.py` | FR-030/011/032 | `stream_answer` 流式渲染 + `citeify` 引用角标 + 引用卡锚点跳转（`#ref-n`） |
+| `pages/docs.py` | FR-031 | 上传（存 `data/` → `load_document` → `split_documents` → `add_documents`）/ 删除 `delete_by_source` / 列表 `list_sources` + 授权 chip `set_visibility`/`remove_visibility`（admin） |
+| `pages/sessions.py` | FR-033/014 | `db.list_sessions`（按 user_id 过滤）/ `get_history` / 续聊（跳 chat 并绑定 thread_id） |
+
+> 页面路由（`/`、`/chat`、`/docs`、`/sessions`）与权限边界（admin 全量 / employee 本人会话）见接口设计说明书 §5.1/§5.3。
 
 ### 1.11 config.py（顶层配置）
 

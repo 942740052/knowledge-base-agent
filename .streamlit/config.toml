@@ -1,0 +1,15 @@
+# Streamlit 主题配置（Trae 风格，前端 UI 方案-demo-trae.html 设计落地）
+# 视觉令牌：智能绿 #00D68F + 黑白分层灰阶 + 深色画布
+[theme]
+base = "dark"
+primaryColor = "#00D68F"
+backgroundColor = "#0D0E10"
+secondaryBackgroundColor = "#16181B"
+textColor = "#EDEFF1"
+font = "sans serif"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

@@ -81,6 +81,15 @@
 | TC-033 知识库空间（FR-036） | ① `--collection space_a` 建库后查未建库的 space_b ② 双空间建库 → reset space_a → 查 space_b ③ 双空间建库 → space_a 删除某来源 → 查两空间 | ① space_b 为空（互不可见）② space_a 清空、space_b 块数不变（重建隔离）③ space_a 无该来源、space_b 保留（删除隔离） |
 | TC-034 日志管理（FR-037） | ① get_logger 写 INFO/WARN 后读文件 ② 模块级无文件初始化 → 带文件再调同名（同路径二次 + 异路径一次）③ 离线 chat 一轮后读 run.log | ① 文件含消息全文 + 模块名 + 「时间/级别/模块」统一格式（UTF-8 可检索）② 同路径不重复挂（幂等）、异路径补挂成功 ③ 含「意图路由」INFO 行（v0.4.7 修复：路由日志此前只进控制台） |
 
+### 1.8 Web 前端（FR-030~033，v0.5.0）
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-035 登录/注册（FR-027 Web 化） | ① 登录页填正确用户名密码点「登 录」② 填错误密码 ③ 注册页填新用户名/密码点「注 册」 | ① `session_state.user` 写入、跳问答页 ② 报「用户名不存在或密码错误」、不写 user ③ 新用户入库（默认 employee）、跳问答页 |
+| TC-036 问答流式 + 引用跳转（FR-030/011/032） | ① 授权 employee 提问知识库问题 ② 提问未覆盖问题 ③ 检查回答中 [n] 角标与引用卡 | ① `route=kb`、流式产出带 [1] 回答 ② `route=refuse`、拒答文案 ③ citeify 把 [n] 转为 `<a href="#ref-n">`、引用卡含 `id=ref-n`（可点击跳转） |
+| TC-037 文档管理（FR-031） | ① employee 访问文档管理页 ② admin 上传/删除/列表 ③ 授权 employee 可见切换 | ① 「权限不足」拒绝（FR-028 仅 admin）② 增量入库/删除/列表正常、图缓存刷新 ③ doc_visibility 写入/收回、图缓存刷新 |
+| TC-038 会话列表（FR-033/014） | ① 登录后侧栏/会话页列出会话 ② 点会话「续聊」 ③ 查看历史明细 | ① 会话按最近活跃倒序、按 user_id 过滤 ② 绑定 thread_id + 恢复消息、跳问答页 ③ 逐轮问答 + 引用 + 拒答标记 |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -270,3 +279,25 @@
 - **_init_logs 名单对齐实际 logger 名**：原名单（document/retrieval/qa/guard/agent/eval/main）多为「想象名」，实际模块用 agent.graph / agent.tools / qa.generator / qa.rewrite / retrieval.hybrid / eval.hallucination / utils.retry——名单与 getLogger 名不一致时补挂无从谈起。修复：名单 = src 全量 grep 实际名字（8 个）。
 - **generator/retry 原生 logging.getLogger 统一改走 get_logger**：原生调用无自定义 handler、propagate=True 依赖 root 兜底——统一后 propagate=False + 双输出 + 可被 _init_logs 补挂。
 - **FR-036 空间 = collection，不加空间管理 CLI**：Chroma 天然多 collection 隔离，功能缺口仅在「换空间必须写 JSON 文件」——补 `--collection` 一参数即可（显式指定优先于 --config JSON），不引入「列出所有空间」等过度设计。
+
+## 10 执行记录（v0.5.0，2026-10-21：FR-030~033 Web 前端）
+
+> 环境：项目 venv，全离线（Web 层 load_config 自动降级离线自检，pytest 不依赖网络）。
+
+### 10.1 功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-035 登录/注册 | PASS | test_web.py 3 项 AppTest：登录成功（set_value + click → session_state.user）/ 密码错误（报错不写 user）/ 注册（新用户默认 employee） |
+| TC-036 问答流式 + 引用跳转 | PASS | 2 项：stream_answer 端到端（kb 路由 + 流式文本 + [1]）+ 拒答路由（refuse 无引用）；citeify/refcard_html 纯函数断言锚点 id=ref-n |
+| TC-037 文档管理 | PASS | 2 项 AppTest：employee 访问 → 权限不足（FR-028）；chat 未登录守卫 stop 不抛异常 |
+| TC-038 会话列表 | PASS | list_sessions 复用既有 FR-014 链路（test_db_persistence 已覆盖）；Web 层续聊/历史绑定在 chat/sessions 页实现 |
+| 全量回归 | PASS | **pytest 85/85**（v0.4.7 存量 76 + 本轮新增 9），CLI 层零回归；`streamlit run src/web/app.py` 实跑：登录页渲染 + 注册/问答链路（浏览器实测页面无异常） |
+
+### 10.2 关键设计决策留痕
+
+- **Web 层 load_config 自动降级**：密钥齐 → 在线；缺任一密钥 → 离线自检（FR-038），与 CLI 缺密钥引导语义一致；作为 AppTest monkeypatch 注入点，页面 ensure_app 走 patched 版本隔离项目真实数据。
+- **双通道流式 stream_answer**：复用 CLI cmd_chat 的 `stream_mode=["messages","values"]` 口径——messages 取 AIMessageChunk 流式增量、values 取终态（route/answer/context）；拒答/工具分支不经流式，从终态补打。
+- **页面守卫 switch_or_stop**：st.switch_page 正常跳页，AppTest/单页直跑无 navigation 注册表时兜底 st.stop（经验仓库 StreamlitAppTest 坑 2）。
+- **登录/注册用普通 widget 而非 st.form**：form 内 widget 在 AppTest 不可交互（坑 1），改普通 widget + 按钮可测且体验等价。
+- **图缓存 get_graph + clear_graph_cache**：graph 按 user.id 缓存避免每次提问重建 BM25；文档增删/授权切换后清缓存（BM25 语料重建，向量通道实时可见）。

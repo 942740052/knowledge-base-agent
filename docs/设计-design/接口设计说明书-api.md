@@ -141,7 +141,7 @@
 
 ### 5.4 CLI 认证与授权命令（v0.4.6 已实现，FR-027/028/029）
 
-> v0.4.6 落地 CLI 层：auth 模块签名显式首参 db_path（`login(db_path, username, password)` / `register(db_path, username, password, role="employee")` / `visible_sources(db_path, user)`）；Web 层（§5.1/§5.2）待 a9 前端落地时按实际签名对齐。种子 cli_user 占位哈希不可登录（仅作 CLI 免登录会话归属）。
+> v0.4.6 落地 CLI 层：auth 模块签名显式首参 db_path（`login(db_path, username, password)` / `register(db_path, username, password, role="employee")` / `visible_sources(db_path, user)`）；Web 层（§5.1/§5.2）已随 v0.5.0 落地（`web/bootstrap.py`：ensure_app / require_login / require_admin / stream_answer / citeify，页面脚本按实际签名对齐）。种子 cli_user 占位哈希不可登录（仅作 CLI 免登录会话归属）。
 
 ```powershell
 # 用户管理（user 模式；管理动作以种子 cli_user=admin 身份执行，避免引导死锁）

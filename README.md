@@ -3,7 +3,7 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：v0.4.7（配置管理 + 知识库空间 + 日志管理收口完成，核心引擎全部就绪，Web 前端待 UI 方案确认后落地）
+> 当前版本：v0.5.0（Streamlit Web 前端落地：登录注册 + 问答 + 文档管理 + 引用跳转 + 会话列表；核心引擎 + 表示层全部就绪）
 
 ---
 
@@ -34,7 +34,7 @@
 - **关系数据库**：SQLite（会话 / 审计 / LangGraph 检查点）
 - **编排框架**：LangChain + LangGraph
 - **工具协议**：MCP（Model Context Protocol）—— langchain-mcp-adapters + FastMCP（stdio）
-- **表示层**：Streamlit（开发中）
+- **表示层**：Streamlit（Web 前端，v0.5.0 落地：登录 / 问答 / 文档管理 / 会话列表，Trae 风格主题）
 - **语言**：Python 3.11+
 
 ## 四、目录结构
@@ -56,10 +56,11 @@
 │   ├── guard/                       # refuse（拒答+暂不可用双文案）/ citation（引用溯源）
 │   ├── agent/                       # graph（LangGraph 编排）/ tools（工具+MCP+降级）
 │   ├── eval/                        # dataset / metrics / hallucination（幻觉实验）
+│   ├── web/                         # Streamlit 前端（app.py 路由 + bootstrap.py 基础设施 + pages/ 四页）
 │   └── utils/                       # logger / retry / offline（离线假实现）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 76 项，全绿）
+└── tests/                           # pytest（离线 85 项，全绿）
 ```
 
 ## 五、运行方式
@@ -103,11 +104,16 @@ python src/main.py experiment
 
 # 7. 全量离线测试（无外部 API 依赖）
 python -m pytest tests/ -v
+
+# 8. Web 前端（Streamlit，v0.5.0）
+streamlit run src/web/app.py
+#    浏览器打开 http://localhost:8501：注册/登录 → 问答页流式问答（引用 [n] 可点击跳转出处）
+#    文档管理（仅 admin）/ 会话列表（续聊）；无 API 密钥时自动降级离线自检模式
 ```
 
-## 六、当前成果（截至 v0.4.7）
+## 六、当前成果（截至 v0.5.0）
 
-- **功能**：42 项功能清单已实现 36 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性 + 配置管理/知识库空间/日志管理）
+- **功能**：42 项功能清单已实现 40 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性 + 配置管理/知识库空间/日志管理 + Web 前端问答/文档管理/引用跳转/会话列表）
 - **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
 - **幻觉治理**：对比实验 8 题——裸调编造率 25% vs RAG+拒答闸 0%
 - **工具调用**：deepseek-chat 真实 bind_tools 双工具验证通过；MCP stdio 外部工具（公告查询）离线全链路验证；离线规则选工具降级保证自检可测
@@ -115,8 +121,9 @@ python -m pytest tests/ -v
 - **会话与审计**：每轮问答（含拒答/闲聊/工具）自动落 SQLite——问题/回答/拒答标记/引用明细；`sessions` 模式可查会话列表与逐轮明细；多轮指代消解改写已接入编排图
 - **认证与权限（v0.4.6）**：bcrypt 注册/登录（种子用户不可登录）；RBAC 矩阵（employee 越权管理被拦截、会话限本人）；文档可见性三通道过滤——授权文档正常回答带引用、未授权内容正确拒答且内容零泄露（pytest 全离线验证）
 - **配置 / 空间 / 日志（v0.4.7）**：参数三级优先级（CLI > JSON > 默认值）+ 密钥防注入；`--collection` 多空间隔离（删除/重建互不影响）；日志全链路可查可追踪——修复路由/降级日志只进控制台不落文件的缺口（`logs/run.log` 按模块过滤、时间线回放）
-- **测试**：pytest 76/76（离线全绿）+ TC-001~034 全 PASS
-- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑——均沉淀经验仓库
+- **Web 前端（v0.5.0）**：Streamlit 四页（登录注册 / 问答流式 + 引用跳转 / 文档管理 / 会话列表续聊）+ 角色导航（admin 额外文档管理）；Trae 风格主题（智能绿 #00D68F + 深色画布 + 等宽字体）；后端登录态已全量就绪（auth/build_graph(user)），Web 层 st.session_state 绑定；无密钥自动降级离线自检
+- **测试**：pytest 85/85（离线全绿）+ TC-001~038 全 PASS
+- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑、Streamlit AppTest 三坑（st.form 不可交互 / switch_page 未注册异常 / 相对路径解析）——均沉淀经验仓库
 
 ## 七、进度
 
