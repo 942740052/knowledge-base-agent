@@ -17,10 +17,23 @@ def search(query: str, collection, top_k: int) -> list[Document]:
     return collection.similarity_search(query, k=top_k)
 
 
-def search_with_score(query: str, collection, top_k: int) -> list[tuple[Document, float]]:
+def search_with_score(
+    query: str,
+    collection,
+    top_k: int,
+    visible: list[str] | None = None,
+) -> list[tuple[Document, float]]:
     """带分数检索：拒答判定（FR-018）与评测（FR-040）的统一入口。
+
+    visible（v0.4.6，FR-029，LLD §2.9）：文档可见性白名单（source 列表）。
+    None = 不过滤（admin 全可见 / 免登录）；空列表 = 无可见文档 → 返回 []
+    （检索恒空 → 拒答，不泄露未授权文档的存在性）。
 
     Returns:
         [(Document, 余弦距离)]，按距离升序（最相似在前）。
     """
-    return collection.similarity_search_with_score(query, k=top_k)
+    if visible is not None and not visible:
+        return []
+    # langchain-chroma 过滤参数名为 filter（Chroma where 语法 {source: {$in: [...]}}）
+    kwargs = {"filter": {"source": {"$in": visible}}} if visible is not None else {}
+    return collection.similarity_search_with_score(query, k=top_k, **kwargs)

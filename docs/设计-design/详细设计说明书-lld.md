@@ -173,16 +173,18 @@
 
 > 签名相对 v1.0 草案的调整：显式首参 `db_path`（与 indexer 模块传 `persist_dir` 的风格一致，便于多库/测试目录隔离）。
 
-### 1.9 auth 模块（用户与权限，第四阶段）
+### 1.9 auth 模块（用户与权限，FR-027/028/029，v0.4.6）
 
 #### auth.py
 
 | 函数 | 签名 | 逻辑 |
 |---|---|---|
-| `register` | `(username, password, role) -> user` | 用户名唯一校验 → bcrypt 哈希 → 入库；首个注册用户默认 admin（FR-027） |
-| `login` | `(username, password) -> user \| None` | bcrypt 校验；通过则绑定 Streamlit session（FR-027） |
-| `visible_sources` | `(user) -> list[str]` | admin 返回全量；employee 查 doc_visibility 表（FR-029） |
-| `has_permission` | `(user, action) -> bool` | 角色权限判定：上传/删除/配置仅 admin（FR-028，权限边界见接口设计说明书 §5.3） |
+| `register` | `(db_path, username, password, role="employee") -> dict` | 用户名唯一校验 → bcrypt 哈希（密码单向加密存储，不可反查明文）→ 入库；默认 employee（种子 cli_user 已占 admin 位，注册 ID 自 2 递增）；UNIQUE 冲突转 ValueError（FR-027） |
+| `login` | `(db_path, username, password) -> dict \| None` | bcrypt checkpw 校验；通过返回用户 dict，失败/不存在返回 None；种子用户占位哈希 "(seed)" 非合法 bcrypt 串 → checkpw 抛 ValueError 捕获转 None（种子不可登录，仅作 CLI 免登录会话归属）；session 绑定由调用方负责（CLI 登录态 / Web st.session_state）（FR-027） |
+| `visible_sources` | `(db_path, user) -> list[str] \| None` | 按角色返回文档可见范围：admin（或 user=None）→ None（约定「不过滤 = 全可见」）；employee → 查 doc_visibility 表映射列表，空列表 = 无可见文档 → 检索恒空 → 拒答（不泄露未授权文档存在性）（FR-029） |
+| `has_permission` | `(user, action) -> bool` | 纯函数动作权限判定：upload/delete/config 仅 admin；chat/history 两角色均允许（employee 数据范围由调用方按 user_id 过滤收窄）（FR-028，权限边界见接口设计说明书 §5.3） |
+
+> 签名相对 §1.8 草案调整：①显式首参 `db_path`（与 db.py 风格一致）；②「首个注册用户默认 admin」改为「默认 employee」——init_db 种子 cli_user 已占 admin（数据库设计说明书 §4 种子数据），避免双管理员语义混淆；③login 的 session 绑定移出本函数（表示层职责，Web 落地时由 st.session_state 承接）。
 
 ### 1.10 web 模块（Streamlit 表示层，第四阶段）
 
@@ -311,6 +313,20 @@ chat 启动（build_graph）时按 `config.mcp_command`（shlex 切分，如 `py
 | 8 | 密钥未配置（在线启动） | 启动前检查，引导切换 `--offline` 离线自检（main.py） | v0.4.5 |
 
 > 全部降级事件经 `utils.logger` 以 WARN 级留痕（接口设计说明书 §4.3），与 FR-021 溯源审计共用日志通道。
+
+### 2.9 文档可见性三通道过滤（FR-029，v0.4.6 新增）
+
+目标：employee 提问时，检索空间收窄到其授权文档范围，未授权内容「不可见」——命中不足阈值走统一拒答文案，不泄露未授权文档的存在性（问「未授权」与「不存在」用户侧表现一致，符合最小信息原则）。
+
+三通道过滤（与 FR-016/017 检索链路逐层对齐）：
+
+1. **向量通道**：`search_with_score` 增加 `where` 过滤参数（Chroma metadata source 白名单），仅召回授权来源的片段；
+2. **BM25 通道**：`hybrid_retrieve` 在融合前用授权 source 集合预过滤 BM25 语料，避免未授权块进入 RRF 融合；
+3. **rerank 继承**：重排候选集已由前两通道过滤，无需额外处理。
+
+admin（visible=None）不过滤 = 全可见，与「免登录（user=None）」共用同一条不过滤路径；employee visible=[]（无授权）→ 向量 where 空集 + BM25 空语料 → 检索恒空 → 拒答。
+
+落地：`build_graph(config, user)` 传入登录用户，`visible_sources` 在图构建时算一次，`classify_node` 检索时三通道消费；会话归属同源（audit_node 的 create_session 用 user.id，免登录回退 cli_user）。
 
 ---
 

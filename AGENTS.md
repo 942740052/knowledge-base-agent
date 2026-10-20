@@ -42,12 +42,12 @@
 │   ├── 设计-design/                  # 9 份说明书 + 功能清单 xlsx（LLD 为开发直接依据）
 │   ├── 计划-plan/                    # 长期计划 / 周期 / TodoList / 交接文档
 │   └── 论文-thesis/                  # 提纲 / 开题（正文等模板）
-├── src/                              # config / main(CLI 五模式) / db / document / retrieval / qa / guard / agent / eval / utils
+├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / utils
 ├── data/                             # 知识库素材 + 评测集
-└── tests/                            # pytest 42 项全离线
+└── tests/                            # pytest 66 项全离线
 ```
 
 ## 5. 当前版本与下一步（详见交接文档 §6）
 
-- 当前 **v0.4.5**：42 项功能已实现 30 项，pytest 42/42，工具调用/MCP/完整降级链路已收口
-- 下一步顺序：**a7 认证+RBAC+文档可见性（v0.4.6）→ a8 配置/空间/日志（v0.4.7）→ a9 前端 UI 方案（必须停下交用户拍板）**
+- 当前 **v0.4.6**：42 项功能已实现 33 项，pytest 66/66，认证/RBAC/文档可见性已收口
+- 下一步顺序：**a8 配置/空间/日志（v0.4.7）→ a9 前端 UI 方案（必须停下交用户拍板）→ 论文（等模板）**

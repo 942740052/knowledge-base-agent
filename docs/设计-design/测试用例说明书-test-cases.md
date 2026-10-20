@@ -65,6 +65,14 @@
 | TC-015 密钥管理 | 检查代码库/向量库/日志中是否出现 API 密钥明文 | 密钥仅存在于环境变量/.env（不入 Git），全链路无明文泄露 |
 | TC-016 离线自检 | 断网或未配置 API 密钥时以假 embedding 运行 build + chat + eval | 全链路跑通：入库、检索、拒答判定、评测均可离线执行 |
 
+### 1.6 用户认证与权限（FR-027/028/029，v0.4.6）
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-029 用户认证 | ① `user --register 用户名`（getpass 两次确认）② 重复用户名注册 ③ 非法角色 ④ `chat --user 用户名`（正确密码/错误密码）⑤ `user --list-users` | ① bcrypt 哈希入库、默认 employee（ID 自 2 递增）② 「已存在」ValueError 退出 ③ 「非法角色」拦截 ④ 正确密码登录成功、错误密码「不存在或密码错误」退出 ⑤ 列表含用户名/角色/ID |
+| TC-030 角色权限 | ① employee 执行 `build --remove 来源` ② admin 执行同一操作 ③ employee `sessions --user` 查看会话 | ① 「权限不足」拒绝退出（FR-028 upload/delete 仅 admin）② 正常删除 ③ 仅见本人会话（user_id 过滤），admin 全量 |
+| TC-031 文档可见性 | ① employee 未授权提问 ② 授权后同题复问 ③ admin 提问 ④ 免登录（不带 --user）提问 | ① 检索恒空 → 统一拒答（不泄露存在性）② 命中带引用 [1] ③ admin 全可见命中 ④ 免登录保持全可见（向后兼容） |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -213,3 +221,24 @@
 - **工具中间消息不入多轮历史**：tools 分支只追加「原问题 + 终答」两条消息，tool_calls / ToolMessage 留在节点局部——保持 checkpointer 上下文干净，避免历史膨胀与后续轮次误消费工具消息。
 - **MCP 工具 async-only 兼容**：langchain-mcp-adapters 0.3.2 转换工具 func=None/coroutine 非空，直接 invoke 抛 NotImplementedError——统一经 invoke_tool 驱动（asyncio.run ainvoke）+ content blocks 提取 text 规整——已沉淀经验仓库。
 - **PowerShell 5.1 BOM 三连坑（配置文件版）**：`Set-Content -Encoding UTF8` 一定写 BOM，`json.load(utf-8)` 直接 JSONDecodeError——load_config 改用 utf-8-sig 读取（兼容带/不带 BOM）——已沉淀经验仓库。
+
+## 8 执行记录（v0.4.6，2026-10-21：FR-027 认证 + FR-028 角色权限 + FR-029 文档可见性）
+
+> 环境：项目 venv，全离线（bcrypt + SQLite + 哈希向量器，无外部 API）。
+
+### 8.1 功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-029 用户认证 | PASS | test_auth.py 15 项：注册创建（ID 自 2）/ bcrypt 哈希前缀 $2 / 重复「已存在」/ 非法角色 / 空用户名密码 / admin 注册 / 登录成功 / 错误密码 None / 不存在 None / 种子 cli_user 不可登录 / 权限矩阵 / 可见性 admin None、employee 列表、无授权空 / 授权幂等唯一索引 |
+| TC-030 角色权限 | PASS | has_permission 矩阵（upload/delete/config 仅 admin；chat/history 两角色）；build 管理动作调用前校验（main.py 权限拦截）；sessions --user 过滤 user_id |
+| TC-031 文档可见性 | PASS | test_visibility.py 9 项：检索层 filter（空/None/白名单）+ 端到端（employee 未授权拒答 / 授权命中带引用 / admin 全可见 / 免登录全可见） |
+| 全量回归 | PASS | **pytest 66/66**（v0.4.5 存量 42 + 本轮新增 24：test_auth 15 + test_visibility 9），CLI 层零回归 |
+
+### 8.2 关键设计决策留痕
+
+- **doc_visibility (source, role) 唯一索引**：INSERT OR IGNORE 幂等依赖唯一约束——无约束时每次授权都插新行（重复映射堆积且 rowcount 恒 1，幂等失效）；v0.4.6 在 db.py _DDL 加 UNIQUE INDEX（数据库设计说明书 §4 同步）。
+- **langchain-chroma 过滤参数名为 filter 而非 where**：similarity_search_with_score 签名 `(query, k, filter, where_document, **kwargs)`——传 where 会与底层 __query_collection 的 where 冲突（multiple values）；正确用 filter 传 Chroma where 语法 `{source: {$in: [...]}}`。
+- **空可见 = 检索恒空（非报错）**：employee visible=[] 时 search_with_score 直接返回 []（不调 Chroma），hybrid_retrieve 的 BM25 语料预过滤为空——统一落到「未覆盖」拒答，不泄露未授权文档存在性。
+- **admin 语义 = None（不过滤 = 全可见）**：visible_sources 对 admin/免登录返回 None 而非全量列表——文档库动态增删时 admin 无需同步授权表，且与免登录共用同一条不过滤路径。
+- **免登录向后兼容**：build_graph(config, user=None) 保持 v0.4.5 行为（cli_user 归属 + 全可见），eval/既有测试零改动。

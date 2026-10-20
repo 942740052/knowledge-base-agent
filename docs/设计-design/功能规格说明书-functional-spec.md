@@ -164,9 +164,9 @@
 | FR-024 | 工具调用 | bind_tools 单轮 ReAct（模型决策 tool_calls → 执行 → 回填 → 二次调用终答）；离线降级规则选工具；工具意图优先于闲聊路由（v0.4.5） | 模型正确选择工具（联机 deepseek-chat 双工具验证）；离线规则降级可用 |
 | FR-025 | MCP 工具集成 | langchain-mcp-adapters + mcp_demo_server.py（stdio），配置 mcp_command 拉起外部 Server 装载工具（v0.4.5） | MCP 工具可被调用（公告查询离线全链路验证） |
 | FR-026 | 降级策略 | 完整降级链路 8 处：rerank 失败回退向量 / 检索失败暂不可用文案 / 分类失败默认知识库 / 改写失败透传 / 工具执行失败错误回填 / MCP 失败本地兜底 / 生成中断保留部分 + 标记 / 密钥缺失启动前检查；全部 WARN 留痕（v0.4.5 收口） | 失败时降级不崩溃（pytest 42/42 + CLI 实跑逐一验证） |
-| FR-027 | 用户认证 | JWT / session | 登录后可识别用户 |
-| FR-028 | 角色权限 | RBAC 角色表 | 角色权限正确生效 |
-| FR-029 | 文档可见性 | 文档-角色映射 | 不同角色看到不同文档 |
+| FR-027 | 用户认证 | bcrypt 哈希注册/登录（auth.register/login）；种子 cli_user 占位哈希不可登录；user 模式 --register/--list-users + chat/sessions/build --user 登录态注入（getpass 输密码）（v0.4.6） | 登录后可识别用户（pytest 15 项：注册哈希/唯一/白名单/登录成败/种子不可登录） |
+| FR-028 | 角色权限 | has_permission 矩阵（upload/delete/config 仅 admin）；build 管理动作 + user 授权管理调用前校验；会话限本人（sessions --user 过滤 user_id）（v0.4.6） | 角色权限正确生效（employee 越权删除被拦截；本人会话隔离） |
+| FR-029 | 文档可见性 | doc_visibility (source, role) 唯一索引映射 + 授权/收回 CLI；检索三通道过滤（向量 filter / BM25 语料预过滤 / rerank 继承）；空可见恒拒答不泄露存在性（v0.4.6） | 不同角色看到不同文档（employee 未授权拒答 / 授权命中；admin 全可见；pytest 9 项） |
 | FR-030 | Web 问答界面 | Streamlit / Gradio | Web 端可正常问答 |
 | FR-031 | 文档管理界面 | Web 表单 + 列表 | Web 端可管理文档 |
 | FR-032 | 引用高亮 | 前端渲染引用链接 | 引用可点击跳转原文 |

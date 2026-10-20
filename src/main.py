@@ -1,4 +1,4 @@
-"""程序入口（CLI 五模式，LLD §1.12）。
+"""程序入口（CLI 六模式，LLD §1.12）。
 
 模式：
 - build：文档加载 → 切分 → 向量化 → 入库（离线索引，FR-001~005）
@@ -6,16 +6,22 @@
 - eval：评测集跑分（FR-038 离线自检 / FR-040 检索效果报告）
 - experiment：幻觉治理对比实验（FR-041：无 RAG 裸调 vs RAG + 拒答闸 + 引用约束）
 - sessions：会话历史查询（FR-033 会话列表 / FR-014 单会话明细，消费 FR-021 审计落库）
+- user：用户与权限管理（FR-027 注册 / FR-028 角色 / FR-029 文档可见性授权）
 
 用法（项目 venv 解释器运行）：
-- python src/main.py build [--rebuild] [--offline]
-- python src/main.py chat [--offline] [--thread-id 会话ID]
+- python src/main.py build [--rebuild] [--offline] [--user 用户名]
+- python src/main.py chat [--offline] [--thread-id 会话ID] [--user 用户名]
 - python src/main.py eval [--offline] [--dataset data/eval_dataset.json]
 - python src/main.py experiment [--dataset data/hallucination_dataset.json]
-- python src/main.py sessions [--thread-id 会话ID]
+- python src/main.py sessions [--thread-id 会话ID] [--user 用户名]
+- python src/main.py user --register 用户名 [--role 角色]（getpass 两次输入确认）
+- python src/main.py user --list-users
+- python src/main.py user --grant 来源 --role employee（授权可见）/ --revoke 来源 --role（收回）
 
 --offline（FR-038）：假 embedding + 假模型跑通全链路，不依赖外部 API（TC-016）；
 experiment 依赖真实 LLM（组 A 裸调 + LLM 裁判），不支持 --offline。
+--user（v0.4.6，FR-027）：登录态注入，chat/sessions/build 会话归属该用户 +
+检索按其可见性过滤；缺省保持免登录（cli_user 归属 + 全库可见，向后兼容）。
 """
 
 import argparse
@@ -36,13 +42,14 @@ def _init_logs(cfg) -> None:
         get_logger(name, cfg.log_file_abs)
 
 
-def cmd_build(cfg, args) -> None:
+def cmd_build(cfg, args, user: dict | None = None) -> None:
     """build 模式：文档入库与管理（FR-005 全量 / FR-006 增量 / FR-007 删除 / FR-008 列表）。
 
     - 默认（--rebuild 可选）：全量入库（幂等拦截）
     - --add：增量入库（同 source 先删后入 = 更新，新 source 追加）
     - --remove <来源>：删除指定来源全部片段（支持文件名或完整 source 匹配）
     - --list-sources：列出已入库文档（来源 / 块数 / 节标题）
+    user（v0.4.6，FR-028）：管理动作（--add/--remove/--rebuild）仅 admin 可执行。
     """
     from document.indexer import build_index, reset_collection
     from document.loader import load_directory
@@ -50,6 +57,13 @@ def cmd_build(cfg, args) -> None:
 
     logger = get_logger("main", cfg.log_file_abs)
     embedder = get_embedder(cfg)
+
+    # FR-028 权限校验（v0.4.6）：管理动作仅 admin（--list-sources 只读放行）
+    if args.add or args.remove is not None or args.rebuild:
+        from auth import has_permission
+        action = "delete" if args.remove is not None else "upload"
+        if not has_permission(user, action):
+            sys.exit(f"[权限不足] 当前用户无 {action} 权限（FR-028：仅 admin 可管理文档）")
 
     # ---- FR-008 列表：不加载切分，直接查库 ----
     if args.list_sources:
@@ -107,14 +121,19 @@ def cmd_build(cfg, args) -> None:
     print(f"[build] 入库完成：{len(chunks)} 块 | 向量化：{mode}")
 
 
-def cmd_chat(cfg, thread_id: str) -> None:
-    """chat 模式：agent 编排交互问答（流式输出 TC-008 / 多轮 TC-009）。"""
+def cmd_chat(cfg, thread_id: str, user: dict | None = None) -> None:
+    """chat 模式：agent 编排交互问答（流式输出 TC-008 / 多轮 TC-009）。
+
+    user（v0.4.6，FR-027/029）：--user 登录用户——会话归属该用户 +
+    检索按其可见性过滤（employee 未授权内容恒拒答）；None 保持免登录现状。
+    """
     from agent.graph import build_graph, cite_sources
 
-    graph = build_graph(cfg)
+    graph = build_graph(cfg, user)
     invoke_cfg = {"configurable": {"thread_id": thread_id}}
     mode = "离线自检" if cfg.offline else "在线（deepseek-chat）"
-    print(f"[chat] 会话 {thread_id} | {mode} | 输入 exit 退出")
+    who = f" | 用户 {user['username']}（{user['role']}）" if user else ""
+    print(f"[chat] 会话 {thread_id}{who} | {mode} | 输入 exit 退出")
     while True:
         try:
             question = input("\n你> ").strip()
@@ -154,17 +173,20 @@ def cmd_chat(cfg, thread_id: str) -> None:
             get_logger("main", cfg.log_file_abs).warning("chat 异常：%s", e)
 
 
-def cmd_sessions(cfg, args) -> None:
+def cmd_sessions(cfg, args, user: dict | None = None) -> None:
     """sessions 模式：会话历史查询（FR-033 列表 / FR-014 明细）。
 
-    - 不带 --thread-id：列出全部会话（ID 前 8 位 / 标题 / 轮数 / 最近活跃）
+    - 不带 --thread-id：列出会话（ID 前 8 位 / 标题 / 轮数 / 最近活跃）
     - --thread-id：打印该会话逐轮问答（问题 / 回答 / 拒答标记 / 引用出处）
     数据来源：audit_node 每轮写入的 qa_record / session 表（FR-021）。
+    user（v0.4.6，FR-028）：--user 非 admin 仅见本人会话（user_id 过滤）；
+    None / admin 不过滤。
     """
     from db import get_history, list_sessions
 
     if not args.thread_id:
-        rows = list_sessions(cfg.db_path_abs)
+        user_id = user["id"] if user and user["role"] != "admin" else None
+        rows = list_sessions(cfg.db_path_abs, user_id=user_id)
         if not rows:
             print("[sessions] 暂无会话记录（先运行 chat 产生问答）")
             return
@@ -187,6 +209,94 @@ def cmd_sessions(cfg, args) -> None:
         for c in h["citations"]:
             src_name = Path(c["source"]).name if c["source"] else "未知来源"
             print(f"  [{c['no']}] {src_name} # {c['section'] or '（无节标题）'}")
+
+
+def _login_user(cfg, username: str) -> dict:
+    """--user 登录（FR-027）：getpass 输密码，校验失败直接退出。"""
+    import getpass
+
+    from auth import login
+    from db import init_db
+
+    init_db(cfg.db_path_abs)  # 幂等建表兜底：CLI 登录不走 build_graph（v0.4.6）
+    password = getpass.getpass(f"用户「{username}」密码：")
+    user = login(cfg.db_path_abs, username, password)
+    if user is None:
+        sys.exit(f"[登录失败] 用户「{username}」不存在或密码错误（FR-027）")
+    print(f"[登录成功] {user['username']}（{user['role']}，ID={user['id']}）")
+    return user
+
+
+def _resolve_source(cfg, key: str) -> str:
+    """把「文件名 / 完整 source」解析为库内唯一 source（FR-029 授权用）。"""
+    from config import get_embedder
+    from document.indexer import list_sources
+
+    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    key = key.replace("\\", "/")
+    exact = [r["source"] for r in rows if r["source"] == key]
+    by_name = [r["source"] for r in rows
+               if r["source"].replace("\\", "/").endswith("/" + key)
+               or Path(r["source"]).name == key]
+    matches = exact or by_name
+    if not matches:
+        sys.exit(f"[授权失败] 库中不存在来源「{key}」（先 build --list-sources 查看）")
+    if len(matches) > 1:
+        sys.exit(f"[授权失败] 「{key}」匹配多个来源，请用完整 source 指定：\n  "
+                 + "\n  ".join(matches))
+    return matches[0]
+
+
+def cmd_user(cfg, args) -> None:
+    """user 模式：用户与权限管理（FR-027 注册 / FR-028 角色 / FR-029 授权）。
+
+    管理动作（--grant / --revoke）以种子 cli_user（admin）身份执行——
+    避免「尚无真实用户时无人能授权」的引导死锁（LLD §1.9 兼容约定）。
+    """
+    import getpass
+
+    from auth import has_permission, register
+    from db import init_db, list_users, remove_visibility, set_visibility
+
+    init_db(cfg.db_path_abs)  # 幂等建表兜底
+
+    if args.list_users:
+        rows = list_users(cfg.db_path_abs)
+        print(f"[user] 共 {len(rows)} 个用户：")
+        for u in rows:
+            print(f"  - {u['username']} | {u['role']} | ID={u['id']}"
+                  f" | 注册 {u['created_at']}")
+        return
+
+    if args.register:
+        pwd = getpass.getpass(f"设置「{args.register}」密码：")
+        confirm = getpass.getpass("再次输入确认：")
+        try:
+            if pwd != confirm:
+                raise ValueError("两次输入的密码不一致")
+            u = register(cfg.db_path_abs, args.register, pwd, role=args.role)
+            print(f"[user] 注册成功：{u['username']}（{u['role']}，ID={u['id']}）")
+        except ValueError as e:
+            sys.exit(f"[注册失败] {e}")
+        return
+
+    if args.grant or args.revoke:
+        admin = {"id": 1, "username": "cli_user", "role": "admin"}
+        if not has_permission(admin, "config"):
+            sys.exit("[权限不足] 仅 admin 可执行授权管理（FR-028）")
+        if args.grant:
+            src = _resolve_source(cfg, args.grant)
+            ok = set_visibility(cfg.db_path_abs, src, args.role)
+            print(f"[user] 授权：{Path(src).name} → {args.role}"
+                  f"（{'新增' if ok else '已存在，幂等跳过'}）")
+        if args.revoke:
+            src = _resolve_source(cfg, args.revoke)
+            n = remove_visibility(cfg.db_path_abs, src, args.role)
+            print(f"[user] 收回：{Path(src).name} × {args.role}（删除 {n} 条）")
+        return
+
+    print("[user] 用法：--register 用户名 [--role admin|employee] | --list-users"
+          " | --grant 来源 --role 角色 | --revoke 来源 --role 角色")
 
 
 def cmd_eval(cfg, dataset_path: str) -> None:
@@ -224,11 +334,15 @@ def cmd_experiment(cfg, dataset_path: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 五模式）")
-    parser.add_argument("mode", choices=["build", "chat", "sessions", "eval", "experiment"],
+    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 六模式）")
+    parser.add_argument("mode",
+                        choices=["build", "chat", "sessions", "eval", "experiment", "user"],
                         help="运行模式")
     parser.add_argument("--offline", action="store_true",
                         help="离线自检模式（FR-038）：假 embedding，无外部 API")
+    parser.add_argument("--user", default=None, metavar="用户名",
+                        help="登录态注入（FR-027，v0.4.6）：chat/sessions/build 用指定用户"
+                             "（getpass 输密码）；缺省保持免登录（cli_user 归属 + 全库可见）")
     parser.add_argument("--rebuild", action="store_true",
                         help="build 模式：清空 collection 后重建（绕过幂等拦截）")
     parser.add_argument("--add", action="store_true",
@@ -243,6 +357,16 @@ def main() -> None:
     parser.add_argument("--dataset", default=None,
                         help="eval/experiment 模式评测集路径")
     parser.add_argument("--config", default=None, help="JSON 配置文件（FR-035）")
+    parser.add_argument("--register", default=None, metavar="用户名",
+                        help="user 模式：注册用户（默认 employee，--role 可指定 admin）")
+    parser.add_argument("--list-users", action="store_true",
+                        help="user 模式：列出全部用户")
+    parser.add_argument("--grant", default=None, metavar="来源",
+                        help="user 模式：授权某来源对 --role 角色可见（FR-029）")
+    parser.add_argument("--revoke", default=None, metavar="来源",
+                        help="user 模式：收回某来源对 --role 角色的可见性（FR-029）")
+    parser.add_argument("--role", default="employee", choices=["admin", "employee"],
+                        help="user 模式：目标角色（--register / --grant / --revoke 用）")
     args = parser.parse_args()
 
     cfg = load_config(path=args.config, offline=args.offline)
@@ -251,8 +375,10 @@ def main() -> None:
     logger.info("启动 mode=%s offline=%s", args.mode, args.offline)
 
     # 启动前检查（FR-026 降级链路第 8 项，LLD §1.12）：在线模式密钥缺失 →
-    # 引导离线自检，避免链路跑到外部调用中途才失败（接口设计说明书 §4.2）
-    if not cfg.offline and (not cfg.deepseek_api_key or not cfg.siliconflow_api_key):
+    # 引导离线自检，避免链路跑到外部调用中途才失败（接口设计说明书 §4.2）。
+    # user 模式纯 db 操作，不依赖 API 密钥，跳过检查。
+    if (args.mode != "user" and not cfg.offline
+            and (not cfg.deepseek_api_key or not cfg.siliconflow_api_key)):
         missing = [k for k, v in (("DEEPSEEK_API_KEY", cfg.deepseek_api_key),
                                   ("SILICONFLOW_API_KEY", cfg.siliconflow_api_key)) if not v]
         sys.exit(
@@ -261,12 +387,17 @@ def main() -> None:
             "无密钥 / 断网时可加 --offline 使用离线自检模式（FR-038）跑通全链路。"
         )
 
+    # 登录态注入（FR-027，v0.4.6）：--user 解析为登录用户，chat/sessions/build 消费
+    user = _login_user(cfg, args.user) if args.user else None
+
     if args.mode == "build":
-        cmd_build(cfg, args)
+        cmd_build(cfg, args, user)
     elif args.mode == "chat":
-        cmd_chat(cfg, args.thread_id or str(uuid.uuid4()))
+        cmd_chat(cfg, args.thread_id or str(uuid.uuid4()), user)
     elif args.mode == "sessions":
-        cmd_sessions(cfg, args)
+        cmd_sessions(cfg, args, user)
+    elif args.mode == "user":
+        cmd_user(cfg, args)
     elif args.mode == "experiment":
         dataset = args.dataset or str(Path(cfg.data_dir_abs) / "hallucination_dataset.json")
         cmd_experiment(cfg, dataset)

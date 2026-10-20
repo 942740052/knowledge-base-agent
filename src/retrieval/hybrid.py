@@ -130,16 +130,20 @@ def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Docu
     ]
 
 
-def _cosine_retrieve(query, collection, cfg) -> list[tuple[Document, float]]:
-    """余弦口径回退链路：[(Document, 相似度)]，分数统一「越大越相关」。"""
+def _cosine_retrieve(query, collection, cfg, visible=None) -> list[tuple[Document, float]]:
+    """余弦口径回退链路：[(Document, 相似度)]，分数统一「越大越相关」。
+
+    visible（v0.4.6，FR-029）：source 白名单，透传 search_with_score 过滤。
+    """
     return [
         (doc, distance_to_similarity(dist))
-        for doc, dist in search_with_score(query, collection, cfg.top_k)
+        for doc, dist in search_with_score(query, collection, cfg.top_k, visible)
     ]
 
 
 def hybrid_retrieve(query, collection, cfg,
-                    all_docs=None, bm25_retriever=None) -> tuple[list, str]:
+                    all_docs=None, bm25_retriever=None,
+                    visible=None) -> tuple[list, str]:
     """混合检索统一入口（FR-016/017，LLD §1.2 hybrid.py）。
 
     Args:
@@ -148,6 +152,9 @@ def hybrid_retrieve(query, collection, cfg,
         cfg: Config（retrieval_mode / hybrid_candidate_k / rrf_k / rerank 参数）。
         all_docs: BM25 语料（build_hybrid_ctx 预构建，None 则无法走 hybrid）。
         bm25_retriever: 预构建的 BM25Retriever（可选，惰性构建兜底）。
+        visible: 可见 source 白名单（v0.4.6，FR-029，LLD §2.9）。None = 不过滤
+            （admin/免登录）；空列表 = 检索恒空；非空 = 向量 where 过滤 +
+            BM25 语料预过滤（rerank 候选集已继承过滤）。
 
     Returns:
         ([(Document, 分数)], 分数口径)：
@@ -159,16 +166,23 @@ def hybrid_retrieve(query, collection, cfg,
     """
     # 降级判定：vector 对照模式 / 离线自检 / 无 BM25 语料 → 纯向量
     if cfg.retrieval_mode != "hybrid" or cfg.offline or all_docs is None:
-        return _cosine_retrieve(query, collection, cfg), "cosine"
+        return _cosine_retrieve(query, collection, cfg, visible), "cosine"
     try:
+        # 向量通道：source 白名单过滤（FR-029，LLD §2.9）
         vec_hits = [
-            doc for doc, _ in search_with_score(query, collection, cfg.hybrid_candidate_k)
+            doc for doc, _ in search_with_score(
+                query, collection, cfg.hybrid_candidate_k, visible)
         ]
-        retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
+        # BM25 通道：语料按 visible 预过滤，避免未授权块进入 RRF 融合
+        if visible is not None:
+            corpus = [d for d in all_docs if d.metadata.get("source") in visible]
+            retriever = _build_bm25(corpus, cfg.hybrid_candidate_k)
+        else:
+            retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
         bm25_hits = retriever.invoke(query)
         fused = rrf_fuse(vec_hits, bm25_hits, k=cfg.rrf_k)[:RERANK_CANDIDATES]
         ranked = rerank(query, fused, cfg.top_k, cfg)
         return ranked, "rerank"
     except Exception as e:  # noqa: BLE001 —— FR-026 降级：重排失败回退纯向量
         logger.warning("混合检索降级为纯向量链路（FR-026）：%s", e)
-        return _cosine_retrieve(query, collection, cfg), "cosine"
+        return _cosine_retrieve(query, collection, cfg, visible), "cosine"

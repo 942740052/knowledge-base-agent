@@ -3,7 +3,7 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：v0.4.5（工具调用 + MCP 集成 + 完整降级链路已完成，认证与用户体系开发中）
+> 当前版本：v0.4.6（用户认证 + 角色权限 + 文档可见性已完成，配置管理/知识库空间/日志管理开发中）
 
 ---
 
@@ -59,7 +59,7 @@
 │   └── utils/                       # logger / retry / offline（离线假实现）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 42 项，全绿）
+└── tests/                           # pytest（离线 66 项，全绿）
 ```
 
 ## 五、运行方式
@@ -86,6 +86,14 @@ python src/main.py chat --thread-id demo-session   # 复用会话 ID 续聊（�
 python src/main.py sessions
 python src/main.py sessions --thread-id demo-session
 
+# 4.5 用户与权限管理（v0.4.6：注册 / 列表 / 文档可见性授权）
+python src/main.py user --register zhangsan            # 注册（getpass 两次确认，默认 employee）
+python src/main.py user --register boss --role admin   # 注册管理员
+python src/main.py user --list-users
+python src/main.py user --grant 员工手册.md --role employee   # 授权文档对 employee 可见
+python src/main.py user --revoke 员工手册.md --role employee  # 收回可见性
+#    登录态注入：chat/sessions/build 加 --user 用户名（getpass 输密码），会话归属 + 检索按可见性过滤
+
 # 5. 评测跑分（在线混合检索 / --offline 离线自检）
 python src/main.py eval
 
@@ -96,16 +104,17 @@ python src/main.py experiment
 python -m pytest tests/ -v
 ```
 
-## 六、当前成果（截至 v0.4.5）
+## 六、当前成果（截至 v0.4.6）
 
-- **功能**：42 项功能清单已实现 30 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路）
+- **功能**：42 项功能清单已实现 33 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性）
 - **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
 - **幻觉治理**：对比实验 8 题——裸调编造率 25% vs RAG+拒答闸 0%
 - **工具调用**：deepseek-chat 真实 bind_tools 双工具验证通过；MCP stdio 外部工具（公告查询）离线全链路验证；离线规则选工具降级保证自检可测
 - **降级链路**：8 处故障点全覆盖（检索/分类/改写/工具执行/MCP/生成中断/rerank/密钥检查），全部 WARN 留痕不崩溃；两类拒答文案分离（未收录 vs 暂不可用）
 - **会话与审计**：每轮问答（含拒答/闲聊/工具）自动落 SQLite——问题/回答/拒答标记/引用明细；`sessions` 模式可查会话列表与逐轮明细；多轮指代消解改写已接入编排图
-- **测试**：pytest 42/42（离线全绿）+ TC-001~028 全 PASS
-- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑——均沉淀经验仓库
+- **认证与权限（v0.4.6）**：bcrypt 注册/登录（种子用户不可登录）；RBAC 矩阵（employee 越权管理被拦截、会话限本人）；文档可见性三通道过滤——授权文档正常回答带引用、未授权内容正确拒答且内容零泄露（pytest 全离线验证）
+- **测试**：pytest 66/66（离线全绿）+ TC-001~031 全 PASS
+- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑——均沉淀经验仓库
 
 ## 七、进度
 

@@ -46,7 +46,7 @@ from agent.tools import (
     select_tool_by_rule,
 )
 from config import Config
-from db import SESSION_TITLE_LEN, create_session, init_db, save_qa_record
+from db import DEFAULT_USER_ID, SESSION_TITLE_LEN, create_session, init_db, save_qa_record
 from document.indexer import get_collection
 from guard.citation import citation_details, extract_source, number_docs
 from guard.refuse import REFUSAL_MESSAGE, UNAVAILABLE_MESSAGE, should_refuse
@@ -99,12 +99,16 @@ def _is_casual(question: str) -> bool:
     return any(p.search(question) for p in _CASUAL_PATTERNS)
 
 
-def build_graph(config: Config):
+def build_graph(config: Config, user: dict | None = None):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
     节点以闭包持有，调用方只需传 Config。
+    user（v0.4.6，FR-027/029，LLD §2.9）：登录用户 dict（含 id / role）；
+    None 保持 CLI 免登录现状（cli_user 归属 + 全库可见，向后兼容
+    eval 与既有测试）。
     """
+    from auth import visible_sources
     from config import get_chat_model, get_embedder
 
     embedder = get_embedder(config)
@@ -123,6 +127,12 @@ def build_graph(config: Config):
     # 注入 RunnableConfig），会遮蔽外层 Config 对象，故节点内只可用 db_path
     db_path = config.db_path_abs
     init_db(db_path)
+
+    # 文档可见性（v0.4.6，FR-029，LLD §2.9）：图构建时算一次，
+    # classify_node 检索三通道消费；admin/None → None（不过滤 = 全可见）
+    visible = visible_sources(db_path, user)
+    # 会话归属（v0.4.6，FR-027）：登录用户归属本人；免登录回退 cli_user
+    user_id = user["id"] if user else DEFAULT_USER_ID
 
     # 工具集装载（FR-024/025，LLD §1.5）：本地演示工具 + 可选 MCP 工具。
     # tools_enabled=False → 空集（classify_node 不进工具分支）；
@@ -168,7 +178,9 @@ def build_graph(config: Config):
                 logger.info("意图路由 → 闲聊：%s", question)
                 return {"route": "casual", "context": []}
             try:
-                scored, metric = hybrid_retrieve(query, collection, config, *hybrid_ctx)
+                scored, metric = hybrid_retrieve(
+                    query, collection, config, *hybrid_ctx, visible=visible
+                )
             except Exception as e:  # noqa: BLE001 —— 检索失败降级拒答（§4.2）
                 logger.warning("检索失败，降级为拒答（暂不可用文案）：%s", e)
                 return {"route": "refuse", "context": [], "degraded": True}
@@ -302,7 +314,7 @@ def build_graph(config: Config):
             return {}
         try:
             create_session(
-                db_path, tid,
+                db_path, tid, user_id=user_id,
                 title=state["question"][:SESSION_TITLE_LEN],
             )
             save_qa_record(

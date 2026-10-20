@@ -138,3 +138,23 @@
 | 上传/删除文档 | ✓ | ✗ |
 | 会话历史 | 全部用户 | 本人 |
 | 配置管理 | ✓ | ✗ |
+
+### 5.4 CLI 认证与授权命令（v0.4.6 已实现，FR-027/028/029）
+
+> v0.4.6 落地 CLI 层：auth 模块签名显式首参 db_path（`login(db_path, username, password)` / `register(db_path, username, password, role="employee")` / `visible_sources(db_path, user)`）；Web 层（§5.1/§5.2）待 a9 前端落地时按实际签名对齐。种子 cli_user 占位哈希不可登录（仅作 CLI 免登录会话归属）。
+
+```powershell
+# 用户管理（user 模式；管理动作以种子 cli_user=admin 身份执行，避免引导死锁）
+python src/main.py user --register zhangsan              # 注册（getpass 两次确认，默认 employee）
+python src/main.py user --register boss --role admin     # 注册管理员
+python src/main.py user --list-users                     # 列出全部用户
+python src/main.py user --grant 员工手册.md --role employee   # 授权文档对 employee 可见
+python src/main.py user --revoke 员工手册.md --role employee  # 收回可见性
+
+# 登录态注入（--user，getpass 输密码；不带则保持免登录：cli_user 归属 + 全库可见）
+python src/main.py chat --user zhangsan                  # 会话归属该用户 + 检索按其可见性过滤
+python src/main.py sessions --user zhangsan              # 非 admin 仅见本人会话
+python src/main.py build --remove 来源 --user boss       # 管理动作校验权限（employee 拒绝退出）
+```
+
+> 兼容约定（LLD §1.9）：`--user` 为可选参数，不带时全部命令保持 v0.4.5 行为，既有脚本与 pytest 不受影响。employee 问未授权文档：检索经可见性过滤后恒空 → 拒答文案统一（不泄露未授权文档的存在性，语义与「知识库未覆盖」一致）。

@@ -154,6 +154,8 @@ CREATE TABLE IF NOT EXISTS qa_record (
 
 CREATE INDEX IF NOT EXISTS idx_qa_session ON qa_record(session_id);
 CREATE INDEX IF NOT EXISTS idx_vis_source ON doc_visibility(source);
+-- (source, role) 唯一索引（v0.4.6）：授权幂等依赖唯一约束（INSERT OR IGNORE）
+CREATE UNIQUE INDEX IF NOT EXISTS idx_vis_source_role ON doc_visibility(source, role);
 ```
 
 > `checkpoints` 相关表由 SqliteSaver 首次运行时自动创建，不手写 DDL。

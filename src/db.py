@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS qa_record (
 );
 CREATE INDEX IF NOT EXISTS idx_qa_session ON qa_record(session_id);
 CREATE INDEX IF NOT EXISTS idx_vis_source ON doc_visibility(source);
+-- (source, role) 唯一索引：INSERT OR IGNORE 幂等依赖唯一约束（v0.4.6 修复——
+-- 无约束时每次授权都插新行，rowcount 恒 1、重复映射堆积，幂等失效）
+CREATE UNIQUE INDEX IF NOT EXISTS idx_vis_source_role ON doc_visibility(source, role);
 """
 
 
@@ -190,5 +193,97 @@ def get_history(db_path: str, session_id: str) -> list[dict]:
             )
             history.append(item)
         return history
+    finally:
+        conn.close()
+
+
+def get_user_by_username(db_path: str, username: str) -> dict | None:
+    """按用户名查用户（FR-027，v0.4.6）：无则 None（login 供 bcrypt 校验用）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM user WHERE username = ?", (username,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_user(db_path: str, username: str, password_hash: str, role: str) -> dict:
+    """创建用户（FR-027，v0.4.6）→ 返回含 id 的完整用户 dict。
+
+    username UNIQUE 冲突抛 sqlite3.IntegrityError，由 auth.register 转
+    ValueError（db 层保持原生异常语义，转换在业务层做）。
+    """
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO user (username, password_hash, role, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (username, password_hash, role, now),
+            )
+        return {"id": cur.lastrowid, "username": username,
+                "password_hash": password_hash, "role": role, "created_at": now}
+    finally:
+        conn.close()
+
+
+def list_users(db_path: str) -> list[dict]:
+    """全量用户列表（FR-027，v0.4.6）：id / 用户名 / 角色 / 创建时间。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT id, username, role, created_at FROM user ORDER BY id"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def set_visibility(db_path: str, source: str, role: str) -> bool:
+    """授权映射写入（FR-029，v0.4.6）：已存在返回 False（幂等），新增 True。
+
+    幂等依赖 doc_visibility (source, role) 唯一索引（LLD §1.8，v0.4.6 修复）。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO doc_visibility (source, role) VALUES (?, ?)",
+                (source, role),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def remove_visibility(db_path: str, source: str, role: str) -> int:
+    """删除授权映射（FR-029，v0.4.6）：返回删除行数（0 = 本就不存在）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM doc_visibility WHERE source = ? AND role = ?",
+                (source, role),
+            )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def get_visibility(db_path: str, role: str) -> list[str]:
+    """按角色查可见 source 列表（FR-029，v0.4.6）。
+
+    admin 全可见由 auth.visible_sources 短路（返回 None 不过滤），不查本表。
+    """
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT source FROM doc_visibility WHERE role = ? ORDER BY source",
+            (role,),
+        ).fetchall()
+        return [r["source"] for r in rows]
     finally:
         conn.close()
