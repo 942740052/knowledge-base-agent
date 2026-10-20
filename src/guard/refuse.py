@@ -14,6 +14,10 @@ REFUSAL_MESSAGE = (
     "请尝试换一种问法，或联系管理员补充相关资料。"
 )
 
+# 检索失败降级文案（FR-026，v0.4.5）：服务侧异常（检索服务不可用），
+# 与 REFUSAL_MESSAGE（内容侧未收录）语义不同——前者引导稍后重试，后者引导补充资料。
+UNAVAILABLE_MESSAGE = "知识库服务暂时不可用，请稍后再试。"
+
 
 def distance_to_similarity(distance: float) -> float:
     """余弦距离 → 余弦相似度（cosine 空间：相似度 = 1 - 距离）。"""

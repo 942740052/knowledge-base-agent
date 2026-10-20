@@ -49,11 +49,28 @@
 
 ---
 
-## 3 工具接口（MCP）
+## 3 工具接口（FR-024 工具调用 / FR-025 MCP 集成，v0.4.5 实现）
 
-- 协议：MCP（Model Context Protocol），stdio 传输
-- 集成：`langchain-mcp-adapters` 将 MCP 工具转为 LangChain 工具
-- 工具示例：查询时间、查询天气、查询员工信息（演示用）
+### 3.1 本地演示工具（离线可测，FR-038 口径）
+
+| 工具 | 签名 | 说明 |
+|---|---|---|
+| `get_current_time` | `() -> str` | 当前日期时间（`datetime.now`） |
+| `get_weather` | `(city: str) -> str` | **静态演示天气表**——不调外部天气 API，保证离线可测；未知城市返回支持城市清单 |
+| `query_employee` | `(name: str) -> str` | 演示员工花名册查询（姓名 → 部门/职务/分机） |
+
+### 3.2 MCP 接入（FR-025）
+
+- 协议：MCP（Model Context Protocol，连接 AI 应用与外部工具/数据源的开放标准协议），**stdio 传输**（子进程标准输入输出通信，无需网络端口）
+- 集成：`langchain-mcp-adapters` 的 `MultiServerMCPClient`，chat 启动时按 `config.mcp_command`（shlex 切分）拉起 Server 子进程，`get_tools()` 拉取工具清单转为 LangChain 工具
+- 演示 Server：`mcp_demo_server.py`（项目根，FastMCP stdio 实现，暴露 `get_notice(keyword)` 公司公告查询）
+- 降级（FR-026）：Server 启动失败 / 超时 / 未配置 `mcp_command` → WARN 日志 + 空工具集，本地工具兜底，问答主流程不受影响
+
+### 3.3 工具调用循环（FR-024）
+
+- **在线**：`bind_tools(model, tools)` 绑定 → 模型决策产出 `tool_calls` → `run_tool_calls` 执行（异常回填错误文本，不中断）→ `ToolMessage` 回填 → 二次调用产出终答（单轮 ReAct 式）
+- **离线 / 绑定失败降级**：假模型不支持工具协议 → `select_tool_by_rule` 规则选工具（城市白名单 / 花名册正则抽参）→ 模板组织终答
+- 工具中间消息（AIMessage(tool_calls) / ToolMessage）不进多轮历史，只追加「原问题 + 终答」，保持上下文干净
 
 ---
 
@@ -74,10 +91,12 @@
 |---|---|---|
 | embedding 失败（build 时） | 停止入库并回滚本次写入 | 报错提示 + 日志留痕 |
 | rerank 失败（chat/eval 时，v0.4.0 已实现） | 降级回退纯向量链路，分数口径与拒答阈值联动切换（cosine 口径） | 用户无感，回答照常 |
-| 检索失败（chat 时） | 降级为拒答提示 | 「知识库暂不可用，请稍后再试」 |
-| 生成中断（流式中断） | 已生成部分照常展示，尾部附中断标记 | 部分 + 「回答中断」提示 |
-| 意图分类失败 | 默认走知识库链路（宁检索勿闲聊） | 用户无感 |
-| 全部外部依赖不可用 | 提示切换离线自检模式（FR-038） | 明确引导 |
+| 检索失败（chat 时，v0.4.5 已实现） | 降级为拒答 + `degraded` 标记，文案用 `UNAVAILABLE_MESSAGE` | 「知识库暂不可用，请稍后再试」（区别于「知识库未覆盖」拒答——服务侧异常与内容侧未收录语义不同） |
+| 生成中断（流式中断，v0.4.5 已实现） | `stream_answer_safe` 保留已生成部分，尾部附 `INTERRUPTED_SUFFIX` 中断标记 | 部分 + 「回答中断」提示 |
+| 意图分类失败（v0.4.5 已实现） | 分类器整体异常默认走知识库链路（宁检索勿闲聊）；链路内检索再失败按上一行「检索失败」处理（kb_node 空 context 兜底） | 用户无感或收到「暂不可用」 |
+| 工具执行失败（v0.4.5 已实现） | 异常捕获后以错误文本回填 ToolMessage，模型据此自然语言告知 | 工具暂不可用类提示，主流程不中断 |
+| MCP Server 启动失败（v0.4.5 已实现） | WARN 留痕 + 空工具集降级，本地工具兜底 | 用户无感（除非全部工具不可用） |
+| 密钥未配置（在线启动，v0.4.5 已实现） | main.py 启动前检查，打印引导并退出 | 明确引导加 `--offline` 离线自检模式（FR-038） |
 
 ### 4.3 降级留痕
 

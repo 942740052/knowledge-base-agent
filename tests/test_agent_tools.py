@@ -1,0 +1,222 @@
+"""工具调用与 MCP 集成测试（FR-024/025/026，测试用例说明书 TC-026/027/028）。
+
+全部离线可测（FR-038 口径）：
+- 本地工具为静态演示数据，无外部 API；
+- MCP 走本地 stdio 子进程（拉起 mcp_demo_server.py），无网络依赖；
+- 降级路径用假模型 / 假命令触发（FR-026）。
+"""
+
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+
+from agent.graph import build_graph
+from agent.tools import (
+    bind_tools,
+    get_current_time,
+    get_local_tools,
+    get_weather,
+    invoke_tool,
+    is_tool_intent,
+    load_mcp_tools,
+    query_employee,
+    run_tool_calls,
+    select_tool_by_rule,
+)
+from config import get_embedder
+from document.indexer import build_index, get_collection
+from document.loader import load_document
+from document.splitter import build_splitter, split_documents
+from guard.refuse import UNAVAILABLE_MESSAGE
+from utils.offline import OfflineChatModel
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _build_kb(offline_cfg, sample_data_dir):
+    """把样例文档建入临时向量库（离线假 embedding，FR-038）。"""
+    docs = load_document(str(next(p for p in Path(sample_data_dir).glob("*.md"))))
+    chunks = split_documents(
+        docs, build_splitter(offline_cfg.chunk_size, offline_cfg.chunk_overlap)
+    )
+    build_index(
+        chunks, get_embedder(offline_cfg),
+        offline_cfg.collection_name, offline_cfg.persist_dir,
+    )
+    return get_collection(
+        offline_cfg.collection_name, offline_cfg.persist_dir, get_embedder(offline_cfg)
+    )
+
+
+# ---------- TC-026：本地工具与意图路由（FR-024） ----------
+
+def test_local_tools_execute():
+    assert "星期" in get_current_time.invoke({})
+    weather = get_weather.invoke({"city": "北京"})
+    assert "北京" in weather and "晴" in weather
+    assert "算法部" in query_employee.invoke({"name": "张伟"})
+
+
+def test_local_tools_unknown_input_guidance():
+    assert "支持的城市" in get_weather.invoke({"city": "火星"})
+    assert "花名册" in query_employee.invoke({"name": "不存在的人"})
+
+
+def test_get_local_tools_registry():
+    names = {t.name for t in get_local_tools()}
+    assert names == {"get_current_time", "get_weather", "query_employee"}
+
+
+@pytest.mark.parametrize("question,expected", [
+    ("现在几点了？", True),
+    ("北京今天天气怎么样", True),
+    ("帮我查一下员工李娜的电话", True),
+    ("国庆放假公告是什么", True),
+    ("系统的拒答阈值是多少？", False),
+    ("什么是大模型幻觉？", False),
+])
+def test_is_tool_intent(question, expected):
+    assert is_tool_intent(question) is expected
+
+
+def test_select_tool_by_rule():
+    tools = get_local_tools()
+    fn, kwargs = select_tool_by_rule("现在几点了", tools)
+    assert fn.name == "get_current_time" and kwargs == {}
+    fn, kwargs = select_tool_by_rule("上海天气怎么样", tools)
+    assert fn.name == "get_weather" and kwargs == {"city": "上海"}
+    fn, kwargs = select_tool_by_rule("帮我查员工张伟的电话", tools)
+    assert fn.name == "query_employee" and kwargs == {"name": "张伟"}
+    fn, kwargs = select_tool_by_rule("幻觉是什么", tools)
+    assert fn is None and kwargs == {}
+
+
+# ---------- TC-026：工具调用执行与降级（FR-024/026） ----------
+
+def test_run_tool_calls_success():
+    ai = AIMessage(content="", tool_calls=[
+        {"name": "get_weather", "args": {"city": "深圳"}, "id": "call-1"},
+    ])
+    msgs = run_tool_calls(ai.tool_calls, get_local_tools())
+    assert len(msgs) == 1
+    assert msgs[0].tool_call_id == "call-1"
+    assert "深圳" in msgs[0].content
+
+
+def test_run_tool_calls_degrades_on_error():
+    """FR-026：执行异常 / 未知工具 → 错误回填，循环不中断。"""
+    calls = [
+        {"name": "get_weather", "args": {"city": None}, "id": "c1"},  # 校验失败
+        {"name": "不存在的工具", "args": {}, "id": "c2"},
+        {"name": "get_current_time", "args": {}, "id": "c3"},          # 正常执行
+    ]
+    msgs = run_tool_calls(calls, get_local_tools())
+    assert len(msgs) == 3, "单次失败不应中断循环"
+    assert "执行失败" in msgs[0].content
+    assert "未找到工具" in msgs[1].content
+    assert "星期" in msgs[2].content
+
+
+def test_bind_tools_degrades_for_offline_model():
+    """FR-026：假模型不支持工具协议 → 绑定失败降级 (原模型, False)。"""
+    model = OfflineChatModel()
+    bound, ok = bind_tools(model, get_local_tools())
+    assert ok is False and bound is model
+
+
+def test_stream_answer_safe_keeps_partial():
+    """FR-026：流式中断 → 保留已生成部分 + 中断标记。"""
+    from langchain_core.messages import AIMessageChunk
+
+    from qa.generator import INTERRUPTED_SUFFIX, stream_answer_safe
+
+    class FlakyModel:
+        def stream(self, messages):
+            yield AIMessageChunk(content="已生成的部分内容。")
+            raise RuntimeError("模拟生成中断")
+
+    answer = stream_answer_safe(FlakyModel(), [HumanMessage(content="q")])
+    assert answer.startswith("已生成的部分内容。")
+    assert answer.endswith(INTERRUPTED_SUFFIX)
+
+
+# ---------- TC-026：编排图工具分支（离线降级链路） ----------
+
+def test_graph_tools_route_offline(offline_cfg, sample_data_dir):
+    _build_kb(offline_cfg, sample_data_dir)
+    graph = build_graph(offline_cfg)
+    cfg = {"configurable": {"thread_id": str(uuid.uuid4())}}
+
+    state = graph.invoke({"question": "现在几点了？"}, cfg)
+    assert state["route"] == "tools"
+    assert "get_current_time" in state["answer"] and "星期" in state["answer"]
+
+    state = graph.invoke({"question": "上海天气怎么样？"}, cfg)
+    assert state["route"] == "tools"
+    assert "get_weather" in state["answer"] and "上海" in state["answer"]
+
+    state = graph.invoke({"question": "帮我查一下员工李娜的电话"}, cfg)
+    assert state["route"] == "tools"
+    assert "query_employee" in state["answer"] and "产品部" in state["answer"]
+
+
+def test_graph_tools_disabled(offline_cfg, sample_data_dir):
+    """tools_enabled=False → 工具问题不再进工具分支，走检索/拒答链路。"""
+    offline_cfg.tools_enabled = False
+    _build_kb(offline_cfg, sample_data_dir)
+    graph = build_graph(offline_cfg)
+    state = graph.invoke(
+        {"question": "现在几点了？"}, {"configurable": {"thread_id": str(uuid.uuid4())}}
+    )
+    assert state["route"] != "tools"
+
+
+def test_graph_refuse_degraded_message(offline_cfg, sample_data_dir, monkeypatch):
+    """FR-026：检索失败 → 拒答分支 + degraded 标记 → 「暂不可用」文案。"""
+    _build_kb(offline_cfg, sample_data_dir)
+    import agent.graph as graph_mod
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("模拟检索服务故障")
+
+    monkeypatch.setattr(graph_mod, "hybrid_retrieve", boom)
+    graph = build_graph(offline_cfg)
+    state = graph.invoke(
+        {"question": "什么是大模型幻觉？"},
+        {"configurable": {"thread_id": str(uuid.uuid4())}},
+    )
+    assert state["route"] == "refuse"
+    assert state["answer"] == UNAVAILABLE_MESSAGE
+
+
+# ---------- TC-027：MCP 集成（FR-025，本地 stdio 无网络） ----------
+
+def test_load_mcp_tools_degrades_on_bogus_command():
+    """FR-026：MCP 不可达 → WARN 留痕 + 空工具集。"""
+    assert load_mcp_tools(["no_such_command_xyz_123"]) == []
+
+
+def test_load_mcp_tools_stdio_roundtrip():
+    """真实 stdio 链路：拉起 mcp_demo_server.py → 装载 get_notice → 调用。"""
+    tools = load_mcp_tools([sys.executable, str(PROJECT_ROOT / "mcp_demo_server.py")])
+    names = {t.name for t in tools}
+    assert "get_notice" in names
+    notice = next(t for t in tools if t.name == "get_notice")
+    # MCP 转换工具为 async-only，统一经 invoke_tool 同步驱动
+    assert "放假" in invoke_tool(notice, {"keyword": "国庆"})
+
+
+def test_graph_mcp_tool_offline_stdio(offline_cfg, sample_data_dir):
+    """离线全链路：公告问题 → tools 路由 → 规则选择 → MCP get_notice 调用。"""
+    _build_kb(offline_cfg, sample_data_dir)
+    offline_cfg.mcp_command = f'"{sys.executable}" "{PROJECT_ROOT / "mcp_demo_server.py"}"'
+    graph = build_graph(offline_cfg)
+    state = graph.invoke(
+        {"question": "国庆放假公告是什么？"},
+        {"configurable": {"thread_id": str(uuid.uuid4())}},
+    )
+    assert state["route"] == "tools"
+    assert "放假" in state["answer"], "MCP 工具未被调用或未返回公告内容"

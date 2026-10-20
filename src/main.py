@@ -250,6 +250,17 @@ def main() -> None:
     logger = get_logger("main", cfg.log_file_abs)
     logger.info("启动 mode=%s offline=%s", args.mode, args.offline)
 
+    # 启动前检查（FR-026 降级链路第 8 项，LLD §1.12）：在线模式密钥缺失 →
+    # 引导离线自检，避免链路跑到外部调用中途才失败（接口设计说明书 §4.2）
+    if not cfg.offline and (not cfg.deepseek_api_key or not cfg.siliconflow_api_key):
+        missing = [k for k, v in (("DEEPSEEK_API_KEY", cfg.deepseek_api_key),
+                                  ("SILICONFLOW_API_KEY", cfg.siliconflow_api_key)) if not v]
+        sys.exit(
+            f"[启动检查] 未检测到 API 密钥：{', '.join(missing)}"
+            "（请配置 .env 或环境变量，FR-034）。\n"
+            "无密钥 / 断网时可加 --offline 使用离线自检模式（FR-038）跑通全链路。"
+        )
+
     if args.mode == "build":
         cmd_build(cfg, args)
     elif args.mode == "chat":

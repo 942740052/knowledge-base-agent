@@ -161,9 +161,9 @@
 | FR-016 | 混合检索 | BM25（jieba 中文分词）+ 向量双通道召回，RRF 倒数排名融合去重 | 融合后 topK 命中目标节；纯向量通道保留为对照组 |
 | FR-017 | 重排 Rerank | bge-reranker-v2-m3 Cross-Encoder 对候选集精排；rerank 最高分低于阈值则拒答 | 重排后 top1 相关性提升；域外题被正确拒答 |
 | FR-021 | 溯源审计 | audit_node 每轮问答落 qa_record（问题/回答/拒答标记/引用明细 JSON） | 每次回答可回溯来源（sessions 明细可查） |
-| FR-024 | 工具调用 | bind_tools | 模型正确选择工具 |
-| FR-025 | MCP 工具集成 | langchain-mcp-adapters | MCP 工具可被调用 |
-| FR-026 | 降级策略 | try-except + 降级日志 | 失败时降级不崩溃 |
+| FR-024 | 工具调用 | bind_tools 单轮 ReAct（模型决策 tool_calls → 执行 → 回填 → 二次调用终答）；离线降级规则选工具；工具意图优先于闲聊路由（v0.4.5） | 模型正确选择工具（联机 deepseek-chat 双工具验证）；离线规则降级可用 |
+| FR-025 | MCP 工具集成 | langchain-mcp-adapters + mcp_demo_server.py（stdio），配置 mcp_command 拉起外部 Server 装载工具（v0.4.5） | MCP 工具可被调用（公告查询离线全链路验证） |
+| FR-026 | 降级策略 | 完整降级链路 8 处：rerank 失败回退向量 / 检索失败暂不可用文案 / 分类失败默认知识库 / 改写失败透传 / 工具执行失败错误回填 / MCP 失败本地兜底 / 生成中断保留部分 + 标记 / 密钥缺失启动前检查；全部 WARN 留痕（v0.4.5 收口） | 失败时降级不崩溃（pytest 42/42 + CLI 实跑逐一验证） |
 | FR-027 | 用户认证 | JWT / session | 登录后可识别用户 |
 | FR-028 | 角色权限 | RBAC 角色表 | 角色权限正确生效 |
 | FR-029 | 文档可见性 | 文档-角色映射 | 不同角色看到不同文档 |

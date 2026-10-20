@@ -1,7 +1,7 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-10-20（v0.4.4 溯源审计落库 + 会话历史 + 查询改写完成）
+> 最后更新：2026-10-20（v0.4.5 工具调用 + MCP 集成 + 完整降级链路完成）
 > 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发进行中 🔄
 
 ---
@@ -28,7 +28,7 @@
 
 - [x] FR-006/007/008 文档管理三件套（增量更新 / 删除 / 列表）（v0.4.3：pytest 16/16 + CLI 实跑验证）
 - [x] FR-021 溯源审计落库 + FR-014 会话历史 + FR-015 查询改写（指代消解）（v0.4.4：pytest 22/22 + CLI 实跑验证；audit_node 公共汇聚 + sessions 模式 + rewrite_node）
-- [ ] FR-024/025/026 工具调用 + MCP 集成 + 完整降级链路
+- [x] FR-024/025/026 工具调用 + MCP 集成 + 完整降级链路（v0.4.5：pytest 42/42 + 在线 deepseek 真实工具选择 + MCP stdio 离线全链路 + 8 处降级逐一验证；mcp_demo_server.py + tools_node + stream_answer_safe）
 - [ ] FR-027/028/029 认证 + RBAC + 文档可见性
 - [ ] FR-035/036/037 配置管理 / 知识库空间 / 日志管理
 - [ ] **【卡点】前端 UI 方案确认——以设计师身份出非 AI 风方案，交用户拍板后才开发 FR-030~033**
@@ -45,6 +45,7 @@
 | 检索升级+幻觉实验（提前） | ✅ | 10-20 | v0.4.0 |
 | 架构文档扩版+全量审计 | ✅ | 10-20 | v0.4.1 |
 | 审计落库+会话历史+查询改写 | ✅ | 10-20 | v0.4.4 |
+| 工具调用+MCP+完整降级链路 | ✅ | 10-20 | v0.4.5 |
 | 第四阶段 剩余功能 | 🔄 | - | - |
 | 前端（UI 拍板后） | ⬜ | - | - |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
@@ -58,6 +59,8 @@
 | 域外底噪致拒答失效 | 块头前缀 + FAQ 化 + 阈值定稿（v0.3.0）；根治：混合检索 + Cross-Encoder（v0.4.0） | ✅ 已沉淀经验仓库 |
 | LangGraph 节点 config 注入失效（audit_node TypeError） | 节点第二参数必须字面命名 `config` 且注解 `RunnableConfig`；避闭包遮蔽用预取变量而非改参数名 | ✅ 已沉淀经验仓库 |
 | 文档滞后于代码（v0.4.0 架构/HLD/接口/测试计划/README 漏更新） | 2026-10-20 全量一致性审计并修复，此后每次优化必须联动更新文档 + README | ✅ 本轮修复 |
+| MCP 工具 async-only 直接 invoke 抛 NotImplementedError | invoke_tool 统一驱动：asyncio.run(ainvoke) + content blocks 提取 text；另 MultiServerMCPClient 0.3.2 不再支持 async with | ✅ 已沉淀经验仓库 |
+| PowerShell 5.1 配置文件 BOM 致 json.load 报错 | load_config 改用 utf-8-sig 读取（Set-Content -Encoding UTF8 必写 BOM） | ✅ 已沉淀经验仓库 |
 
 ---
 

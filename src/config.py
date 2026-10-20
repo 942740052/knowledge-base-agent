@@ -47,6 +47,10 @@ class Config:
     rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 重排模型（硅基流动 /v1/rerank）
     rerank_refuse_threshold: float = 0.50  # rerank 分数口径拒答阈值（v0.4.0 评测分隔带中点定稿：正向最低 0.9995 / 域外最高 0.0009）
 
+    # --- 工具调用与 MCP（FR-024 / FR-025，v0.4.5，LLD §2.8） ---
+    tools_enabled: bool = True        # 工具调用总开关：false 时不进工具分支，问题走闲聊/知识库/拒答链路
+    mcp_command: str = ""             # MCP Server stdio 启动命令（shlex 切分，如 "python mcp_demo_server.py"）；空 = 仅本地演示工具
+
     # --- 模型（FR-004 / FR-010） ---
     chat_model: str = "deepseek-chat"
     chat_temperature: float = 0.1     # 低温度保答案忠实检索内容
@@ -118,7 +122,9 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
 
     overrides: dict = {}
     if path:
-        with open(path, "r", encoding="utf-8") as f:
+        # utf-8-sig：兼容带 BOM 的配置文件（Windows PowerShell 5.1 的
+        # Set-Content -Encoding UTF8 一定写 BOM，纯 utf-8 读取会 JSONDecodeError）
+        with open(path, "r", encoding="utf-8-sig") as f:
             overrides = json.load(f)
 
     cfg = Config(

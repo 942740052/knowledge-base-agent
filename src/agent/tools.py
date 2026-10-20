@@ -1,13 +1,210 @@
 """工具调用与 MCP 集成（FR-024 工具调用 / FR-025 MCP 集成 / FR-026 降级策略）。
 
-职责（第四阶段实现，本期为框架占位——不在高优先级 16 项范围）：
-- 工具调用：bind_tools，模型决策调用工具（FR-024）
-- MCP 集成：langchain-mcp-adapters 接入外部工具（FR-025）
-- 降级策略：检索/生成失败优雅降级留痕（FR-026 的重试基础件已由
-  utils.retry 落地，完整降级链路第四阶段接入）
+设计依据：详细设计说明书 §1.5 tools.py、§2.8；接口设计说明书 §3。
 
-TODO（第四阶段实现）：
-- bind_tools 绑定工具
-- MCP Server 工具转 LangChain 工具（load_mcp_tools）
-- try-except 降级 + 日志
+三层能力：
+1. 本地演示工具（get_current_time / get_weather / query_employee）——静态数据，
+   不调外部 API，离线可测（FR-038 口径），联机/离线行为一致；
+2. 工具调用循环（FR-024）：在线 bind_tools 单轮 ReAct（模型决策 tool_calls →
+   执行 → 回填 → 二次 invoke 终答）；离线降级 select_tool_by_rule 规则选工具；
+3. MCP 集成（FR-025）：langchain-mcp-adapters 经 stdio 拉起外部 Server，
+   工具转 LangChain 工具；连接失败 → 空工具集降级（FR-026）。
+
+降级原则（FR-026）：任何工具侧故障（绑定失败/执行异常/MCP 不可达）不崩溃、
+不阻断问答主流程，WARN 级留痕（utils.logger，接口设计说明书 §4.3）。
 """
+
+import re
+from datetime import datetime
+
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool, tool
+
+from utils.logger import get_logger
+
+logger = get_logger("agent.tools")
+
+# ---------------- 本地演示数据（静态，离线可测） ----------------
+
+# 天气演示表（不调外部 API，保证 FR-038 离线口径可测；未知城市回退清单引导）
+_WEATHER_DEMO: dict[str, str] = {
+    "北京": "晴，气温 12~22℃，北风 3 级，空气质量良",
+    "上海": "多云，气温 16~24℃，东南风 2 级",
+    "广州": "阵雨转多云，气温 21~29℃，湿度较大",
+    "深圳": "多云，气温 22~30℃，南风 2 级",
+    "杭州": "晴转多云，气温 14~23℃，东风 2 级",
+}
+
+# 员工花名册（演示数据；姓名名单亦作为 select_tool_by_rule 的抽取依据）
+_EMPLOYEES: dict[str, dict[str, str]] = {
+    "张伟": {"部门": "算法部", "职务": "算法工程师", "分机": "8021"},
+    "李娜": {"部门": "产品部", "职务": "产品经理", "分机": "8032"},
+    "王强": {"部门": "运维部", "职务": "运维工程师", "分机": "8045"},
+    "赵敏": {"部门": "人力资源部", "职务": "HRBP", "分机": "8018"},
+}
+
+# 工具意图关键词（classify_node 在闲聊规则之前判定，LLD §2.8：
+# 「你能帮我查天气吗」会被泛化的「你能帮我」闲聊正则误吞，故工具优先）。
+# 索引 3 为公告类——供 MCP get_notice 工具（装载后）路由使用
+_TOOL_PATTERNS = [
+    re.compile(r"(几点|时间|日期|今天.*号|星期)"),
+    re.compile(r"(天气|气温|下雨)"),
+    re.compile(r"(员工|花名册|同事.*信息|查.*的电话|分机)"),
+    re.compile(r"(公告|通知)"),
+]
+
+
+@tool
+def get_current_time() -> str:
+    """获取当前的日期和时间（演示工具）。"""
+    weekdays = "一二三四五六日"
+    now = datetime.now()
+    return now.strftime(f"%Y-%m-%d %H:%M:%S 星期{weekdays[now.weekday()]}")
+
+
+@tool
+def get_weather(city: str) -> str:
+    """查询指定城市的天气（演示数据，仅支持部分城市）。"""
+    if city in _WEATHER_DEMO:
+        return f"{city}今日天气：{_WEATHER_DEMO[city]}。"
+    cities = "、".join(_WEATHER_DEMO)
+    return f"暂无「{city}」的天气数据，目前支持的城市：{cities}。"
+
+
+@tool
+def query_employee(name: str) -> str:
+    """按姓名查询员工信息（部门、职务、分机，演示花名册）。"""
+    if name in _EMPLOYEES:
+        info = _EMPLOYEES[name]
+        return f"{name}：{info['部门']} {info['职务']}，分机 {info['分机']}。"
+    roster = "、".join(_EMPLOYEES)
+    return f"花名册中未找到「{name}」，现有成员：{roster}。"
+
+
+def get_local_tools() -> list[BaseTool]:
+    """本地演示工具集（在线绑定与离线规则选择共用，FR-024）。"""
+    return [get_current_time, get_weather, query_employee]
+
+
+def is_tool_intent(question: str) -> bool:
+    """工具意图规则判定：时间/天气/员工关键词命中（classify_node 用）。"""
+    return any(p.search(question) for p in _TOOL_PATTERNS)
+
+
+def select_tool_by_rule(question: str, tools: list[BaseTool]) -> tuple:
+    """离线/降级工具选择（FR-026，LLD §1.5）：正则抽参，返回 (tool, kwargs)。
+
+    无命中返回 (None, {})，调用方据此走兜底话术。
+    """
+    by_name = {t.name: t for t in tools}
+    # 时间：无参
+    if by_name.get("get_current_time") and _TOOL_PATTERNS[0].search(question):
+        return by_name["get_current_time"], {}
+    # 天气：城市白名单匹配（问题中的城市名直接作参数）
+    if by_name.get("get_weather") and _TOOL_PATTERNS[1].search(question):
+        for city in _WEATHER_DEMO:
+            if city in question:
+                return by_name["get_weather"], {"city": city}
+        return by_name["get_weather"], {"city": ""}
+    # 员工：花名册名单匹配（问题中出现的姓名作参数）
+    if by_name.get("query_employee") and _TOOL_PATTERNS[2].search(question):
+        for name in _EMPLOYEES:
+            if name in question:
+                return by_name["query_employee"], {"name": name}
+        return by_name["query_employee"], {"name": ""}
+    # 公告：MCP get_notice（装载后）——整句作关键词交由 Server 端匹配
+    if by_name.get("get_notice") and _TOOL_PATTERNS[3].search(question):
+        return by_name["get_notice"], {"keyword": question}
+    return None, {}
+
+
+def bind_tools(model, tools: list[BaseTool]) -> tuple:
+    """绑定工具到模型（FR-024）：返回 (bound_model, bound)。
+
+    降级（FR-026）：模型不支持工具协议（无 bind_tools 或调用抛错，
+    如离线假模型）→ WARN 留痕 + (原模型, False)，调用方转规则选择。
+    """
+    try:
+        return model.bind_tools(tools), True
+    except Exception as e:  # noqa: BLE001 —— 绑定失败降级
+        logger.warning("工具绑定失败（降级：改用规则选择工具）：%s", e)
+        return model, False
+
+
+def invoke_tool(fn: BaseTool, kwargs: dict) -> str:
+    """同步执行工具（run_tool_calls / 规则选择路径共用）。
+
+    langchain-mcp-adapters 转换出的 MCP 工具为 async-only（func=None、
+    coroutine 非空），直接 invoke 会抛 NotImplementedError——此类工具
+    经 asyncio 驱动 ainvoke；普通同步工具直接 invoke。
+    MCP 工具结果为 content blocks 列表（[{'type': 'text', 'text': ...}]），
+    统一提取 text 字段规整为纯文本。
+    """
+    if getattr(fn, "coroutine", None) is not None and getattr(fn, "func", None) is None:
+        import asyncio
+        result = asyncio.run(fn.ainvoke(kwargs))
+    else:
+        result = fn.invoke(kwargs)
+    if isinstance(result, list):  # MCP content blocks → 纯文本
+        texts = [b.get("text", "") for b in result if isinstance(b, dict)]
+        if texts:
+            return "\n".join(t for t in texts if t)
+    return str(result)
+
+
+def run_tool_calls(tool_calls: list, tools: list[BaseTool]) -> list[ToolMessage]:
+    """执行模型的工具调用请求（FR-024/026，LLD §1.5）。
+
+    按名查找工具 → invoke → 结果回填 ToolMessage；单次执行异常捕获后
+    以错误文本回填（不中断循环，模型可据此自然语言告知用户）。
+    """
+    by_name = {t.name: t for t in tools}
+    results: list[ToolMessage] = []
+    for call in tool_calls:
+        name = call.get("name", "")
+        fn = by_name.get(name)
+        if fn is None:
+            output = f"未找到工具「{name}」，可用工具：{'、'.join(by_name) or '无'}"
+            logger.warning("工具调用失败：%s", output)
+        else:
+            try:
+                output = invoke_tool(fn, call.get("args", {}))
+                logger.info("工具执行成功：%s(%s)", name, call.get("args", {}))
+            except Exception as e:  # noqa: BLE001 —— 执行失败回填错误，不崩溃
+                output = f"工具「{name}」执行失败：{e}"
+                logger.warning("工具执行失败（降级：错误回填模型）：%s", e)
+        results.append(ToolMessage(content=output, tool_call_id=call.get("id", "")))
+    return results
+
+
+def load_mcp_tools(command: list[str]) -> list[BaseTool]:
+    """加载 MCP Server 工具（FR-025，接口设计说明书 §3.2）。
+
+    stdio 拉起外部 Server（langchain-mcp-adapters MultiServerMCPClient），
+    get_tools() 拉取工具清单转 LangChain 工具。
+    降级（FR-026）：启动失败/超时/无工具 → WARN 留痕 + []，
+    本地工具兜底，问答主流程不受影响。
+    """
+    import asyncio
+
+    from langchain_mcp_adapters.client import MultiServerMCPClient
+
+    async def _load() -> list:
+        # 注意：langchain-mcp-adapters 0.1.0 起 MultiServerMCPClient 不再支持
+        # async with 上下文管理器，直接 await get_tools()（内部自行建连/断开）
+        client = MultiServerMCPClient({
+            "mcp_demo": {
+                "transport": "stdio",
+                "command": command[0],
+                "args": command[1:],
+            }
+        })
+        return await client.get_tools()
+
+    try:
+        tools = asyncio.run(_load())
+        logger.info("MCP 工具装载：%d 个（%s）", len(tools), command)
+        return tools
+    except Exception as e:  # noqa: BLE001 —— MCP 不可达降级为空工具集
+        logger.warning("MCP Server 连接失败（降级：空工具集，本地工具兜底）：%s", e)
+        return []

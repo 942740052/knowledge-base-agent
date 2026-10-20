@@ -3,7 +3,7 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：v0.4.4（溯源审计落库 + 会话历史 + 查询改写已完成，工具调用与用户体系开发中）
+> 当前版本：v0.4.5（工具调用 + MCP 集成 + 完整降级链路已完成，认证与用户体系开发中）
 
 ---
 
@@ -18,7 +18,9 @@
 | 文档处理 | 加载（md/txt/pdf/docx）、切分（中文分隔符 + 节标题块头）、幂等入库、增量更新、按来源删除、来源列表 | langchain-community Loaders / RecursiveCharacterTextSplitter / bge-m3 / Chroma |
 | 检索增强 | 混合检索 + 重排 + 双口径拒答判定 | rank-bm25（jieba 分词）/ RRF 融合 / bge-reranker-v2-m3 / Chroma |
 | 智能问答 | 提示词构建、带引用流式生成、多轮对话、查询改写（指代消解） | ChatOpenAI 流式 / SqliteSaver 检查点记忆 |
-| Agent 编排 | 意图分类路由（知识库/闲聊/拒答）、多轮记忆、溯源审计落库 | LangGraph StateGraph / 条件边 / add_messages / SQLite |
+| Agent 编排 | 意图分类路由（知识库/闲聊/拒答/**工具**）、多轮记忆、溯源审计落库 | LangGraph StateGraph / 条件边 / add_messages / SQLite |
+| 工具调用 | 本地演示工具（时间/天气/花名册）+ MCP 外部工具（stdio）+ 离线规则降级 | LangChain bind_tools / 单轮 ReAct / langchain-mcp-adapters / FastMCP |
+| 容错降级 | 8 处降级链路：检索/分类/改写/工具执行/MCP/生成中断/密钥检查全兜底 | try-except 分层 + WARN 留痕 + 降级文案分离 |
 | 幻觉治理 | 拒答闸 + 引用约束 + 溯源，对比实验验证 | 双分数口径阈值联动 / LLM 裁判评测 |
 | 离线自检 | 无 API 密钥全链路自测 | 哈希向量器 + 模板假模型（与真实库空间隔离） |
 
@@ -31,6 +33,7 @@
 - **向量数据库**：Chroma（嵌入式，cosine 距离）
 - **关系数据库**：SQLite（会话 / 审计 / LangGraph 检查点）
 - **编排框架**：LangChain + LangGraph
+- **工具协议**：MCP（Model Context Protocol）—— langchain-mcp-adapters + FastMCP（stdio）
 - **表示层**：Streamlit（开发中）
 - **语言**：Python 3.11+
 
@@ -44,18 +47,19 @@
 │   ├── 设计-design/                 # 企业级设计文档链（9 份说明书 + 功能清单 xlsx）
 │   └── 计划-plan/                   # 长期计划/毕设周期/TodoList/Git 工作流规范
 ├── src/                             # 源代码
-│   ├── config.py                    # 配置中枢（含离线空间隔离、双口径阈值）
+│   ├── config.py                    # 配置中枢（含离线空间隔离、双口径阈值、工具开关）
 │   ├── main.py                      # CLI 入口（build/chat/sessions/eval/experiment 五模式）
 │   ├── db.py                        # SQLite 持久化（建表/会话登记/审计落库/历史查询）
 │   ├── document/                    # loader / splitter / indexer
 │   ├── retrieval/                   # retriever（向量）/ hybrid（BM25+RRF+重排+降级）
 │   ├── qa/                          # prompt / generator / rewrite（指代消解改写）
-│   ├── guard/                       # refuse（拒答）/ citation（引用溯源）
-│   ├── agent/                       # graph（LangGraph 编排）/ tools
+│   ├── guard/                       # refuse（拒答+暂不可用双文案）/ citation（引用溯源）
+│   ├── agent/                       # graph（LangGraph 编排）/ tools（工具+MCP+降级）
 │   ├── eval/                        # dataset / metrics / hallucination（幻觉实验）
 │   └── utils/                       # logger / retry / offline（离线假实现）
+├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 22 项，全绿）
+└── tests/                           # pytest（离线 42 项，全绿）
 ```
 
 ## 五、运行方式
@@ -75,6 +79,8 @@ python src/main.py build --list-sources
 # 3. 交互问答（流式输出，--thread-id 可跨进程恢复会话；每轮自动审计落库）
 python src/main.py chat
 python src/main.py chat --thread-id demo-session   # 复用会话 ID 续聊（多轮记忆恢复）
+#    工具调用示例：问「现在几点了」「深圳天气怎么样」「帮我查员工李娜的电话」
+#    MCP 外部工具接入（可选）：--config 指定 JSON 配置 {"mcp_command": "python mcp_demo_server.py"}
 
 # 4. 会话历史查询（列表 / 单会话逐轮明细，含拒答标记与引用出处）
 python src/main.py sessions
@@ -90,14 +96,16 @@ python src/main.py experiment
 python -m pytest tests/ -v
 ```
 
-## 六、当前成果（截至 v0.4.4）
+## 六、当前成果（截至 v0.4.5）
 
-- **功能**：42 项功能清单已实现 27 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写）
+- **功能**：42 项功能清单已实现 30 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路）
 - **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
 - **幻觉治理**：对比实验 8 题——裸调编造率 25% vs RAG+拒答闸 0%
-- **会话与审计**：每轮问答（含拒答/闲聊）自动落 SQLite——问题/回答/拒答标记/引用明细；`sessions` 模式可查会话列表与逐轮明细；多轮指代消解改写已接入编排图
-- **测试**：pytest 22/22（离线全绿）+ TC-001~025 全 PASS
-- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑——均沉淀经验仓库
+- **工具调用**：deepseek-chat 真实 bind_tools 双工具验证通过；MCP stdio 外部工具（公告查询）离线全链路验证；离线规则选工具降级保证自检可测
+- **降级链路**：8 处故障点全覆盖（检索/分类/改写/工具执行/MCP/生成中断/rerank/密钥检查），全部 WARN 留痕不崩溃；两类拒答文案分离（未收录 vs 暂不可用）
+- **会话与审计**：每轮问答（含拒答/闲聊/工具）自动落 SQLite——问题/回答/拒答标记/引用明细；`sessions` 模式可查会话列表与逐轮明细；多轮指代消解改写已接入编排图
+- **测试**：pytest 42/42（离线全绿）+ TC-001~028 全 PASS
+- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑——均沉淀经验仓库
 
 ## 七、进度
 

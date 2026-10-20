@@ -51,6 +51,12 @@
 |---|---|---|
 | TC-013 意图路由 | 知识库问题 / 闲聊 | 正确分流 |
 | TC-014 多轮记忆 | 多会话 | 会话相互隔离 |
+| TC-026 工具调用（FR-024，v0.4.5） | ① 在线问「现在几点了？另外深圳今天天气怎么样」② 离线（--offline）同问 | ① 模型真实发起 tool_calls（时间/天气）→ 执行 → 依据结果组织终答（deepseek-chat 联机验证）；② 假模型不支持工具协议 → `select_tool_by_rule` 规则选工具降级，本地工具执行成功（pytest test_graph_tools_route_offline） |
+| TC-026a 工具执行降级（FR-026） | 构造执行异常 / 未知工具名的 tool_calls | 错误文本回填 ToolMessage，循环不中断、进程不崩溃（pytest test_run_tool_calls_degrades_on_error） |
+| TC-026b 生成中断降级（FR-026） | 流式中途抛异常的假模型 | 保留已生成部分 + 尾部「回答中断」标记（pytest test_stream_answer_safe_keeps_partial） |
+| TC-027 MCP 集成（FR-025，v0.4.5） | 配置 `mcp_command`（`python mcp_demo_server.py`）后离线 chat 问「国庆放假公告是什么」 | stdio 拉起演示 Server → get_notice 工具装载 → 公告问题路由 tools 分支 → 调用返回公告内容；CLI 实跑验证（thread-id mcp-cli-demo2） |
+| TC-027a MCP 不可达降级（FR-026） | `mcp_command` 指向不存在命令 | WARN 留痕 + 空工具集，本地工具兜底，主流程不受影响（pytest test_load_mcp_tools_degrades_on_bogus_command） |
+| TC-028 完整降级链路（FR-026，v0.4.5） | ① monkeypatch 检索抛异常 ② 分类器抛异常 ③ 在线模式清空密钥启动 | ① route=refuse + degraded 标记 →「知识库服务暂时不可用」文案（区别于「未覆盖」拒答）② 默认走知识库链路，kb_node 空 context 兜底 ③ 启动前检查拦截并引导 --offline（CLI 实跑验证） |
 
 ### 1.5 系统管理
 
@@ -179,3 +185,31 @@
 - **audit_node 公共汇聚点**：三个业务分支（kb/casual/refuse）统一汇入 audit_node 再 END，每轮问答恰好一条审计记录；thread_id 取自 LangGraph RunnableConfig（与 SqliteSaver 检查点同源）。
 - **改写仅供检索通道**：生成仍用原始问题（历史消息已在 prompt 中），避免改写偏离用户原始措辞（LLD §2.7）。
 - **LangGraph config 注入坑**：节点函数第二参数必须字面命名为 `config` 且注解 `RunnableConfig`，二者缺一均不注入（改名直接 TypeError，注解为 dict 仅 UserWarning）——已沉淀经验仓库。
+
+---
+
+## 7 执行记录（v0.4.5，2026-10-20：FR-024/025/026 工具调用 + MCP + 完整降级链路）
+
+### 7.1 新增功能测试结果
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-026 工具调用 | PASS | pytest test_local_tools_execute / test_is_tool_intent / test_select_tool_by_rule / test_graph_tools_route_offline：三本地工具离线执行正确（含未知输入引导文案）；意图判定 6 断言全过；离线编排图三轮（时间/天气/员工）全部 route=tools 且答案含工具结果。**联机（TC-026 核心）**：deepseek-chat 真实 bind_tools，「现在几点了？另外深圳今天天气怎么样」→ 模型发起双 tool_calls → 执行 → 自然语言终答（CLI 实跑 thread-id tools-online-demo） |
+| TC-026a 工具执行降级 | PASS | pytest test_run_tool_calls_degrades_on_error：异常参数 / 未知工具 / 正常调用混合三连 → 三条 ToolMessage 全回填（错误文本 + 正常结果），循环不中断 |
+| TC-026b 生成中断降级 | PASS | pytest test_stream_answer_safe_keeps_partial：流式中断假模型 → 已生成部分 + INTERRUPTED_SUFFIX 尾标记 |
+| TC-026c 绑定失败降级 | PASS | pytest test_bind_tools_degrades_for_offline_model：假模型 bind_tools 抛错 → (原模型, False) 降级标记 |
+| TC-027 MCP 集成 | PASS | pytest test_load_mcp_tools_stdio_roundtrip / test_graph_mcp_tool_offline_stdio：stdio 真实拉起 mcp_demo_server.py → get_notice 装载 → 离线编排图「国庆放假公告」→ route=tools → 公告内容返回。CLI 实跑：`--config` JSON 配置 mcp_command → 「国庆放假公告是什么？」→ get_notice 公告全文输出（thread-id mcp-cli-demo2）；「公司年会什么时候开？」未含公告关键词走知识库检索 → 正确拒答（防幻觉链路回归验证） |
+| TC-027a MCP 不可达降级 | PASS | pytest test_load_mcp_tools_degrades_on_bogus_command：不存在命令 → WARN + [] 本地工具兜底 |
+| TC-028 完整降级链路 | PASS | pytest test_graph_refuse_degraded_message（检索异常 →「暂不可用」文案）+ test_graph_tools_disabled（开关关闭回归）；CLI 实跑：在线模式清空密钥启动 → 启动前检查拦截 + 引导 --offline（exit 1）。审计落库回归：sessions --thread-id tools-cli-demo 4 轮工具问答明细完整（时间/天气/员工/兜底话术） |
+| TC-024 会话历史回归 | PASS | 工具轮次经 audit_node 正常落库（会话登记 + 逐轮明细），证明 tools 分支与审计链路兼容 |
+| TC-016 离线自检回归 | PASS | 工具链路全程离线可测（静态演示数据 + stdio 本地子进程 + 假模型降级），无需任何网络与密钥 |
+
+回归验证：pytest 42/42 全 PASS（v0.4.4 存量 22 项 + 本轮新增 20 项）；CLI 实跑离线 chat 4 问（3 工具 + 1 兜底）→ MCP 配置 chat 2 问（公告 + 拒答）→ 在线 chat 双工具真实验证 → sessions 审计明细 → 启动前检查拦截，全链路无崩溃。
+
+### 7.2 关键设计决策留痕
+
+- **工具优先于闲聊的路由次序**：「你能帮我查天气吗」会被泛化的「你能帮我」闲聊正则误吞，故 classify_node 先判工具意图（匹配 rewritten_question，多轮追问「那上海呢」经 FR-015 改写后仍可正确路由）。
+- **两类拒答语义分离**：`REFUSAL_MESSAGE`（内容侧未收录 → 引导补充资料）vs `UNAVAILABLE_MESSAGE`（服务侧故障 → 引导稍后再试），State.degraded 标记驱动文案切换——用户可感知差异，审计可区分归因。
+- **工具中间消息不入多轮历史**：tools 分支只追加「原问题 + 终答」两条消息，tool_calls / ToolMessage 留在节点局部——保持 checkpointer 上下文干净，避免历史膨胀与后续轮次误消费工具消息。
+- **MCP 工具 async-only 兼容**：langchain-mcp-adapters 0.3.2 转换工具 func=None/coroutine 非空，直接 invoke 抛 NotImplementedError——统一经 invoke_tool 驱动（asyncio.run ainvoke）+ content blocks 提取 text 规整——已沉淀经验仓库。
+- **PowerShell 5.1 BOM 三连坑（配置文件版）**：`Set-Content -Encoding UTF8` 一定写 BOM，`json.load(utf-8)` 直接 JSONDecodeError——load_config 改用 utf-8-sig 读取（兼容带/不带 BOM）——已沉淀经验仓库。

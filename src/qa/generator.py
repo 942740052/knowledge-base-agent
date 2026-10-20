@@ -32,3 +32,29 @@ def stream_answer(model, messages: list[BaseMessage]) -> Iterator[str]:
 def generate_answer(model, messages: list[BaseMessage]) -> str:
     """非流式生成（评测 / 离线自检取整答案用）。"""
     return model.invoke(messages).content
+
+
+# 生成中断尾部标记（FR-026，接口设计说明书 §4.2「生成中断」行）
+INTERRUPTED_SUFFIX = "\n[回答中断：生成服务暂时不可用，以上为已生成的部分内容]"
+
+
+def stream_answer_safe(model, messages: list[BaseMessage]) -> str:
+    """拼接流式回答的防中断封装（FR-026，v0.4.5，LLD §1.3）。
+
+    正常：消费完流式增量返回完整回答。
+    异常：WARN 留痕 + 保留已生成部分 + 尾附 INTERRUPTED_SUFFIX
+    （用户可感知部分回答与明确中断，而非整轮丢失）。
+    kb / casual / tools 三节点共用。
+    """
+    import logging
+
+    parts: list[str] = []
+    try:
+        for chunk in stream_answer(model, messages):
+            parts.append(chunk)
+    except Exception as e:  # noqa: BLE001 —— 生成中断降级，不向上抛
+        logging.getLogger("qa.generator").warning(
+            "生成中断（降级：保留已生成部分并附中断标记）：%s", e
+        )
+        return "".join(parts) + INTERRUPTED_SUFFIX
+    return "".join(parts)

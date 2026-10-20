@@ -6,16 +6,19 @@
 
 图结构：
 START → rewrite_node（FR-015 指代消解，首轮/离线透传）
-      → classify_node → route_decision → {kb / casual / refuse}
+      → classify_node → route_decision → {kb / casual / refuse / tools}
       → audit_node（FR-014/021 会话登记 + 问答审计落库）→ END
 
 路由策略（FR-022，离线可测，无额外 LLM 开销）：
-1. 闲聊规则命中（问候 / 身份类问句）→ casual
-2. 混合检索（hybrid_retrieve 统一入口，FR-016/017）最高分 ≥ 阈值 → kb（引用生成）
+1. 工具意图命中（时间/天气/员工关键词，tools_enabled 且工具集非空，匹配
+   rewritten_question——多轮追问「那上海呢」经改写后可正确路由）→ tools（FR-024）
+2. 闲聊规则命中（问候 / 身份类问句，匹配原始问题）→ casual
+   （工具判定先于闲聊：「你能帮我查天气吗」会被「你能帮我」闲聊正则误吞）
+3. 混合检索（hybrid_retrieve 统一入口，FR-016/017）最高分 ≥ 阈值 → kb（引用生成）
    - hybrid 模式：RRF 融合 + Cross-Encoder 重排分数 vs rerank_refuse_threshold
    - 降级/对照/离线：余弦相似度口径 vs effective_refuse_threshold（v0.3.0 行为）
-3. 低于阈值 → refuse（拒答，防幻觉核心链路）
-   检索异常 → 降级拒答（接口设计说明书 §4.2「检索失败降级为拒答提示」）
+4. 低于阈值 → refuse（拒答，防幻觉核心链路）；检索异常 → 降级拒答 + degraded
+   标记 → 「知识库暂不可用」文案（FR-026，接口设计说明书 §4.2）
 
 多轮记忆（FR-023）：SqliteSaver 检查点持久化到 app.db（checkpoints 表，
 数据库设计说明书 §3.3），thread_id 隔离会话，重启可恢复；
@@ -27,18 +30,27 @@ import re
 import sqlite3
 from typing import Annotated, TypedDict
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from agent.tools import (
+    bind_tools,
+    get_local_tools,
+    invoke_tool,
+    is_tool_intent,
+    load_mcp_tools,
+    run_tool_calls,
+    select_tool_by_rule,
+)
 from config import Config
 from db import SESSION_TITLE_LEN, create_session, init_db, save_qa_record
 from document.indexer import get_collection
 from guard.citation import citation_details, extract_source, number_docs
-from guard.refuse import REFUSAL_MESSAGE, should_refuse
-from qa.generator import stream_answer
+from guard.refuse import REFUSAL_MESSAGE, UNAVAILABLE_MESSAGE, should_refuse
+from qa.generator import stream_answer_safe
 from qa.prompt import build_prompt, format_docs
 from qa.rewrite import rewrite_query
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
@@ -46,7 +58,7 @@ from utils.logger import get_logger
 
 logger = get_logger("agent.graph")
 
-# 闲聊关键词（意图分类第一优先级；命中即走 casual，不进知识库链路）
+# 闲聊关键词（意图分类第二优先级，工具意图之后；命中即走 casual）
 _CASUAL_PATTERNS = [
     re.compile(p)
     for p in (
@@ -57,20 +69,29 @@ _CASUAL_PATTERNS = [
     )
 ]
 
+# 工具调用 system 提示词（FR-024 在线循环，LLD §2.8）
+_TOOLS_SYSTEM_PROMPT = (
+    "你是企业知识库智能问答助手，可调用工具获取实时信息"
+    "（当前时间、城市天气、员工信息、公司公告等）。"
+    "如需这些信息请调用对应工具并依据结果回答；无需工具时直接简洁回答。"
+)
+
 
 class State(TypedDict):
     """编排状态（LLD §1.5）。
 
     context 存 [(Document, 余弦距离)]，由 classify_node 检索产出，
     kb_node 直接消费（避免二次检索）；rewritten_question 为
-    rewrite_node 产出的检索通道问题（FR-015）。
+    rewrite_node 产出的检索通道问题（FR-015）；degraded 为检索
+    降级标记（FR-026：True 时拒答分支用「暂不可用」文案）。
     """
 
     question: str                                   # 当前轮问题（原始）
     rewritten_question: str                          # 改写后检索问题（FR-015；首轮/离线等于原问题）
-    route: str                                       # 意图路由：kb / casual / refuse
+    route: str                                       # 意图路由：kb / casual / refuse / tools
     context: list                                    # 检索片段（带距离）
     answer: str                                      # 当前轮回答
+    degraded: bool                                   # 检索降级标记（FR-026）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
 
 
@@ -103,6 +124,16 @@ def build_graph(config: Config):
     db_path = config.db_path_abs
     init_db(db_path)
 
+    # 工具集装载（FR-024/025，LLD §1.5）：本地演示工具 + 可选 MCP 工具。
+    # tools_enabled=False → 空集（classify_node 不进工具分支）；
+    # MCP 连接失败在 load_mcp_tools 内降级为 []，本地工具兜底（FR-026）
+    tool_set: list = []
+    if config.tools_enabled:
+        tool_set = get_local_tools()
+        if config.mcp_command:
+            import shlex
+            tool_set = tool_set + load_mcp_tools(shlex.split(config.mcp_command))
+
     # ---------------- 节点 ----------------
 
     def rewrite_node(state: State) -> dict:
@@ -116,45 +147,65 @@ def build_graph(config: Config):
         return {"rewritten_question": rewritten}
 
     def classify_node(state: State) -> dict:
-        """意图分类（FR-022）：闲聊规则 → 检索分数路由，产出 route + context。
+        """意图分类（FR-022/024）：工具意图 → 闲聊 → 检索分数路由。
 
-        闲聊规则匹配原始问题；检索通道消费 rewritten_question（FR-015）。
+        工具意图匹配 rewritten_question（多轮追问「那上海呢」经改写后可正确
+        路由，LLD §2.8），闲聊规则匹配原始问题；工具判定先于闲聊——
+        「你能帮我查天气吗」会被泛化的「你能帮我」闲聊正则误吞。
         分数走 hybrid_retrieve 统一入口（FR-016/017）：口径由返回值
-        指示（"rerank" / "cosine"），阈值随口径切换（LLD §2.5）——
-        rerank 分数区分度高于余弦相似度，两者不可共用同一阈值。
+        指示（"rerank" / "cosine"），阈值随口径切换（LLD §2.5）。
+        降级（FR-026）：检索失败 → refuse + degraded 标记（暂不可用文案）；
+        分类器整体异常 → 默认走知识库链路（宁检索勿闲聊，空 context 由
+        kb_node 兜底）。
         """
-        question = state["question"]
-        if _is_casual(question):
-            logger.info("意图路由 → 闲聊：%s", question)
-            return {"route": "casual", "context": []}
-        query = state.get("rewritten_question") or question
         try:
-            scored, metric = hybrid_retrieve(query, collection, config, *hybrid_ctx)
-        except Exception as e:  # noqa: BLE001 —— 检索失败降级为拒答（§4.2）
-            logger.warning("检索失败，降级为拒答：%s", e)
-            return {"route": "refuse", "context": []}
-        max_score = max((s for _, s in scored), default=0.0)
-        if metric == "rerank":
-            threshold = config.rerank_refuse_threshold
-        else:
-            threshold = config.effective_refuse_threshold
-        if should_refuse(max_score, threshold):
-            logger.info("意图路由 → 拒答（口径 %s，最高分 %.4f < 阈值 %.4f）",
-                        metric, max_score, threshold)
-            return {"route": "refuse", "context": scored}
-        logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
-        return {"route": "kb", "context": scored}
+            question = state["question"]
+            query = state.get("rewritten_question") or question
+            if tool_set and is_tool_intent(query):
+                logger.info("意图路由 → 工具调用：%s", question)
+                return {"route": "tools"}
+            if _is_casual(question):
+                logger.info("意图路由 → 闲聊：%s", question)
+                return {"route": "casual", "context": []}
+            try:
+                scored, metric = hybrid_retrieve(query, collection, config, *hybrid_ctx)
+            except Exception as e:  # noqa: BLE001 —— 检索失败降级拒答（§4.2）
+                logger.warning("检索失败，降级为拒答（暂不可用文案）：%s", e)
+                return {"route": "refuse", "context": [], "degraded": True}
+            max_score = max((s for _, s in scored), default=0.0)
+            if metric == "rerank":
+                threshold = config.rerank_refuse_threshold
+            else:
+                threshold = config.effective_refuse_threshold
+            if should_refuse(max_score, threshold):
+                logger.info("意图路由 → 拒答（口径 %s，最高分 %.4f < 阈值 %.4f）",
+                            metric, max_score, threshold)
+                return {"route": "refuse", "context": scored}
+            logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
+            return {"route": "kb", "context": scored}
+        except Exception as e:  # noqa: BLE001 —— 分类失败默认走知识库链路（§4.2）
+            logger.warning("意图分类失败，默认走知识库链路（宁检索勿闲聊）：%s", e)
+            return {"route": "kb", "context": []}
 
     def kb_node(state: State) -> dict:
-        """知识库问答（FR-009~012）：检索片段 → 编号 → 提示词 → 流式生成。"""
+        """知识库问答（FR-009~012）：检索片段 → 编号 → 提示词 → 流式生成。
+
+        降级（FR-026）：空 context（分类降级进入）→ 「暂不可用」兜底；
+        生成中断 → stream_answer_safe 保留已生成部分 + 中断标记。
+        """
         docs = [doc for doc, _ in state["context"]]
+        if not docs:
+            logger.warning("知识库分支无检索结果（分类降级兜底：暂不可用提示）")
+            return {"answer": UNAVAILABLE_MESSAGE, "degraded": True,
+                    "messages": [HumanMessage(content=state["question"]),
+                                 AIMessage(content=UNAVAILABLE_MESSAGE)]}
         context_str = format_docs(docs)
         messages = build_prompt(context_str, state["question"])
         # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）
         history = state.get("messages", [])
         if history:
             messages = [messages[0]] + list(history) + [messages[1]]
-        answer = "".join(stream_answer(chat_model, messages))
+        answer = stream_answer_safe(chat_model, messages)
         logger.info(
             "回答完成 | 引用出处：%s",
             "; ".join(extract_source(d) for _, d in number_docs(docs)),
@@ -167,25 +218,73 @@ def build_graph(config: Config):
 
     def casual_node(state: State) -> dict:
         """闲聊回应（FR-022 casual 分支）：不走检索，直接生成。"""
-        from langchain_core.messages import SystemMessage
         messages = [SystemMessage(content="你是企业知识库智能问答助手，请简短友好地回应闲聊。"),
                     HumanMessage(content=state["question"])]
-        answer = "".join(stream_answer(chat_model, messages))
+        answer = stream_answer_safe(chat_model, messages)
         return {"answer": answer,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=answer)]}
 
+    def _rule_tool_answer(question: str) -> str:
+        """离线/降级工具回答（FR-026/038）：规则选工具 → 执行 → 模板组织。"""
+        fn, kwargs = select_tool_by_rule(question, tool_set)
+        if fn is None:
+            return ("抱歉，我没有找到可处理该问题的工具，"
+                    "请换个问法或提问知识库相关问题。")
+        result = invoke_tool(fn, kwargs)
+        logger.info("规则工具执行：%s(%s)", fn.name, kwargs)
+        return f"根据工具 {fn.name} 的查询结果：{result}"
+
+    def tools_node(state: State) -> dict:
+        """工具调用（FR-024/025，LLD §2.8）：在线单轮 ReAct / 离线规则降级。
+
+        在线：bind_tools 绑定 → 模型决策 tool_calls → run_tool_calls 执行
+        （异常回填不中断）→ ToolMessage 回填 → 二次 invoke 终答。
+        离线/绑定失败：select_tool_by_rule 规则选工具（FR-026 降级）。
+        中间 tool_calls / ToolMessage 不入 State.messages（只追加原问题 +
+        终答，保持多轮历史干净）；节点整体异常 → 「暂不可用」提示。
+        """
+        question = state["question"]
+        try:
+            bound_model, bound = (None, False)
+            if not config.offline and tool_set:
+                bound_model, bound = bind_tools(chat_model, tool_set)
+            if bound:
+                msgs = [SystemMessage(content=_TOOLS_SYSTEM_PROMPT)]
+                history = state.get("messages", [])
+                if history:
+                    msgs = msgs + list(history)
+                msgs.append(HumanMessage(content=question))
+                ai = bound_model.invoke(msgs)
+                if getattr(ai, "tool_calls", None):
+                    tool_msgs = run_tool_calls(ai.tool_calls, tool_set)
+                    final = bound_model.invoke(msgs + [ai] + tool_msgs)
+                    answer = final.content
+                    logger.info("工具调用完成：%s",
+                                ", ".join(c.get("name", "?") for c in ai.tool_calls))
+                else:
+                    answer = ai.content  # 模型判断无需工具，直接回答
+                    logger.info("模型未发起工具调用，直接回答")
+            else:
+                answer = _rule_tool_answer(question)
+        except Exception as e:  # noqa: BLE001 —— 工具链路异常降级，不崩溃
+            logger.warning("工具调用链路异常（降级：暂不可用提示）：%s", e)
+            answer = UNAVAILABLE_MESSAGE
+        return {"answer": answer,
+                "messages": [HumanMessage(content=question),
+                             AIMessage(content=answer)]}
+
     def refuse_node(state: State) -> dict:
-        """拒答（FR-018）：知识库未覆盖，返回统一拒答文案（防幻觉）。"""
-        return {"answer": REFUSAL_MESSAGE,
+        """拒答（FR-018/026）：未覆盖 → REFUSAL_MESSAGE；降级 → 暂不可用。"""
+        msg = UNAVAILABLE_MESSAGE if state.get("degraded") else REFUSAL_MESSAGE
+        return {"answer": msg,
                 "messages": [HumanMessage(content=state["question"]),
-                            AIMessage(content=REFUSAL_MESSAGE)]}
+                             AIMessage(content=msg)]}
 
     def route_decision(state: State) -> str:
-        """条件边（FR-022）：按 route 分流到对应节点。"""
-        return {"kb": "kb_node", "casual": "casual_node", "refuse": "refuse_node"}[
-            state["route"]
-        ]
+        """条件边（FR-022/024）：按 route 分流到对应节点（四分支）。"""
+        return {"kb": "kb_node", "casual": "casual_node",
+                "refuse": "refuse_node", "tools": "tools_node"}[state["route"]]
 
     def audit_node(state: State, config: RunnableConfig) -> dict:
         """审计落库（FR-014/021）：三分支公共汇聚点，每轮问答一条记录。
@@ -222,12 +321,13 @@ def build_graph(config: Config):
     graph.add_node("classify_node", classify_node)
     graph.add_node("kb_node", kb_node)
     graph.add_node("casual_node", casual_node)
+    graph.add_node("tools_node", tools_node)
     graph.add_node("refuse_node", refuse_node)
     graph.add_node("audit_node", audit_node)
     graph.add_edge(START, "rewrite_node")
     graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
-    for node in ("kb_node", "casual_node", "refuse_node"):
+    for node in ("kb_node", "casual_node", "tools_node", "refuse_node"):
         graph.add_edge(node, "audit_node")
     graph.add_edge("audit_node", END)
     return graph.compile(checkpointer=checkpointer)

@@ -67,6 +67,8 @@
 | 函数 | 签名 | 逻辑 |
 |---|---|---|
 | `stream_answer` | `(model, messages) -> Iterator[str]` | `model.stream(messages)` 逐块产出 |
+| `stream_answer_safe` | `(model, messages) -> str`（v0.4.5 新增，FR-026） | 拼接流式增量的防中断封装：消费中异常 → WARN 留痕 + 保留已生成部分 + 尾附 `INTERRUPTED_SUFFIX`；正常则返回完整回答。kb / casual / tools 三节点共用（接口设计说明书 §4.2「生成中断」行） |
+| `INTERRUPTED_SUFFIX` | 常量（v0.4.5） | 生成中断尾部标记（「回答中断：生成服务暂时不可用，以上为已生成的部分内容」），用户可感知部分回答 + 明确中断 |
 
 #### rewrite.py（v0.4.4 新增，FR-015 查询改写）
 
@@ -81,6 +83,7 @@
 | 函数 | 签名 | 逻辑 |
 |---|---|---|
 | `should_refuse` | `(max_score, threshold) -> bool` | 最高分 < 阈值则拒答 |
+| `UNAVAILABLE_MESSAGE` | 常量（v0.4.5 新增，FR-026） | 「知识库暂不可用，请稍后再试」——检索失败降级专用文案，**区别于** `REFUSAL_MESSAGE`（知识库未覆盖）：前者是服务侧异常，后者是内容侧未收录，语义与用户引导不同（接口设计说明书 §4.2） |
 
 #### citation.py
 
@@ -95,24 +98,32 @@
 
 | 组件 | 逻辑 |
 |---|---|
-| `State`（TypedDict） | 字段：`question` / `route` / `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题） |
+| `State`（TypedDict） | 字段：`question` / `route`（kb / casual / refuse / **tools**）/ `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题）/ `degraded`（v0.4.5 新增，FR-026：检索降级标记，True 时拒答分支用「暂不可用」文案） |
 | `rewrite_node`（v0.4.4 新增，FR-015） | 调 `qa.rewrite.rewrite_query` 产出 `rewritten_question`；首轮/离线透传原问题 |
-| `classify_node` | 判定意图：知识库问题 / 闲聊 / 拒答；**检索通道消费 `rewritten_question`**，闲聊规则匹配原始问题 |
-| `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路）；生成用原始 question |
-| `casual_node` | 直接生成闲聊回答 |
-| `refuse_node` | 返回拒答提示 |
+| `classify_node` | 判定意图，优先级：**工具意图（FR-024，v0.4.5：`tools_enabled` 且 `is_tool_intent` 命中，规则先于闲聊——工具关键词比泛化的「你能帮我」闲聊匹配更具体；匹配 `rewritten_question`，多轮追问「那上海呢」经改写后可正确路由）→ 闲聊（匹配原始问题）→ 检索分数路由**；检索通道消费 `rewritten_question`；检索异常 → route=refuse + `degraded=True`（FR-026）；分类器整体异常 → 默认 route=kb（宁检索勿闲聊，接口设计说明书 §4.2），空 context 由 kb_node 兜底 |
+| `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路）；生成用原始 question；**空 context（分类降级进入）→ 返回「暂不可用」提示（FR-026）；生成经 `stream_answer_safe`，流式中断保留已生成部分 + 尾部中断标记（FR-026）** |
+| `casual_node` | 直接生成闲聊回答；生成经 `stream_answer_safe`（中断降级同 kb_node） |
+| `tools_node`（v0.4.5 新增，FR-024/025/026） | 工具调用分支：**在线且绑定成功** → `bind_tools` 单轮工具循环（模型决策 tool_calls → `run_tool_calls` 执行 → ToolMessage 回填 → 二次 invoke 终答，见 §2.8）；**离线或绑定失败** → `select_tool_by_rule` 规则选工具（FR-026/038 降级）；工具链路的多轮历史只追加「原问题 + 终答」两条消息，中间 tool_calls / ToolMessage 不入 State.messages（保持上下文干净）；节点整体异常 → WARN + 「暂不可用」提示，不崩溃 |
+| `refuse_node` | 返回拒答文案：`degraded=True` → `UNAVAILABLE_MESSAGE`（知识库暂不可用）；否则 `REFUSAL_MESSAGE`（知识库未覆盖）——两类拒答语义分开（接口设计说明书 §4.2） |
 | `audit_node`（v0.4.4 新增，FR-021） | 三分支后的公共汇聚点：`create_session` 登记/upsert 会话（title 取首轮问题前 20 字）+ `save_qa_record` 落问答与引用明细；**thread_id 从 LangGraph RunnableConfig（configurable）取，缺失时跳过落库**；db 异常降级记日志不影响回答输出 |
-| `route_decision` | 条件边：按 `route` 分流 |
-| `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3）；构建时调 `db.init_db` 确保业务表存在 |
+| `route_decision` | 条件边：按 `route` 分流（kb / casual / refuse / **tools** 四分支） |
+| `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3）；构建时调 `db.init_db` 确保业务表存在；**v0.4.5：构建时装载工具集（本地演示工具 + `mcp_command` 非空时 `load_mcp_tools` 拉取 MCP 工具，FR-025）** |
 
-图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / refuse} → audit_node → END`
+图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / refuse / tools} → audit_node → END`
 
-#### tools.py
+#### tools.py（v0.4.5 实现，FR-024/025/026）
 
-| 函数 | 逻辑 |
-|---|---|
-| `bind_tools` | `model.bind_tools(tools)` |
-| `load_mcp_tools` | `langchain_mcp_adapters` 加载 MCP 工具转 LangChain 工具 |
+| 函数/对象 | 签名 | 逻辑 |
+|---|---|---|
+| `get_current_time` | `@tool () -> str` | 本地演示工具：返回当前日期时间（`datetime.now`，格式 `YYYY-MM-DD HH:MM:SS 星期X`） |
+| `get_weather` | `@tool (city: str) -> str` | 本地演示工具：**静态天气演示表**（不调外部 API，保证离线可测，FR-038 口径）；已知城市返回演示天气，未知城市返回支持城市清单 |
+| `query_employee` | `@tool (name: str) -> str` | 本地演示工具：查询演示员工花名册（姓名 → 部门/职务/分机）；未命中返回花名册名单引导 |
+| `get_local_tools` | `() -> list[BaseTool]` | 返回三个本地演示工具（在线绑定与离线规则选择共用） |
+| `is_tool_intent` | `(question: str) -> bool` | 工具意图规则判定（时间/天气/员工关键词）；classify_node 在闲聊规则之前调用 |
+| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；时间：无参）；无命中返回 `(None, {})` |
+| `bind_tools` | `(model, tools) -> (model, bound: bool)` | 绑定工具到模型；模型不支持（无 `bind_tools` 或调用抛错）→ WARN 留痕 + 返回 `(原模型, False)`（FR-026 降级，tools_node 转 `select_tool_by_rule`） |
+| `run_tool_calls` | `(tool_calls, tools) -> list[ToolMessage]` | 执行 `AIMessage.tool_calls`：按名查找工具 → invoke → 结果回填 ToolMessage；**单次执行异常捕获后以错误文本回填**（FR-026：工具失败不崩溃，模型可据此自然语言告知用户） |
+| `load_mcp_tools` | `(command: list[str]) -> list[BaseTool]` | FR-025：stdio 启动 MCP Server（`MultiServerMCPClient`）拉取工具并转 LangChain 工具；启动失败/超时/无工具 → WARN 留痕 + `[]`（FR-026 降级，主流程不受影响） |
 
 ### 1.6 eval 模块
 
@@ -202,6 +213,8 @@
 | `eval` | eval 模块：加载评测集→跑分→输出报告 |
 | `experiment` | 幻觉治理对比实验（FR-041） |
 
+> 启动前检查（v0.4.5，FR-026 降级链路第 8 项）：在线模式下任一 API 密钥缺失（.env / 环境变量）→ 打印引导信息并退出，提示切换 `--offline` 离线自检模式（接口设计说明书 §4.2「全部外部依赖不可用」行）。
+
 ---
 
 ## 2 关键算法
@@ -258,6 +271,47 @@
 - LLM 改写异常 → 降级返回原问题（FR-026 降级精神：辅助链路失败不影响主流程）；
 - 离线自检（FR-038）与首轮对话不触发，保证离线测试与首轮响应零额外开销。
 
+### 2.8 工具调用与完整降级链路（FR-024/025/026，v0.4.5 新增）
+
+#### 工具路由
+
+classify_node 判定优先级：**工具意图 → 闲聊 → 检索分数**。工具规则（`is_tool_intent`：几点/时间/日期、天气、员工/花名册等关键词）先于闲聊规则——「你能帮我查天气吗」这类句式会被泛化的「你能帮我」闲聊正则误吞，工具关键词更具体故优先。
+
+#### 在线工具循环（FR-024，单轮 ReAct 式）
+
+```
+system（工具使用说明：可调用时间/天气/员工信息工具，需要则调用，回答简洁）
++ human（原始问题）
+→ bind_tools(model, tools) 绑定后的模型 invoke
+→ AIMessage.tool_calls 非空？
+   是 → run_tool_calls 执行（异常回填错误文本，不中断）→ 追加 AIMessage + ToolMessage
+        → 二次 invoke → 终答
+   否 → AIMessage.content 直接作为回答（模型判断无需工具）
+```
+
+#### 离线降级（FR-038 + FR-026）
+
+离线假模型（OfflineChatModel）不实现工具协议（bind_tools 不可用）→ `select_tool_by_rule` 规则选工具：城市经内置白名单正则抽取、员工姓名经花名册名单匹配、时间无参；执行后模板组织终答。离线链路验证路由与执行通路，「模型正确选择工具」的联机行为由联机手测补充（TC-026b）。
+
+#### MCP 集成（FR-025）
+
+chat 启动（build_graph）时按 `config.mcp_command`（shlex 切分，如 `python mcp_demo_server.py`）stdio 拉起外部 MCP Server，`MultiServerMCPClient.get_tools()` 转 LangChain 工具并入工具集；连接/超时失败 → WARN + 空列表，本地工具兜底。演示 Server：`mcp_demo_server.py`（FastMCP stdio，暴露 `get_notice(keyword)` 公司公告查询）。
+
+#### 降级链路全景（FR-026 完整落地）
+
+| # | 故障点 | 降级行为 | 落地版本 |
+|---|---|---|---|
+| 1 | rerank API 失败 | 回退纯向量 + cosine 口径阈值联动 | v0.4.0 |
+| 2 | 检索失败（chat） | route=refuse + `degraded` 标记 → 「知识库暂不可用」（区别于「未覆盖」拒答） | v0.4.5 |
+| 3 | 意图分类整体异常 | 默认走知识库链路（宁检索勿闲聊）；kb_node 空 context 兜底「暂不可用」 | v0.4.5 |
+| 4 | 查询改写失败 | 透传原问题（辅助链路失败不影响主流程） | v0.4.4 |
+| 5 | 工具执行失败 | 异常回填 ToolMessage，模型自然语言告知，不崩溃 | v0.4.5 |
+| 6 | MCP Server 连接失败 | WARN + 空工具集，本地工具兜底 | v0.4.5 |
+| 7 | 生成中断（流式） | `stream_answer_safe` 保留已生成部分 + 「回答中断」尾部标记 | v0.4.5 |
+| 8 | 密钥未配置（在线启动） | 启动前检查，引导切换 `--offline` 离线自检（main.py） | v0.4.5 |
+
+> 全部降级事件经 `utils.logger` 以 WARN 级留痕（接口设计说明书 §4.3），与 FR-021 溯源审计共用日志通道。
+
 ---
 
 ## 3 与 src 框架的对应关系
@@ -290,5 +344,7 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 | `rrf_k` | 60 | — | RRF 融合常数（业界标准值） | FR-016 |
 | `rerank_model` | `BAAI/bge-reranker-v2-m3` | — | Cross-Encoder 重排模型（硅基流动 `/v1/rerank` 端点） | FR-017 |
 | `rerank_refuse_threshold` | 0.50 | 0.10 ~ 0.60 | rerank 分数口径拒答阈值（v0.4.0 评测定稿：正向题分数带 [0.9995, 0.9999]、拒答题 [0.0005, 0.0009]，分隔带中点 0.50。Cross-Encoder 分隔带宽度近 1.0，对比纯向量口径的 0.014，域外底噪问题根治） | FR-017/018 |
+| `tools_enabled` | `true` | true / false | 工具调用总开关（v0.4.5）：false 时 classify_node 不进工具分支，问题走闲聊/知识库/拒答链路 | FR-024 |
+| `mcp_command` | `""`（不启用） | stdio 命令串 | MCP Server 启动命令（shlex 切分，v0.4.5）；示例 `python mcp_demo_server.py`；空 = 仅本地演示工具。连接失败自动降级空工具集（FR-026） | FR-025 |
 
 > 离线自检模式（FR-038）下，`embed_model` 项替换为内置哈希向量器（1024 维，与 bge-m3 同维度），其余参数不变，保证评测口径一致。实现补充（v0.3.0）：哈希向量与 bge-m3 向量空间不兼容，离线模式自动切换独立的向量库目录（`chroma_db_offline/`）、检查点库（`app_offline.db`）与专用拒答阈值（0.10），与真实库互不污染。
