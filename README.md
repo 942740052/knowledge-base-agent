@@ -15,7 +15,7 @@
 
 | 模块 | 职责 | 关键技术 |
 |------|------|---------|
-| 文档处理 | 加载（md/txt/pdf/docx）、切分（中文分隔符 + 节标题块头）、幂等入库 | langchain-community Loaders / RecursiveCharacterTextSplitter / bge-m3 |
+| 文档处理 | 加载（md/txt/pdf/docx）、切分（中文分隔符 + 节标题块头）、幂等入库、增量更新、按来源删除、来源列表 | langchain-community Loaders / RecursiveCharacterTextSplitter / bge-m3 / Chroma |
 | 检索增强 | 混合检索 + 重排 + 双口径拒答判定 | rank-bm25（jieba 分词）/ RRF 融合 / bge-reranker-v2-m3 / Chroma |
 | 智能问答 | 提示词构建、带引用流式生成、多轮对话 | ChatOpenAI 流式 / SqliteSaver 检查点记忆 |
 | Agent 编排 | 意图分类路由（知识库/闲聊/拒答）、多轮记忆 | LangGraph StateGraph / 条件边 / add_messages |
@@ -66,25 +66,30 @@
 # 1. 文档入库（首次或 --rebuild 重建）
 python src/main.py build --rebuild
 
-# 2. 交互问答（流式输出，--thread-id 可跨进程恢复会话）
+# 2. 文档管理（增量更新 / 按来源删除 / 列表）
+python src/main.py build --add
+python src/main.py build --remove "产品发布说明.txt"
+python src/main.py build --list-sources
+
+# 3. 交互问答（流式输出，--thread-id 可跨进程恢复会话）
 python src/main.py chat
 
-# 3. 评测跑分（在线混合检索 / --offline 离线自检）
+# 4. 评测跑分（在线混合检索 / --offline 离线自检）
 python src/main.py eval
 
-# 4. 幻觉治理对比实验（无 RAG 裸调 vs RAG+拒答闸，LLM 裁判）
+# 5. 幻觉治理对比实验（无 RAG 裸调 vs RAG+拒答闸，LLM 裁判）
 python src/main.py experiment
 
-# 5. 全量离线测试（无外部 API 依赖）
+# 6. 全量离线测试（无外部 API 依赖）
 python -m pytest tests/ -v
 ```
 
-## 六、当前成果（截至 v0.4.1）
+## 六、当前成果（截至 v0.4.3）
 
-- **功能**：42 项功能清单已实现 21 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验提前落地）
+- **功能**：42 项功能清单已实现 24 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套）
 - **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
 - **幻觉治理**：对比实验 8 题——裸调编造率 25% vs RAG+拒答闸 0%
-- **测试**：pytest 13/13（离线全绿）+ TC-001~019 全 PASS
+- **测试**：pytest 16/16（离线全绿）+ TC-001~022 全 PASS
 - **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑——均沉淀经验仓库
 
 ## 七、进度

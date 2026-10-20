@@ -1,9 +1,10 @@
-"""向量化与入库（FR-004 向量化 / FR-005 入库，FR-006/007/008 预留）。
+"""向量化与入库（FR-004 向量化 / FR-005 入库 / FR-006 增量更新 / FR-007 删除 / FR-008 列表）。
 
 职责：
 - 入库（FR-005）：Chroma.from_documents 写入 + 幂等保护
-- 删除（FR-007）：按 metadata.source 过滤删除（签名按 LLD §1.1 落地）
-- 增量（FR-006）/ 列表（FR-008）：第四阶段
+- 增量更新（FR-006）：同 source 先删后入（更新语义），新 source 追加
+- 删除（FR-007）：按 metadata.source 过滤删除
+- 列表（FR-008）：按 source 聚合块数与节标题，供文档管理展示
 
 技术要点：embedder 由调用方注入（真 bge-m3 或 FR-038 哈希向量器）；
 collection 距离度量固定 cosine（数据库设计说明书 §1），拒答阈值
@@ -75,6 +76,47 @@ def build_index(
     )
 
 
+def add_documents(
+    chunks: list[Document],
+    embedder,
+    collection_name: str,
+    persist_dir: str,
+) -> dict:
+    """增量更新入库（FR-006）：同 source 先删后入，新 source 追加。
+
+    与 build_index 的全量幂等拦截互补：增量入口允许对已有 collection
+    追加（幂等只保护首次全量 build 不重复）。
+
+    Returns:
+        {"added": 新增块数, "updated": 更新（先删后入）的 source 列表,
+         "created": 全新 source 列表}
+    """
+    if not chunks:
+        sys.exit("[增量拦截] 没有可入库的文档块。")
+    collection = get_collection(collection_name, persist_dir, embedder)
+    existing_sources = {m.get("source") for m in collection.get()["metadatas"]}
+
+    updated, created = [], []
+    by_source: dict[str, list[Document]] = {}
+    for chunk in chunks:
+        by_source.setdefault(chunk.metadata.get("source", ""), []).append(chunk)
+
+    for source, docs in by_source.items():
+        if source in existing_sources:  # 更新语义：先删旧块再入新块
+            delete_by_source(source, collection_name, persist_dir, embedder)
+            updated.append(source)
+        else:
+            created.append(source)
+        Chroma = _chroma_class()
+        Chroma.from_documents(
+            documents=docs,
+            embedding=embedder,
+            collection_name=collection_name,
+            persist_directory=persist_dir,
+        )
+    return {"added": len(chunks), "updated": updated, "created": created}
+
+
 def delete_by_source(source: str, collection_name: str, persist_dir: str, embedder) -> int:
     """按来源删除（FR-007）：删除指定 source 的全部向量片段。
 
@@ -87,6 +129,29 @@ def delete_by_source(source: str, collection_name: str, persist_dir: str, embedd
     if ids:
         collection.delete(ids)
     return len(ids)
+
+
+def list_sources(collection_name: str, persist_dir: str, embedder) -> list[dict]:
+    """已入库文档列表（FR-008）：按 source 聚合块数与节标题集合。
+
+    Returns:
+        [{"source": 来源路径, "chunks": 块数, "sections": 节标题列表}]，
+        按来源名排序，供文档管理界面（FR-031）与 CLI --list-sources 展示。
+    """
+    collection = get_collection(collection_name, persist_dir, embedder)
+    got = collection.get(include=["metadatas"])
+    stats: dict[str, dict] = {}
+    for meta in got.get("metadatas", []):
+        source = (meta or {}).get("source", "")
+        entry = stats.setdefault(source, {"source": source, "chunks": 0, "sections": set()})
+        entry["chunks"] += 1
+        section = (meta or {}).get("section", "")
+        if section:
+            entry["sections"].add(section)
+    return [
+        {"source": s, "chunks": v["chunks"], "sections": sorted(v["sections"])}
+        for s, v in sorted(stats.items())
+    ]
 
 
 def reset_collection(collection_name: str, persist_dir: str) -> None:

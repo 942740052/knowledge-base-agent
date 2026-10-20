@@ -31,7 +31,9 @@
 |---|---|---|
 | `get_collection` | `(collection_name, persist_dir) -> Chroma` | 连接（不重建）已有 collection |
 | `build_index` | `(docs, embedder, ...) -> None` | 入库前 `collection.count()` 检查，>0 则 `sys.exit` 拦截（幂等保护）；否则 `Chroma.from_documents` 写入 |
-| `delete_by_source` | `(source) -> None` | 按 metadata.source 过滤删除 |
+| `add_documents` | `(chunks, embedder, collection_name, persist_dir) -> dict`（FR-006 增量更新） | 按新批次 source 分组；库中已存在的 source 先 `delete_by_source` 删旧块再入新块（更新语义），全新 source 直接入；返回 `{added, updated, created}` 统计。绕过全量幂等拦截（幂等只保护首次全量 build） |
+| `delete_by_source` | `(source) -> int`（FR-007） | 按 metadata.source 过滤删除，返回删除片段数 |
+| `list_sources` | `(collection_name, persist_dir, embedder) -> list[dict]`（FR-008 列表） | `collection.get` 全量拉取，按 source 聚合：来源名、块数、节标题集合，供文档管理界面展示 |
 
 ### 1.2 retrieval 模块
 

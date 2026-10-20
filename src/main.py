@@ -34,14 +34,51 @@ def _init_logs(cfg) -> None:
         get_logger(name, cfg.log_file_abs)
 
 
-def cmd_build(cfg, rebuild: bool) -> None:
-    """build 模式：加载 → 切分 → 向量化 → 入库（幂等保护 TC-005）。"""
+def cmd_build(cfg, args) -> None:
+    """build 模式：文档入库与管理（FR-005 全量 / FR-006 增量 / FR-007 删除 / FR-008 列表）。
+
+    - 默认（--rebuild 可选）：全量入库（幂等拦截）
+    - --add：增量入库（同 source 先删后入 = 更新，新 source 追加）
+    - --remove <来源>：删除指定来源全部片段（支持文件名或完整 source 匹配）
+    - --list-sources：列出已入库文档（来源 / 块数 / 节标题）
+    """
     from document.indexer import build_index, reset_collection
     from document.loader import load_directory
     from document.splitter import build_splitter, split_documents
 
     logger = get_logger("main", cfg.log_file_abs)
-    if rebuild:
+    embedder = get_embedder(cfg)
+
+    # ---- FR-008 列表：不加载切分，直接查库 ----
+    if args.list_sources:
+        from document.indexer import list_sources
+        rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, embedder)
+        print(f"[build] 已入库文档 {len(rows)} 份：")
+        for r in rows:
+            name = Path(r["source"]).name if r["source"] else "未知来源"
+            sections = "、".join(r["sections"]) if r["sections"] else "（无节标题）"
+            print(f"  - {name} | {r['chunks']} 块 | 节：{sections}")
+        return
+
+    # ---- FR-007 删除：支持文件名模糊定位到唯一 source ----
+    if args.remove is not None:
+        from document.indexer import delete_by_source, list_sources
+        rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, embedder)
+        key = args.remove.replace("\\", "/")
+        exact = [r["source"] for r in rows if r["source"] == key]
+        by_name = [r["source"] for r in rows
+                   if r["source"].replace("\\", "/").endswith("/" + key) or Path(r["source"]).name == key]
+        matches = exact or by_name
+        if not matches:
+            sys.exit(f"[删除失败] 库中不存在来源「{args.remove}」（可先 --list-sources 查看）")
+        if len(matches) > 1:
+            sys.exit(f"[删除失败] 「{args.remove}」匹配到多个来源，请用完整 source 指定：\n  " + "\n  ".join(matches))
+        removed = delete_by_source(matches[0], cfg.collection_name, cfg.persist_dir_abs, embedder)
+        print(f"[build] 已删除「{Path(matches[0]).name}」{removed} 块")
+        return
+
+    # ---- FR-006 增量 / FR-005 全量：加载 → 切分 → 入库 ----
+    if args.rebuild:
         logger.info("rebuild：清空 collection「%s」", cfg.collection_name)
         reset_collection(cfg.collection_name, cfg.persist_dir_abs)
 
@@ -52,7 +89,17 @@ def cmd_build(cfg, rebuild: bool) -> None:
         "切分完成：%d 块（chunk_size=%d, overlap=%d）",
         len(chunks), cfg.chunk_size, cfg.chunk_overlap,
     )
-    embedder = get_embedder(cfg)
+    if args.add:
+        from document.indexer import add_documents
+        result = add_documents(chunks, embedder, cfg.collection_name, cfg.persist_dir_abs)
+        mode = "离线自检（哈希向量器）" if cfg.offline else "bge-m3（1024 维）"
+        print(
+            f"[build] 增量入库完成：新增 {result['added']} 块"
+            f"（更新 {len(result['updated'])} 份：{', '.join(Path(s).name for s in result['updated']) or '无'}；"
+            f"新文档 {len(result['created'])} 份：{', '.join(Path(s).name for s in result['created']) or '无'}）"
+            f" | 向量化：{mode}"
+        )
+        return
     build_index(chunks, embedder, cfg.collection_name, cfg.persist_dir_abs)
     mode = "离线自检（哈希向量器）" if cfg.offline else "bge-m3（1024 维）"
     print(f"[build] 入库完成：{len(chunks)} 块 | 向量化：{mode}")
@@ -147,6 +194,12 @@ def main() -> None:
                         help="离线自检模式（FR-038）：假 embedding，无外部 API")
     parser.add_argument("--rebuild", action="store_true",
                         help="build 模式：清空 collection 后重建（绕过幂等拦截）")
+    parser.add_argument("--add", action="store_true",
+                        help="build 模式：增量入库——同来源先删后入（更新），新来源追加（FR-006）")
+    parser.add_argument("--remove", default=None, metavar="来源",
+                        help="build 模式：删除指定来源的全部片段（文件名或完整 source，FR-007）")
+    parser.add_argument("--list-sources", action="store_true",
+                        help="build 模式：列出已入库文档（来源/块数/节标题，FR-008）")
     parser.add_argument("--thread-id", default=str(uuid.uuid4()),
                         help="chat 模式会话 ID（FR-023 隔离；复用 ID 可续聊/恢复会话）")
     parser.add_argument("--dataset", default=None,
@@ -160,7 +213,7 @@ def main() -> None:
     logger.info("启动 mode=%s offline=%s", args.mode, args.offline)
 
     if args.mode == "build":
-        cmd_build(cfg, args.rebuild)
+        cmd_build(cfg, args)
     elif args.mode == "chat":
         cmd_chat(cfg, args.thread_id)
     elif args.mode == "experiment":
