@@ -151,6 +151,22 @@ _PAGE_CSS = """
   padding: 1px 7px; border-radius: var(--radius-tag);
   background: var(--panel2);
 }
+
+/* ---- 折叠区块（st.expander）：Streamlit 默认深色摘要条 → 改浅色 ---- */
+.st-key-mod_perm [data-testid="stExpander"] {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-comp) !important;
+  background: var(--panel) !important;
+  overflow: hidden;
+}
+.st-key-mod_perm [data-testid="stExpander"] summary,
+.st-key-mod_perm [data-testid="stExpander"] [data-testid="stExpanderHeader"] {
+  background: var(--panel2) !important;
+  color: var(--text) !important;
+}
+.st-key-mod_perm [data-testid="stExpander"] summary * {
+  color: var(--text) !important;
+}
 </style>
 """
 
