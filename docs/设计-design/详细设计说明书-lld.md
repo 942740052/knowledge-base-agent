@@ -504,7 +504,7 @@
 | `stat_card` | `(label: str, value, unit: str = "", hint: str = "", icon: str = "") -> str` | 统计概览卡 HTML（左侧图标 + 加粗数字 + 灰色说明） | **v0.7.0 在末尾追加第 5 个参数 `icon`**（向后兼容，既有 4 参调用无需改）；`icon` **原样插入不转义**；`unit`/`hint`/`icon` 为空则对应节点不渲染 |
 | `toast` | `(message: str, kind: str = "success") -> str` | 右上角 Toast HTML（`div.toast-wrap` > `div.toast {kind}` > `span.t-dot` + 文案） | 文案经 `esc` 转义；`kind` 非法 → 落基础样式 |
 | `empty_art` | `(kind: str = "doc") -> str` | 空状态插画：**纯 SVG 线性插画**（72×72 视窗，16px 线性风格） | `kind` ∈ `doc`/`chat`/`search`；**未知 kind → 回落 `doc` 插画**（`arts.get(kind, arts["doc"])`，不抛异常）；SVG 用 `currentColor` 描边，由外层容器控色 |
-| `inject_design` | `() -> None` | 注入 `COMPONENT_CSS` | 幂等；**v0.7.0 CSS 大幅重写**——按 16 个分区组织：基础重置与排版 / 全局布局框架 / 卡片·阴影·圆角 / 状态胶囊与标签 / 按钮四态 / 表单控件 / Tabs / 复选框与下拉框 / 列表与表格 / 统计卡 / 状态栏 / 对话区 / 输入区 / 上传区 / 空间卡与日志终端 / 登录页 / 动效与焦点态（**注**：原分区编号有两处「11」重复，属笔误，不影响功能**） |
+| `inject_design` | `() -> None` | 注入 `COMPONENT_CSS` | 幂等；**v0.7.0 CSS 大幅重写**——按 17 个分区组织：基础重置与排版 / 全局布局框架（顶栏 + 侧栏）/ 卡片·阴影·圆角 / 状态胶囊与标签 / 按钮四态 / 表单控件 / Tabs / 复选框与下拉框 / 列表与表格 / 统计卡 / 状态栏 / 对话区 / 输入区 / 上传区 / 空间卡与日志终端 / 登录页 / **动效与焦点态**。**v0.7.0 收口再补三处通用规则**：`.stExpander` 浅色摘要条、`[class*="st-key-mod_"]` 卡片容器原语、`.sp-check` 定位改左上角 |
 
 **v0.7.0 新增 CSS 类清单**（样式挂钩点）：
 
@@ -514,10 +514,17 @@
 | `.empty-art` | 空状态插画容器 | ⚠️ **实际类名是 `.empty-state` + `.es-art`**（`design.py` 中**无** `.empty-art`）；插画本体由 `empty_art()` 返回的 `<svg>` 承担 |
 | `.msg-actions` | 消息 hover 操作条 | ✅ 已用（`chat.py` 的 `_msg_html`） |
 | `.cite-block` | 引用来源可折叠灰卡（`<details>`） | ✅ 已用 |
-| `.sp-check` | 空间卡左上角对勾 | ⚠️ 样式已备好，**`pages/admin/spaces.py` 未渲染**（该页本轮未升级） |
-| `.toast` / `.toast-wrap` / `.toast.success` / `.toast.error` / `.toast.warn` / `.toast.info` / `.toast .t-dot` | 右上角 Toast 浮层 | ✅ 已用（`feedback.py` + `design.toast` 共用；**已接入**问答页、侧栏会话操作、文档管理页） |
-| `.stat-card .sc-icon` | 统计卡左侧图标 | ✅ 已用（`pages/admin/docs.py` 传入 📄 / 🧩 / 💬 / ⚡） |
+| `.sp-check` | 空间卡**左上角**对勾（规格 §二 5） | ✅ 已用（`pages/admin/spaces.py` 渲染；定位已在 design.py 统一为 `top/left`） |
+| `.toast` / `.toast-wrap` / `.toast.success` / `.toast.error` / `.toast.warn` / `.toast.info` / `.toast .t-dot` | 右上角 Toast 浮层 | ✅ 已用（`feedback.py` + `design.toast` 共用；**已接入**问答页、侧栏会话操作、文档管理页、用户与权限页） |
+| `.stat-card .sc-icon` | 统计卡左侧图标 | ✅ 已用（`pages/admin/docs.py` 传入 📄 / 🧩 / 💬 / ⚡；`pages/admin/spaces.py` 传入 📁 / 📄 / 🧩 / 🎯） |
 | `.upload-zone .uz-icon` | 上传区图标 | ✅ 已用（`pages/admin/docs.py` 渲染 `⬆`） |
+| `.stExpander` | **折叠区块浅色摘要条**（Streamlit 默认深色底，浅色主题突兀） | ✅ v0.7.0 统一到 design.py；`pages/admin/users.py` 权限树已用 |
+| `[class*="st-key-mod_"]` | **卡片容器原语**（白底 + 8px 圆角 + 一级阴影 + 标题栏） | ✅ v0.7.0 新增到 design.py；解决「HTML 标签包不住 widget → `.card` 类用不上」的通用问题；`pages/admin/users.py` 三模块卡片已用 |
+| `.mod-head` / `.mh-idx` / `.mh-title` / `.mh-aux` | 卡片标题栏（序号徽标 + 标题 + 右侧说明） | ✅ 配合上一条使用（`pages/admin/users.py`） |
+| `.tree-group` / `.tg-count` | 权限树分组标题与计数徽标 | ✅ 已用（`pages/admin/users.py`） |
+| `.log-term` / `mark` | 日志等宽字体 + 关键词高亮 | ✅ 已用（`pages/admin/logs.py`） |
+| `.pager` / `.pg-info` / `.pg-num` | 日志分页条 | ✅ 已用（`pages/admin/logs.py`） |
+| `.gp-plus` | 「新建空间」加号卡 | ✅ 已用（`pages/admin/spaces.py`） |
 
 #### 1.10.3.5 技术约束小节（v0.7.0 实战，写代码前必读）
 
@@ -539,16 +546,16 @@
 | 顶栏「**通知**」入口 | ⏸️ **未渲染** | 无通知中心数据源 |
 | 消息「**复制 / 重新生成**」 | ⚠️ **按钮已渲染但无逻辑** | 消息区是自绘 HTML，HTML 按钮无法触发 Streamlit rerun；重新生成还需**保留上一轮问题与检索上下文**（当前 `messages` 未保留） |
 | 输入框「**附件上传**」 | ⚠️ **图标为伪元素**（`pointer-events: none`） | `st.chat_input` **不支持附件**（无上传参数），需自建输入组件 |
-| 权限「**树形结构**」 | ⚠️ **`st.expander` 折叠**，非真树控件 | Streamlit **无真正的树控件**（`st.tree` 不存在） |
-| 权限「**全选 / 反选**」 | ⏸️ **未实现** | 当前仍是平铺勾选矩阵 |
-| 文档列表操作列「**下载 / 权限设置**」 | ✅ **已实现**（三个图标钮，hover 才显示） | 下载读源文件；权限设置就地翻转 employee 可见性 |
-| 统计卡「**左侧图标**」 | ✅ **已实现**（`stat_card(..., icon=...)` 已启用） | 📄 / 🧩 / 💬 / ⚡ |
-| 上传区「**图标**」 | ✅ **已实现**（`⬆`，`.uz-icon`） | — |
-| 空间卡「**左上角对勾**」 | ⚠️ **样式已备好，页面未渲染** | `.sp-check` 在 `design.py` 中定义，`pages/admin/spaces.py` 未输出该节点（该页本轮未升级） |
-| 角色「**改彩色标签替代表格内下拉框**」 | ⚠️ **标签 + 下拉框并存** | 彩色标签已实现（admin 绿 / employee 蓝），表格内下拉框未移除 |
-| 日志「**关键词搜索 + 高亮 + 分页**」 | ⏸️ **未实现** | `.term mark` 高亮样式已备好，页面无搜索框与分页逻辑 |
-| 管理端 **Toast / 二次确认接入** | ⚠️ **文档管理页已接入**，用户/空间/日志三页未接入 | `feedback.py` 与 `shell.open_layout` 挂载已就绪；**文档删除 / 批量删除**已走 `request_confirm` + `consume_confirm`，**改角色尚未接入** |
-| 空状态（**管理端四页**） | ⚠️ **仍是原生 `st.info`**，未用插画 | 插画能力（`design.empty_art`）已就绪，仅问答页 / 会话列表页已用 |
+| 权限「**树形结构**」 | ✅ **已实现**（`st.expander` 按目录分组折叠） | Streamlit **无真正的树控件**（`st.tree` 不存在）——用 `st.expander` 分组折叠近似；分组规则：按 `Path(source).parent.name`，无目录归「根目录」组，组名字典序排序 |
+| 权限「**全选 / 反选**」 | ✅ **已实现**（真写库） | 「全选 / 反选」+ 组级「全选本组 / 取消本组」；写 `doc_visibility` 后调 `bootstrap.clear_graph_cache()` 重建 BM25 语料 |
+| 文档列表操作列「**下载 / 权限设置**」 | ✅ **已实现**（三个图标钮，hover 才显示） | 下载读源文件；权限设置就地翻转 employee 可见性；删除走二次确认 |
+| 统计卡「**左侧图标**」 | ✅ **已实现**（`stat_card(..., icon=...)` 已启用） | 文档页 📄 / 🧩 / 💬 / ⚡；空间页 📁 / 📄 / 🧩 / 🎯 |
+| 上传区「**图标**」 | ✅ **已实现**（`⬆`，`.uz-icon`） | 虚线框 + hover 变浅绿 + 图标/标题/格式小字**居中** |
+| 空间卡「**左上角对勾**」 | ✅ **已实现** | `.sp-check` 定位已在 design.py 统一为 `top/left`；`pages/admin/spaces.py` 已渲染；另有「新建空间」加号卡（`.gp-plus`，虚线描边） |
+| 角色「**改彩色标签替代表格内下拉框**」 | ✅ **已实现**（标签 + 行尾 popover 切换） | 表格内**只显示彩色标签**（admin 绿 / employee 蓝），下拉框已移除；切换入口为行尾「改角色」按钮 → `st.popover` → `st.radio` → 「确认修改」→ **再弹二次确认框** → 写库；**防自降级**：当前登录用户自己那行 popover `disabled=True` |
+| 日志「**关键词搜索 + 高亮 + 分页**」 | ✅ **已实现** | 搜索框过滤 + `<mark>` 高亮命中片段；每页 50 行 + 上一页/下一页 + 页码（**每个级别 tab 各自独立页码**）；级别筛选改 `st.tabs`（选中态底部绿条） |
+| 管理端 **Toast / 二次确认接入** | ✅ **四页全部接入** | `feedback.py` 与 `shell.open_layout` 挂载已就绪；**文档删除 / 批量删除 / 改角色**均走 `request_confirm` + `consume_confirm`；载荷另存页面自己的 session key（`_delete_target` / `_role_req`） |
+| 空状态（**管理端四页**） | ✅ **已接入插画** | 文档页（无文档）、空间页、日志页（无日志 / 无匹配）均用 `design.empty_art`；权限矩阵无文档时用 `st.info`（内容本身即提示，无需插画） |
 | **完整 ARIA 标注 / 屏幕阅读器适配** | ⏸️ **未做** | 键盘 Tab 焦点态已做（`:focus-visible` 2px 主色描边） |
 | **`--dur` / `--ease` CSS 变量登记** | ✅ **已补登**（`_STRUCT` 11 项 / `_VAR_MAP` 29 项） | 初版漏登动效两项 → 浏览器无定义 → 整条 `transition` 失效。已由 `test_motion_tokens_registered` 守护 |
 
