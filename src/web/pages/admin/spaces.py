@@ -101,6 +101,12 @@ _PAGE_CSS = """
 .st-key-spacegrid [data-testid="stColumn"]:has(.sp-check) .sc-head {
   padding-left: 26px;
 }
+/* 卡内 markdown 块与「切换到此空间」按钮之间留白，避免 .sc-foot 的
+   上边框与按钮贴死（实测二者会重叠）。 */
+.st-key-spacegrid [data-testid="stColumn"] [data-testid="stMarkdown"] {
+  margin-bottom: 10px !important;
+}
+.st-key-spacegrid .sc-foot { margin-bottom: 2px; }
 /* ---- 加号卡片（新建空间）：与业务卡同构，虚线描边 ---- */
 .st-key-spacegrid [data-testid="stColumn"]:has(.gp-plus) {
   border-style: dashed !important;

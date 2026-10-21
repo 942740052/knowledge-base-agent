@@ -97,11 +97,22 @@ _ROW_CSS = f"""
   display: flex; align-items: center; justify-content: center;
   font-size: 22px; margin: 0 auto 10px;
 }}
+/* 居中：Streamlit 的 markdown 容器默认左对齐 → 显式居中 */
+.st-key-upload_zone_box [data-testid="stMarkdownContainer"] {{
+  text-align: center !important;
+}}
 .st-key-upload_zone_box .uz-title {{
   font-size: 14px; font-weight: 500; color: var(--text); line-height: 20px;
+  text-align: center;
 }}
 .st-key-upload_zone_box .uz-sub {{
   font-size: 12px; color: var(--text3); line-height: 18px; margin-top: 2px;
+  text-align: center;
+}}
+/* 上传按钮也居中 */
+.st-key-upload_zone_box [data-testid="stFileUploaderDropzone"] {{
+  display: flex !important; flex-direction: column !important;
+  align-items: center !important; justify-content: center !important;
 }}
 
 /* ---- 操作列：图标钮 + hover 才显示 ----

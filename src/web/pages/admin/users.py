@@ -399,133 +399,133 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
                         f'<div class="sc-head">{design.tag(rname, rkind)}'
                         f'<span class="pg-aux" style="margin-left:auto">{cnt} 人</span></div>'
                         f'<div class="pg-aux" style="line-height:1.8">'
-                    f'{design.esc(rdesc)}</div>'
-                    f"</div>",
-                    unsafe_allow_html=True,
-                )
-        st.markdown("</div>", unsafe_allow_html=True)
+                        f'{design.esc(rdesc)}</div>'
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
 
         # =====================================================================
         # ③ 权限分配（白色卡片 + 标题栏 + 树形结构）
         # =====================================================================
-        st.markdown(
-            '<div class="mod-card"><div class="mod-head">'
-            '<span class="mh-idx">3</span>'
-            '<span class="mh-title">权限分配</span>'
-            '<span class="mh-aux">admin 恒全可见（不过滤）· employee 按勾选授权</span>'
-            "</div>",
-            unsafe_allow_html=True,
-        )
-
-        if not sources:
-            st.info("知识库暂无文档，权限分配为空。")
-        else:
-            # ---- 树形分组：按源文件所在目录分组（无目录 → 根目录） ----
-            groups: dict[str, list[str]] = {}
-            for src in sources:
-                groups.setdefault(_group_of(src), []).append(src)
-            ordered = sorted(groups.items(), key=lambda kv: kv[0])
-
-            n_granted = sum(1 for s in sources if s in employee_visible)
-
-            # ---- 顶部工具条：全选 / 反选 ----
-            t1, t2, t3 = st.columns([1.2, 1.2, 4])
-            with t1:
-                if st.button(
-                    "全选", key="perm_all", icon=":material/check:",
-                    disabled=n_granted == len(sources),
-                ):
-                    for src in sources:
-                        set_visibility(cfg.db_path_abs, src, "employee")
-                    bootstrap.clear_graph_cache()
-                    feedback.notify(f"已授权全部 {len(sources)} 份文档", "success")
-                    st.rerun()
-            with t2:
-                if st.button(
-                    "反选", key="perm_invert", icon=":material/swap_horiz:",
-                    disabled=n_granted == 0,
-                ):
-                    # 反选：已授权的收回，未授权的授上
-                    for src in sources:
-                        if src in employee_visible:
-                            remove_visibility(cfg.db_path_abs, src, "employee")
-                        else:
-                            set_visibility(cfg.db_path_abs, src, "employee")
-                    bootstrap.clear_graph_cache()
-                    feedback.notify("已反选全部授权", "success")
-                    st.rerun()
-            with t3:
-                st.markdown(
-                    f'<div class="pg-aux" style="text-align:right">'
-                    f"已授权 <b>{n_granted}</b> / {len(sources)} 份</div>",
-                    unsafe_allow_html=True,
-                )
-
-            # ---- 树：每组一个可折叠区块 ----
-            for gname, gsrcs in ordered:
-                granted_here = sum(1 for s in gsrcs if s in employee_visible)
-                with st.expander(
-                    f"{gname} · {len(gsrcs)} 份（已授权 {granted_here}）",
-                    expanded=granted_here < len(gsrcs),
-                ):
-                    # 组级操作：整组授权 / 整组取消
-                    g1, g2, g3 = st.columns([1.2, 1.2, 5])
-                    with g1:
-                        if st.button(
-                            "全选本组", key=f"grp_all_{gname}",
-                            disabled=granted_here == len(gsrcs),
-                        ):
-                            _set_group_auth(gname, gsrcs, True)
-                            feedback.notify(
-                                f"已授权「{gname}」组 {len(gsrcs)} 份文档", "success"
-                            )
-                            st.rerun()
-                    with g2:
-                        if st.button(
-                            "取消本组", key=f"grp_none_{gname}",
-                            disabled=granted_here == 0,
-                        ):
-                            _set_group_auth(gname, gsrcs, False)
-                            feedback.notify(
-                                f"已取消「{gname}」组授权", "success"
-                            )
-                            st.rerun()
-                    # 组内文档：文件名 + 勾选框
-                    with g3:
-                        st.markdown(
-                            f'<div class="pg-aux" style="text-align:right">'
-                            f"已授权 {granted_here} / {len(gsrcs)}</div>",
-                            unsafe_allow_html=True,
-                        )
-                    for src in gsrcs:
-                        name = Path(src).name or src
-                        d1, d2 = st.columns([4, 1])
-                        with d1:
-                            st.markdown(
-                                f'<div class="cell-main">'
-                                f'{design.file_icon(Path(src).suffix)}'
-                                f'<span class="cell-name" title="{design.esc(src)}">'
-                                f"{design.esc(name)}</span></div>",
-                                unsafe_allow_html=True,
-                            )
-                        with d2:
-                            st.checkbox(
-                                "employee 可见",
-                                key=f"perm_{src}",
-                                value=src in employee_visible,
-                                on_change=_toggle_doc_auth,
-                                args=(src,),
-                                label_visibility="collapsed",
-                                help="勾选后 employee 角色可见该文档",
-                            )
-
+        with st.container(key="mod_perm"):
             st.markdown(
-                '<div class="pg-aux" style="margin:12px 0 8px">'
-                "勾选变更即时写入 doc_visibility（(source, role) 唯一索引保证幂等）"
-                "，并重建 BM25 语料缓存——否则检索仍按旧语料命中。</div>",
+                '<div class="mod-head">'
+                '<span class="mh-idx">3</span>'
+                '<span class="mh-title">权限分配</span>'
+                '<span class="mh-aux">admin 恒全可见（不过滤）· employee 按勾选授权</span>'
+                "</div>",
                 unsafe_allow_html=True,
             )
-        st.markdown("</div>", unsafe_allow_html=True)
+
+            if not sources:
+                st.info("知识库暂无文档，权限分配为空。")
+            else:
+                # ---- 树形分组：按源文件所在目录分组（无目录 → 根目录） ----
+                groups: dict[str, list[str]] = {}
+                for src in sources:
+                    groups.setdefault(_group_of(src), []).append(src)
+                ordered = sorted(groups.items(), key=lambda kv: kv[0])
+
+                n_granted = sum(1 for s in sources if s in employee_visible)
+
+                # ---- 顶部工具条：全选 / 反选 ----
+                t1, t2, t3 = st.columns([1.2, 1.2, 4])
+                with t1:
+                    if st.button(
+                        "全选", key="perm_all", icon=":material/check:",
+                        disabled=n_granted == len(sources),
+                    ):
+                        for src in sources:
+                            set_visibility(cfg.db_path_abs, src, "employee")
+                        bootstrap.clear_graph_cache()
+                        feedback.notify(f"已授权全部 {len(sources)} 份文档", "success")
+                        st.rerun()
+                with t2:
+                    if st.button(
+                        "反选", key="perm_invert", icon=":material/swap_horiz:",
+                        disabled=n_granted == 0,
+                    ):
+                        # 反选：已授权的收回，未授权的授上
+                        for src in sources:
+                            if src in employee_visible:
+                                remove_visibility(cfg.db_path_abs, src, "employee")
+                            else:
+                                set_visibility(cfg.db_path_abs, src, "employee")
+                        bootstrap.clear_graph_cache()
+                        feedback.notify("已反选全部授权", "success")
+                        st.rerun()
+                with t3:
+                    st.markdown(
+                        f'<div class="pg-aux" style="text-align:right">'
+                        f"已授权 <b>{n_granted}</b> / {len(sources)} 份</div>",
+                        unsafe_allow_html=True,
+                    )
+
+                # ---- 树：每组一个可折叠区块 ----
+                for gname, gsrcs in ordered:
+                    granted_here = sum(1 for s in gsrcs if s in employee_visible)
+                    with st.expander(
+                        f"{gname} · {len(gsrcs)} 份（已授权 {granted_here}）",
+                        expanded=granted_here < len(gsrcs),
+                    ):
+                        # 组级操作：整组授权 / 整组取消
+                        g1, g2, g3 = st.columns([1.2, 1.2, 5])
+                        with g1:
+                            if st.button(
+                                "全选本组", key=f"grp_all_{gname}",
+                                disabled=granted_here == len(gsrcs),
+                            ):
+                                _set_group_auth(gname, gsrcs, True)
+                                feedback.notify(
+                                    f"已授权「{gname}」组 {len(gsrcs)} 份文档", "success"
+                                )
+                                st.rerun()
+                        with g2:
+                            if st.button(
+                                "取消本组", key=f"grp_none_{gname}",
+                                disabled=granted_here == 0,
+                            ):
+                                _set_group_auth(gname, gsrcs, False)
+                                feedback.notify(
+                                    f"已取消「{gname}」组授权", "success"
+                                )
+                                st.rerun()
+                        # 组内文档：文件名 + 勾选框
+                        with g3:
+                            st.markdown(
+                                f'<div class="pg-aux" style="text-align:right">'
+                                f"已授权 {granted_here} / {len(gsrcs)}</div>",
+                                unsafe_allow_html=True,
+                            )
+                        for src in gsrcs:
+                            name = Path(src).name or src
+                            d1, d2 = st.columns([4, 1])
+                            with d1:
+                                st.markdown(
+                                    f'<div class="cell-main">'
+                                    f'{design.file_icon(Path(src).suffix)}'
+                                    f'<span class="cell-name" title="{design.esc(src)}">'
+                                    f"{design.esc(name)}</span></div>",
+                                    unsafe_allow_html=True,
+                                )
+                            with d2:
+                                st.checkbox(
+                                    "employee 可见",
+                                    key=f"perm_{src}",
+                                    value=src in employee_visible,
+                                    on_change=_toggle_doc_auth,
+                                    args=(src,),
+                                    label_visibility="collapsed",
+                                    help="勾选后 employee 角色可见该文档",
+                                )
+
+                st.markdown(
+                    '<div class="pg-aux" style="margin:12px 0 8px">'
+                    "勾选变更即时写入 doc_visibility（(source, role) 唯一索引保证幂等）"
+                    "，并重建 BM25 语料缓存——否则检索仍按旧语料命中。</div>",
+                    unsafe_allow_html=True,
+                )
 
         # =====================================================================
         # 改角色的执行段：用户已在确认框点「确认修改」→ 真正写库
