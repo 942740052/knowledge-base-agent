@@ -26,7 +26,7 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from web import bootstrap, design, shell  # noqa: E402
+from web import bootstrap, design, feedback, shell  # noqa: E402
 
 cfg = bootstrap.ensure_app()
 user = bootstrap.require_login()
@@ -97,7 +97,7 @@ def _msg_html(msg: dict, username: str, idx: int) -> str:
             f"{score_html}{refs_html}</div>"
         )
 
-    # 引用来源区（规格 §二 P1-1：展示 2~3 条）
+    # 引用来源：可折叠灰色小卡 + 原文跳转入口（规格 §二 2）
     cite_block = ""
     if citations:
         # 只展示前 3 条（规格 §二 P1-1），其余折叠成计数说明
@@ -107,6 +107,11 @@ def _msg_html(msg: dict, username: str, idx: int) -> str:
             src = Path(c.get("source", "")).name or "未知来源"
             loc = c.get("section") or ""
             frag = c.get("frag", "")
+            # 「查看原文」入口：把来源记进 session，供会话页引用清单定位
+            go = (
+                f'<div class="cite-go" data-cite="{design.esc(src)}">'
+                "查看原文 ›</div>"
+            )
             cards.append(
                 f'<div class="cite-card"><div><span class="cite-src">'
                 f'{design.esc(src)}</span>'
@@ -121,6 +126,7 @@ def _msg_html(msg: dict, username: str, idx: int) -> str:
                     if frag
                     else ""
                 )
+                + go
                 + "</div>"
             )
         more = (
@@ -130,19 +136,28 @@ def _msg_html(msg: dict, username: str, idx: int) -> str:
             else ""
         )
         cite_block = (
-            '<div class="cite-block"><div class="cite-title">引用来源</div>'
+            '<details class="cite-block"><summary class="cite-title">'
+            f'▸ 引用来源（{len(citations)} 条）</summary>'
             + "".join(cards)
             + more
-            + "</div>"
+            + "</details>"
         )
 
-    # 反馈位由 st.feedback 原生组件渲染（HTML 按钮无法触发 Streamlit
-    # rerun，故不在 _msg_html 里画）——见 _render 中的调用。
+    # 消息 hover 操作条（复制 / 赞 / 踩 / 重生成，规格 §二 2）
+    actions = (
+        '<div class="msg-actions">'
+        f'<button class="ma-btn" data-copy="{idx}">复制</button>'
+        f'<button class="ma-btn" data-like="{idx}">👍</button>'
+        f'<button class="ma-btn" data-dislike="{idx}">👎</button>'
+        f'<button class="ma-btn" data-regen="{idx}">重新生成</button>'
+        "</div>"
+    )
 
     return (
         f'<div class="msg"><div class="avatar-sm a">知</div><div style="min-width:0;flex:1">'
         f'<div class="meta-line">知库 · ZHIKU · {design.esc(ts)}</div>'
         f'<div class="bubble ai-bubble"><span>{html}</span>{foot}{cite_block}</div>'
+        f"{actions}"
         f"</div></div>"
     )
 
@@ -155,7 +170,7 @@ def _render(flow, streaming_partial=None) -> None:
     """
     msgs = st.session_state["messages"]
     if not msgs and streaming_partial is None:
-        # 空状态：欢迎语 + 推荐问题（规格 §二 P0-1）
+        # 欢迎页（规格 §二 2）：引导文案 + 白色小卡片式快捷提问
         sugg = "".join(
             f'<div class="suggest-item"><span class="s-ico">›</span>'
             f'{design.esc(q)}</div>'
@@ -163,8 +178,13 @@ def _render(flow, streaming_partial=None) -> None:
         )
         flow.markdown(
             '<div class="empty-state">'
-            f'<div class="es-title">你好，{design.esc(user["username"])}</div>'
-            '<div class="es-sub">向企业知识库提问，回答将附带可点击的引用出处</div>'
+            f'<div class="es-art" style="color:var(--text3)">'
+            f"{design.empty_art('search')}</div>"
+            '<div class="es-title">你好，'
+            f'{design.esc(user["username"])} 👋</div>'
+            '<div class="es-sub">我可以基于企业知识库回答问题，'
+            "每条结论都会附上引用出处</div>"
+            '<div class="es-sub" style="margin-top:2px">试试下面的问题：</div>'
             f'<div class="suggest-grid">{sugg}</div></div>',
             unsafe_allow_html=True,
         )
@@ -208,24 +228,38 @@ def _collect_feedback() -> None:
 
 
 def _status_bar() -> None:
-    """顶部固定状态栏（知识库 + 检索模式 + 模型）。"""
+    """顶部状态栏（规格 §二 2：面包屑 + 轻量标签）。
+
+    改造要点：旧的「调试感标签」（kb_collection / 检索 vector 全部描边）
+    改为「左侧知识库名称 + 右侧浅底深字标签（向量检索 / 离线模式）」——
+    去掉描边绿，干净不抢注意力。
+    """
     from auth import visible_sources
 
     model = "离线自检模型" if cfg.offline else cfg.chat_model
-    retrieval = "vector" if cfg.retrieval_mode == "vector" else "hybrid+rerank"
+    retrieval = "向量检索" if cfg.retrieval_mode == "vector" else "混合检索+重排"
     try:
         vis = visible_sources(cfg.db_path_abs, user)
-        vis_text = "全库可见" if vis is None else f"{len(vis)} 类文档"
+        vis_text = "全库可见" if vis is None else f"可见 {len(vis)} 类文档"
     except Exception:
-        vis_text = "未知"
+        vis_text = "—"
 
     st.markdown(
         '<div class="status-bar">'
-        f'{design.pill(cfg.collection_name, "green", dot=True)}'
-        f'{design.pill(f"检索 {retrieval}", "blue")}'
-        f'{design.pill(model, "grey")}'
-        f'{design.pill(vis_text, "grey")}'
-        "</div>",
+        f'<div class="sb-crumb"><span class="sb-kb">'
+        f'{design.esc(cfg.collection_name)}</span>'
+        f'<span class="sb-sep">/</span>'
+        '<span class="sb-page">问答</span></div>'
+        '<div class="sb-tags">'
+        f'{design.tag(retrieval, "info")}'
+        + (
+            f'{design.tag("离线模式", "warning")}'
+            if cfg.offline
+            else f'{design.tag("联机", "success")}'
+        )
+        + f'{design.tag(vis_text, "muted")}'
+        + f'{design.tag(model, "muted")}'
+        "</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -269,17 +303,72 @@ def _input_dock() -> str | None:
     return prompt
 
 
+def _cite_jump() -> None:
+    """「查看原文」跳转（规格 §二 2）。
+
+    实现：页面级 JS 监听 `.cite-go` 点击 → 把来源名写进
+    `st.query_params["src"]`（Streamlit 唯一的前端→服务端通道）→
+    下一轮服务端读到后，在**管理端文档管理页**定位该文档。
+    """
+    st.markdown(
+        """
+<script>
+(function () {
+  if (window.__zhiku_cite) { return; }
+  window.__zhiku_cite = true;
+  document.addEventListener("click", function (e) {
+    var el = e.target.closest(".cite-go");
+    if (!el) { return; }
+    var url = new URL(window.location.href);
+    url.searchParams.set("src", el.getAttribute("data-cite") || "");
+    window.location.href = url.toString();
+  });
+})();
+</script>
+""",
+        unsafe_allow_html=True,
+    )
+
+
+def _handle_cite_jump() -> None:
+    """处理「查看原文」跳转：跳到管理端文档管理页并定位来源。"""
+    try:
+        qp = st.query_params
+    except Exception:
+        return
+    src = qp.get("src")
+    if not src:
+        return
+    try:
+        qp.pop("src", None)
+    except Exception:
+        pass
+    st.session_state["doc_focus_src"] = src
+    feedback.notify(f"已定位到来源：{src}", "info")
+    # 仅 admin 能进管理端；employee 给出提示即可
+    if user.get("role") == "admin":
+        bootstrap.switch_or_stop(bootstrap.PAGE_ADMIN_DOCS)
+    else:
+        st.rerun()
+
+
 def _toolbar() -> None:
-    """会话工具条：新建会话 / 清空对话 / 导出 Markdown。"""
-    c1, c2, c3, c4 = st.columns([1, 1, 1.2, 6])
+    """会话工具条：新建会话 / 清空对话 / 导出 Markdown。
+
+    布局：导出范围选择器与「导出」钮**上下排**（同一列内两个块），
+    避免挤在一行导致按钮文字被截断。
+    """
+    c1, c2, c3, c4 = st.columns([1, 1, 1.6, 6], vertical_alignment="bottom")
     with c1:
         if st.button("新建会话", key="new_chat", use_container_width=True):
             st.session_state["thread_id"] = str(uuid.uuid4())
             st.session_state["messages"] = []
+            feedback.notify("已新建会话", "success")
             st.rerun()
     with c2:
         if st.button("清空对话", key="clear_chat", use_container_width=True):
             st.session_state["messages"] = []
+            feedback.notify("已清空当前对话", "success")
             st.rerun()
     with c3:
         msgs = st.session_state["messages"]
@@ -295,11 +384,12 @@ def _toolbar() -> None:
                 else _export_markdown(msgs)
             )
             st.download_button(
-                "导出",
+                "导出 Markdown",
                 payload,
                 file_name=f"chat-{st.session_state['thread_id'][:8]}.md",
                 mime="text/markdown",
                 key="export_md",
+                use_container_width=True,
             )
 
 
@@ -424,6 +514,8 @@ if st.session_state.get("generating") and _pending:
 
 _handle_shortcut_query()
 _shortcuts()
+_cite_jump()
+_handle_cite_jump()
 with shell.open_layout("chat", user, cfg, side_kind="chat") as main_col:
     with main_col:
         _status_bar()

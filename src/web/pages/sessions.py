@@ -34,14 +34,19 @@ with shell.open_layout("sessions", user, cfg, side_kind="chat") as main_col:
         )
 
         if not rows:
+            # 空状态：插画 + 引导文案 + 操作按钮（规格 §三 3）
             st.markdown(
                 '<div class="card"><div class="empty-state" '
-                'style="padding:40px 20px">'
+                'style="padding:48px 20px">'
+                f'<div class="es-art" style="color:var(--text3)">'
+                f"{design.empty_art('chat')}</div>"
                 '<div class="es-title">暂无会话记录</div>'
-                '<div class="es-sub">去问答页提第一个问题吧</div>'
+                '<div class="es-sub">去问答页提第一个问题，会话会自动保存在这里</div>'
                 "</div></div>",
                 unsafe_allow_html=True,
             )
+            if st.button("去问答页", key="go_chat", type="primary"):
+                bootstrap.switch_or_stop(bootstrap.PAGE_CHAT)
         else:
             # 按时间分组（今天 / 昨天 / 更早）
             groups: dict[str, list] = {}

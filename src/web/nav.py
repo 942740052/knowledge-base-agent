@@ -35,6 +35,10 @@ NAV_ITEMS: list[tuple[str, str, str, str, str]] = [
 
 ADMIN_KEYS = {"admin_docs", "admin_users", "admin_spaces", "admin_logs"}
 
+# 内容区最大宽度（规格 §一 2「流体布局 + 最大宽度限制」）
+CONTENT_W = "1200px"      # 管理表格页
+CONTENT_W_CHAT = "900px"  # 问答页（阅读视线）
+
 
 def _nav_link(key: str, label: str, page: str, icon: str, active: bool) -> None:
     """单个导航项：st.page_link 真实跳转 + .nav-item 外观。
@@ -54,6 +58,62 @@ def _nav_link(key: str, label: str, page: str, icon: str, active: bool) -> None:
         st.button(label, key=f"nav_{key}", disabled=True, use_container_width=True)
 
 
+def topbar(user: dict, cfg, space: str = "") -> None:
+    """全局顶部栏（v0.7.0 规格 §一 2：48px 高）。
+
+    结构：左侧 Logo + 产品名 → 中间全局搜索 → 右侧空间切换 / 通知 / 用户菜单。
+    用户信息**从侧边栏底部移到顶部栏**（规格 §一 2），释放侧边栏空间。
+
+    实现注：Streamlit 的 markdown / widget 各自成块，**HTML 标签无法跨块
+    包裹**（标签被丢弃、widget 掉出容器）。故顶部栏用 **container key**
+    拿到稳定的 `st-key-topbar` 钩子，整块由 CSS 定位为 fixed 顶栏——
+    logo / 搜索是纯装饰（markdown），控件是原生 widget（可交互）。
+    """
+    from web import theme as web_theme
+
+    cur = web_theme.current_theme()
+    theme_icon = ":material/light_mode:" if cur == "dark" else ":material/dark_mode:"
+
+    with st.container(key="topbar"):
+        c_logo, c_search, c_space, c_theme, c_user = st.columns(
+            [2, 4, 2, 0.6, 2], vertical_alignment="center"
+        )
+        with c_logo:
+            st.markdown(
+                f'<div class="tb-logo">{design._PIXEL_PAL}'
+                '<span class="tb-name">知库</span></div>',
+                unsafe_allow_html=True,
+            )
+        with c_search:
+            st.markdown(
+                '<div class="tb-search"><span>⌕</span>'
+                "<span>搜索会话、文档、用户…</span></div>",
+                unsafe_allow_html=True,
+            )
+        with c_space:
+            if space:
+                st.markdown(
+                    f'<div style="text-align:right">'
+                    f'{design.pill(space, "grey")}</div>',
+                    unsafe_allow_html=True,
+                )
+        with c_theme:
+            if st.button(
+                theme_icon, key="theme_toggle",
+                help="切换深 / 浅主题", width="content",
+            ):
+                web_theme.toggle_theme()
+                st.rerun()
+        with c_user:
+            st.markdown(
+                f'<div class="tb-user"><div class="tb-avatar">'
+                f'{design.esc(user["username"][:1].upper())}</div>'
+                f'<div class="meta"><b>{design.esc(user["username"])}</b>'
+                f'<span>{design.esc(user["role"])}</span></div></div>',
+                unsafe_allow_html=True,
+            )
+
+
 def sidebar(active: str, user: dict, cfg, show_admin: bool = True) -> None:
     """渲染统一侧边栏（问答端 / 管理端共用）。
 
@@ -64,13 +124,23 @@ def sidebar(active: str, user: dict, cfg, show_admin: bool = True) -> None:
         show_admin: 是否渲染管理区（employee 恒为 False）。
     """
     with st.sidebar:
-        # ---- 品牌行 ----
-        st.markdown(
-            f'<div class="brand-row sb-brand">{design._PIXEL_PAL}'
-            '<div><span class="name">知库</span>'
-            '<span class="sub">ZHIKU · AGENT</span></div></div>',
-            unsafe_allow_html=True,
-        )
+        # ---- 品牌行 + 折叠开关（规格 §三 2：admin 侧边栏可一键收起） ----
+        h_brand, h_collapse = st.columns([5, 1], vertical_alignment="center")
+        with h_brand:
+            st.markdown(
+                f'<div class="brand-row sb-brand">{design._PIXEL_PAL}'
+                '<div><span class="name">知库</span>'
+                '<span class="sub">ZHIKU · AGENT</span></div></div>',
+                unsafe_allow_html=True,
+            )
+        with h_collapse:
+            if st.button(
+                "⇤", key="side_collapse", help="收起侧边栏", width="content"
+            ):
+                st.session_state["sidebar_collapsed"] = not st.session_state.get(
+                    "sidebar_collapsed", False
+                )
+                st.rerun()
 
         is_admin = user.get("role") == "admin" and show_admin
         current_group = ""
@@ -93,41 +163,20 @@ def sidebar(active: str, user: dict, cfg, show_admin: bool = True) -> None:
             _session_list(user, cfg)
 
         # ---- 底部：用户卡 + 退出 ----
+        # 注：v0.7.0 用户信息已移到全局顶部栏，这里只留退出登录
         st.markdown('<hr class="nav-sep">', unsafe_allow_html=True)
         vis = "全库可见" if user.get("role") == "admin" else "按授权文档"
         st.markdown(
             f'<div class="user-card"><div class="avatar">'
-            f'{design.esc(user["username"][:1])}</div>'
+            f'{design.esc(user["username"][:1].upper())}</div>'
             f'<div class="meta"><b>{design.esc(user["username"])}</b>'
             f'<span>{design.esc(user["role"])} · {design.esc(vis)}</span></div></div>',
             unsafe_allow_html=True,
         )
-        c_theme, c_logout = st.columns([1, 3], vertical_alignment="center")
-        with c_theme:
-            _theme_toggle()
-        with c_logout:
-            if st.button("退出登录", key="logout", use_container_width=True):
-                for k in list(st.session_state.keys()):
-                    del st.session_state[k]
-                st.rerun()
-
-
-def _theme_toggle() -> None:
-    """深 / 浅主题切换按钮（全局，规格 §四 P1-1）。
-
-    切换后 rerun：inject_theme 按新调色板重新注入 CSS 变量，整页即时换色
-    （结构 CSS 不变，颜色全走变量）。
-
-    注：Streamlit 的 Material 图标要用 `icon=` 参数传——写成 label 虽然也能
-    渲染成图标，但拿不到 `stIconMaterial` 标记，CSS 无法精准定位。
-    """
-    from web import theme as web_theme
-
-    cur = web_theme.current_theme()
-    icon = ":material/light_mode:" if cur == "dark" else ":material/dark_mode:"
-    if st.button(icon, key="theme_toggle", help="切换深 / 浅主题", width="content"):
-        web_theme.toggle_theme()
-        st.rerun()
+        if st.button("退出登录", key="logout", use_container_width=True):
+            for k in list(st.session_state.keys()):
+                del st.session_state[k]
+            st.rerun()
 
 
 def _session_list(user: dict, cfg) -> None:
@@ -137,6 +186,18 @@ def _session_list(user: dict, cfg) -> None:
     每条会话 hover 显示重命名 / 删除 / 置顶操作。
     """
     from db import delete_session, is_pinned, list_sessions, rename_session
+    from web import feedback
+
+    # ---- 已确认的删除请求（危险操作二次确认通过后执行） ----
+    if feedback.consume_confirm():
+        sid = st.session_state.pop("_del_session_id", None)
+        if sid:
+            delete_session(cfg.db_path_abs, sid)
+            if st.session_state.get("thread_id") == sid:
+                st.session_state["thread_id"] = str(uuid.uuid4())
+                st.session_state["messages"] = []
+            feedback.notify("会话已删除", "success")
+            st.rerun()
 
     st.markdown('<hr class="nav-sep">', unsafe_allow_html=True)
     st.markdown(
@@ -216,8 +277,12 @@ def _session_list(user: dict, cfg) -> None:
 
 
 def _session_ops(cfg, session_id: str, title: str, pinned: bool) -> None:
-    """单条会话的操作按钮：置顶 / 重命名 / 删除。"""
-    from db import delete_session, set_session_pinned
+    """单条会话的操作按钮：置顶 / 重命名 / 删除。
+
+    删除是**危险操作** → 走二次确认弹窗（规格 §三 1）。
+    """
+    from db import set_session_pinned
+    from web import feedback
 
     c1, c2, c3 = st.columns(3)
     with c1:
@@ -228,6 +293,7 @@ def _session_ops(cfg, session_id: str, title: str, pinned: bool) -> None:
             use_container_width=True,
         ):
             set_session_pinned(cfg.db_path_abs, session_id, not pinned)
+            feedback.notify("已取消置顶" if pinned else "已置顶", "success")
             st.rerun()
     with c2:
         if st.button("✎", key=f"ren_{session_id}", help="重命名", use_container_width=True):
@@ -235,8 +301,12 @@ def _session_ops(cfg, session_id: str, title: str, pinned: bool) -> None:
             st.rerun()
     with c3:
         if st.button("🗑", key=f"del_{session_id}", help="删除", use_container_width=True):
-            delete_session(cfg.db_path_abs, session_id)
-            if st.session_state.get("thread_id") == session_id:
-                st.session_state["thread_id"] = str(uuid.uuid4())
-                st.session_state["messages"] = []
-            st.rerun()
+            # 危险操作 → 二次确认（规格 §三 1）
+            st.session_state["_del_session_id"] = session_id
+            feedback.request_confirm(
+                "删除会话",
+                f"确定要删除会话「{title[:20]}」吗？该操作不可撤销，"
+                "会话内的问答记录会一并删除。",
+                "删除",
+                danger=True,
+            )

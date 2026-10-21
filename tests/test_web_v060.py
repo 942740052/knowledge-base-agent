@@ -46,18 +46,37 @@ class TestDesignSystem:
         assert DEFAULT_THEME == "light"
 
     def test_light_palette_values(self):
-        """浅色主题令牌：底色 #f5f7fa + 白卡片 + 智能绿。"""
+        """浅色主题令牌（v0.7.0：灰阶 + 翡翠绿）。"""
         from web.theme import THEMES
         t = THEMES["light"]
-        assert t["bg"] == "#F5F7FA"
+        assert t["bg"] == "#F8FAFC"
         assert t["panel"] == "#FFFFFF"
-        assert t["green"] == "#00A16F"
+        assert t["panel2"] == "#F1F5F9"
+        assert t["border2"] == "#CBD5E1"
+        assert t["text2"] == "#64748B"
+        assert t["text"] == "#1E293B"
+        assert t["green"] == "#10B981"
 
     def test_dark_palette_still_available(self):
         """深色保留为可切换的备选主题。"""
         from web.theme import THEMES
         assert "dark" in THEMES
-        assert THEMES["dark"]["bg"] == "#0D0E10"
+        assert THEMES["dark"]["bg"] == "#0F172A"
+        assert THEMES["dark"]["green"] == "#10B981"
+
+    def test_struct_tokens_registered(self):
+        """v0.7.0 结构令牌：圆角 8/6/4 + 三级阴影 + 字体栈 + 尺寸。"""
+        from web.theme import palette_css
+        css = palette_css("light")
+        assert "--radius-card:8px" in css
+        assert "--radius-comp:6px" in css
+        assert "--radius-tag:4px" in css
+        assert "--shadow-1:0 1px 3px 0 rgba(0,0,0,.08)" in css
+        assert "--shadow-2:0 4px 12px 0 rgba(0,0,0,.10)" in css
+        assert "--shadow-3:0 20px 48px 0 rgba(0,0,0,.18)" in css
+        assert "Inter" in css
+        assert "--topbar-h:48px" in css
+        assert "--sidebar-w:240px" in css
 
     def test_file_type_meta(self):
         """文件类型 → (图标, 展示名, 颜色)。"""
@@ -192,13 +211,13 @@ class TestLoginInteractions:
         assert any("6" in m.value for m in at.markdown)
 
     def test_remember_username_checkbox_exists(self, offline_cfg, patched):
-        """「记住用户名」复选框存在。"""
+        """「记住我」复选框存在（v0.7.0 由「记住用户名」改名）。"""
         from db import init_db
         init_db(offline_cfg.db_path_abs)
         at = AppTest.from_file(LOGIN_PAGE)
         at.run()
         labels = [c.label for c in at.checkbox]
-        assert any("记住用户名" in lb for lb in labels)
+        assert any(("记住我" in lb) or ("记住用户名" in lb) for lb in labels)
 
     def test_login_error_alert_shown(self, offline_cfg, sample_data_dir, patched):
         """密码错误 → 顶部错误提示条（alert-error）。"""

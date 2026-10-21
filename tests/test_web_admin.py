@@ -57,22 +57,25 @@ class TestTheme:
     def test_palette_has_dark_and_light(self):
         from web.theme import THEMES
         assert set(THEMES) == {"dark", "light"}
-        # 两套主题的底色/主色必须不同（否则切换无视觉变化）
+        # 两套主题的底色/面板色必须不同（否则切换无视觉变化）
         assert THEMES["dark"]["bg"] != THEMES["light"]["bg"]
-        assert THEMES["dark"]["green"] != THEMES["light"]["green"]
+        assert THEMES["dark"]["panel"] != THEMES["light"]["panel"]
+        # 主色**两套相同**——v0.7.0 P3「统一全站主色色值」：
+        # 登录页与内页绿色不得有色差，故深浅两版共用翡翠绿 #10B981
+        assert THEMES["dark"]["green"] == THEMES["light"]["green"] == "#10B981"
 
     def test_palette_css_uses_variables(self):
         from web.theme import palette_css
         css = palette_css("light")
         assert "--bg:" in css
-        assert "#F5F7FA" in css          # light 的底色写进变量（v0.6.0 规格底色）
-        assert "#00A16F" in css          # light 的主色写进变量
+        assert "#F8FAFC" in css          # light 的底色写进变量（v0.7.0 灰阶底）
+        assert "#10B981" in css          # light 的主色写进变量（v0.7.0 翡翠绿）
 
     def test_light_is_default_theme(self):
         """v0.6.0：默认浅色主题（登录页与主界面视觉统一，规格 §一 P0-3）。"""
         from web.theme import DEFAULT_THEME, THEMES
         assert DEFAULT_THEME == "light"
-        assert THEMES["light"]["bg"] == "#F5F7FA"
+        assert THEMES["light"]["bg"] == "#F8FAFC"
 
     def test_toggle_theme_roundtrip(self):
         """深 ⇄ 浅来回切换，session 状态随之变化。"""

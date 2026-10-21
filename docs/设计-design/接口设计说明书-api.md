@@ -377,3 +377,136 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `web.shell.hide_native_sidebar` | **已删除** | 原生 sidebar 不再需要隐藏（v0.6.0 回到原生 sidebar 结构） |
 | `web.theme.current_theme` / `set_theme` | **行为变更** | 缺省 / 非法值的回落目标由 `dark` 改为 `DEFAULT_THEME`（v0.6.0 起 = `light`） |
 | `db.*`（会话管理相关） | **无删除、无签名变更** | v0.6.0 的 db 改动**仅新增** 5 个函数（§6.4）+ `list_sessions` 排序变更；**未删除或改动任何既有 db 函数签名** |
+
+---
+
+## 7 Web 表示层 v0.7.0 增量接口
+
+> 本节描述 v0.7.0「前端第二轮精修」引入的**新增**与**变更**接口。**Python 函数级接口**（模块内部调用契约），非 HTTP 接口。
+>
+> **v0.7.0 口径变更**：① **设计令牌真正统一**（色彩 / 圆角 / 阴影 / 字体字号 / 动效全部收敛到 `theme._STRUCT` + `design.py` 常量）；② **重建全局布局框架**（48px 顶部栏 + 240px 侧边栏 + 流体内容区）；③ 新增 `web.feedback` 模块（Toast + 危险操作二次确认）。签名级细节见详细设计说明书 §1.10.3。
+
+### 7.1 `web.theme` —— 结构令牌表与 `palette_css` 扩展（v0.7.0 变更）
+
+#### 7.1.1 `_STRUCT` 结构令牌表（v0.7.0 新增）
+
+> **定位**：结构令牌（圆角 / 阴影 / 字体 / 尺寸）**与主题无关**——深浅两套主题共用同一张表，单独成表以便 `palette_css` 统一渲染成 CSS 变量。**键**是 `_VAR_MAP` 用的「令牌键」，**值**是最终 CSS 字面量。
+
+| 令牌键 | 值 | 对应 CSS 变量 | 说明 |
+|---|---|---|---|
+| `radius_card` | `8px` | `--radius-card` | 卡片 / 弹窗圆角 |
+| `radius_comp` | `6px` | `--radius-comp` | 基础组件（按钮 / 输入框）圆角 |
+| `radius_tag` | `4px` | `--radius-tag` | 标签圆角（拒绝圆润卡通感） |
+| `shadow_1` | `0 1px 3px 0 rgba(0,0,0,.08)` | `--shadow-1` | 默认卡片轻量阴影 |
+| `shadow_2` | `0 4px 12px 0 rgba(0,0,0,.10)` | `--shadow-2` | 悬浮态上浮一级 |
+| `shadow_3` | `0 20px 48px 0 rgba(0,0,0,.18)` | `--shadow-3` | 模态框加重 |
+| `font` | `Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif` | `--font` | 全站字体栈 |
+| `topbar_h` | `48px` | `--topbar-h` | 全局顶部栏高度 |
+| `sidebar_w` | `240px` | `--sidebar-w` | 侧边栏宽度（B 端标准） |
+| `dur` | `180ms` | `--dur` | 动效时长（150–200ms 区间内）——**v0.7.0 实测坑**：`design.py` 大量引用 `var(--dur)`，漏登记会导致**整条 `transition` 声明失效** |
+| `ease` | `cubic-bezier(0.16, 1, 0.3, 1)` | `--ease` | 缓动曲线（ease-out 变体）——同上 |
+
+#### 7.1.2 `_VAR_MAP` 与 `palette_css` 扩展
+
+| 接口 | 签名 | 参数 | 返回值 | 变更说明 | 调用方 |
+|---|---|---|---|---|---|
+| `_STRUCT` | `dict[str, str]` | — | 结构令牌表（**11 项**：9 项 + 动效 `--dur` / `--ease`） | **v0.7.0 新增**：与 `THEMES`（颜色令牌）**正交**——结构样式不随主题变 | `palette_css` |
+| `_VAR_MAP` | `dict[str, str]` | — | CSS 变量名 → 令牌键映射（**29 项**） | **v0.7.0 扩展**：新增 11 个结构令牌键（`--radius-card` / `--radius-comp` / `--radius-tag` / `--shadow-1..3` / `--font` / `--topbar-h` / `--sidebar-w` / `--dur` / `--ease`） | `palette_css` |
+| `palette_css` | `(theme: str \| None = None) -> str` | `theme`：主题名；`None` 取 `current_theme()` | `<style>:root{--bg:...;--radius-card:8px;...}</style>` 片段 | **v0.7.0 变更**：现在**同时渲染颜色令牌与结构令牌**——每个变量按「颜色令牌优先、结构令牌兜底」取值（`tokens[key] if key in tokens else _STRUCT[key]`）；结构部分**深浅两主题输出完全相同** | `bootstrap.inject_theme` |
+| `streamlit_theme` | `(theme: str \| None = None) -> dict[str, str]` | 同上 | Streamlit 原生主题配置 dict | **v0.7.0 变更**：`font` 字段改用与 `--font` **同一套字体栈**（`Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`），保证原生组件与自绘内容字体一致 | `bootstrap.inject_theme` |
+| `THEMES["light"]` | `dict[str, str]` | — | 令牌表 | **v0.7.0 变更**：底色 `#F8FAFC` / 面板 `#FFFFFF` / 次面板 `#F1F5F9` / 描边 `#E2E8F0`+`#CBD5E1` / 正文 `#1E293B` / 次级文字 `#64748B` / 弱化文字 `#94A3B8` / **主色 `#10B981`** / WARN `#F59E0B` / ERROR `#EF4444` / INFO `#10B981` | `palette_css` / `streamlit_theme` |
+| `THEMES["dark"]` | `dict[str, str]` | — | 令牌表 | **v0.7.0 变更**：底色 `#0F172A` / 面板 `#1E293B` / 次面板 `#334155` / 正文 `#F1F5F9` / **主色 `#10B981`（与浅色相同）** | 同上 |
+| `DEFAULT_THEME` | `"light"` | — | — | **不变**（v0.6.0 起默认浅色） | `current_theme` / `set_theme` |
+
+> **品牌色统一（v0.7.0 P3）**：`THEMES["dark"]["green"] == THEMES["light"]["green"] == "#10B981"`——登录页与内页绿色**不得有色差**。这是 v0.6.0「两套主题主色必须不同」口径的**反向修订**（v0.6.0 的理由是「否则切换无视觉变化」；v0.7.0 认为品牌色应统一，改由底色 / 面板色体现切换差异）。
+
+> **动效令牌（v0.7.0 实测坑，已修复）**：`design.COMPONENT_CSS` 大量使用 `var(--dur)` / `var(--ease)`——初版 `_STRUCT` 漏登这两项，浏览器中变量**无定义**会导致**整条 `transition` 声明失效**、过渡动画不生效。现已补登（`_STRUCT` 共 11 项），并由 `tests/test_web_v070.py::test_motion_tokens_registered` 守护（断言 `_STRUCT["dur"] == design.DUR` / `_STRUCT["ease"] == design.EASE`）。
+
+### 7.2 `web.design` —— v0.7.0 新增 API 与 CSS 类
+
+#### 7.2.1 新增 API
+
+| 接口 | 签名 | 参数 | 返回值 | 异常 / 边界 | 调用方 |
+|---|---|---|---|---|---|
+| `stat_card` | `(label: str, value, unit: str = "", hint: str = "", icon: str = "") -> str` | `label`：指标名；`value`：指标值（任意可转字符串类型）；`unit`：单位（可空）；`hint`：脚注（可空）；**`icon`（v0.7.0 新增，第 5 个参数）**：左侧图标内容（**可空字符串**） | 统计概览卡 HTML | `unit` / `hint` / `icon` 为空时对应节点**不渲染**；`icon` **原样插入**（不转义）——调用方须自行保证是可信的图标字符或安全 HTML | 管理端文档页 / 空间页 / 日志页概览卡 |
+| `toast` | `(message: str, kind: str = "success") -> str` | `message`：提示文案；`kind`：`success` / `error` / `warn` / `info` | 右上角 Toast HTML（`div.toast-wrap` > `div.toast {kind}` > `span.t-dot` + 文案） | 文案经 `esc` 转义；`kind` 非法值 → 落到 `.toast` 基础样式（无状态点配色） | 页面内直接渲染（与 `web.feedback.render_toasts` 的浮层实现**等价**，前者返回字符串、后者直接写 session） |
+| `empty_art` | `(kind: str = "doc") -> str` | `kind`：`doc`（文档）/ `chat`（会话）/ `search`（搜索） | **纯 SVG 线性插画** HTML 片段（72×72 视窗，16px 线性风格） | 未知 `kind` → **回落 `doc` 插画**（`arts.get(kind, arts["doc"])`，不抛异常）；SVG 用 `currentColor` 描边，由外层容器控制颜色 | 问答页欢迎态（`search`）/ 会话列表空态（`chat`）/ 文档空态（`doc`） |
+
+> **`stat_card` 签名变更说明**：v0.6.0 的签名为 `(label, value, unit, hint)`；v0.7.0 在**末尾追加** `icon` 参数并给默认值 `""`——**向后兼容**，既有 4 参调用无需改动。`icon` 非空时渲染 `div.sc-icon`（`.stat-card .sc-icon` 的样式：左侧图标块）。
+
+#### 7.2.2 v0.7.0 新增 CSS 类清单
+
+> 以下类名在 `design.COMPONENT_CSS` 中定义，是 v0.7.0 各页面的样式挂钩点。**部分类目前置样式已备好但页面尚未渲染对应节点**（见括号标注）。
+
+| CSS 类 | 用途 | 落地情况 |
+|---|---|---|
+| `.side-collapse` | 侧边栏**折叠开关**（28×28 图标钮，hover 变主色） | ✅ 已实现并被 `nav.sidebar` 的 `side_collapse` 按钮使用 |
+| `.empty-art` | 空状态插画容器 | ⚠️ **实际类名为 `.empty-state` + `.es-art`**（`design.py` 中**没有** `.empty-art`）；插画本身由 `design.empty_art(kind)` 返回的 `<svg>` 承担 |
+| `.msg-actions` | 消息 **hover 操作条**容器（默认 `opacity: 0`，hover 显现） | ✅ 已实现（`chat.py` 的 `_msg_html` 渲染 4 个 `.ma-btn`） |
+| `.cite-block` | 引用来源**可折叠灰卡**（`<details>` + `<summary class="cite-title">`） | ✅ 已实现（`chat.py` 渲染 `<details class="cite-block">`） |
+| `.sp-check` | 空间卡**左上角对勾**（20×20 圆形主色徽标） | ⚠️ 样式已备好，**`pages/admin/spaces.py` 未渲染该节点**（该页本轮未升级；选中态绿边框 `.space-card.on` 已实现） |
+| `.toast` / `.toast-wrap` / `.toast.success` / `.toast.error` / `.toast.warn` / `.toast.info` / `.toast .t-dot` | 右上角 Toast 浮层（`toast-wrap` 固定定位 + `pointer-events:none`；四种状态点配色；`toastIn` 入场动画） | ✅ 已实现（`web/feedback.py` 与 `design.toast` 共用；**已接入**问答页、侧栏会话操作、文档管理页） |
+| `.stat-card .sc-icon` | 统计卡**左侧图标**块 | ✅ 已实现并**已启用**（`pages/admin/docs.py` 的 4 张概览卡传入 📄 / 🧩 / 💬 / ⚡） |
+| `.upload-zone .uz-icon` | 上传区**图标**（24px 主色） | ✅ 已实现并**已启用**（`pages/admin/docs.py` 渲染 `⬆`） |
+
+#### 7.2.3 v0.7.0 排版与尺寸常量（`design.py`）
+
+| 常量 | 值 | 说明 |
+|---|---|---|
+| `FONT_H1` / `FONT_H2` / `FONT_BODY` / `FONT_AUX` | `16px` / `14px` / `14px` / `12px` | **四级字号**（v0.6.0 的 `FONT_TITLE` / `FONT_SUB` / `FONT_BODY` 13px / `FONT_AUX` 已重命名并重取值） |
+| `LINE_H1` / `LINE_H2` / `LINE_BODY` / `LINE_AUX` | `24px` / `22px` / `20px` / `18px` | 配套行高（**字号与行高成对使用**） |
+| `TOPBAR_H` / `SIDEBAR_W` | `48px` / `240px` | 全局顶部栏高度 / 侧边栏宽度 |
+| `CONTENT_W` / `CONTENT_W_CHAT` | `1200px` / `900px` | 管理页 / 问答页内容区最大宽度 |
+| `DUR` / `EASE` | `180ms` / `cubic-bezier(0.16, 1, 0.3, 1)` | 动效时长与缓动（ease-out 变体） |
+| `LEVEL_COLORS` | primary `#10B981` / info `#10B981` / warn `#F59E0B` / error `#EF4444` / muted `#64748B` / blue `#3B82F6` | 语义色。**v0.7.0 键名变更**：v0.6.0 的 `success` → `info`、`warning` → `warn`、`danger` → `error`（与 `theme` 的 `--warn`/`--err` 口径对齐），**蓝 `#3B82F6` 为新增**（employee 角色标签用）；`primary` 值由 `#1677ff` 改 `#10B981` |
+| `FILE_TYPES` | md→Markdown / txt→纯文本 / pdf→PDF / docx→Word | 文件类型元数据表（图标字符由「单字母 + 箭头」改为「MD / TXT / PDF / W」两字母式） |
+
+> ⚠️ **兼容性提示**：v0.7.0 **重命名**了 `design.py` 的排版常量（`FONT_TITLE`→`FONT_H1`、`FONT_SUB`→`FONT_H2`、`FONT_BODY` 13px→14px、`FONT_AUX` 保留）与语义色键名（`success`→`info`、`warning`→`warn`、`danger`→`error`），并**删除了** `RADIUS` / `RADIUS_LG` / `RADIUS_PILL` 三个圆角常量（改由 `theme._STRUCT` 的 `--radius-*` 承担）。**页面侧引用这些旧常量的地方需同步改名**。
+
+### 7.3 `web.feedback` —— 操作反馈与确认（v0.7.0 新增模块）
+
+> **职责**：提供两类企业级反馈能力——**Toast**（右上角浮层提示，不打断用户操作流）与**危险操作二次确认**（`st.dialog` 弹窗）。
+>
+> **实现原理**：Streamlit 没有全局 Toast 组件——用「**session 暂存 + 页面顶部渲染**」模拟：业务代码调 `notify("已删除", "success")` 写入 session，页面在下一轮渲染时把待发 Toast 画成固定定位的浮层并**清空队列**。
+
+| 接口 | 签名 | 参数 | 返回值 | 异常 / 边界 | 调用方 |
+|---|---|---|---|---|---|
+| `notify` | `(message: str, kind: str = "success") -> None` | `message`：提示文案；`kind`：`success` / `error` / `warn` / `info` | 无（**写 session**：`st.session_state["toast_queue"]` 追加 `{"message", "kind"}`） | 队列**不存在时自动建**（`setdefault`）；`kind` 非法值不校验（渲染时落到基础样式）；**同名提示不去重** | 业务动作（新建会话 / 清空对话 / 置顶 / 删除会话） |
+| `render_toasts` | `() -> None` | 无 | 无（**渲染副作用**：把队列画成右上角浮层，**并清空队列**） | 队列为空 / 不存在 → **直接返回，不渲染任何 DOM**；渲染后 `st.session_state["toast_queue"] = []` | `shell.open_layout`（每页统一挂载） |
+| `request_confirm` | `(title: str, detail: str, confirm_label: str = "确认", danger: bool = True) -> None` | `title`：弹窗标题；`detail`：补充说明（**会带 HTML 渲染，调用方自行转义**）；`confirm_label`：确认按钮文案；`danger`：`True` 用危险色（红）确认钮 | 无（**写 session 标记 `_confirm_req`** = `{title, detail, label, danger}`，然后 `st.rerun()`） | **内部会触发 `st.rerun()`**——**不可在已 rerun 的回调里再调**；`detail` **不自动转义**（含 HTML 时由调用方负责） | 危险操作发起处（如 `nav._session_ops` 的删除会话） |
+| `confirm_dialog` | `(title: str, detail: str, confirm_label: str = "确认", danger: bool = True) -> None` | 同上 | 无（**弹窗**） | 装饰器 `@st.dialog("请确认操作", width="small")`；用户点「取消」→ **不写任何标记**（`_confirm_ok` 保持假）；点「确认」→ 写 `st.session_state["_confirm_ok"] = True` 并 `st.rerun()` | `maybe_dialog`（页面侧） |
+| `consume_confirm` | `() -> bool` | 无 | **`True` = 用户已确认**；`False` = 未确认 / 已取消 | **消费即清零**：读到 `True` 时把 `_confirm_ok` 置回 `False` 并 `pop` 掉 `_confirm_req`；**返回 `True` 后不可重复消费** | 业务执行处（如 `nav._session_list` 的删除会话分支） |
+| `maybe_dialog` | `() -> None` | 无 | 无（**渲染副作用**：有请求就弹确认框） | 仅当 `_confirm_req` 存在**且** `_confirm_ok` 为假时弹窗；**应在页面顶部调用** | `shell.open_layout`（每页统一挂载） |
+
+> **调用时序（三步协议）**：
+> ① 危险操作按钮 → `feedback.request_confirm(...)`（写标记 + rerun）；
+> ② 页面顶部 `feedback.maybe_dialog()` 检测到标记 → 弹 `st.dialog` 确认框；
+> ③ 用户点确认 → 写 `_confirm_ok` → 业务侧调 `feedback.consume_confirm()` 返回 `True` → **执行真正的删除等操作**。
+
+### 7.4 `web.nav` —— 顶部栏与内容区宽度（v0.7.0 变更）
+
+| 接口 | 签名 | 参数 | 返回值 | 变更说明 | 调用方 |
+|---|---|---|---|---|---|
+| `topbar` | `(user: dict, cfg, space: str = "") -> None` | `user`：登录用户（取 `username` 首字母做头像、`role` 做副标题）；`cfg`：应用配置（**备用**）；`space`：当前知识库空间名（**空串则不渲染空间胶囊**） | 无（**渲染副作用**） | **v0.7.0 新增**：渲染 **48px 全局顶部栏**——左 Logo + 产品名 → 中全局搜索（**占位**）→ 右空间胶囊 / 主题切换钮 / 用户头像菜单。**用户信息由侧边栏底部迁至此**。内部用 `st.container(key="topbar")` 取 `.st-key-topbar` 钩子 + CSS `position: fixed` 自绘 | `shell.open_layout` |
+| `CONTENT_W` | `"1200px"` | — | — | **v0.7.0 新增常量**：管理表格页内容区最大宽度 | `shell.open_layout` / 测试断言 |
+| `CONTENT_W_CHAT` | `"900px"` | — | — | **v0.7.0 新增常量**：问答页内容区最大宽度（**符合阅读视线**） | 同上 |
+| `sidebar` | `(active: str, user: dict, cfg, show_admin: bool = True) -> None` | 同 v0.6.0 | 无 | **v0.7.0 行为变更**：① 选中态改「**2px 绿条 + 浅绿背景**」（原 3px + 实心绿底）；② 新增**折叠开关**（`key="side_collapse"`，写 `st.session_state["sidebar_collapsed"]`）；③ 底部**用户卡保留但信息简化**（主信息已迁顶栏，只留退出登录 + 分隔线） | `bootstrap.sidebar` / `bootstrap.admin_sidebar` |
+| `NAV_ITEMS` / `ADMIN_KEYS` | 同 v0.6.0 | — | — | **不变** | `sidebar` / 测试断言 |
+
+### 7.5 `web.shell.open_layout` —— 职责扩展（v0.7.0 变更）
+
+| 接口 | 签名 | 参数 | 返回值 | 变更说明 | 调用方 |
+|---|---|---|---|---|---|
+| `open_layout` | `(active: str, user: dict, cfg, side_kind: str = "chat") -> None`（上下文管理器，`yield` 主区容器） | `active`：当前页键；`user`：登录用户；`cfg`：应用配置；`side_kind`：`chat`（问答端，显示最近会话）/ `admin`（管理端，不显示） | `yield` 出主区容器 | **v0.7.0 签名不变，职责扩展 4 项**：① **渲染全局顶部栏**（`nav.topbar(user, cfg, space=...)`，空间名取 `st.session_state["collection_name"]` 或 `cfg.collection_name`）；② **渲染 Toast**（`feedback.render_toasts()`）；③ **渲染危险操作确认框**（`feedback.maybe_dialog()`）；④ **覆写 `--content-w`**（按 `side_kind` 选 `nav.CONTENT_W_CHAT`（900px）/ `nav.CONTENT_W`（1200px），以 `<style>:root{--content-w:...}</style>` 注入）。另**新增**：用 `<script>` 给 `[data-testid="stSidebar"]` 写 `data-collapsed` 属性（收起态由 CSS 把宽度归零） | 所有页面脚本 |
+
+> **为什么用「覆写 `:root` 变量」而不是给容器加类名**：Streamlit 一次只渲染一个页面，故按页注入变量即可；加类名**无法命中** `.stMainBlockContainer`（它不是我们的后代），故改用变量覆写。
+
+### 7.6 技术实现约束（v0.7.0 实战，写代码前必读）
+
+| 约束 | 说明 |
+|---|---|
+| **① Streamlit 组件不可被 HTML 标签包裹** | `st.markdown("<div>…</div>")` 里的 widget **不会**被包进 div——**标签被丢弃、widget 掉出容器**（v0.6.0 已踩过的坑）。**正确做法**：markdown **只画纯装饰**，组件样式用 CSS 选择器作用于其所在容器。**v0.7.0 的新解法**：用 **container key** 拿稳定的钩子——`st.container(key="topbar")` → `.st-key-topbar`；`st.container(key="login_card")` → `.st-key-login_card`（登录页左右分栏即由此实现） |
+| **② 自绘 fixed 顶栏要处理 `stHeader` 遮挡** | Streamlit 自带的 `[data-testid="stHeader"]` 是 **fixed 顶层元素**，会**盖住**自绘顶部栏——点击主题钮时 `elementFromPoint` 命中 header，**按钮收不到事件**。**解法**：`[data-testid="stHeader"] { z-index: 10 !important; pointer-events: none !important; }` + `[data-testid="stHeader"] * { pointer-events: none !important; }`，并把顶栏 `z-index` 提到 `9999` |
+| **③ 表格列对齐必须用同权重 `st.columns`** | 表头与数据行**必须用同一套列权重**（如 `W = [0.5, 3.4, 0.9, 1.4, 1.5, 0.8]`）——Streamlit 两侧按同一个 flex 公式算列宽（`1 1 calc(占比% - 16px)`），故**天然严格对齐**。**不要**用 HTML `<table>` 与 `st.columns` 混排（数据列与表头必然错位——v0.5.2 的已知缺陷） |
+| **④ 字体栈需两处同步** | 自绘内容走 `--font`；**Streamlit 原生组件**（聊天输入框、滚动条等）走 `theme.streamlit_theme()` 的 `font` 字段——两处须用**同一套字体栈**，否则原生组件与自绘内容字体不一致 |
+| **⑤ 主色深浅同值时的切换观感** | v0.7.0 P3 让深浅两主题**主色相同**（品牌统一）——切换主题时**视觉差异只体现在底色 / 面板色 / 文字色**，切换按钮本身靠图标（☀/🌙）表达当前态 |

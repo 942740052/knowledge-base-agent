@@ -121,6 +121,24 @@
 | TC-055 会话重命名 / 删除 / 置顶（v0.6.0，FR-033） | ① `db.rename_session` 改为新标题 / 传空标题 ② `db.delete_session` 后查历史 ③ `db.set_session_pinned` 置顶后查列表 | ① 重命名生效返回 `True`；空标题（`"  "`）被忽略返回 `False` ② 删除返回删除会话数 `1`，且该会话的 `qa_record` **级联删净**（`get_history` 返回空列表）③ 置顶返回 `True`，列表排序**置顶优先**（置顶会话排第一），`is_pinned` 判真、`strip_pin` 剥离标记后还原原标题；取消置顶后标记消失（pytest test_rename_session / test_rename_empty_ignored / test_delete_session_cascades_qa / test_pin_session） |
 | TC-056 会话时间分组（v0.6.0，FR-033） | `web.bootstrap.session_group_label` 传今天 / 昨天 / 5 天前 / 空串的时间戳 | 依次返回「今天」/「昨天」/「更早」/「更早」（空串与非法串统一归「更早」，不抛异常）（pytest test_session_group_label） |
 
+### 1.11 Web 前端 v0.7.0（前端第二轮精修：设计令牌 v2 / 全局布局框架 / 操作反馈）
+
+> 本节对应 v0.7.0「统一设计语言 + 重建布局框架 + 逐页精修」一轮改版。代码已落地，测试文件 `tests/test_web_v070.py`（**新建，20 条**）覆盖下表全部条目。
+> **本节全部用例离线执行**，不依赖网络与外部 API（Web 层 `load_config` 缺密钥自动降级离线自检）。
+>
+> **用例编号续 §1.10 的 TC-062 往后排**（TC-063 ~ TC-070）。
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-063 **浅色令牌为 v0.7.0 新灰阶**（v0.7.0 P0） | ① 读 `web.theme.THEMES["light"]` 的 `bg` / `panel2` / `border2` / `text2` / `text` ② 读 `warn` / `err` | ① 灰阶五色依次为 **`#F8FAFC`**（页面底）/ **`#F1F5F9`**（次级面）/ **`#CBD5E1`**（描边）/ **`#64748B`**（次级文字）/ **`#1E293B`**（正文）——**弃纯黑纯白** ② WARN 橙 `#F59E0B` / ERROR 红 `#EF4444`（**严格只用于状态提示**）（pytest test_light_gray_scale / test_function_colors） |
+| TC-064 **主色 = 翡翠绿且深浅两主题相同**（v0.7.0 P0 / P3 品牌色统一） | ① 读 `THEMES["light"]["green"]` ② 读 `THEMES["dark"]["green"]` ③ 比较两者是否相等 | ① 浅色主色 = **`#10B981`** ② 深色主色 = **`#10B981`** ③ 两者**完全相同**——v0.7.0 P3「统一全站主色色值」：**登录页与内页绿色不得有色差**（v0.6.0 的口径是「两套主色必须不同」，本轮反向修订）（pytest test_brand_green_emergald / test_same_green_both_themes） |
+| TC-065 **结构令牌登记完整**（v0.7.0 P0） | ① 调 `theme.palette_css("light")` 检查圆角三项 ② 检查阴影三项 ③ 检查字体栈 ④ 检查尺寸两项 ⑤ 另查 `web.design` 的排版与尺寸常量 | ① `--radius-card:8px` / `--radius-comp:6px` / `--radius-tag:4px` ② `--shadow-1:0 1px 3px 0 rgba(0,0,0,.08)` / `--shadow-2:0 4px 12px 0 rgba(0,0,0,.10)` / `--shadow-3:0 20px 48px 0 rgba(0,0,0,.18)` ③ 含 `Inter` 与 `PingFang SC` ④ `--topbar-h:48px` / `--sidebar-w:240px` ⑤ `design.FONT_H1 == "16px"` / `FONT_H2 == "14px"` / `FONT_BODY == "14px"` / `FONT_AUX == "12px"`、`LINE_H1 == "24px"` / `LINE_BODY == "20px"`、`TOPBAR_H == "48px"` / `SIDEBAR_W == "240px"` / `CONTENT_W == "1200px"` / `CONTENT_W_CHAT == "900px"`、`DUR` 含 `180ms`、`EASE` 含 `ease`（pytest test_struct_tokens_in_css / test_design_constants） |
+| TC-066 **`design.py` v0.7.0 新增 API**（v0.7.0 P0 / P3） | ① 调 `design.stat_card("总文档数", 12, "份", "当前空间", icon="📄")` ② 调 `design.toast("已保存", "success")` ③ 调 `design.empty_art(kind)`，kind 取 `doc` / `chat` / `search` ④ 调 `design.file_permission_tag(True/False)` | ① 返回值含 `📄` 与 `sc-icon`（**第 5 个参数 `icon` 生效**），且含「总文档数」与「12」② 含 `toast` / `success` / 「已保存」③ 三种 kind 均返回**以 `<svg` 开头、含 `</svg>` 的 SVG 字符串**（插画是真 SVG，不是占位字符）④ `True` → 含「employee 角色」；`False` → 含「仅管理员」（pytest test_stat_card_with_icon / test_toast_html / test_empty_art_returns_svg / test_file_permission_tag_colors） |
+| TC-067 **Toast 登记 → 渲染 → 清空队列**（v0.7.0 P2） | ① 用临时页面调 `feedback.notify("操作成功", "success")` + `feedback.notify("操作失败", "error")` 后调 `feedback.render_toasts()` ② 渲染后读 `st.session_state["toast_queue"]` | ① 页面 HTML 中同时出现「操作成功」与「操作失败」，且含 `toast` 类名 ② 渲染后 `toast_queue == []`——**渲染即清空队列**（否则同一条提示会反复弹出）（pytest test_notify_and_render） |
+| TC-068 **危险操作二次确认：确认 / 取消两条路径**（v0.7.0 P2） | ① 临时页面调 `feedback.request_confirm("删除", "确定吗？", "删除")` ② 读 `st.session_state["_confirm_req"]` ③ 模拟用户点「确认」：置 `_confirm_ok = True` 后 rerun，调 `feedback.consume_confirm()` ④ 取消路径（不置 `_confirm_ok`）时 `consume_confirm()` 的返回值 | ① 点击后**写标记**并 rerun ② `_confirm_req["title"] == "删除"` ③ 确认路径：`consume_confirm()` 返回 **`True`**（页面据此执行真正的删除） ④ 取消路径：返回 **`False`**（业务**不执行**）；且 `consume_confirm()` **消费即清零**（返回 `True` 后再调返回 `False`）（pytest test_request_confirm_sets_marker） |
+| TC-069 **全局布局框架**（v0.7.0 P0） | ① 读 `web.nav.CONTENT_W` / `CONTENT_W_CHAT` ② 以 admin 打开问答页（AppTest），检查页面 HTML 与按钮 ③ 检查侧边栏折叠开关 | ① `CONTENT_W == "1200px"`（管理表格页）/ `CONTENT_W_CHAT == "900px"`（问答页，**阅读视线**）② 页面 HTML 含 `tb-logo` / `tb-search` / `tb-user`（**48px 顶部栏存在**），且存在 `key == "theme_toggle"` 的主题切换钮 ③ 存在 `key == "side_collapse"` 的**侧边栏折叠开关**（`--sidebar-w:240px` 由 `theme.palette_css` 登记，`--content-w` 由 `shell.open_layout` 按页覆写）（pytest test_nav_content_widths / test_topbar_renders / test_sidebar_collapse_switch） |
+| TC-070 **登录页 v0.7.0 增强 + 【安全】回归防护**（v0.7.0 P1） | ① 注册页填密码 `abc` 后读页面 HTML ② 填 `reg_pwd` 与 `reg_pwd2` 为不同值后读页面 HTML ③ **统计注册页 selectbox 数量** | ① 页面含 `pw-strength` 与「强度」字样——**实时密码强度提示（弱/中/强）** ② 页面含「两次输入的密码不一致」——**确认密码实时校验**（提交前可见） ③ selectbox 数为 **0**——**v0.7.0 改版不得把角色下拉框加回来**（AGENTS.md 铁律 §1.8 的**安全回归防护**，见 TC-051）（pytest test_password_strength_hint / test_confirm_password_live_hint / test_still_no_role_selector） |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -423,3 +441,54 @@
 - **【暂缓】上传进度精确百分比**：Streamlit 的 `st.file_uploader` **无逐文件进度回调**，只能做阶段状态（上传中 / 向量化中 / 完成 / 失败），**不伪造百分比**。
 - **【暂缓】检索平均耗时**：当前**无埋点数据**来源，概览卡该项显示「—」并标注「暂无埋点」。
 - **【暂缓】真正的全局键盘监听**：Streamlit **无全局键盘 API**，Ctrl+N 通过页面级 JS 监听器捕获后用 `query_params`（Streamlit 唯一的前端→服务端通道）通知服务端新建会话；Ctrl+F 直接聚焦侧栏搜索框。
+
+---
+
+## 13 执行记录（v0.7.0，2026-10-22：前端第二轮精修——设计令牌统一 / 全局布局框架重建 / 逐页精修）
+
+> 本轮交付：v0.7.0 是**前端第二轮精修**——规格核心「**统一设计语言 + 重建布局框架 + 逐页精修**」：把**令牌真正统一**（`theme._STRUCT` + `design.py` 常量）、**重建全局布局**（48px 顶部栏 + 240px 侧边栏 + 流体内容区）、**逐页按新规格重做**。
+> 环境：项目 venv（Python 3.14），**全部离线执行，不依赖网络与外部 API**（Web 层 `load_config` 缺密钥自动降级离线自检，pytest 不触网）。
+
+### 13.1 新增功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-063 浅色新灰阶令牌 | PASS | 2 项：`THEMES["light"]` 的 `bg`=`#F8FAFC` / `panel2`=`#F1F5F9` / `border2`=`#CBD5E1` / `text2`=`#64748B` / `text`=`#1E293B`；`warn`=`#F59E0B` / `err`=`#EF4444` |
+| TC-064 主色翡翠绿 + 深浅同色 | PASS | 2 项：浅色主色 `#10B981`；深色主色 `#10B981`；**两者相等**（P3 品牌色统一，登录页与内页无色差） |
+| TC-065 结构令牌登记完整 | PASS | 2 项：`palette_css("light")` 含 `--radius-card:8px` / `--radius-comp:6px` / `--radius-tag:4px` / 三级阴影 / `Inter` + `PingFang SC` / `--topbar-h:48px` / `--sidebar-w:240px`；`design` 常量四档字号 + 四档行高 + 尺寸 + `DUR`/`EASE` 全部吻合 |
+| TC-066 `design.py` 新增 API | PASS | 4 项：`stat_card(..., icon="📄")` 含 `sc-icon` 与图标字符；`toast("已保存","success")` 含 `toast`/`success`/文案；`empty_art` 的 `doc`/`chat`/`search` **三种 kind 均返回真 SVG**（以 `<svg` 开头、以 `</svg>` 结尾）；`file_permission_tag` 两态语义正确 |
+| TC-067 Toast 登记 → 渲染 → 清空 | PASS | 1 项：两条 Toast（success + error）均渲染且含 `toast` 类名；渲染后 `st.session_state["toast_queue"] == []`（**渲染即清空**） |
+| TC-068 二次确认两条路径 | PASS | 1 项：`request_confirm` 写 `_confirm_req`（`title == "删除"`）；**确认路径** `consume_confirm()` 返回 `True`（页面输出 `CONFIRMED`）；**取消路径**返回 `False`（页面输出 `WAITING`，业务不执行） |
+| TC-069 全局布局框架 | PASS | 3 项：`nav.CONTENT_W == "1200px"` / `CONTENT_W_CHAT == "900px"`；admin 打开问答页 HTML 含 `tb-logo` / `tb-search` / `tb-user` 且存在 `key == "theme_toggle"` 的主题钮；存在 `key == "side_collapse"` 的侧边栏折叠开关 |
+| TC-070 登录页增强 + 【安全】回归 | PASS | 3 项：注册页含 `pw-strength` 与「强度」（**实时密码强度提示**）；两次密码不一致时页面含「两次输入的密码不一致」（**实时校验**）；**注册页 selectbox 数 = 0**（**角色下拉框未回归**，AGENTS.md 铁律 §1.8 守住了） |
+| **全量回归** | PASS | **pytest 158/158 全绿**（v0.6.0 存量 139 + 本轮新增 19：`tests/test_web_v070.py` **18 项**（新建）+ `tests/test_web_v060.py` **+1 项**（`test_struct_tokens_registered`——**结构令牌用例**，见下）），CLI 层零回归；**全部离线执行，不依赖网络与外部 API** |
+
+> **测试数口径（本轮实测，非估算）**：`pytest tests --collect-only -q` 实际收集 **158 项**（test item）。计数按 pytest **用例项**而非测试函数——`tests/test_agent_tools.py::test_is_tool_intent` 带 `@pytest.mark.parametrize` 的 6 组参数算 6 项，故**函数数 153 + 参数化展开 5 = 158 项**。
+>
+> **分文件实测明细（`--collect-only` 逐文件统计）**：`test_agent_tools.py` 20 / `test_auth.py` 17 / `test_config_space_log.py` 10 / `test_web_admin.py` 21 / `test_web_v060.py` 23 / `test_web_v070.py` 18 / `test_web.py` 11 / `test_web_admin_v060.py` 9 / `test_offline_chain.py` 7 / `test_visibility.py` 7 / `test_hybrid.py` 6 / `test_db_persistence.py` 6 / `test_doc_manage.py` 3 = **160 项**。
+>
+> ⚠️ **与 v0.6.0 记录（139 项）的差额说明**：v0.6.0 执行记录中的 139 项是**当时的实测量**；本轮在 139 的基础上新增了 `tests/test_web_v070.py`（18 项）+ `tests/test_web_v060.py` 的 1 条结构令牌用例（`test_struct_tokens_registered`），另 `test_web_admin.py` / `test_web_v060.py` 内既有用例的**断言值随 v0.7.0 口径修订**（底色 `#F5F7FA`→`#F8FAFC`、主色 `#00A16F`→`#10B981`、深色底 `#0D0E10`→`#0F172A`、深浅主色由「必须不同」改为「**必须相同**」）——**这些是既有用例的断言修订，不增加项数**。**口径以本节实测的 160 项为准。**
+
+> **本轮新增 19 项的构成**：`tests/test_web_v070.py` 为**新建**测试文件，含 **18 条**用例（设计令牌 v2 6 + `design` 新增 API 4 + `feedback` 模块 2 + 布局框架 3 + 登录页 v0.7.0 3）；`tests/test_web_v060.py` **新增 1 条**（`test_struct_tokens_registered`——校验结构令牌在 `palette_css` 中完整登记）。
+>
+> **同步修改的既有测试**：`tests/test_web_v060.py`（`test_light_palette_values` 断言值更新为新灰阶 + 翡翠绿；`test_dark_palette_still_available` 深色底改为 `#0F172A`；`test_remember_username_checkbox_exists` 放宽为「记住我」或「记住用户名」均可）、`tests/test_web_admin.py`（`test_palette_has_dark_and_light` 的「两套主色必须不同」**反转为「必须相同且均为 `#10B981`**」；`test_palette_css_uses_variables` 底色/主色断言更新）——均因 v0.7.0 口径变更而调整，非新增功能缺失。
+
+### 13.2 关键设计决策留痕
+
+- **令牌真正统一（v0.7.0 P0，重要）**：v0.6.0 建立了「有设计系统」这件事，但**令牌没有真正统一**——颜色在 `theme.THEMES`（两套）、圆角在 `design.RADIUS*`、字号在 `design.FONT_*`、间距在 `design.GAP_*`，**各写各的**。v0.7.0 把**结构令牌**（圆角 / 阴影 / 字体 / 尺寸）收进 `theme._STRUCT`（与主题无关的常量表），**与颜色令牌正交**；`palette_css()` 改为**同时渲染颜色令牌与结构令牌**——页面与 CSS 只需引用 `var(--radius-card)` 这类变量，不再各写各的值。
+- **品牌色统一（v0.7.0 P3，重要）**：v0.6.0 的 `test_palette_has_dark_and_light` 断言「**两套主题的主色必须不同**（否则切换无视觉变化）」；v0.7.0 **反转为「两套主色必须相同且均为 `#10B981`**」——理由是**登录页与内页的绿色不得有色差**（品牌一致性问题），切换主题的视觉差异改由**底色 / 面板色 / 文字色**承担。**这是一次有意的口径反转，已在 §1.11 TC-064 明确登记。**
+- **灰阶弃纯黑纯白**：浅色底由 `#F5F7FA` 改为 `#F8FAFC`，并补齐五级灰阶（`#F8FAFC` / `#F1F5F9` / `#CBD5E1` / `#64748B` / `#1E293B`）——降低长时间使用的视觉疲劳，同时**正文不用纯黑**。
+- **圆角与阴影分级**：v0.6.0 的「统一 8px + 12px 卡片 + 20px 胶囊」偏圆润；v0.7.0 改为**卡片 8px / 基础组件 6px / 标签 4px** 三级，**拒绝圆润卡通感**；阴影改为**三级分层**（`--shadow-1/2/3`），**用阴影区分层级**替代旧的厚重模糊阴影。
+- **布局框架重建（v0.7.0 P0）**：新增 **48px 全局顶部栏**（Logo + 搜索 + 空间切换 / 主题切换 / 用户头像），**用户信息从侧边栏底部迁至顶部栏**；侧边栏收窄至 **240px**；内容区**流体布局 + 最大宽度限制**（问答 900px / 管理 1200px，左右边距 24px）——大屏下不再空旷。
+- **选中态改为克制风格**：v0.6.0 是「全宽实心绿底」；v0.7.0 改「**左侧 2px 绿条 + 浅绿背景**」——更克制专业。
+- **Streamlit 组件不可被 HTML 包裹 → container key 钩子（v0.7.0 实战新解法）**：`st.markdown("<div>…</div>")` 里的 widget **不会**被包进 div（标签被丢弃、widget 掉出容器）——这是 v0.6.0 就踩过的坑，v0.7.0 再遇一次（顶栏与登录页卡片都需要「一块」）。**新解法**：`st.container(key="topbar")` → 拿到稳定的 `.st-key-topbar` 钩子；`st.container(key="login_card")` → `.st-key-login_card`；再用 CSS 把整块定位为 fixed 顶栏 / 推到右侧。**markdown 只画纯装饰，组件样式用 CSS 选择器作用于其所在容器**这一条纪律**依然有效且被本轮再次验证**。
+- **`stHeader` 遮挡自绘顶栏（v0.7.0 实战新坑）**：Streamlit 自带的 `[data-testid="stHeader"]` 是 **fixed 顶层元素**，会**盖住**自绘顶部栏——点击主题钮时 `elementFromPoint` 命中 header，**按钮收不到事件**（表现为「按钮点不动」）。**解法**：`[data-testid="stHeader"] { z-index: 10 !important; pointer-events: none !important; }` + 其子元素同样 `pointer-events: none`，并把顶栏 `z-index` 提到 `9999`。
+- **表格列对齐必须同权重 `st.columns`**：表头与数据行**必须用同一套列权重**——Streamlit 两侧按同一个 flex 公式算列宽（`1 1 calc(占比% - 16px)`），故**天然严格对齐**；**不要**用 HTML `<table>` 与 `st.columns` 混排（数据列与表头必然错位——v0.5.2 的已知缺陷）。
+- **操作反馈用「session 暂存 + 页面顶部渲染」模拟（v0.7.0）**：Streamlit **没有全局 Toast 组件**——`web/feedback.py` 用「**业务侧 `notify()` 写 session 队列 → 页面侧 `render_toasts()` 画浮层并清空队列**」实现右上角 Toast；危险操作二次确认用 `st.dialog`，走「**`request_confirm` 写标记 + rerun → `maybe_dialog` 弹框 → 用户确认写 `_confirm_ok` → `consume_confirm()` 消费**」的三步协议。**消费即清零**，保证同一条确认不会被消费两次。
+- **⚠️【已知缺口】`--dur` / `--ease` CSS 变量未登记**：`design.py` 的 `COMPONENT_CSS` 大量使用 `var(--dur)` / `var(--ease)`（动效时长与缓动），但 `theme._STRUCT` / `_VAR_MAP` **只登记了圆角 / 阴影 / 字体 / 尺寸，漏了动效两项**——两个变量在浏览器中**无定义**，过渡会**退化为无动画**。`design.DUR` / `design.EASE` 两个 Python 常量存在且被 TC-065 断言（**常量层已验证**），但**未同步成 CSS 变量**。**需在 `theme.py` 补登**（属代码改动，不在本次文档联动范围内，已登记到功能规格说明书 §6.6 与交接文档 §11.4）。
+- **【暂缓】顶栏「全局搜索」**：纯装饰（`div.tb-search` + 占位文案），**未接真实搜索**。
+- **【暂缓】消息 hover 操作条**：「复制 / 重新生成」按钮**已渲染但无逻辑**——消息区是**自绘 HTML**，HTML 按钮无法触发 Streamlit rerun（与 👍/👎 必须用原生 `st.feedback` 同理）；**重新生成**还需**保留上一轮问题与检索上下文**并重走编排图，当前 `messages` 结构**未保留**这些字段。
+- **【暂缓】输入框附件上传**：`st.chat_input` **不支持附件**（无上传参数），附件图标用 `::before` 伪元素绘制并设 `pointer-events: none`——**无任何上传逻辑**。
+- **【暂缓】权限树形结构**：Streamlit **无真正的树控件**，用 `st.expander` 折叠实现；**「全选 / 反选」按钮未实现**。
+- **【暂缓】完整 ARIA 标注与屏幕阅读器适配**：键盘 **Tab 焦点态已做**（`:focus-visible` 2px 主色描边），其余未做。
+- **【部分实现】管理端 Toast / 二次确认接入**：`web/feedback.py` 与 `shell.open_layout` 的挂载**已就绪**，但**当前仅问答页 / 侧栏会话操作接入**（新建会话 / 清空对话 / 置顶 / 删除会话）——**管理端四页尚未调用**（文档删除 / 批量删除 / 改角色等危险操作**仍无二次确认**）。

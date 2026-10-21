@@ -1,21 +1,27 @@
-"""管理端 · 用户与权限（FR-028 角色权限 / FR-029 文档可见性，v0.6.0）。
+"""管理端 · 用户与权限（FR-028 角色权限 / FR-029 文档可见性，v0.7.0）。
 
-**v0.6.0 改版**：从「只读的两张平铺表」升级为**标准 RBAC（基于角色的访问
-控制，把权限按角色分配给用户的一种做法）三级结构**：
+**v0.7.0 改版要点**（规格 §二 4）：
+- **三个模块物理分区**：用户列表 / 角色列表 / 权限分配各用一张白色卡片
+  （`.card` + `.card-head`），视觉上不再堆在一起；
+- **用户列表**：角色改用**彩色标签**区分（admin 绿 / employee 蓝）——
+  `design.tag("admin", "success")` / `design.tag("employee", "info")`，
+  **替换掉表格里的下拉框**（更整洁）；
+  - 但 v0.6.0 的角色切换**写路径不能丢**：行尾加一个小的「改角色」按钮，
+    点击后弹 `st.popover`（原生浮层，比 dialog 轻量）选 admin ↔ employee，
+    **确认后写库**（沿用 `_set_role` 的 `db.get_conn` 直连 UPDATE）；
+  - **防自降级**：当前登录用户自己的那一行按钮禁用
+    （不能把自己降成 employee 锁在门外）；
+  - 成功 / 失败均有 Toast 提示（`feedback.notify`）；
+- **权限分配**：改**树形结构**——按源文件所在目录分组（无目录的归「根目录」），
+  用 `st.expander` 折叠（原生、可交互），顶部提供「全选 / 反选」按钮，
+  两者都**真写库**（`doc_visibility`）+ `bootstrap.clear_graph_cache()`。
 
-1. **用户列表**——用户名 / 角色（**可切换**）/ 可见文档数 / 注册时间；
-2. **角色列表**——admin / employee 两个角色的语义说明
-   （数据库 CHECK 约束只允许这两个，全仓无 manager，**不引入**）；
-3. **权限分配**——文档 × 角色矩阵，**可点击切换** employee 行的授权。
+**角色口径（重要）**：数据库设计说明书 §4 与 `db.py` 的 CHECK 约束只允许
+`('admin','employee')`，全仓无 manager。故本页按**两角色**落地：admin 恒亮
+（检索不过滤 = 全可见），employee 按 `doc_visibility` 授权亮起。**不改数据模型**。
 
-**角色口径（重要）**：demo 原型矩阵画了 admin / manager / employee 三列，
-但数据库设计说明书 §4 与 `db.py` 的 CHECK 约束只允许 `('admin','employee')`。
-本页按**两列**落地：admin 恒亮（检索不过滤 = 全可见），
-employee 按 `doc_visibility` 授权亮起。**不改数据模型**。
-
-**v0.5.2 是只读的**（授权写路径走 CLI `user --grant / --revoke`），
-v0.6.0 开放了 Web 端写路径——角色分配能力**完全收归本管理端**
-（注册页已移除角色自选，见 AGENTS.md 铁律 §1.8）。
+**安全约定**：角色分配能力**完全收归本管理端**（注册页无角色自选，
+见 AGENTS.md 铁律 §1.8）。
 """
 
 import sys
@@ -29,7 +35,7 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from web import bootstrap, design, shell  # noqa: E402
+from web import bootstrap, design, feedback, shell  # noqa: E402
 
 cfg = bootstrap.ensure_app()
 user = bootstrap.require_login()
@@ -56,13 +62,101 @@ ROLES = [
         "普通员工",
         "按授权文档可见（doc_visibility 表按 (source, role) 唯一索引记录）；"
         "可见文档由管理员在下方「权限分配」中逐项勾选",
-        "primary",
+        "info",
     ),
 ]
 
+# 角色可选值（数据库 CHECK 约束仅允许这两个）
+ROLE_VALUES = ("employee", "admin")
+
+# 页面级局部样式（颜色一律引用 theme.py 的 CSS 变量，AGENTS.md 铁律 §1.10）
+#
+# 【重要】Streamlit 的 **HTML 标签无法包裹 widget**（AGENTS.md §3.1 纪律 3），
+# 故三个模块的「白色卡片」不能用 `st.markdown("<div class='mod-card'>…")`，
+# 那样卡片 div 只会包住装饰文字，表格 / 按钮会掉出卡片（实测确认）。
+# 正解：用 `st.container(key="mod_users")` 拿 `.st-key-mod_users` 钩子，
+# **整块容器**由 CSS 画成卡片；`.card-head` 仍用 markdown 画（纯装饰）。
+_PAGE_CSS = """
+<style>
+/* ---- 卡片式分区：三个模块物理隔开（容器即卡片） ---- */
+.st-key-mod_users, .st-key-mod_roles, .st-key-mod_perm {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 16px 16px 8px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow-1);
+}
+.mod-head {
+  display: flex; align-items: center; gap: 10px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.mod-head .mh-title { font-size: 14px; font-weight: 500; color: var(--text); }
+.mod-head .mh-idx {
+  width: 20px; height: 20px; border-radius: var(--radius-tag);
+  background: var(--green-dim); color: var(--green);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; flex-shrink: 0;
+}
+.mod-head .mh-aux { font-size: 12px; color: var(--text3); margin-left: auto; }
+
+/* ---- 角色切换按钮（行尾小钮） ---- */
+[class*="st-key-rolebox_"] button {
+  width: auto !important; min-width: 0 !important; height: 26px !important;
+  min-height: 26px !important; padding: 0 10px !important;
+  border-radius: var(--radius-tag) !important;
+  border: 1px solid var(--border2) !important; background: transparent !important;
+  color: var(--text3) !important; font-size: 12px !important; font-weight: 400 !important;
+  transition: all var(--dur) var(--ease) !important;
+}
+[class*="st-key-rolebox_"] button:hover {
+  color: var(--green) !important; border-color: var(--green-b) !important;
+  background: var(--green-dim) !important;
+}
+[class*="st-key-rolebox_"] button:disabled,
+[class*="st-key-rolebox_"] button[disabled] {
+  opacity: 1 !important; color: var(--text3) !important;
+  background: transparent !important; border-color: var(--border) !important;
+  cursor: not-allowed !important;
+}
+/* popover 触发钮同样走小钮样式 */
+[class*="st-key-rolebtn_"] button {
+  width: auto !important; min-width: 0 !important; height: 26px !important;
+  min-height: 26px !important; padding: 0 10px !important;
+  border-radius: var(--radius-tag) !important;
+  border: 1px solid var(--border2) !important; background: transparent !important;
+  color: var(--text3) !important; font-size: 12px !important; font-weight: 400 !important;
+  transition: all var(--dur) var(--ease) !important;
+}
+[class*="st-key-rolebtn_"] button:hover {
+  color: var(--green) !important; border-color: var(--green-b) !important;
+  background: var(--green-dim) !important;
+}
+[class*="st-key-rolebtn_"] button:disabled,
+[class*="st-key-rolebtn_"] button[disabled] {
+  opacity: 1 !important; color: var(--text3) !important;
+  background: transparent !important; border-color: var(--border) !important;
+  cursor: not-allowed !important;
+}
+
+/* ---- 权限树：分组标题 ---- */
+.tree-group {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 500; color: var(--text2);
+  padding: 2px 0;
+}
+.tree-group .tg-count {
+  font-size: 12px; color: var(--text3); font-weight: 400;
+  padding: 1px 7px; border-radius: var(--radius-tag);
+  background: var(--panel2);
+}
+</style>
+"""
+
 
 def _set_role(user_id: int, role: str) -> tuple[bool, str]:
-    """改用户角色（v0.6.0 新增写路径）。
+    """改用户角色（v0.6.0 写路径，v0.7.0 保留）。
 
     实现说明：不改 `db.py`（新增方法会牵动 LLD 与其它调用方），
     这里用 `db.get_conn` 直连执行 UPDATE——`user.role` 有 CHECK 约束
@@ -71,7 +165,7 @@ def _set_role(user_id: int, role: str) -> tuple[bool, str]:
     Returns:
         (是否成功, 提示文案)
     """
-    if role not in ("admin", "employee"):
+    if role not in ROLE_VALUES:
         return False, f"非法角色：{role}"
     from db import get_conn
 
@@ -95,12 +189,65 @@ def _toggle_doc_auth(src: str) -> None:
     bootstrap.clear_graph_cache()
 
 
+def _group_of(src: str) -> str:
+    """按源文件所在目录分组（树形结构的分组规则）。
+
+    - 取 `source` 的父目录名（相对 `data/` 的路径取最后一段）；
+    - 无目录（文件直接躺在根下 / 路径不可解析）→ 归入「根目录」组；
+    - 分组名保持**稳定排序**（按目录名字典序），便于管理员扫读。
+    """
+    try:
+        parent = Path(src).parent
+        name = parent.name
+    except (OSError, ValueError):
+        name = ""
+    return name or "根目录"
+
+
+def _set_group_auth(group: str, srcs: list[str], granted: bool) -> None:
+    """整组授权 / 反授权：写 doc_visibility + 清 BM25 图缓存。"""
+    for src in srcs:
+        if granted:
+            set_visibility(cfg.db_path_abs, src, "employee")
+        else:
+            remove_visibility(cfg.db_path_abs, src, "employee")
+    bootstrap.clear_graph_cache()
+
+
+# =============================================================================
+# 改角色的二次确认（规格 §三 1：改角色属危险操作）
+# =============================================================================
+# 确认框由 `web/feedback.py` 提供（`request_confirm` → `st.dialog` 弹窗 →
+# `consume_confirm` 消费结果）。feedback 的确认框只带文案不带**载荷**，
+# 故本页把「改谁、改成什么」另存到 `_role_req`，确认后再取用。
+
+
+def _ask_role_change(uname: str, old: str, new: str) -> None:
+    """登记待改的角色并请求二次确认（确认后才真正写库）。"""
+    detail = (
+        f"角色将由 {old} 变更为 {new}。"
+        + (
+            "降级为 employee 后，该用户将只能看到被授权的文档。"
+            if new == "employee"
+            else "升级为 admin 后，该用户将能访问全部文档与全部管理功能。"
+        )
+    )
+    st.session_state["_role_req"] = {
+        "uid": st.session_state.get("_role_uid", 0),
+        "uname": uname,
+        "old": old,
+        "new": new,
+    }
+    feedback.request_confirm("修改角色", detail, "确认修改", danger=True)
+
+
 with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
     with main_col:
         # 当前空间：管理端「知识库空间」页切换后生效（矩阵按当前空间列文档）
         space = st.session_state.get("collection_name") or cfg.collection_name
 
         bootstrap.admin_topbar("用户与权限", replace(cfg, collection_name=space))
+        st.markdown(_PAGE_CSS, unsafe_allow_html=True)
 
         st.markdown(
             '<div class="pg-title">用户与权限</div>'
@@ -126,169 +273,272 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
         total_docs = len(sources)
 
         # =====================================================================
-        # ① 用户列表
+        # ① 用户列表（白色卡片 + 标题栏）
         # =====================================================================
-        st.markdown(
-            '<div class="card"><div class="card-head">'
-            '<span class="pg-sub">① 用户列表</span>'
-            f'<span class="pg-aux" style="margin-left:auto">共 {len(users)} 个账号</span>'
-            "</div>",
-            unsafe_allow_html=True,
-        )
+        with st.container(key="mod_users"):
+            st.markdown(
+                '<div class="mod-head">'
+                '<span class="mh-idx">1</span>'
+                '<span class="mh-title">用户列表</span>'
+                f'<span class="mh-aux">共 {len(users)} 个账号</span>'
+                "</div>",
+                unsafe_allow_html=True,
+            )
 
-        if users:
-            W = [2, 1.4, 1, 1.6, 1.2]
-            h1, h2, h3, h4, h5 = st.columns(W)
-            for c, label in zip(
-                (h1, h2, h3, h4, h5),
-                ("用户", "角色", "可见文档", "注册时间", ""),
-            ):
-                c.markdown(
-                    f'<div class="tbl-th">{design.esc(label)}</div>',
-                    unsafe_allow_html=True,
-                )
-
-            for u in users:
-                uid = u["id"]
-                uname = u["username"]
-                role = u["role"]
-                vis_count = total_docs if role == "admin" else sum(
-                    1 for s in sources if s in employee_visible
-                )
-                c1, c2, c3, c4, c5 = st.columns(W)
-                with c1:
-                    st.markdown(
-                        f'<div class="cell-main"><span class="avatar-sm u">'
-                        f'{design.esc(uname[:1].upper())}</span>'
-                        f'<span class="cell-name">{design.esc(uname)}</span></div>',
+            if users:
+                # 表头与数据行共用同一套列权重 → 像素级对齐
+                W = [2.4, 1.2, 1.2, 1.6, 1.1]
+                head = st.columns(W)
+                for c, label in zip(head, ("用户", "角色", "可见文档", "注册时间", "操作")):
+                    c.markdown(
+                        f'<div class="tbl-th">{design.esc(label)}</div>',
                         unsafe_allow_html=True,
                     )
-                with c2:
-                    # 角色切换：下拉改角色（防自降级——不能把自己降成 employee）
+
+                for u in users:
+                    uid = u["id"]
+                    uname = u["username"]
+                    role = u["role"]
+                    vis_count = total_docs if role == "admin" else sum(
+                        1 for s in sources if s in employee_visible
+                    )
                     is_self = uid == user["id"]
-                    options = ["employee", "admin"]
-                    try:
-                        picked = st.selectbox(
-                            "角色",
-                            options,
-                            index=options.index(role) if role in options else 0,
-                            key=f"role_{uid}",
-                            disabled=is_self,
-                            label_visibility="collapsed",
-                            help=(
-                                "不能修改自己的角色（避免把自己锁在门外）"
-                                if is_self
-                                else "切换该用户的角色"
-                            ),
+                    c1, c2, c3, c4, c5 = st.columns(W)
+                    with c1:
+                        st.markdown(
+                            f'<div class="cell-main">'
+                            f'<span class="avatar-sm u">'
+                            f'{design.esc(uname[:1].upper())}</span>'
+                            f'<span class="cell-name">{design.esc(uname)}</span></div>',
+                            unsafe_allow_html=True,
                         )
-                    except Exception:
-                        picked = role
-                    if picked != role and not is_self:
-                        ok, msg = _set_role(uid, picked)
-                        if ok:
-                            st.session_state["flash"] = ("success", msg)
-                        else:
-                            st.session_state["flash"] = ("error", msg)
-                        st.rerun()
-                with c3:
-                    st.markdown(
-                        f'<span class="cell-aux">{vis_count} 份</span>',
-                        unsafe_allow_html=True,
-                    )
-                with c4:
-                    st.markdown(
-                        f'<span class="cell-aux">'
-                        f'{design.esc(str(u.get("created_at", "—")))}</span>',
-                        unsafe_allow_html=True,
-                    )
-                with c5:
-                    tag_kind = "success" if role == "admin" else "primary"
-                    st.markdown(
-                        f'<div>{design.tag(role, tag_kind)}</div>',
-                        unsafe_allow_html=True,
-                    )
-        else:
-            st.info("暂无用户，请先注册或运行 CLI `user --register`。")
-
-        st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
-
-        # ---- 全局提示（角色变更结果） ----
-        flash = st.session_state.pop("flash", None)
-        if flash:
-            kind, msg = flash
-            st.markdown(design.alert(msg, kind), unsafe_allow_html=True)
+                    with c2:
+                        # 角色用彩色标签区分（admin 绿 / employee 蓝）
+                        tag_kind = "success" if role == "admin" else "info"
+                        st.markdown(
+                            f'<div>{design.tag(role, tag_kind)}</div>',
+                            unsafe_allow_html=True,
+                        )
+                    with c3:
+                        st.markdown(
+                            f'<span class="cell-aux">{vis_count} 份</span>',
+                            unsafe_allow_html=True,
+                        )
+                    with c4:
+                        st.markdown(
+                            f'<span class="cell-aux">'
+                            f'{design.esc(str(u.get("created_at", "—")))}</span>',
+                            unsafe_allow_html=True,
+                        )
+                    with c5:
+                        # 行尾「改角色」→ popover 浮层里选 admin ↔ employee。
+                        # 注 1：popover 的 key 用 `rolebtn_{uid}`（Lead 按此找），
+                        #      其内部 radio 用 `role_{uid}`。
+                        # 注 2：`st.container(key=)` 与 `st.button(key=)` **共用同一
+                        #      个 key 命名空间**，故容器 key 另起 `rolebox_` 前缀，
+                        #      避免 StreamlitDuplicateElementKey。
+                        with st.container(key=f"rolebox_{uid}"):
+                            with st.popover(
+                                "改角色",
+                                key=f"rolebtn_{uid}",
+                                width="content",
+                                disabled=is_self,
+                                help=(
+                                    "不能修改自己的角色（避免把自己锁在门外）"
+                                    if is_self
+                                    else "切换该用户的角色"
+                                ),
+                            ):
+                                picked = st.radio(
+                                    "角色",
+                                    list(ROLE_VALUES),
+                                    index=(
+                                        list(ROLE_VALUES).index(role)
+                                        if role in ROLE_VALUES else 0
+                                    ),
+                                    key=f"role_{uid}",
+                                    label_visibility="collapsed",
+                                )
+                                st.markdown(
+                                    '<div class="pg-aux" style="margin:4px 0 8px">'
+                                    "admin 全库可见 · employee 按授权文档可见"
+                                    "</div>",
+                                    unsafe_allow_html=True,
+                                )
+                                if st.button(
+                                    "确认修改", key=f"roleok_{uid}",
+                                    type="primary", width="stretch",
+                                ):
+                                    if picked == role:
+                                        feedback.notify("角色未变更", "info")
+                                        st.rerun()
+                                    # 危险操作二次确认（规格 §三 1）：改角色前弹确认框
+                                    st.session_state["_role_uid"] = uid
+                                    _ask_role_change(uname, role, picked)
+            else:
+                st.info("暂无用户，请先注册或运行 CLI `user --register`。")
 
         # =====================================================================
-        # ② 角色列表
+        # ② 角色列表（白色卡片 + 标题栏）
         # =====================================================================
-        st.markdown(
-            '<div class="card"><div class="card-head">'
-            '<span class="pg-sub">② 角色列表</span>'
-            '<span class="pg-aux" style="margin-left:auto">'
-            "数据库 CHECK 约束仅允许 admin / employee</span>"
-            "</div>",
-            unsafe_allow_html=True,
-        )
-        r1, r2 = st.columns(2)
-        for col, (rkey, rname, rdesc, rkind) in zip((r1, r2), ROLES):
-            with col:
-                cnt = sum(1 for u in users if u["role"] == rkey)
-                st.markdown(
-                    f'<div class="card card-tight" style="margin-bottom:8px">'
-                    f'<div class="sc-head">{design.tag(rname, rkind)}'
-                    f'<span class="pg-aux" style="margin-left:auto">{cnt} 人</span></div>'
-                    f'<div class="pg-aux" style="line-height:1.8">{design.esc(rdesc)}</div>'
+        with st.container(key="mod_roles"):
+            st.markdown(
+                '<div class="mod-head">'
+                '<span class="mh-idx">2</span>'
+                '<span class="mh-title">角色列表</span>'
+                '<span class="mh-aux">数据库 CHECK 约束仅允许 admin / employee</span>'
+                "</div>",
+                unsafe_allow_html=True,
+            )
+            r1, r2 = st.columns(2)
+            for col, (rkey, rname, rdesc, rkind) in zip((r1, r2), ROLES):
+                with col:
+                    cnt = sum(1 for u in users if u["role"] == rkey)
+                    st.markdown(
+                        f'<div class="card card-tight" style="margin-bottom:12px">'
+                        f'<div class="sc-head">{design.tag(rname, rkind)}'
+                        f'<span class="pg-aux" style="margin-left:auto">{cnt} 人</span></div>'
+                        f'<div class="pg-aux" style="line-height:1.8">'
+                    f'{design.esc(rdesc)}</div>'
                     f"</div>",
                     unsafe_allow_html=True,
                 )
-
-        st.markdown("<div style='height:20px'></div>", unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
 
         # =====================================================================
-        # ③ 权限分配（文档 × 角色矩阵，可点击切换）
+        # ③ 权限分配（白色卡片 + 标题栏 + 树形结构）
         # =====================================================================
         st.markdown(
-            '<div class="card"><div class="card-head">'
-            '<span class="pg-sub">③ 权限分配</span>'
-            '<span class="pg-aux" style="margin-left:auto">'
-            "admin 恒全可见（不过滤）· employee 按勾选授权</span>"
+            '<div class="mod-card"><div class="mod-head">'
+            '<span class="mh-idx">3</span>'
+            '<span class="mh-title">权限分配</span>'
+            '<span class="mh-aux">admin 恒全可见（不过滤）· employee 按勾选授权</span>'
             "</div>",
             unsafe_allow_html=True,
         )
 
         if not sources:
-            st.info("知识库暂无文档，权限分配矩阵为空。")
+            st.info("知识库暂无文档，权限分配为空。")
         else:
-            h1, h2 = st.columns([3, 1.2])
-            h1.markdown(
-                '<div class="tbl-th">文档</div>', unsafe_allow_html=True
-            )
-            h2.markdown(
-                '<div class="tbl-th" style="text-align:center">employee 可见</div>',
-                unsafe_allow_html=True,
-            )
+            # ---- 树形分组：按源文件所在目录分组（无目录 → 根目录） ----
+            groups: dict[str, list[str]] = {}
             for src in sources:
-                name = Path(src).name or src
-                c1, c2 = st.columns([3, 1.2])
-                with c1:
-                    st.markdown(
-                        f'<div class="cell-main">{design.file_icon(Path(src).suffix)}'
-                        f'<span class="cell-name" title="{design.esc(src)}">'
-                        f"{design.esc(name)}</span></div>",
-                        unsafe_allow_html=True,
-                    )
-                with c2:
-                    st.checkbox(
-                        "employee 可见",
-                        key=f"perm_{src}",
-                        value=src in employee_visible,
-                        on_change=_toggle_doc_auth,
-                        args=(src,),
-                        label_visibility="collapsed",
-                    )
+                groups.setdefault(_group_of(src), []).append(src)
+            ordered = sorted(groups.items(), key=lambda kv: kv[0])
+
+            n_granted = sum(1 for s in sources if s in employee_visible)
+
+            # ---- 顶部工具条：全选 / 反选 ----
+            t1, t2, t3 = st.columns([1.2, 1.2, 4])
+            with t1:
+                if st.button(
+                    "全选", key="perm_all", icon=":material/check:",
+                    disabled=n_granted == len(sources),
+                ):
+                    for src in sources:
+                        set_visibility(cfg.db_path_abs, src, "employee")
+                    bootstrap.clear_graph_cache()
+                    feedback.notify(f"已授权全部 {len(sources)} 份文档", "success")
+                    st.rerun()
+            with t2:
+                if st.button(
+                    "反选", key="perm_invert", icon=":material/swap_horiz:",
+                    disabled=n_granted == 0,
+                ):
+                    # 反选：已授权的收回，未授权的授上
+                    for src in sources:
+                        if src in employee_visible:
+                            remove_visibility(cfg.db_path_abs, src, "employee")
+                        else:
+                            set_visibility(cfg.db_path_abs, src, "employee")
+                    bootstrap.clear_graph_cache()
+                    feedback.notify("已反选全部授权", "success")
+                    st.rerun()
+            with t3:
+                st.markdown(
+                    f'<div class="pg-aux" style="text-align:right">'
+                    f"已授权 <b>{n_granted}</b> / {len(sources)} 份</div>",
+                    unsafe_allow_html=True,
+                )
+
+            # ---- 树：每组一个可折叠区块 ----
+            for gname, gsrcs in ordered:
+                granted_here = sum(1 for s in gsrcs if s in employee_visible)
+                with st.expander(
+                    f"{gname} · {len(gsrcs)} 份（已授权 {granted_here}）",
+                    expanded=granted_here < len(gsrcs),
+                ):
+                    # 组级操作：整组授权 / 整组取消
+                    g1, g2, g3 = st.columns([1.2, 1.2, 5])
+                    with g1:
+                        if st.button(
+                            "全选本组", key=f"grp_all_{gname}",
+                            disabled=granted_here == len(gsrcs),
+                        ):
+                            _set_group_auth(gname, gsrcs, True)
+                            feedback.notify(
+                                f"已授权「{gname}」组 {len(gsrcs)} 份文档", "success"
+                            )
+                            st.rerun()
+                    with g2:
+                        if st.button(
+                            "取消本组", key=f"grp_none_{gname}",
+                            disabled=granted_here == 0,
+                        ):
+                            _set_group_auth(gname, gsrcs, False)
+                            feedback.notify(
+                                f"已取消「{gname}」组授权", "success"
+                            )
+                            st.rerun()
+                    # 组内文档：文件名 + 勾选框
+                    with g3:
+                        st.markdown(
+                            f'<div class="pg-aux" style="text-align:right">'
+                            f"已授权 {granted_here} / {len(gsrcs)}</div>",
+                            unsafe_allow_html=True,
+                        )
+                    for src in gsrcs:
+                        name = Path(src).name or src
+                        d1, d2 = st.columns([4, 1])
+                        with d1:
+                            st.markdown(
+                                f'<div class="cell-main">'
+                                f'{design.file_icon(Path(src).suffix)}'
+                                f'<span class="cell-name" title="{design.esc(src)}">'
+                                f"{design.esc(name)}</span></div>",
+                                unsafe_allow_html=True,
+                            )
+                        with d2:
+                            st.checkbox(
+                                "employee 可见",
+                                key=f"perm_{src}",
+                                value=src in employee_visible,
+                                on_change=_toggle_doc_auth,
+                                args=(src,),
+                                label_visibility="collapsed",
+                                help="勾选后 employee 角色可见该文档",
+                            )
+
             st.markdown(
-                '<div class="pg-aux" style="margin-top:12px">'
+                '<div class="pg-aux" style="margin:12px 0 8px">'
                 "勾选变更即时写入 doc_visibility（(source, role) 唯一索引保证幂等）"
                 "，并重建 BM25 语料缓存——否则检索仍按旧语料命中。</div>",
                 unsafe_allow_html=True,
             )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+        # =====================================================================
+        # 改角色的执行段：用户已在确认框点「确认修改」→ 真正写库
+        # =====================================================================
+        if feedback.consume_confirm():
+            req = st.session_state.pop("_role_req", None) or {}
+            if req:
+                ok, msg = _set_role(req.get("uid", 0), req.get("new", ""))
+                if ok:
+                    feedback.notify(
+                        f"已将「{req.get('uname', '')}」的角色改为 "
+                        f"{req.get('new', '')}", "success",
+                    )
+                else:
+                    feedback.notify(msg, "error")
+                st.rerun()

@@ -1,20 +1,24 @@
-"""页面外壳（v0.6.0，LLD §1.10.2）。
+"""页面外壳（v0.7.0 布局框架，LLD §1.10.3）。
 
-**v0.6.0 结构性变化**：v0.5.x 是「活动栏（rail 52px）+ 侧边栏（248px）+ 主区」
-三栏自绘，两套导航并存。规格 §四 P0-1 要求「导航分组清晰、选中态明确」，
-故 v0.6.0 **删除活动栏**，回到 **原生 sidebar + 主区** 两栏结构：
-- 导航统一在 `nav.py` 的侧边栏里（问答区 / 管理区分组 + 选中绿竖条）；
-- 原生 sidebar 可直接折叠（小屏收起导航扩大内容区——规格 §四 P0-1 末条）；
-- 布局稳定、心智统一，问答端与管理端切换时导航位置不动。
+**v0.7.0 结构性变化**（规格 §一 2「全局布局框架重构」）：
+- **新增 48px 全局顶部栏**：左侧产品 Logo + 名称，中间全局搜索，
+  右侧空间切换 / 通知 / 用户头像菜单；用户信息从侧边栏底部**移到顶部栏**；
+- 侧边栏收窄至 **240px**（B 端标准），导航项选中态改「左侧 2px 绿条 +
+  浅绿背景」（克制专业，非全宽实心绿底）；
+- 内容区**流体布局 + 最大宽度限制**：问答页 900px（阅读视线）、
+  管理表格页 1200px，左右边距 24px——大屏下不再空旷。
 
-保留 `open_layout` 签名，页面脚本改动最小。
+布局实现说明：顶部栏用 CSS `position: fixed` 自绘（Streamlit 没有页面级
+header 组件），主区 `padding-top` 让位；内容区宽度通过给主区加
+`.content-chat` / `.content-admin` 类切换——CSS 选择器作用于
+`.stMainBlockContainer`，比逐页改 max-width 更稳。
 """
 
 from contextlib import contextmanager
 
 import streamlit as st
 
-from web import bootstrap
+from web import bootstrap, nav
 
 
 @contextmanager
@@ -25,14 +29,43 @@ def open_layout(active: str, user: dict, cfg, side_kind: str = "chat"):
         active: 当前页键（chat / sessions / admin_*）。
         user: 登录用户。
         cfg: 应用配置。
-        side_kind: 侧栏类型（chat / admin）——v0.6.0 两端共用同一套导航，
-            仅会话列表的显示与否不同（管理端不显示最近会话）。
+        side_kind: 侧栏类型（chat / admin）——v0.7.0 两端共用同一套导航，
+            仅最近会话列表的显示与否不同（管理端不显示）。
     """
+    # ---- 顶部栏（全局，含当前知识库空间名） ----
+    space = st.session_state.get("collection_name") or cfg.collection_name
+    nav.topbar(user, cfg, space=space)
+
+    # ---- Toast（右上角浮层，规格 §三 1） + 危险操作二次确认 ----
+    from web import feedback
+
+    feedback.render_toasts()
+    feedback.maybe_dialog()
+
+    # ---- 侧边栏 ----
+    # 收起态用 data-collapsed 属性驱动（CSS 据此把宽度归零、内容区变宽）
+    collapsed = "true" if st.session_state.get("sidebar_collapsed") else "false"
+    st.markdown(
+        f'<script>document.querySelectorAll(\'[data-testid="stSidebar"]\')'
+        f'.forEach(function(el){{el.setAttribute("data-collapsed","{collapsed}");}});'
+        "</script>",
+        unsafe_allow_html=True,
+    )
     with st.sidebar:
         if side_kind == "admin":
             bootstrap.admin_sidebar(active, user, cfg)
         else:
             bootstrap.sidebar(active, user, cfg)
+
+    # ---- 主区：内容区最大宽度（问答 900px / 管理 1200px） ----
+    # 实现方式：覆写 `:root` 的 `--content-w` 变量。Streamlit 一次只渲染
+    # 一个页面，故按页注入变量即可，不必给容器加类名（加类名无法命中
+    # `.stMainBlockContainer`——它不是我们的后代）。
+    width = nav.CONTENT_W_CHAT if side_kind == "chat" else nav.CONTENT_W
+    st.markdown(
+        f'<style>:root{{--content-w:{width} !important;}}</style>',
+        unsafe_allow_html=True,
+    )
 
     with st.container():
         yield st.container()

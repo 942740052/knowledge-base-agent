@@ -22,48 +22,76 @@ import streamlit as st
 
 THEMES: dict[str, dict[str, str]] = {
     "dark": {
-        "bg": "#0D0E10",
-        "panel": "#16181B",
-        "panel2": "#1D2023",
-        "float": "#222529",
-        "border": "rgba(255,255,255,.07)",
-        "border2": "rgba(255,255,255,.12)",
-        "text": "#EDEFF1",
-        "text2": "#9AA1A8",
-        "text3": "#62686E",
-        "green": "#00D68F",
-        "green_ink": "#052018",
-        "green_dim": "rgba(0,214,143,.10)",
-        "green_b": "rgba(0,214,143,.30)",
-        "green_b2": "rgba(0,214,143,.40)",
-        "sel": "rgba(0,214,143,.14)",
-        "warn": "#ffb84d",
-        "err": "#ff6b6b",
+        "bg": "#0F172A",
+        "panel": "#1E293B",
+        "panel2": "#334155",
+        "float": "#1E293B",
+        "border": "rgba(148,163,184,.16)",
+        "border2": "rgba(148,163,184,.28)",
+        "text": "#F1F5F9",
+        "text2": "#94A3B8",
+        "text3": "#64748B",
+        "green": "#10B981",
+        "green_ink": "#052E24",
+        "green_dim": "rgba(16,185,129,.12)",
+        "green_b": "rgba(16,185,129,.32)",
+        "green_b2": "rgba(16,185,129,.45)",
+        "sel": "rgba(16,185,129,.14)",
+        "warn": "#F59E0B",
+        "err": "#EF4444",
+        "info": "#10B981",
     },
     "light": {
-        "bg": "#F5F7FA",
+        # 页面底 —— 现代 B 端灰阶（不用纯白，降低长时间使用疲劳）
+        "bg": "#F8FAFC",
+        # 卡片 / 面板
         "panel": "#FFFFFF",
-        "panel2": "#F0F2F5",
+        # 次级面 / hover 底
+        "panel2": "#F1F5F9",
         "float": "#FFFFFF",
-        "border": "rgba(16,24,40,.08)",
-        "border2": "rgba(16,24,40,.14)",
-        "text": "#1B1E21",
-        "text2": "#5B6167",
-        "text3": "#8A9199",
-        "green": "#00A16F",
+        "border": "#E2E8F0",
+        "border2": "#CBD5E1",
+        # 文字三级：正文 / 次级 / 辅助
+        "text": "#1E293B",
+        "text2": "#64748B",
+        "text3": "#94A3B8",
+        # 品牌主色：翡翠绿（v0.7.0 规格 §一 1）
+        "green": "#10B981",
         "green_ink": "#FFFFFF",
-        "green_dim": "rgba(0,161,111,.08)",
-        "green_b": "rgba(0,161,111,.30)",
-        "green_b2": "rgba(0,161,111,.40)",
-        "sel": "rgba(0,161,111,.10)",
-        "warn": "#d48806",
-        "err": "#d64545",
+        "green_dim": "rgba(16,185,129,.08)",
+        "green_b": "rgba(16,185,129,.20)",
+        "green_b2": "rgba(16,185,129,.32)",
+        "sel": "rgba(16,185,129,.10)",
+        # 功能色：严格只用于状态提示，不滥用主色
+        "warn": "#F59E0B",
+        "err": "#EF4444",
+        "info": "#10B981",
     },
 }
 
 # v0.6.0：默认改浅色（规格 §一 P0-3「统一采用浅色主题」——登录页与主界面
-# 视觉连贯，背景 #f5f7fa + 白色卡片）。深色保留为可切换的备选主题。
+# 视觉连贯）。深色保留为可切换的备选主题（v0.7.0 P3 继续完善暗色适配）。
 DEFAULT_THEME = "light"
+
+# v0.7.0 结构令牌（规格 §一 1：圆角 / 阴影 / 字体 / 尺寸）——与主题无关，
+# 单独成表，便于 palette_css 统一渲染成 CSS 变量。
+# 键是 _VAR_MAP 里用的「令牌键」，值是最终 CSS 字面量。
+_STRUCT: dict[str, str] = {
+    "radius_card": "8px",      # 卡片 / 弹窗圆角
+    "radius_comp": "6px",      # 基础组件（按钮 / 输入框）圆角
+    "radius_tag": "4px",       # 标签圆角（拒绝圆润卡通感）
+    "shadow_1": "0 1px 3px 0 rgba(0,0,0,.08)",      # 默认卡片轻量阴影
+    "shadow_2": "0 4px 12px 0 rgba(0,0,0,.10)",     # 悬浮态上浮一级
+    "shadow_3": "0 20px 48px 0 rgba(0,0,0,.18)",    # 模态框加重
+    "font": 'Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
+    "topbar_h": "48px",         # 全局顶部栏高度
+    "sidebar_w": "240px",       # 侧边栏宽度（B 端标准）
+    # 动效（规格 §四 1：150-200ms + ease-out）——**必须登记**，
+    # 否则 design.py 里 var(--dur) / var(--ease) 未定义，
+    # 整条 transition 声明失效（过渡动画不生效）。
+    "dur": "180ms",
+    "ease": "cubic-bezier(0.16, 1, 0.3, 1)",
+}
 
 # 变量名 → 令牌键（CSS 侧统一用 --xxx，值由令牌表填充）
 _VAR_MAP = {
@@ -84,11 +112,24 @@ _VAR_MAP = {
     "--sel": "sel",
     "--warn": "warn",
     "--err": "err",
+    "--info": "info",
+    # ---- v0.7.0：结构令牌（不随主题变，但统一在此登记，避免各页各写各的） ----
+    "--radius-card": "radius_card",
+    "--radius-comp": "radius_comp",
+    "--radius-tag": "radius_tag",
+    "--shadow-1": "shadow_1",
+    "--shadow-2": "shadow_2",
+    "--shadow-3": "shadow_3",
+    "--font": "font",
+    "--topbar-h": "topbar_h",
+    "--sidebar-w": "sidebar_w",
+    "--dur": "dur",
+    "--ease": "ease",
 }
 
 
 def current_theme() -> str:
-    """当前主题名（缺省 dark，与 .streamlit/config.toml 的 base=dark 一致）。"""
+    """当前主题名（缺省 DEFAULT_THEME = "light"）。"""
     name = st.session_state.get("theme", DEFAULT_THEME)
     return name if name in THEMES else DEFAULT_THEME
 
@@ -106,7 +147,7 @@ def toggle_theme() -> str:
 
 
 def palette_css(theme: str | None = None) -> str:
-    """生成调色板 CSS 变量块（LLD §1.10.1）。
+    """生成调色板 CSS 变量块（LLD §1.10.1 / §1.10.3）。
 
     Args:
         theme: 主题名；None 取 current_theme()。
@@ -116,7 +157,11 @@ def palette_css(theme: str | None = None) -> str:
     """
     name = theme if theme in THEMES else current_theme()
     tokens = THEMES[name]
-    decls = ";".join(f"{var}:{tokens[key]}" for var, key in _VAR_MAP.items())
+    # 颜色令牌取主题表；结构令牌（圆角/阴影/字体/尺寸）是常量，两边都一样
+    decls = ";".join(
+        f"{var}:{tokens[key] if key in tokens else _STRUCT[key]}"
+        for var, key in _VAR_MAP.items()
+    )
     return (
         f"<style>:root{{{decls}}}"
         f'[data-testid="stApp"]{{background:{tokens["bg"]} !important;'
@@ -145,5 +190,5 @@ def streamlit_theme(theme: str | None = None) -> dict[str, str]:
         "backgroundColor": t["bg"],
         "secondaryBackgroundColor": t["panel"],
         "textColor": t["text"],
-        "font": "sans serif",
+        "font": 'Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
     }
