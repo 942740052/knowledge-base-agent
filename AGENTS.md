@@ -15,6 +15,8 @@
 5. **前端卡点**：FR-030~033 开工前，必须先以设计师身份产出**非 AI 风** UI 方案（多套）交用户拍板，**拍板前禁止写前端代码**。
 6. **术语白话**：文档/回复中术语首次出现用（）加白话解释。
 7. **论文**：正文等学校模板到位后再写，勿提前开工。
+8. **【安全】RBAC 前端不得自选角色**（v0.6.0 新增铁律）：注册链路**一律 `employee`**，前端**不提供**角色选择控件——角色分配能力**完全收归管理端「用户与权限」页**。理由：前端自选角色 = RBAC（基于角色的访问控制，把权限按角色分配给用户的一种做法）**前端失控**，任何人可自助注册 admin 直通后台（v0.5.2 曾存在此提权漏洞，v0.6.0 已修）。改注册页时**不得**新增 `st.selectbox("角色", ...)` 或读 `reg_role`。
+9. **【视觉口径】默认浅色主题**（v0.6.0 新增铁律）：`web/theme.py` 的 `DEFAULT_THEME = "light"`（底 `#F5F7FA` + 白卡片 + 品牌绿 `#00A16F`），深色**降为可切换的备选主题**——不得改回默认深色。历史依据：`docs/设计-design/前端UI方案-demo-trae.html` 是**深色 IDE 风格**归档件（保留作为深色主题取值来源，**不删不改**），与当前默认口径不同属预期，非笔误。
 
 ## 2. 环境事实（踩过的坑，直接照做）
 
@@ -33,6 +35,28 @@
 
 1. LLD 签名补全 → 2. 代码实现 → 3. pytest 新增用例（离线可测）→ 4. 全量 `pytest tests -q` 全绿 → 5. CLI 实跑真实链路（在线 + 离线）→ 6. 文档全联动（§1.2 清单）→ 7. 经验仓库回写（如有坑）→ 8. Git 双备份推送（§1.3）
 
+## 3.1 Streamlit CSS 作用域三条纪律（v0.6.0 实测，违反必出视觉 bug）
+
+> 写在 `src/web/design.py` 的 `COMPONENT_CSS` 里供全产品复用。**改任何前端样式前先读这三条**。
+
+1. **button 必须用后代选择器，且显式覆写三态**
+   Streamlit 1.66 的按钮**不是** `.stButton > button`——它嵌在 `span.stTooltipHoverTarget` 里，DOM 实测为
+   `.stElementContainer > .stButton > div > span.stTooltipHoverTarget > button`。
+   故选择器写 **`.stButton button`**（后代组合器），**不得**写 `.stButton > button`。
+   且 Streamlit 自带深色底（`rgb(28,30,34)`）+ 浅色文字，浅色主题下**必须显式覆写三态**：
+   **默认 / hover / disabled**（primary 再单独覆写）——只覆写默认态会渲染成黑方块。
+2. **图标与文字的硬编码色必须用 `* { color: inherit }` 覆盖**
+   Streamlit 给 `page_link` 的图标 span 写了浅色内联 `color`、给文字的 `stMarkdownContainer > p` 写了
+   `rgba(237,239,241,.4)`（**深色主题遗留**）——浅色主题下会撞色甚至隐形。
+   覆写写法：`[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] * { color: inherit !important; }`
+   ⚠️ `color: inherit` 取**父元素计算值**——若父层仍是硬编码浅色则无效，故必须让**每一层后代**都 inherit，最终落到锚点自身的 `var(--text2)` / `var(--green)`。
+3. **不得用 HTML 标签包裹 Streamlit 组件**
+   `st.markdown("<div>…</div>")` 里的 widget **不会被包进 div**——标签被丢弃、内容错位跑出容器。
+   正确做法：**markdown 只画纯装饰**（图标、色块、装饰文字），**组件样式用 CSS 选择器作用于其所在容器**
+   （如登录页卡片用 `.block-container > .stVerticalBlock` 命中——DOM 实测这是内容的唯一容器）。
+
+> 补充两条经验：**CSS 作用域定位不得用 `:first-child` / `:nth-child`**（会误伤页面内嵌套的 `st.columns`，实测曾把主列压成 44px）——改用**标记类**（如 `.sb-brand`）；**`st.page_link` 不接受 `key` 参数**（仅退化分支用 key），且它渲染为 `<a>` 而非 `<button>`，Material 图标在 `[data-testid="stIconMaterial"]` 内。
+
 ## 4. 目录结构速览
 
 ```
@@ -44,10 +68,23 @@
 │   └── 论文-thesis/                  # 提纲 / 开题（正文等模板）
 ├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / web(Streamlit 前端：问答端 + 管理端) / utils
 ├── data/                             # 知识库素材 + 评测集
-└── tests/                            # pytest 105 项全离线
+└── tests/                            # pytest 139 项全离线
 ```
+
+### 4.1 `src/web/` 展示层模块职责（v0.6.0）
+
+| 模块 | 职责 | 状态 |
+|---|---|---|
+| `src/web/app.py` | 主入口：`st.navigation` 按登录态注册页面（未登录仅 login；登录后 chat + sessions；admin 额外注册管理端四页） | 现行 |
+| `src/web/bootstrap.py` | 共享基础设施：配置加载（缺密钥自动降级离线）/ `ensure_app` / 主题注入 / **设计系统注入** / 登录态与权限守卫 / 图缓存 / 流式问答 / 引用渲染 | 现行 |
+| `src/web/design.py` | **企业级设计系统**：设计令牌（字体 / 间距 / 圆角 / 语义色）+ 组件 CSS + 通用 HTML 片段（`file_type_meta` / `file_icon` / `pill` / `tag` / `alert` / `stat_card` / `file_permission_tag` / `esc` / `inject_design`）。颜色一律引用 `theme.py` 的 CSS 变量 | **v0.6.0 新增** |
+| `src/web/nav.py` | **统一侧边栏导航**：`NAV_ITEMS` / `ADMIN_KEYS` / `sidebar` / `_nav_link` / `_session_list`。问答端与管理端**共用同一套侧边栏**（问答区 / 管理区分组） | **v0.6.0 新增** |
+| `src/web/theme.py` | 深/浅两套调色板 + 主题状态（session 级）+ 调色板 CSS 生成 + Streamlit 原生主题同步。**`DEFAULT_THEME = "light"`**（v0.6.0 起默认浅色，深色为可切换备选） | 现行（默认值已改） |
+| `src/web/shell.py` | 页面外壳：`open_layout(active, user, cfg, side_kind)` 上下文管理器。**v0.6.0 起是「原生 sidebar + 主区」两栏**（不再绘制活动栏列） | 现行（结构已改） |
+| `src/web/rail.py` | ~~活动栏（52px 竖条）~~ | **v0.6.0 已删除**——双导航并存是规格所指「导航分组混乱」的根因，导航统一到 `nav.py` |
+| `src/web/pages/` | 问答端三页（login / chat / sessions）+ 管理端四页（admin/docs / admin/users / admin/spaces / admin/logs） | 现行 |
 
 ## 5. 当前版本与下一步（详见交接文档 §6）
 
-- 当前 **v0.5.2**：42 项功能已实现 40 项，pytest 105/105，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **双端拆分前端**：问答端三页 + 管理端四页 + 活动栏 + 深浅双主题）
+- 当前 **v0.6.0**：42 项功能已实现 40 项，pytest **139/139**，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **企业级前端**：统一设计系统 `design.py` + 统一侧边栏 `nav.py`（活动栏已删）+ **浅色默认主题** + **注册安全修复** + 会话管理 + RBAC 三级页）
 - 下一步顺序：**论文（等学校模板，素材已备齐）**；可选补 FR-013 追问澄清（LLM 提示词层独立小功能）

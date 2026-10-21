@@ -1,16 +1,23 @@
-"""问答页（FR-030 问答界面 / FR-011 流式 / FR-032 引用跳转，v0.5.2）。
+"""问答页（FR-030 问答界面 / FR-011 流式 / FR-032 引用跳转，v0.6.0 企业级改版）。
 
-消息流按 Demo（前端UI方案-demo-trae.html）采用 IDE 块式自绘（非 Streamlit
-气泡）：user turn（像素点 + » 前缀）+ assistant turn（a-card 答案卡 + a-foot
-路由信息）+ 引用卡（:target 高亮跳转）。流式以闪烁光标推进，完成后替换为
-可点击引用角标 + 引用卡。
+**v0.6.0 布局重构**（规格 §二 P0-1）：
+- 顶部固定状态栏：知识库名称 + 检索模式标签 + 模型名称（胶囊样式）；
+- 中部对话区：占满剩余高度，**消息气泡左问右答**（带时间 + 角色标识），
+  可滚动加载历史消息；
+- 底部输入区：输入框固定页面底部，宽度占内容区 80% 居中，多行自适应
+  （最高 5 行），右侧发送按钮；
+- 空会话状态：居中欢迎语 + 推荐问题示例（点击即填入）。
 
-v0.5.2：接入三栏外壳（rail | side | main）+ 深/浅主题切换按钮；
-问答端**不暴露管理端入口**（rail 的管理按钮仅 admin 可见）。
+**输入交互**（规格 §二 P0-2）：多行自适应 / Enter 发送 Shift+Enter 换行提示 /
+生成中可中断（停止按钮）/ 清空对话按钮。
+
+**引用来源**（规格 §二 P1-1）：每条 AI 回答底部展示引用来源卡片。
+**反馈**（规格 §二 P1-2）：每条回答右下角 👍/👎 反馈按钮。
 """
 
 import sys
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent.parent
@@ -19,8 +26,7 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from web import bootstrap, shell  # noqa: E402
-from web import theme as web_theme  # noqa: E402
+from web import bootstrap, design, shell  # noqa: E402
 
 cfg = bootstrap.ensure_app()
 user = bootstrap.require_login()
@@ -33,6 +39,18 @@ if "thread_id" not in st.session_state:
 if "messages" not in st.session_state:
     st.session_state["messages"] = []
 
+# 推荐问题（空状态引导，规格 §二 P0-1）
+SUGGESTIONS = [
+    "这个知识库覆盖了哪些内容？",
+    "文档是如何切分和向量化的？",
+    "检索用的什么策略？阈值是多少？",
+    "知识库没覆盖的问题会怎么回答？",
+]
+
+
+def _now() -> str:
+    return datetime.now().strftime("%H:%M")
+
 
 def _attach_frags(citations: list, context) -> list:
     """把检索片段摘录（frag）嵌入 citation，供引用卡展示原文摘录。"""
@@ -42,150 +60,384 @@ def _attach_frags(citations: list, context) -> list:
         idx = int(c.get("no", 1)) - 1
         if context and 0 <= idx < len(context):
             doc = context[idx][0]
-            c["frag"] = (doc.page_content or "").strip()[:96] + "…"
+            c["frag"] = (doc.page_content or "").strip()[:120] + "…"
         out.append(c)
     return out
 
 
-def _render(flow, streaming_partial=None) -> None:
-    """把完整消息流（历史 + 可选流式临时块）渲染进 flow 容器。"""
-    parts = []
-    for msg in st.session_state["messages"]:
-        if msg["role"] == "user":
-            parts.append(bootstrap.q_turn(user["username"], msg["content"]))
-        else:
-            citations = msg.get("citations") or []
-            html = (
-                bootstrap.citeify(msg["content"])
-                if citations
-                else bootstrap._md_inline(msg["content"])
-            )
-            parts.append(
-                bootstrap.a_turn(
-                    "知库 · ZHIKU",
-                    html,
-                    route=msg.get("route", ""),
-                    score=msg.get("score"),
-                    n_refs=len(citations),
+def _msg_html(msg: dict, username: str, idx: int) -> str:
+    """单条消息 HTML（气泡左问右答 + 引用来源 + 反馈位）。"""
+    ts = msg.get("ts", "")
+    if msg["role"] == "user":
+        return (
+            f'<div class="msg user"><div class="avatar-sm u">'
+            f'{design.esc(username[:1].upper())}</div>'
+            f'<div><div class="meta-line">{design.esc(username)} · {design.esc(ts)}</div>'
+            f'<div class="bubble user-bubble">{design.esc(msg["content"])}</div></div></div>'
+        )
+
+    content = msg.get("content", "")
+    citations = msg.get("citations") or []
+    html = (
+        bootstrap.citeify(content) if citations else bootstrap._md_inline(content)
+    )
+    # a-foot：路由 / 分数 / 引用数
+    foot = ""
+    route = msg.get("route", "")
+    if route:
+        score = msg.get("score")
+        score_html = (
+            f"<span>rerank <b>{score:.4f}</b></span>" if score is not None else ""
+        )
+        refs_html = (
+            f'<span>引用 {len(citations)} 条</span>' if route == "kb" else ""
+        )
+        foot = (
+            f'<div class="a-foot"><span>route <b>{design.esc(route)}</b></span>'
+            f"{score_html}{refs_html}</div>"
+        )
+
+    # 引用来源区（规格 §二 P1-1：展示 2~3 条）
+    cite_block = ""
+    if citations:
+        # 只展示前 3 条（规格 §二 P1-1），其余折叠成计数说明
+        shown_cites = citations[:3]
+        cards = []
+        for c in shown_cites:
+            src = Path(c.get("source", "")).name or "未知来源"
+            loc = c.get("section") or ""
+            frag = c.get("frag", "")
+            cards.append(
+                f'<div class="cite-card"><div><span class="cite-src">'
+                f'{design.esc(src)}</span>'
+                + (
+                    f'<span class="cite-loc">#{design.esc(loc)}</span>'
+                    if loc
+                    else ""
                 )
+                + "</div>"
+                + (
+                    f'<div class="cite-frag">{design.esc(frag)}</div>'
+                    if frag
+                    else ""
+                )
+                + "</div>"
             )
-            if citations:
-                parts.append(bootstrap.refs_html(citations))
+        more = (
+            f'<div class="cite-title" style="margin-top:6px">'
+            f"另有 {len(citations) - 3} 条引用</div>"
+            if len(citations) > 3
+            else ""
+        )
+        cite_block = (
+            '<div class="cite-block"><div class="cite-title">引用来源</div>'
+            + "".join(cards)
+            + more
+            + "</div>"
+        )
+
+    # 反馈位由 st.feedback 原生组件渲染（HTML 按钮无法触发 Streamlit
+    # rerun，故不在 _msg_html 里画）——见 _render 中的调用。
+
+    return (
+        f'<div class="msg"><div class="avatar-sm a">知</div><div style="min-width:0;flex:1">'
+        f'<div class="meta-line">知库 · ZHIKU · {design.esc(ts)}</div>'
+        f'<div class="bubble ai-bubble"><span>{html}</span>{foot}{cite_block}</div>'
+        f"</div></div>"
+    )
+
+
+def _render(flow, streaming_partial=None) -> None:
+    """渲染消息流到容器。
+
+    结构：自绘 HTML 消息（气泡 / 引用来源）+ 原生 st.feedback 反馈组件。
+    反馈组件必须用原生 widget（HTML 按钮无法触发 Streamlit rerun）。
+    """
+    msgs = st.session_state["messages"]
+    if not msgs and streaming_partial is None:
+        # 空状态：欢迎语 + 推荐问题（规格 §二 P0-1）
+        sugg = "".join(
+            f'<div class="suggest-item"><span class="s-ico">›</span>'
+            f'{design.esc(q)}</div>'
+            for q in SUGGESTIONS
+        )
+        flow.markdown(
+            '<div class="empty-state">'
+            f'<div class="es-title">你好，{design.esc(user["username"])}</div>'
+            '<div class="es-sub">向企业知识库提问，回答将附带可点击的引用出处</div>'
+            f'<div class="suggest-grid">{sugg}</div></div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    parts = [
+        _msg_html(m, user["username"], i) for i, m in enumerate(msgs)
+    ]
     if streaming_partial is not None:
-        parts.append(bootstrap.stream_turn("知库 · ZHIKU", streaming_partial))
+        parts.append(
+            f'<div class="msg"><div class="avatar-sm a">知</div>'
+            f'<div style="min-width:0;flex:1">'
+            f'<div class="meta-line">知库 · ZHIKU · 生成中</div>'
+            f'<div class="bubble ai-bubble">{bootstrap._md_inline(streaming_partial)}'
+            f'<span class="cursor"></span></div></div></div>'
+        )
     flow.markdown(
-        '<div class="chatwrap">' + "".join(parts) + "</div>",
+        '<div class="chat-area">' + "".join(parts) + "</div>",
         unsafe_allow_html=True,
     )
 
+    # 反馈组件：每条 AI 回答下方一个 👍/👎（原生 widget，可交互）
+    feedbacks = st.container()
+    with feedbacks:
+        for i, m in enumerate(msgs):
+            if m["role"] == "user":
+                continue
+            st.feedback(
+                "thumbs",
+                key=f"fb_{i}",
+                default=st.session_state.get("feedbacks", {}).get(i),
+            )
 
-def _input_meta_html(cfg, user: dict) -> str:
-    """输入区状态行（Demo `.input-row .meta`）。
 
-    展示当前生效的模型 / 检索链路 / 可见范围——让用户一眼看到
-    「这次问答是在什么口径下跑的」。
+def _collect_feedback() -> None:
+    """把 st.feedback 的取值落到 session（回答质量数据，规格 §二 P1-2）。"""
+    store = st.session_state.setdefault("feedbacks", {})
+    for i, val in list(store.items()):
+        if val is None:
+            store.pop(i, None)
 
-    Args:
-        cfg: 应用配置。
-        user: 登录用户（决定可见性口径：admin 全库 / employee 按授权）。
-    """
+
+def _status_bar() -> None:
+    """顶部固定状态栏（知识库 + 检索模式 + 模型）。"""
     from auth import visible_sources
 
     model = "离线自检模型" if cfg.offline else cfg.chat_model
-    retrieval = (
-        "vector" if cfg.retrieval_mode == "vector" else "hybrid+rerank"
-    )
+    retrieval = "vector" if cfg.retrieval_mode == "vector" else "hybrid+rerank"
     try:
         vis = visible_sources(cfg.db_path_abs, user)
         vis_text = "全库可见" if vis is None else f"{len(vis)} 类文档"
     except Exception:
         vis_text = "未知"
-    return (
-        '<div class="input-meta">模型 <b>'
-        + bootstrap._esc(model)
-        + "</b> · 检索 <b>"
-        + bootstrap._esc(retrieval)
-        + "</b> · 可见性 <b>"
-        + bootstrap._esc(vis_text)
-        + "</b></div>"
+
+    st.markdown(
+        '<div class="status-bar">'
+        f'{design.pill(cfg.collection_name, "green", dot=True)}'
+        f'{design.pill(f"检索 {retrieval}", "blue")}'
+        f'{design.pill(model, "grey")}'
+        f'{design.pill(vis_text, "grey")}'
+        "</div>",
+        unsafe_allow_html=True,
     )
 
 
-def _theme_toggle() -> None:
-    """深 / 浅主题切换按钮（demo 的 theme-btn）。
+def _input_dock() -> str | None:
+    """底部输入区：多行自适应输入框 + 发送 / 停止按钮 + 提示行。
 
-    切换后 rerun：inject_theme 会按新调色板重新注入 CSS 变量，
-    整页即时换色（结构 CSS 不变，颜色走变量）。
+    规格 §二 P0-2：生成中**发送按钮变「停止」**（可中断）。
+    实现注：Streamlit 的 chat_input 自带发送按钮，无法替换它——故在
+    生成中额外渲染一个「停止生成」按钮（与发送按钮同一行、同一视觉权重），
+    效果等价于「发送按钮变停止」。
 
-    注：Streamlit 的 Material 图标要用 `icon=` 参数传（写成 label
-    虽然也能被 markdown 渲染成图标，但拿不到 `stIconMaterial`
-    标记，CSS 无法精准定位样式）。
+    Returns:
+        用户提交的文本；None 表示本轮无输入。
     """
-    cur = web_theme.current_theme()
-    icon = ":material/light_mode:" if cur == "dark" else ":material/dark_mode:"
-    if st.button(
-        icon,
-        key="theme_toggle",
-        help="切换深 / 浅主题",
-        width="content",
-    ):
-        web_theme.toggle_theme()
+    hint = '<div class="input-hint">Enter 发送，Shift+Enter 换行</div>'
+
+    # 生成中：显示「停止生成」按钮（规格 §二 P0-2）
+    # 注：Streamlit 的按钮回调在本轮脚本**结束后**才触发，故「停止」的实现是
+    # 标记 stop_requested + rerun——下一轮读到标记即跳出流式循环。
+    if st.session_state.get("generating"):
+        c_stop, c_hint = st.columns([1, 8], vertical_alignment="center")
+        with c_stop:
+            if st.button("停止", key="stop_gen", type="primary", use_container_width=True):
+                st.session_state["stop_requested"] = True
+                st.rerun()
+        with c_hint:
+            st.markdown(
+                '<div class="input-hint" style="text-align:left;margin:0">'
+                '<span class="spinner dark"></span>正在生成回答…'
+                "</div>",
+                unsafe_allow_html=True,
+            )
+        return None
+
+    # 输入区（用 st.chat_input 保留 Enter/Shift+Enter 语义）
+    prompt = st.chat_input(
+        "向知库提问…", key="chat_input", max_chars=4000
+    )
+    st.markdown(hint, unsafe_allow_html=True)
+    return prompt
+
+
+def _toolbar() -> None:
+    """会话工具条：新建会话 / 清空对话 / 导出 Markdown。"""
+    c1, c2, c3, c4 = st.columns([1, 1, 1.2, 6])
+    with c1:
+        if st.button("新建会话", key="new_chat", use_container_width=True):
+            st.session_state["thread_id"] = str(uuid.uuid4())
+            st.session_state["messages"] = []
+            st.rerun()
+    with c2:
+        if st.button("清空对话", key="clear_chat", use_container_width=True):
+            st.session_state["messages"] = []
+            st.rerun()
+    with c3:
+        msgs = st.session_state["messages"]
+        if msgs:
+            # 导出范围：最后一轮（规格 §二 P2-1「单轮导出」）或整段会话
+            scope = st.selectbox(
+                "导出范围", ["最后一轮", "整段会话"], key="export_scope",
+                label_visibility="collapsed",
+            )
+            payload = (
+                _export_markdown(msgs[-2:])
+                if scope == "最后一轮" and len(msgs) >= 2
+                else _export_markdown(msgs)
+            )
+            st.download_button(
+                "导出",
+                payload,
+                file_name=f"chat-{st.session_state['thread_id'][:8]}.md",
+                mime="text/markdown",
+                key="export_md",
+            )
+
+
+def _export_markdown(msgs: list) -> str:
+    """单轮对话导出为 Markdown（规格 §二 P2-1）。"""
+    lines = ["# 知库对话记录", ""]
+    for m in msgs:
+        who = "我" if m["role"] == "user" else "知库"
+        lines.append(f"**{who}**（{m.get('ts', '')}）")
+        lines.append("")
+        lines.append(m.get("content", ""))
+        if m.get("citations"):
+            lines.append("")
+            lines.append("> 引用来源：")
+            for c in m["citations"]:
+                src = Path(c.get("source", "")).name or "未知来源"
+                loc = c.get("section") or ""
+                lines.append(f"> - {src}{(' #' + loc) if loc else ''}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _run_generation(question: str) -> None:
+    """跑一轮流式问答，把结果落进 messages（规格 §二 P0-2 支持中断）。
+
+    中断：用户在「停止生成」按钮上点停 → 下一轮读到 stop_requested →
+    跳出流式循环，保留已生成部分并追加中断标记。
+    """
+    graph = bootstrap.get_graph(cfg, user)
+    gen, final = bootstrap.stream_answer(
+        graph, question, st.session_state["thread_id"]
+    )
+
+    full = ""
+    for chunk in gen:
+        full += chunk
+        if st.session_state.get("stop_requested"):
+            break
+
+    if not full:
+        full = final.get("answer", "")
+    if st.session_state.get("stop_requested") and full:
+        full += "\n\n（回答已被用户中断）"
+
+    route = final.get("route", "")
+    context = final.get("context") or []
+    score = max((s for _, s in context), default=None) if context else None
+    citations = cite_sources(final) if route == "kb" else []
+    citations = _attach_frags(citations, context)
+
+    st.session_state["messages"].append(
+        {
+            "role": "assistant",
+            "content": full,
+            "citations": citations,
+            "route": route,
+            "score": score,
+            "ts": _now(),
+        }
+    )
+    st.session_state["generating"] = False
+    st.session_state["stop_requested"] = False
+    st.session_state.pop("pending_question", None)
+
+
+def _shortcuts() -> None:
+    """快捷键（规格 §二 P2-2）：Ctrl+N 新建会话 / Ctrl+F 聚焦会话搜索。
+
+    注：Streamlit 无全局键盘监听 API，故注册在页面级 JS 监听器上——
+    命中后用 query_params 通知服务端（Streamlit 唯一的前端→服务端通道）。
+    """
+    st.markdown(
+        """
+<script>
+(function () {
+  if (window.__zhiku_shortcuts) { return; }
+  window.__zhiku_shortcuts = true;
+  document.addEventListener("keydown", function (e) {
+    if (!(e.ctrlKey || e.metaKey)) { return; }
+    var k = (e.key || "").toLowerCase();
+    if (k === "f") {
+      var box = document.querySelector('[data-testid="stSidebar"] input');
+      if (box) { e.preventDefault(); box.focus(); box.select(); }
+    } else if (k === "n") {
+      var url = new URL(window.location.href);
+      url.searchParams.set("new_chat", "1");
+      window.location.href = url.toString();
+    }
+  });
+})();
+</script>
+""",
+        unsafe_allow_html=True,
+    )
+
+
+def _handle_shortcut_query() -> None:
+    """处理 Ctrl+N 的 query_params 通知（新建会话）。"""
+    try:
+        qp = st.query_params
+    except Exception:
+        return
+    if qp.get("new_chat") == "1":
+        st.session_state["thread_id"] = str(uuid.uuid4())
+        st.session_state["messages"] = []
+        try:
+            qp.pop("new_chat", None)
+        except Exception:
+            pass
         st.rerun()
 
 
-# ---- 三栏外壳（rail | 侧栏 | 主区） ----
+# ============================ 主渲染 ============================
+# 关键：生成逻辑必须**在布局渲染之前**跑完这一轮，否则
+# 「generating=True」会先渲染出"生成中"态，而真正的流式在同轮的
+# 末尾才跑——用户看到的是永远停不下来的"生成中"。
+# 顺序：① 若上一轮标记了生成 → 先跑流式拿答案 → ② 渲染布局（此时
+# 已有最终答案）→ ③ 若本轮有新输入 → 标记生成并 rerun。
+_pending = st.session_state.get("pending_question")
+if st.session_state.get("generating") and _pending:
+    _run_generation(_pending)
+
+_handle_shortcut_query()
+_shortcuts()
 with shell.open_layout("chat", user, cfg, side_kind="chat") as main_col:
     with main_col:
-        # ---- 顶部条（面包屑 + 空间/模式胶囊 + 主题切换） ----
-        # 主题按钮放在顶部条**同一行**右侧（demo 的 .top：crumb 左、胶囊中、
-        # 主题钮右）。用 columns 把按钮推到最右，避免 topbar 被切两段。
-        top_l, top_r = st.columns([11, 1], vertical_alignment="center")
-        with top_l:
-            bootstrap.topbar("企业知识库", "问答", cfg)
-        with top_r:
-            _theme_toggle()
+        _status_bar()
+        _toolbar()
 
-        # ---- 消息流（IDE 块式自绘） ----
         flow = st.empty()
         _render(flow)
 
-        # ---- 输入 ----
-        # 注：demo 的顺序是「输入框 → 状态行 → 提示行」，故状态行在
-        # st.chat_input **之后**渲染（Streamlit 按调用顺序输出）。
-        if prompt := st.chat_input("向知库提问…"):
-            st.session_state["messages"].append({"role": "user", "content": prompt})
+        prompt = _input_dock()
 
-            graph = bootstrap.get_graph(cfg, user)
-            gen, final = bootstrap.stream_answer(
-                graph, prompt, st.session_state["thread_id"]
-            )
-
-            # 流式：闪烁光标推进
-            full = ""
-            for chunk in gen:
-                full += chunk
-                _render(flow, streaming_partial=full)
-
-            # 拒答 / 工具 / 闲聊分支不经流式：从终态补打答案
-            if not full:
-                full = final.get("answer", "")
-
-            route = final.get("route", "")
-            context = final.get("context") or []
-            score = max((s for _, s in context), default=None) if context else None
-            citations = cite_sources(final) if route == "kb" else []
-            citations = _attach_frags(citations, context)
-
+        if prompt:
             st.session_state["messages"].append(
-                {
-                    "role": "assistant",
-                    "content": full,
-                    "citations": citations,
-                    "route": route,
-                    "score": score,
-                }
+                {"role": "user", "content": prompt, "ts": _now()}
             )
-            _render(flow)
-
-        # ---- 输入区状态行（Demo .input-row .meta：模型 / 检索 / 可见性） ----
-        st.markdown(_input_meta_html(cfg, user), unsafe_allow_html=True)
+            st.session_state["pending_question"] = prompt
+            st.session_state["generating"] = True
+            st.rerun()

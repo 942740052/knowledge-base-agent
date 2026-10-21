@@ -561,12 +561,15 @@ def inject_theme(theme: str | None = None) -> None:
 
 
 def ensure_app():
-    """幂等初始化：建表 + 配置缓存 + 主题注入；返回 cfg（LLD §1.10）。"""
+    """幂等初始化：建表 + 配置缓存 + 主题注入 + 设计系统注入（LLD §1.10/§1.10.2）。"""
     if "app_cfg" not in st.session_state:
         st.session_state["app_cfg"] = load_config()
     cfg = st.session_state["app_cfg"]
     init_db(cfg.db_path_abs)
     inject_theme()
+    from web import design as web_design
+
+    web_design.inject_design()
     return cfg
 
 
@@ -655,77 +658,45 @@ def topbar(crumb: str, page: str, cfg=None, extra: str = "") -> None:
 
 
 def sidebar(active: str, user: dict, cfg, container=None) -> None:
-    """渲染完整侧栏（Demo .side）：品牌 + 导航 + 会话列表 + 用户卡。
+    """渲染侧边栏（v0.6.0：统一导航，实现在 web/nav.py）。
+
+    保留本函数作为稳定入口——页面脚本调用 bootstrap.sidebar(...) 即可，
+    内部委托 nav.sidebar（问答区 / 管理区分组 + 选中绿竖条 + 底部用户卡）。
 
     Args:
-        active: 当前页标识（chat / sessions），用于导航高亮。
-        user: 登录用户（含 role / username / id）。
-        cfg: 应用配置（空间名 / db 路径）。
-        container: 渲染目标容器；None 时用原生 st.sidebar（v0.5.0 兼容
-            路径，v0.5.2 三栏外壳下传 side 列容器）。
+        active: 当前页键（chat / sessions / admin_*）。
+        user: 登录用户（决定管理区是否可见）。
+        cfg: 应用配置。
+        container: 渲染目标容器；None 时用原生 st.sidebar。
     """
-    with (container if container is not None else st.sidebar):
-        st.markdown(brand_row(), unsafe_allow_html=True)
-        st.markdown('<div class="sb-label">导航 NAV</div>', unsafe_allow_html=True)
+    from web import nav as web_nav
 
-        def _nav(label: str, page: str, key: str) -> None:
-            if st.button(
-                label,
-                key=key,
-                disabled=(page == active),
-                type="primary" if page == active else "secondary",
-            ):
-                switch_or_stop(page)
+    if container is not None:
+        with container:
+            web_nav.sidebar(active, user, cfg)
+    else:
+        web_nav.sidebar(active, user, cfg)
+def session_group_label(updated_at: str) -> str:
+    """会话时间分组标签（规格 §二 P0-3：今天 / 昨天 / 更早）。
 
-        _nav("# 问答", PAGE_CHAT, "nav_chat")
-        _nav("# 会话列表", PAGE_SESSIONS, "nav_sessions")
-        if user.get("role") == "admin":
-            _nav("# 文档管理", PAGE_ADMIN_DOCS, "nav_docs")
+    Args:
+        updated_at: session.updated_at（ISO 字符串，秒精度）。
 
-        st.markdown('<hr class="sb-sep">', unsafe_allow_html=True)
-        if st.button("＋ 新建会话", key="new_chat", type="primary"):
-            st.session_state["thread_id"] = str(uuid.uuid4())
-            st.session_state["messages"] = []
-            if active != "chat":
-                switch_or_stop(PAGE_CHAT)
-            else:
-                st.rerun()
-
-        # 会话列表（FR-033：非 admin 仅见本人；当前会话高亮不可点）
-        st.markdown('<div class="sb-label">HISTORY</div>', unsafe_allow_html=True)
-        from db import list_sessions  # noqa: E402
-
-        user_id = user["id"] if user.get("role") != "admin" else None
-        cur_thread = st.session_state.get("thread_id")
-        for s in list_sessions(cfg.db_path_abs, user_id=user_id):
-            label = (s["title"] or "（无标题）")[:16]
-            is_cur = s["id"] == cur_thread
-            # demo 侧栏每项右侧带日期标记（今天 / 昨天 / MM-DD）
-            when = _session_date_label(s.get("updated_at", ""))
-            if st.button(
-                f"# {label}    {when}",
-                key=f"sid_{s['id']}",
-                disabled=is_cur,
-            ):
-                _load_session_into_state(cfg, s["id"])
-                if active != "chat":
-                    switch_or_stop(PAGE_CHAT)
-                else:
-                    st.rerun()
-
-        # 底部：用户卡 + 退出（贴近侧栏底）
-        st.markdown('<hr class="sb-sep">', unsafe_allow_html=True)
-        vis = "全库可见" if user.get("role") == "admin" else "按授权文档"
-        st.markdown(
-            f'<div class="me-card"><div class="av">{_esc(user["username"][:1])}</div>'
-            f'<div class="who"><b>{_esc(user["username"])}</b>'
-            f'<span>{_esc(user["role"])} · {vis}</span></div></div>',
-            unsafe_allow_html=True,
-        )
-        if st.button("退出登录", key="logout"):
-            for k in list(st.session_state.keys()):
-                del st.session_state[k]
-            st.rerun()
+    Returns:
+        「今天」/「昨天」/「更早」。
+    """
+    if not updated_at:
+        return "更早"
+    try:
+        ts = datetime.fromisoformat(updated_at)
+    except ValueError:
+        return "更早"
+    delta = (datetime.now().date() - ts.date()).days
+    if delta <= 0:
+        return "今天"
+    if delta == 1:
+        return "昨天"
+    return "更早"
 
 
 def _session_date_label(updated_at: str) -> str:
@@ -908,10 +879,11 @@ def refs_html(citations: list, context=None) -> str:
 # =============================================================================
 
 def admin_sidebar(active: str, user: dict, cfg, container=None) -> None:
-    """管理端侧栏（Demo 管理端 `.side`）。
+    """管理端侧栏（v0.6.0：与问答端共用统一导航，实现在 web/nav.py）。
 
-    结构：品牌行 + CONSOLE 四项（文档管理 / 用户与权限 / 知识库空间 /
-    运行日志，当前项高亮禁用）+ 底部 admin 用户卡（圆形头像 + 全库可见）。
+    v0.6.0 起管理端与问答端**共用同一套侧边栏**（问答区 / 管理区分组）——
+    v0.5.x 的「活动栏 + 侧边栏」双导航并存是规格所指「导航分组混乱」的
+    根因，现已合并。
 
     Args:
         active: 当前页键（docs / users / spaces / logs）。
@@ -919,27 +891,13 @@ def admin_sidebar(active: str, user: dict, cfg, container=None) -> None:
         cfg: 应用配置。
         container: 渲染目标容器；None 时用原生 st.sidebar。
     """
-    with (container if container is not None else st.sidebar):
-        st.markdown(brand_row(), unsafe_allow_html=True)
-        st.markdown('<div class="sb-label">CONSOLE</div>', unsafe_allow_html=True)
+    from web import nav as web_nav
 
-        for key, (label, page) in ADMIN_TABS.items():
-            if st.button(
-                label,
-                key=f"mtab_{key}",
-                disabled=(key == active),
-                type="primary" if key == active else "secondary",
-            ):
-                switch_or_stop(page)
-
-        st.markdown('<hr class="sb-sep">', unsafe_allow_html=True)
-        st.markdown(
-            f'<div class="me-card"><div class="av" style="border-radius:50%">'
-            f'{_esc(user["username"][:1])}</div>'
-            f'<div class="who"><b>{_esc(user["username"])}</b>'
-            f'<span>{_esc(user["role"])} · 全库可见</span></div></div>',
-            unsafe_allow_html=True,
-        )
+    if container is not None:
+        with container:
+            web_nav.sidebar(active, user, cfg, show_admin=True)
+    else:
+        web_nav.sidebar(active, user, cfg, show_admin=True)
 
 
 def admin_topbar(crumb: str, cfg, extra: str = "") -> None:

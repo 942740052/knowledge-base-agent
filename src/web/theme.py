@@ -41,27 +41,29 @@ THEMES: dict[str, dict[str, str]] = {
         "err": "#ff6b6b",
     },
     "light": {
-        "bg": "#F4F5F5",
+        "bg": "#F5F7FA",
         "panel": "#FFFFFF",
-        "panel2": "#EDEFEF",
+        "panel2": "#F0F2F5",
         "float": "#FFFFFF",
-        "border": "rgba(20,24,28,.10)",
-        "border2": "rgba(20,24,28,.16)",
+        "border": "rgba(16,24,40,.08)",
+        "border2": "rgba(16,24,40,.14)",
         "text": "#1B1E21",
         "text2": "#5B6167",
-        "text3": "#9BA1A7",
+        "text3": "#8A9199",
         "green": "#00A16F",
         "green_ink": "#FFFFFF",
         "green_dim": "rgba(0,161,111,.08)",
         "green_b": "rgba(0,161,111,.30)",
         "green_b2": "rgba(0,161,111,.40)",
         "sel": "rgba(0,161,111,.10)",
-        "warn": "#b26b00",
+        "warn": "#d48806",
         "err": "#d64545",
     },
 }
 
-DEFAULT_THEME = "dark"
+# v0.6.0：默认改浅色（规格 §一 P0-3「统一采用浅色主题」——登录页与主界面
+# 视觉连贯，背景 #f5f7fa + 白色卡片）。深色保留为可切换的备选主题。
+DEFAULT_THEME = "light"
 
 # 变量名 → 令牌键（CSS 侧统一用 --xxx，值由令牌表填充）
 _VAR_MAP = {

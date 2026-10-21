@@ -1,7 +1,7 @@
-"""会话列表页（FR-033 会话列表 / FR-014 历史，v0.5.2）。
+"""会话列表页（FR-033 会话列表 / FR-014 历史，v0.6.0 企业级改版）。
 
-Trae 风格：接入三栏外壳（rail | 侧栏 | 主区）+ 顶部条 + 面板化会话容器
-（续聊 / 历史明细）。
+Trae/企业级风格：页面标题 + 面板化会话容器（续聊 / 历史明细）+
+按时间分组 + 搜索。侧栏由 shell 统一渲染（问答区 / 管理区分组）。
 """
 
 import sys
@@ -13,7 +13,7 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from web import bootstrap, shell  # noqa: E402
+from web import bootstrap, design, shell  # noqa: E402
 
 cfg = bootstrap.ensure_app()
 user = bootstrap.require_login()
@@ -26,35 +26,65 @@ rows = list_sessions(cfg.db_path_abs, user_id=user_id)
 
 with shell.open_layout("sessions", user, cfg, side_kind="chat") as main_col:
     with main_col:
-        bootstrap.topbar("会话", "历史", cfg)
+        st.markdown(
+            '<div class="pg-title">会话列表</div>'
+            '<div class="pg-sub">历史问答记录，可查看明细或继续对话</div>'
+            '<div style="height:16px"></div>',
+            unsafe_allow_html=True,
+        )
 
         if not rows:
-            st.info("暂无会话记录，请先在问答页提问。")
+            st.markdown(
+                '<div class="card"><div class="empty-state" '
+                'style="padding:40px 20px">'
+                '<div class="es-title">暂无会话记录</div>'
+                '<div class="es-sub">去问答页提第一个问题吧</div>'
+                "</div></div>",
+                unsafe_allow_html=True,
+            )
         else:
+            # 按时间分组（今天 / 昨天 / 更早）
+            groups: dict[str, list] = {}
             for r in rows:
-                with st.container(border=True):
-                    c1, c2 = st.columns([4, 1])
+                groups.setdefault(
+                    bootstrap.session_group_label(r.get("updated_at", "")), []
+                ).append(r)
+
+            for group, items in groups.items():
+                st.markdown(
+                    f'<div class="pg-sub" style="margin:20px 0 8px">'
+                    f'{design.esc(group)}</div>',
+                    unsafe_allow_html=True,
+                )
+                for r in items:
                     title = r["title"] or "（无标题）"
-                    c1.markdown(
-                        f'<span class="src-name"># {title}</span>',
-                        unsafe_allow_html=True,
-                    )
-                    c1.caption(
-                        f"`{r['id'][:8]}` · {r['turns']} 轮 · 活跃 {r['updated_at']}"
-                    )
-                    if c2.button("续聊", key=f"cont_{r['id']}"):
-                        bootstrap._load_session_into_state(cfg, r["id"])
-                        bootstrap.switch_or_stop(bootstrap.PAGE_CHAT)
-                    with st.expander("查看记录"):
-                        for h in get_history(cfg.db_path_abs, r["id"]):
-                            st.markdown(f"**问**：{h['question']}")
-                            mark = "（拒答）" if h["refused"] else ""
+                    with st.container(border=True):
+                        c1, c2 = st.columns([4, 1], vertical_alignment="center")
+                        with c1:
                             st.markdown(
-                                f"**答**{mark}：{bootstrap.citeify(h['answer'])}",
+                                f'<div class="cell-name">{design.esc(title)}</div>'
+                                f'<div class="cell-aux">'
+                                f'{design.esc(r["id"][:8])} · {r["turns"]} 轮 · '
+                                f'{design.esc(r["updated_at"])}</div>',
                                 unsafe_allow_html=True,
                             )
-                            for c in h["citations"]:
+                        with c2:
+                            if st.button(
+                                "续聊", key=f"cont_{r['id']}", use_container_width=True
+                            ):
+                                bootstrap._load_session_into_state(cfg, r["id"])
+                                bootstrap.switch_or_stop(bootstrap.PAGE_CHAT)
+
+                        with st.expander("查看记录"):
+                            for h in get_history(cfg.db_path_abs, r["id"]):
+                                st.markdown(f"**问**：{h['question']}")
+                                mark = "（拒答）" if h["refused"] else ""
                                 st.markdown(
-                                    bootstrap.refcard_html(c), unsafe_allow_html=True
+                                    f"**答**{mark}：{bootstrap.citeify(h['answer'])}",
+                                    unsafe_allow_html=True,
                                 )
-                            st.divider()
+                                for c in h["citations"]:
+                                    st.markdown(
+                                        bootstrap.refcard_html(c), unsafe_allow_html=True
+                                    )
+                                st.divider()

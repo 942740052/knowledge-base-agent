@@ -139,19 +139,46 @@ class TestLoginPage:
         at.run()
         at.button(key="login_submit").click().run()
         assert "user" not in at.session_state
-        assert any("密码" in e.value for e in at.error)
+        # v0.6.0：错误提示改为顶部提示条（design.alert），不再是 st.error
+        assert any("密码" in m.value for m in at.markdown)
 
     def test_register_new_user(self, offline_cfg, sample_data_dir, patched):
+        """注册：v0.6.0 需确认密码；新用户角色固定 employee（前端不开放自选）。"""
         from db import init_db
         init_db(offline_cfg.db_path_abs)
         at = AppTest.from_file(LOGIN_PAGE)
         at.run()
         at.text_input(key="reg_name").set_value("newbie")
         at.text_input(key="reg_pwd").set_value("pw123456")
+        at.text_input(key="reg_pwd2").set_value("pw123456")
         at.run()
         at.button(key="reg_submit").click().run()
         assert at.session_state["user"]["username"] == "newbie"
         assert at.session_state["user"]["role"] == "employee"
+
+    def test_register_password_mismatch(self, offline_cfg, sample_data_dir, patched):
+        """两次密码不一致 → 前端校验拦截，不建用户。"""
+        from db import init_db, get_user_by_username
+        init_db(offline_cfg.db_path_abs)
+        at = AppTest.from_file(LOGIN_PAGE)
+        at.run()
+        at.text_input(key="reg_name").set_value("mismatch")
+        at.text_input(key="reg_pwd").set_value("pw123456")
+        at.text_input(key="reg_pwd2").set_value("pw654321")
+        at.run()
+        at.button(key="reg_submit").click().run()
+        assert "user" not in at.session_state
+        assert any("不一致" in m.value for m in at.markdown)
+        assert get_user_by_username(offline_cfg.db_path_abs, "mismatch") is None
+
+    def test_register_no_role_selector(self, offline_cfg, sample_data_dir, patched):
+        """【安全】注册页不得提供角色自选控件（RBAC 前端失控 = 提权漏洞）。"""
+        from db import init_db
+        init_db(offline_cfg.db_path_abs)
+        at = AppTest.from_file(LOGIN_PAGE)
+        at.run()
+        # 页面上不应存在任何 selectbox（角色下拉框已被移除）
+        assert len(at.selectbox) == 0, "注册页仍存在角色选择下拉框（安全漏洞）"
 
 
 # ---------- 页面 AppTest（守卫 / 权限 / 会话） ----------

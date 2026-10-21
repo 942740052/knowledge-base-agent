@@ -312,6 +312,99 @@
 >
 > **空间切换的作用域**：切换写 `st.session_state["collection_name"]`，页面用 `dataclasses.replace(cfg, collection_name=space)` 造 cfg 副本给 `admin_topbar` 与 `list_sources`，**不改原 cfg**（避免污染全局配置）。
 
+### 1.10.2 v0.6.0 企业级改版（设计系统 / 统一导航 / 浅色主题 / 安全修复）
+
+> **背景**：v0.5.2 的前端是「按高保真 Demo 还原」的原型级实现。v0.6.0 按产品规格做企业级升级：**统一全产品设计语言 + 修复权限安全缺陷 + 补齐核心交互**。
+>
+> **设计语言口径变更（重要）**：v0.5.x 的视觉标准是 `前端UI方案-demo-trae.html` 的**深色 IDE 风格**（`#0D0E10` 深画布 / IDE 块式消息 / 非气泡布局）。v0.6.0 规格要求「统一采用**浅色**主题 + 背景 `#f5f7fa` + 白色卡片 + 8px 圆角 + 消息气泡左问右答」，**故深色降为可切换的备选主题，默认改浅色**。原 demo 归档件保留作为深色主题的取值来源。
+>
+> **导航结构变更（重要）**：v0.5.x 是「活动栏（rail 52px）+ 侧边栏（248px）」**双导航并存**——正是规格所指「导航分组混乱」的根因。v0.6.0 **删除活动栏**，问答端与管理端**共用同一套侧边栏**（问答区 / 管理区分组），回到「原生 sidebar + 主区」两栏结构。
+
+#### design.py（设计系统，新模块）
+
+> 职责：**令牌 + 组件类 + 通用 HTML 片段**。颜色一律引用 `theme.py` 产出的 CSS 变量，自身不写死色值。
+
+| 项 | 签名 / 值 | 说明 |
+|---|---|---|
+| 排版常量 | `FONT_TITLE`16 / `FONT_SUB`14 / `FONT_AUX`12 / `ROW_H`40 | 三级字体体系 + 列表行高（规格 §四 P0-2） |
+| 间距常量 | `GAP_MODULE`24 / `PAD_CONTENT`16 | 模块间距与内容内边距 |
+| 圆角常量 | `RADIUS`8 / `RADIUS_LG`12 / `RADIUS_PILL`20 | 统一圆角 |
+| 语义色 | `LEVEL_COLORS` | primary 蓝 / success 绿 / warning 橙 / danger 红 / muted 灰 |
+| `FILE_TYPES` / `file_type_meta` | `(ext) -> (图标字符, 展示名, 颜色)` | MD / TXT / PDF / DOCX 类型标识（规格 §三 P0-1） |
+| `file_icon` | `(ext) -> str` | 文件类型图标 HTML（带色块） |
+| `pill` / `tag` | `(label, kind) -> str` | 状态胶囊 / 标签 HTML |
+| `alert` | `(message, kind) -> str` | 顶部提示条 HTML（error/success/info/warn） |
+| `stat_card` | `(label, value, unit, hint) -> str` | 统计概览卡 HTML（规格 §三 P2） |
+| `file_permission_tag` | `(employee_visible: bool) -> str` | 文档权限标签（True→"employee 角色" / False→"仅管理员"） |
+| `esc` | `(text) -> str` | HTML 转义 |
+| `inject_design` | `() -> None` | 注入组件 CSS（`COMPONENT_CSS`） |
+
+> **CSS 作用域纪律（v0.6.0 实测，重要）**：
+> ① Streamlit 1.66 的 button **不是** `.stButton > button`（实际嵌在 `span.stTooltipHoverTarget` 里）→ 必须用后代选择器 `.stButton button`；且 Streamlit 给 button 写了深色底 + 浅色文字，浅色主题下**必须显式覆写三态**（默认 / hover / disabled），否则渲染成黑方块；
+> ② Streamlit 给图标 span 写内联 `color`、给文字的 `stMarkdownContainer > p` 写硬编码浅色 → 浅色主题下隐形，需用 `* { color: inherit !important }` 让**全部后代**继承锚点颜色；
+> ③ **不得用 HTML 标签包裹 Streamlit 组件**（`st.markdown("<div>")` + widget → 标签被丢弃、组件跑出容器）——markdown 只画纯装饰，组件样式用 CSS 选择器作用于其所在容器。
+
+#### theme.py 增量（v0.6.0）
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `DEFAULT_THEME` | `"light"` | **默认改浅色**（规格 §一 P0-3「统一采用浅色主题」）——登录页与主界面同源，视觉不跳脱 |
+| `THEMES["light"]` | 令牌表 | 底色 `#F5F7FA`（规格指定）/ 卡片 `#FFFFFF` / 面板 `#F0F2F5` / 主色 `#00A16F`；深色保留为可切换备选 |
+
+#### nav.py（统一侧边栏，新模块）
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `NAV_ITEMS` | `list[tuple]` | 六项导航：`(key, label, page, icon, group)`，group ∈ {问答区, 管理区} |
+| `ADMIN_KEYS` | `set[str]` | 管理区四项的 key（`admin_docs` / `admin_users` / `admin_spaces` / `admin_logs`） |
+| `sidebar` | `(active, user, cfg, show_admin=True) -> None` | 统一侧边栏：品牌行 → **问答区**（问答 / 会话列表）→ 分割线 → **管理区**（管理端四页，employee 不可见）→ 最近会话（仅问答端）→ 底部用户卡（头像 + 角色 + 退出） |
+| `_nav_link` | `(key, label, page, icon, active) -> None` | `st.page_link` 真实跳转；未注册页面退化为禁用按钮（坑 5 兜底） |
+| `_session_list` | `(user, cfg) -> None` | 会话列表：**搜索框** + **今天/昨天/更早分组** + 续聊 + 每条的操作（置顶 / 重命名 / 删除） |
+
+> **选中态**：当前页的 `st.page_link` 传 `disabled=True` → CSS 用 `a[data-testid="stPageLink-NavLink"][disabled]` 命中 → 绿底 + 绿字 + 加粗 + **左侧 3px 绿竖条**（规格 §四 P0-1）。
+
+#### db.py 增量（v0.6.0，会话管理）
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `rename_session` | `(db_path, session_id, title) -> bool` | 重命名会话；空标题忽略 |
+| `delete_session` | `(db_path, session_id) -> int` | 删除会话 + **级联删 qa_record**（会话是聚合根） |
+| `set_session_pinned` | `(db_path, session_id, pinned) -> bool` | 置顶 / 取消置顶——用 `📌` **标题前缀标记**（不改表结构） |
+| `is_pinned` / `strip_pin` | `(title) -> bool / str` | 置顶标记判定 / 剥离（展示用） |
+| `list_sessions` | 增量 | 排序改为 **置顶优先 → 最近活跃倒序**（`CASE WHEN title LIKE '📌%' THEN 1 ELSE 0 END`） |
+
+#### pages/ 增量（v0.6.0）
+
+| 文件 | 变更 |
+|---|---|
+| `pages/login.py` | **【安全 P0】移除注册页角色自选**——新注册用户一律 `employee`（`role="employee"` 硬编码），角色分配能力完全收归管理端；注册链路不读 `reg_role`；卡片化布局（420px / 12px 圆角 / 轻阴影）+ 输入校验（用户名空 / 密码 <6 位 / 两次密码不一致）+ 顶部错误提示条 + 「记住用户名」 |
+| `pages/chat.py` | 布局重构：**顶部状态栏**（知识库 + 检索模式 + 模型 + 可见性胶囊）→ **对话区**（气泡左问右答 + 时间 + 角色标识）→ **底部输入区**（多行自适应 + 发送 / 停止按钮 + `Enter 发送，Shift+Enter 换行` 提示）；空会话状态（欢迎语 + 4 条推荐问题）；引用来源卡；`st.feedback` 👍/👎 反馈；导出 Markdown；快捷键 `Ctrl+N` 新建 / `Ctrl+F` 搜索 |
+| `pages/sessions.py` | 面板化会话列表 + 按时间分组 + 搜索 + 续聊 + 历史明细 |
+| `pages/admin/*.py` | 见 v0.5.2 表 + v0.6.0 改版（文档管理信息可视化 / RBAC 三级结构） |
+
+#### v0.6.0 落地状态标注（规格 ↔ 实现差异，v0.6.0 收口口径）
+
+> 规格的部分细节在 Streamlit 的组件能力边界内**无法 100% 还原**。为免文档与代码打架，
+> 此处登记差异口径。功能规格说明书 §5.2/§5.3 有逐条 ✅/⚠️/⏸️ 标注，本表是 LLD 侧的对应留痕。
+
+| 规格条目 | 实现口径 | 原因 |
+|---|---|---|
+| 输入区「宽 80% 居中」 | ✅ CSS 覆写 `stChatInput` 容器 `max-width:80%` | Streamlit chat_input 默认固定 760px，用 CSS 覆写达成 |
+| 输入区「多行自适应最高 5 行」 | ⚠️ **未设行数上限** | `st.chat_input` 无 `max_rows` 参数，只能随内容自然增高 |
+| 「生成中发送按钮变停止」 | ⚠️ **等效实现**：生成中额外渲染「停止」按钮（与发送按钮同行同权重） | chat_input 的发送按钮不可替换，无法「变」为停止 |
+| 「单轮导出 Markdown」 | ✅ 导出范围可选「最后一轮 / 整段会话」 | 两种口径都提供，默认由用户选 |
+| 引用来源「2~3 条」 | ✅ 展示前 3 条，其余折叠为「另有 N 条引用」 | — |
+| 引用「点击展开原文」 | ⚠️ **仅片段摘要**（截 120 字），无就地展开 | 原文需二次读文件，改为片段摘要 + 完整引用清单在会话页 |
+| Tab「底部绿下划线」 | ✅ 伪元素 `::after` 绘制 + 过渡动画 | Streamlit 1.66 tab 内部结构随版本变，用伪元素自绘最稳 |
+| 登录页「品牌 Logo 放大 20%」 | ✅ `transform: scale(1.2)` + 外层留白盒 | — |
+| 登录「输入框标红」 | ✅ `.lg-field.input-error` 包裹容器 | Streamlit 输入框无 error 态参数，只能用外层容器驱动 |
+| 登录「提交加载态」 | ✅ 旋转图标 +「登录中...」+ 按钮禁用 | — |
+| 「忘记密码」入口 | ⚠️ **占位入口**（点击无跳转） | 真实找回需邮件/短信服务，与「全离线」约束冲突 |
+| 上传「精确百分比进度」 | ⏸️ **暂缓** | `st.file_uploader` 无逐文件进度回调；只做阶段状态机（上传中/向量化中/完成/失败），**不伪造百分比** |
+| 概览卡「检索平均耗时」 | ⏸️ **暂缓**（显示「—」+「暂无埋点」） | 无耗时埋点；**不编造数字** |
+| 概览卡「上传时间」 | ⚠️ 用**源文件 mtime** 近似 | 向量库无入库时间字段 |
+| 「真正的全局键盘监听」 | ⚠️ `Ctrl+N` 走 JS + `query_params` 通知服务端 | Streamlit 无全局键盘 API |
+
 ### 1.11 config.py（顶层配置）
 
 | 项 | 说明 |

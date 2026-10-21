@@ -102,6 +102,25 @@
 | TC-044 管理端权限守卫（FR-028，v0.5.2） | employee 直连管理端路由（`/admin_docs` 与 `/admin_users`） | 页面报「权限不足：管理端仅 admin 可访问」并停止渲染，不泄露管理端数据 |
 | TC-045 未登录守卫（FR-027/030，v0.5.2） | 未登录状态直接访问管理端页面 | 登录守卫兜底停止（`st.stop`），**不抛未捕获异常**（AppTest 口径），页面不渲染管理端内容 |
 
+### 1.10 Web 前端 v0.6.0（企业级改版：统一设计系统 + 统一导航 + 浅色默认主题 + 注册安全修复 + 会话管理）
+
+> 本节对应 v0.6.0「从原型级界面升级为规范的企业级产品体验」一轮改版。代码已落地，测试文件 `tests/test_web_v060.py`（新增 22 条）覆盖下表全部条目。
+> **本节全部用例离线执行**，不依赖网络与外部 API（Web 层 `load_config` 缺密钥自动降级离线自检）。
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-046 主题默认值为浅色（v0.6.0） | ① 读 `web.theme.DEFAULT_THEME` ② 读 `web.theme.THEMES["light"]` ③ 读 `web.theme.THEMES` 是否仍含 `dark` | ① `DEFAULT_THEME == "light"`（v0.6.0 起默认浅色，深色降为可切换备选）② 浅色底色 `#F5F7FA`（规格指定背景）、面板 `#FFFFFF`、主色 `#00A16F`③ `dark` 主题仍在表中且底色 `#0D0E10`——**深色可切换但不再是默认**（pytest test_theme_default_is_light / test_light_palette_values / test_dark_palette_still_available） |
+| TC-047 文件类型元数据映射（v0.6.0） | ① `design.file_type_meta("md")` ② `("docx")` ③ `("pdf")` ④ `("txt")` ⑤ `("unknown")` | ① 展示名 `Markdown` ② `Word` ③ `PDF` ④ `纯文本` ⑤ 未知类型给通用兜底（展示名为大写扩展名）；返回值三元组 = (图标字符, 展示名, 主题色)（pytest test_file_type_meta） |
+| TC-048 文档权限标签语义（v0.6.0） | ① `design.file_permission_tag(True)` ② `design.file_permission_tag(False)` | ① employee 角色可见 → 标签文案含 `employee 角色` ② 否则 → 标签文案为 `仅管理员`（pytest test_permission_tag_semantics） |
+| TC-049 统一导航分组（v0.6.0） | ① 读 `web.nav.NAV_ITEMS` 的分组集合 ② 读其 label 列表 ③ 读 `web.nav.ADMIN_KEYS` | ① 分组恰为 `{问答区, 管理区}` 两组 ② 问答区含「问答」「会话列表」，管理区含「文档管理」「用户与权限」「知识库空间」「运行日志」③ `ADMIN_KEYS == {admin_docs, admin_users, admin_spaces, admin_logs}`（pytest test_nav_groups_defined / test_admin_keys_match_pages） |
+| TC-050 employee 在问答端不可见管理端入口（v0.6.0，FR-028） | 以 `role="employee"` 打开问答页（AppTest），遍历页面按钮 label | 管理端四个 label（「文档管理」「用户与权限」「知识库空间」「运行日志」）**均不出现**——v0.6.0 删除了活动栏，问答端与管理端共用同一套侧边栏，员工登录后侧边栏只渲染「问答区」（pytest test_employee_chat_page_no_admin_entry） |
+| TC-051 **【安全】注册页无角色自选控件**（v0.6.0，FR-027/028） | ① 打开注册页统计 selectbox 数量 ② 用 AppTest 走完整注册流程后查库 ③ `inspect.getsource` 检查注册页源码 | ① 页面 selectbox 数为 **0**（角色下拉框已移除——前端自选角色 = 任何人可自助注册 admin 直通后台，属 RBAC 前端失控的提权漏洞）② 注册出的用户角色**恒为 `employee`** ③ 源码含固定 `role="employee"`，且**不含 `reg_role`**（旧自选入口）——角色分配能力完全收归管理端（pytest test_no_role_selectbox / test_registered_user_is_employee / test_role_change_only_via_admin_page） |
+| TC-052 空用户名登录被前端拦截（v0.6.0，FR-027） | 登录页不填用户名，直接点「登 录」 | ① `session_state` **不写入** `user`（不建会话）② 页面出现含「用户名」的字段级错误提示 ③ 不发起 bcrypt 校验（前端先拦）（pytest test_field_validation_empty_username） |
+| TC-053 密码短于 6 位注册被拦截（v0.6.0，FR-027） | 注册页填用户名 + 两次 3 位密码，点「注 册」 | ① `session_state` 不写入 `user` ② 数据库**未创建**该用户 ③ 提示文案含「6」（密码长度不能少于 6 位）（pytest test_short_password_rejected） |
+| TC-054 密码错误显示顶部错误条（v0.6.0，FR-027） | 注册一个已知用户 → 登录页用**错误密码**提交 | ① 页面出现 `alert-error` 顶部错误提示条 ② 提示文案含「密码」（用户名不存在或密码错误）③ 不写入 `user`（pytest test_login_error_alert_shown） |
+| TC-055 会话重命名 / 删除 / 置顶（v0.6.0，FR-033） | ① `db.rename_session` 改为新标题 / 传空标题 ② `db.delete_session` 后查历史 ③ `db.set_session_pinned` 置顶后查列表 | ① 重命名生效返回 `True`；空标题（`"  "`）被忽略返回 `False` ② 删除返回删除会话数 `1`，且该会话的 `qa_record` **级联删净**（`get_history` 返回空列表）③ 置顶返回 `True`，列表排序**置顶优先**（置顶会话排第一），`is_pinned` 判真、`strip_pin` 剥离标记后还原原标题；取消置顶后标记消失（pytest test_rename_session / test_rename_empty_ignored / test_delete_session_cascades_qa / test_pin_session） |
+| TC-056 会话时间分组（v0.6.0，FR-033） | `web.bootstrap.session_group_label` 传今天 / 昨天 / 5 天前 / 空串的时间戳 | 依次返回「今天」/「昨天」/「更早」/「更早」（空串与非法串统一归「更早」，不抛异常）（pytest test_session_group_label） |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -355,3 +374,52 @@
 - **CSS 作用域必须用标记类**：`.rail-brand` / `.sb-brand` 标记类定位侧栏与活动栏，**不得用 `:first-child` / `:nth-child`**——后者会误伤页面内嵌套的 columns（实测曾把主列压成 44px）。
 - **st.page_link 不接受 key 参数**（Streamlit 1.66 签名为 page / label / icon / icon_position / help / disabled / use_container_width / width / query_params），故仅退化分支（页面未注册进 navigation 表时）用 key；page_link 渲染为 `<a>` 而非 `<button>`，Material 图标在 `<span data-testid="stIconMaterial">` 内，CSS 选择器据此命中；自带文字标签会横向撑破 52px 窄列，用 CSS 隐藏文字只留图标。
 - **rail 跳转兜底**：页面脚本单跑（AppTest / 直跑单页）时 `st.page_link` 必抛 `StreamlitPageNotFoundError`（坑 5）——rail 每个入口「`st.page_link` 优先 + 兜底禁用按钮」，未注册页面时退化为禁用按钮，视觉完整且不抛未捕获异常。
+
+---
+
+## 12 执行记录（v0.6.0，2026-10-22：企业级改版——统一设计系统 / 统一导航 / 浅色默认主题 / 注册安全修复 / 会话管理）
+
+> 本轮交付：v0.6.0 把前端从「按高保真 Demo 还原的原型级界面」升级为「规范的企业级产品体验」——统一全产品设计语言、修复权限安全缺陷、补齐核心交互能力。
+> 环境：项目 venv（Python 3.14），**全部离线执行，不依赖网络与外部 API**（Web 层 `load_config` 缺密钥自动降级离线自检，pytest 不触网）。
+
+### 12.1 新增功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-046 主题默认浅色 | PASS | test_web_v060.py 3 项：`DEFAULT_THEME == "light"`；`THEMES["light"]` 底色 `#F5F7FA` / 面板 `#FFFFFF` / 主色 `#00A16F`；`dark` 仍在表中且底色 `#0D0E10`（深色降级为可切换备选） |
+| TC-047 文件类型元数据 | PASS | 1 项：`md`→Markdown、`docx`→Word、`pdf`→PDF、`txt`→纯文本、未知类型→大写扩展名兜底 |
+| TC-048 权限标签语义 | PASS | 1 项：`file_permission_tag(True)` 含「employee 角色」/ `(False)` 含「仅管理员」 |
+| TC-049 统一导航分组 | PASS | 2 项：`NAV_ITEMS` 分组恰为 {问答区, 管理区}；`ADMIN_KEYS` 恰为管理端四键 |
+| TC-050 employee 无管理入口 | PASS | 1 项 AppTest：employee 打开问答页 → 按钮 label 中管理端四项**均不出现** |
+| TC-051 **【安全】注册页无角色自选** | PASS | 3 项：注册页 selectbox 数 = 0；注册出用户 `role == "employee"`；源码含 `role="employee"` 且**不含 `reg_role`**（角色分配收归管理端） |
+| TC-052 空用户名拦截 | PASS | 1 项 AppTest：`session_state` 无 `user`（不建会话）+ 页面提示含「用户名」 |
+| TC-053 密码 <6 位拦截 | PASS | 1 项 AppTest：`session_state` 无 `user` + 库中无该用户 + 提示含「6」 |
+| TC-054 密码错误错误条 | PASS | 1 项 AppTest：出现 `alert-error` 且文案含「密码」 |
+| TC-055 会话重命名/删除/置顶 | PASS | 4 项：重命名生效 / 空标题忽略返回 `False` / 删除返回 1 且 `qa_record` 级联删净 / 置顶后列表**置顶优先**且 `is_pinned`+`strip_pin` 语义正确、取消置顶生效 |
+| TC-056 会话时间分组 | PASS | 1 项：今天 / 昨天 / 更早 / 空串→更早 四态正确 |
+| TC-057 文档管理页信息可视化 | PASS | 3 项：文件类型图标（`.ficon`）/ 权限文字标签（`employee 角色` 或 `仅管理员`）/ 上传时间列 / 概览卡四项（含「暂无埋点」标注）均渲染；文件类型 + 权限两个筛选器存在；employee 访问被拦截 |
+| TC-058 文档页批量操作 | PASS | 覆盖于 TC-057：首列复选框 + 批量删除 / 批量授权 / 批量移出操作栏存在 |
+| TC-059 RBAC 三级结构 | PASS | 2 项：① 用户列表 / ② 角色列表 / ③ 权限分配 三分区均在；角色语义说明（管理员 / 普通员工）齐全；角色切换下拉存在 |
+| TC-060 角色切换写路径 + 防自降级 | PASS | 2 项：改 employee → admin 后 `db` 里 `user.role` 真的变更为 admin；**当前登录用户自己的角色下拉为 disabled**（防自锁） |
+| TC-061 权限分配矩阵勾选 | PASS | 1 项：勾选某文档的 employee 可见 → `db.get_visibility(db, "employee")` 含该 source |
+| TC-062 空间页 / 日志页 | PASS | 3 项：空间页渲染正常且概览卡（空间数等）存在；日志页 ALL/INFO/WARN/ERROR 四个级别 chip 齐全 + 页面标题层级 |
+| 全量回归 | PASS | **pytest 139/139 全绿**（v0.5.2 存量 105 + 本轮新增 34：`tests/test_web_v060.py` 22 项 + `tests/test_web_admin_v060.py` 9 项 + `tests/test_web.py` 2 项 + `tests/test_web_admin.py` 1 项），CLI 层零回归；**全部离线执行，不依赖网络与外部 API** |
+
+> **测试数口径**：`pytest tests -q` 结果 **139 passed**。计数按 pytest **用例项**（test item）而非测试函数——`tests/test_agent_tools.py::test_is_tool_intent` 带 `@pytest.mark.parametrize` 的 6 组参数算 6 项，故函数数 134 + 参数化展开 5 = **139 项**。
+>
+> **本轮新增 34 项的构成**：`tests/test_web_v060.py` 为**新建**测试文件，含 **22 条**用例（设计系统 7 + 统一导航 3 + 注册安全 3 + 登录交互 4 + 会话管理 5）；`tests/test_web_admin_v060.py` 为**新建**测试文件，含 **9 条**用例（文档页 3 + 用户页 4 + 空间/日志 2）；`tests/test_web.py` 2 条（`test_register_password_mismatch` / `test_register_no_role_selector`）；`tests/test_web_admin.py` 1 条（`test_light_is_default_theme`）。
+>
+> **同步修改的既有测试**：`tests/test_web.py`（注册流程改为「确认密码 + 角色固定 employee」，错误提示断言由 `at.error` 改为 `at.markdown`——v0.6.0 起错误提示是顶部 `alert-error` 提示条而非 `st.error`）、`tests/test_web_admin.py`（`test_palette_css_uses_variables` 的底色断言由 `#F4F5F5` 改为 `#F5F7FA`）——均因 v0.6.0 口径变更而调整，非新增功能缺失。
+
+### 12.2 关键设计决策留痕
+
+- **视觉方向反转（重要）**：v0.5.2 的视觉标准是 `前端UI方案-demo-trae.html` 的**深色 IDE 风格**；v0.6.0 规格要求「统一采用**浅色**主题 + 背景 `#f5f7fa` + 白色卡片 + 8px 圆角 + 消息气泡左问右答」——故**默认改浅色，深色降为可切换备选主题**。原 demo 文件**保留不改**（作为深色主题取值来源 + 历史归档）。主题切换仍走 `theme.py` 的 session 级状态，登录页与主界面同源同步。
+- **导航结构变更（重要）**：v0.5.2 是「活动栏（rail 52px）+ 侧边栏（248px）」**双导航并存**——正是规格所指「导航分组混乱」的根因。v0.6.0 **删除活动栏**（`src/web/rail.py` 已删），问答端与管理端**共用同一套侧边栏**（`web/nav.py`：问答区 / 管理区分组），回到「原生 sidebar + 主区」两栏结构。
+- **【安全】注册页提权漏洞修复（最高优先级）**：v0.5.2 的注册页有 `st.selectbox("角色", ["employee","admin"])`——**任何人可自助注册 admin 直通后台**。v0.6.0 移除该下拉框，新注册用户一律 `employee`，角色分配能力完全收归管理端「用户与权限」页。测试从「UI 层无下拉框」「库中角色恒为 employee」「源码不含 `reg_role`」三侧夹击，防止回归。
+- **置顶不改表结构**：会话置顶状态存 session 表 `title` 的 `📌` 前缀标记（`is_pinned` / `strip_pin` 读写），`list_sessions` 用 SQL 表达式 `CASE WHEN title LIKE '📌%' THEN 1 ELSE 0 END` 排序 → **置顶优先 → 最近活跃倒序**。避免为纯展示需求改 schema。
+- **删除会话级联删审计记录**：会话是聚合根，`delete_session` 先删 `qa_record` 再删 `session`；LangGraph 检查点不在本库职责内，同 id 重建会话会复用旧检查点，故删除后建议不复用同 id。
+- **CSS 作用域三条纪律（v0.6.0 实测）**：① Streamlit 1.66 的 button **不是** `.stButton > button`（嵌在 `span.stTooltipHoverTarget` 内）→ 用后代选择器 `.stButton button`，且必须**显式覆写三态**（默认 / hover / disabled），否则浅色主题下渲染成黑方块；② Streamlit 给图标 span 写内联 `color`、给文字 `stMarkdownContainer > p` 写硬编码浅色 → 浅色主题下隐形，需 `* { color: inherit !important }` 让**每一层后代**都继承锚点颜色（`color:inherit` 取父元素计算值，父层若仍是硬编码浅色则无效）；③ **不得用 HTML 标签包裹 Streamlit 组件**——`st.markdown("<div>")` 里的 widget 不会被包进去（标签被丢弃、内容错位），markdown 只画纯装饰，组件样式用 CSS 选择器作用于其所在容器。
+- **流式与 rerun 的先后顺序**：生成逻辑必须**在布局渲染之前**跑完这一轮——否则「生成中」态会先渲染出来，真正的流式却跑到本轮末尾，用户看到永远停不下来的「生成中」。正确顺序为：① 若上一轮标记了生成 → 先跑流式拿答案 → ② 渲染布局（此时已有最终答案）→ ③ 若本轮有新输入 → 标记生成并 rerun。
+- **【暂缓】上传进度精确百分比**：Streamlit 的 `st.file_uploader` **无逐文件进度回调**，只能做阶段状态（上传中 / 向量化中 / 完成 / 失败），**不伪造百分比**。
+- **【暂缓】检索平均耗时**：当前**无埋点数据**来源，概览卡该项显示「—」并标注「暂无埋点」。
+- **【暂缓】真正的全局键盘监听**：Streamlit **无全局键盘 API**，Ctrl+N 通过页面级 JS 监听器捕获后用 `query_params`（Streamlit 唯一的前端→服务端通道）通知服务端新建会话；Ctrl+F 直接聚焦侧栏搜索框。

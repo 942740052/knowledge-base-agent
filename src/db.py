@@ -21,6 +21,8 @@ from pathlib import Path
 # CLI 无登录态时的默认归属用户（init_db 种子数据）
 DEFAULT_USER_ID = 1
 SESSION_TITLE_LEN = 20  # 会话标题截断长度（取首轮问题前 N 字）
+# 置顶标记（v0.6.0）：存 title 前缀，避免改表结构
+PIN_PREFIX = "📌"
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS user (
@@ -114,6 +116,87 @@ def create_session(
         conn.close()
 
 
+def rename_session(db_path: str, session_id: str, title: str) -> bool:
+    """重命名会话（v0.6.0 会话管理，规格 §二 P0-3）。
+
+    Args:
+        db_path: SQLite 路径。
+        session_id: 会话 id（= LangGraph thread_id）。
+        title: 新标题（空串则忽略）。
+
+    Returns:
+        True = 已更新；False = 标题为空或会话不存在。
+    """
+    title = (title or "").strip()
+    if not title:
+        return False
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE session SET title = ? WHERE id = ?", (title, session_id)
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_session(db_path: str, session_id: str) -> int:
+    """删除会话及其问答记录（v0.6.0 会话管理，规格 §二 P0-3）。
+
+    级联删 qa_record（会话是聚合根，记录随会话走）。
+    LangGraph 检查点（checkpoints 表）不在本库职责内，残留检查点不影响
+    功能——同 id 重新建会话时会复用旧检查点，故删除后建议不再复用同 id。
+
+    Returns:
+        删除的会话数（0 = 不存在）。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute("DELETE FROM qa_record WHERE session_id = ?", (session_id,))
+            cur = conn.execute("DELETE FROM session WHERE id = ?", (session_id,))
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def set_session_pinned(db_path: str, session_id: str, pinned: bool) -> bool:
+    """置顶 / 取消置顶会话（v0.6.0 会话管理，规格 §二 P0-3）。
+
+    置顶状态存 session 表的 title 前缀标记（避免改表结构）——
+    用 ``📌`` 前缀表示置顶，读取时剥离。
+    """
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT title FROM session WHERE id = ?", (session_id,)
+        ).fetchone()
+        if row is None:
+            return False
+        raw = row["title"] or ""
+        base = raw[1:].lstrip() if raw.startswith(PIN_PREFIX) else raw
+        new_title = (PIN_PREFIX + base).strip() if pinned else base
+        with conn:
+            conn.execute(
+                "UPDATE session SET title = ? WHERE id = ?", (new_title, session_id)
+            )
+        return True
+    finally:
+        conn.close()
+
+
+def is_pinned(title: str) -> bool:
+    """标题是否带置顶标记。"""
+    return (title or "").startswith(PIN_PREFIX)
+
+
+def strip_pin(title: str) -> str:
+    """剥离标题的置顶标记（展示用）。"""
+    raw = title or ""
+    return raw[1:].lstrip() if raw.startswith(PIN_PREFIX) else raw
+
+
 def save_qa_record(
     db_path: str,
     session_id: str,
@@ -156,19 +239,24 @@ def list_sessions(
     """会话列表（FR-033/014）：按最近活跃倒序，附带问答轮数。
 
     user_id 为 None 时不过滤（CLI 全量展示；Web 端按登录用户过滤）。
+    v0.6.0：置顶会话排在最前（用 title 前缀标记，排序时用 SQL 表达式）。
     """
     conn = get_conn(db_path)
     try:
         sql = """SELECT s.id, s.title, s.created_at, s.updated_at,
-                       COUNT(q.id) AS turns
+                       COUNT(q.id) AS turns,
+                       CASE WHEN s.title LIKE ? THEN 1 ELSE 0 END AS pinned
                 FROM session s
                 LEFT JOIN qa_record q ON q.session_id = s.id
                 {where}
                 GROUP BY s.id
-                ORDER BY s.updated_at DESC
+                ORDER BY pinned DESC, s.updated_at DESC
                 LIMIT ?"""
         where = "WHERE s.user_id = ?" if user_id is not None else ""
-        params = (user_id, limit) if user_id is not None else (limit,)
+        params = (
+            (f"{PIN_PREFIX}%", user_id, limit) if user_id is not None
+            else (f"{PIN_PREFIX}%", limit)
+        )
         rows = conn.execute(sql.format(where=where), params).fetchall()
         return [dict(r) for r in rows]
     finally:

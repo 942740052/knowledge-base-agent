@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v0.5.2（2026-10-21）
+> 交接版本：v0.6.0（2026-10-22）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
 
@@ -12,13 +12,13 @@
 | 维度 | 状态 |
 |---|---|
 | 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成） |
-| 当前版本 | v0.5.2（Web 前端**双端拆分**：问答端 + 管理端四节 + 活动栏 + 深浅双主题） |
-| 测试 | pytest **105/105 全绿**（全离线可跑，无网络无密钥可复现）+ CLI/Web 实跑验证 + Playwright 浏览器逐页验证 |
+| 当前版本 | **v0.6.0**（Web 前端**企业级改版**：统一设计系统 + 统一侧边栏 + **浅色默认主题** + **注册安全修复** + 会话管理 + RBAC 三级页） |
+| 测试 | pytest **139/139 全绿**（全离线可跑，无网络无密钥可复现）+ CLI/Web 实跑验证 + Playwright 浏览器逐页验证（v0.5.2 口径） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
-| 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029） |
+| 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞** |
 | 系统管理 | 参数三级优先级（CLI > JSON > 默认值，密钥不可注入）+ `--collection` 多空间隔离 + 日志全链路落文件可追踪（FR-035/036/037） |
-| 前端 | **已实现并双端拆分**（v0.5.2）：**问答端**（登录注册 / 问答流式+引用跳转 / 会话列表续聊）+ **管理端四节**（文档管理 / 用户与权限 / 知识库空间 / 运行日志）；两端共用**活动栏**（52px 竖条，问答 ⇄ 管理端）与**深浅双主题** |
+| 前端 | **v0.6.0 企业级改版**：统一设计系统 `design.py` + **统一侧边栏** `nav.py`（**活动栏已删**）+ **浅色默认主题**（深色降为可切换备选）+ 登录注册卡片化 + 问答页布局重构（气泡左问右答 + 引用来源 + 反馈 + 导出）+ 会话管理（重命名/删除/置顶）+ 管理端 RBAC 三级页 |
 | 论文 | 素材已备齐，**等学校模板**（用户后续提供后再启动） |
 
 ## 2. 技术栈与架构要点
@@ -44,8 +44,12 @@
 | v0.4.6 | FR-027 用户认证 / FR-028 角色权限 / FR-029 文档可见性 |
 | v0.4.7 | FR-035 配置管理 / FR-036 知识库空间 / FR-037 日志管理 |
 | **v0.5.0** | **FR-030 Web 问答界面 / FR-031 文档管理界面 / FR-032 引用高亮 / FR-033 会话列表** |
+| v0.5.2 | 管理端四节 + 活动栏 + 深浅双主题 + 三栏外壳（**v0.6.0 已作废活动栏与默认深色口径**） |
+| **v0.6.0** | **前端企业级改版**：统一设计系统 `design.py` / 统一侧边栏 `nav.py`（删活动栏）/ 浅色默认主题 / **【安全】注册页角色自选移除** / 登录注册卡片化 / 问答页布局重构 + 引用来源 + 反馈 + 导出 / 会话管理（重命名·删除·置顶）/ 管理端 RBAC 三级页 |
 
 未实现 2 项：FR-013（追问澄清，可选独立小功能）/ FR-039（评测集管理，已随评测流程使用，仅缺独立管理界面）。
+
+> **v0.6.0 未新增功能编号**——42 项功能清单与「已实现 40 项」口径不变；本轮是 FR-027 / FR-028 / FR-030 / FR-031 / FR-033 的**能力扩充与口径修订**（详见功能规格说明书 §5）。
 
 ## 4. 开发铁律（违反即返工）
 
@@ -54,6 +58,8 @@
 3. **Git 双备份**：每次推送前 `git branch backup/vX.Y.(Z-1)` 快照上一版本 → master 提交新版本 → `git tag vX.Y.Z` → 推送三分支（master + backup + tag）。
 4. **经验仓库**（`d:\学习\经验仓库\经验仓库\`）：开发中踩的新坑 / 沉淀的模板**必须**写入对应分类目录并手动更新索引-index.md（rebuild 脚本有失效 E 盘路径，勿用）。
 5. **术语首现加白话**：文档与回复中术语第一次出现用（）解释。
+6. **【安全】RBAC 前端不得自选角色**（v0.6.0 新增）：注册链路一律 `employee`，前端不提供角色选择控件——角色分配能力**完全收归管理端「用户与权限」页**。改注册页时不得新增 `st.selectbox("角色", ...)` 或读 `reg_role`。
+7. **【视觉口径】默认浅色主题**（v0.6.0 新增）：`web/theme.py` 的 `DEFAULT_THEME = "light"`，深色降为可切换备选。历史归档件 `前端UI方案-demo-trae.html` 是**深色 IDE 风格**（保留不改，作为深色主题取值来源）——与当前默认口径不同属预期，非笔误。
 
 ## 5. 环境与命令速查
 
@@ -64,21 +70,25 @@
 - **用户与权限（v0.4.6）**：`user --register 用户名 [--role]` / `user --list-users` / `user --grant 来源 --role` / `user --revoke 来源 --role`；登录态注入 `chat/sessions/build --user 用户名`（getpass 输密码）
 - **知识库空间（v0.4.7）**：`build/chat/eval --collection 空间名`（默认 kb_collection，多空间完全隔离；显式指定优先于 --config JSON）
 - **MCP 演示**：`--config` JSON 传 `{"mcp_command": "python mcp_demo_server.py"}`（路径正斜杠）
-- **Web 前端（v0.5.2）**：`streamlit run src/web/app.py`（项目根目录；缺密钥自动降级离线自检）
+- **Web 前端（v0.6.0）**：`streamlit run src/web/app.py`（项目根目录；缺密钥自动降级离线自检）
   - 路由：`/login` `/chat` `/sessions`（问答端）+ `/admin_docs` `/admin_users` `/admin_spaces` `/admin_logs`（管理端，仅 admin 注册）
   - **url_path 必须单段**（`admin/docs` 会白屏，GitHub #8971）——管理端用 `admin_` 前缀
-  - 两端独立：问答端不向 employee 暴露管理端入口（活动栏的管理按钮仅 admin 可见）
-  - 深/浅主题：顶部条右上角切换，状态存 session（`st.session_state["theme"]`）
+  - **统一侧边栏**（v0.6.0）：问答端与管理端**共用同一套侧边栏**——顶部「问答区」→ 分割线 → 底部「管理区」（仅 admin 可见）+ 最近会话 + 底部用户卡；**活动栏已删除**
+  - **默认浅色主题**（v0.6.0）：底 `#F5F7FA` + 白卡片；状态栏右侧按钮切换深 / 浅，状态存 session（`st.session_state["theme"]`）；登录页与主界面同源
 
 ## 6. 下一步开发路线（按序执行）
 
-1. **论文（等学校模板，用户会提供）**：正文等模板到位后再写；素材已备齐（测试用例说明书 §10 执行记录 + 幻觉实验 §5.3 + 调优留痕 §4.3）。
-2. **可选补齐 FR-013 追问与澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
+1. **论文（等学校模板，用户会提供）**：正文等模板到位后再写；素材已备齐（测试用例说明书 §12 执行记录 + 幻觉实验 §5.3 + 调优留痕 §4.3）。
+2. **v0.6.0 遗留补齐**：检索耗时埋点（概览卡唯一功能缺口）→ 上传精确进度 → Toast 统一 → 消息内联引用展开（详见 §10.5）。
+3. **可选补齐 FR-013 追问与澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
 
 > a7（v0.4.6）、a8（v0.4.7）、a9（v0.5.0 Web 前端）均已收口完成：CLI 层 + Web 层功能全部落地，pytest 85/85。
 > a10（v0.5.2 双端拆分）收口完成：管理端四节 + 活动栏 + 深浅双主题落地，pytest 105/105 + Playwright 逐页验证。
+> **a11（v0.6.0 企业级改版）收口完成**——详见 §10。
 
-## 7. 本轮（v0.5.2）新增/修改文件清单
+## 7. 上一轮（v0.5.2）新增/修改文件清单
+
+> v0.6.0 的文件清单见 **§10.2**；本节保留 v0.5.2 记录以供追溯。
 
 | 文件 | 变更 |
 |---|---|
@@ -132,9 +142,133 @@
 | **CSS 位置选择器误伤嵌套 columns**（v0.5.2） | `:first-child` / `:nth-child` 会命中页面内嵌套的 columns（实测主列被压成 44px）→ 改用标记类 `.rail-brand` / `.sb-brand` |
 | **浅色主题原生组件残留深色**（v0.5.2） | 同步 `st.context.theme`（base + primary + 背景色）；聊天输入两层容器都要覆写；icon 用 `color: inherit` |
 | **st.context.theme 在裸模式不可用** | `inject_theme` 里 try/except 兜底——AppTest 无 ScriptRunContext 时跳过，不影响其余注入 |
+| **Streamlit button 嵌在 tooltip 容器内**（v0.6.0） | DOM 实测 `.stElementContainer > .stButton > div > span.stTooltipHoverTarget > button`——`.stButton > button` **选不中**；改用后代选择器 `.stButton button` |
+| **Streamlit button 自带深色底**（v0.6.0） | 浅色主题下只覆写默认态会渲染成**黑方块**——必须显式覆写**默认 / hover / disabled** 三态（primary 再单独覆写） |
+| **图标与文字硬编码浅色在浅色主题下隐形**（v0.6.0） | Streamlit 给 `page_link` 图标 span 写内联 `color`、给文字 `stMarkdownContainer > p` 写 `rgba(237,239,241,.4)`（深色主题遗留）→ 用 `* { color: inherit !important }` 覆盖**每一层**后代（`inherit` 取父元素计算值，父层硬编码则无效） |
+| **HTML 标签包不住 Streamlit 组件**（v0.6.0） | `st.markdown("<div>…")` 里的 widget **不会**被包进 div（标签丢弃、内容错位）——markdown 只画纯装饰，组件样式用 CSS 选择器作用于其所在容器（登录页卡片用 `.block-container > .stVerticalBlock` 命中） |
+| **流式生成与 rerun 顺序颠倒**（v0.6.0） | 生成逻辑必须在布局渲染**之前**跑完一轮——否则「生成中」态先渲染、真流式跑到本轮末尾，用户看到永远停不下来的「生成中」 |
+| **st.page_link 的 disabled 选中态**（v0.6.0） | 当前页传 `disabled=True` → CSS 用 `a[data-testid="stPageLink-NavLink"][disabled]` 命中 → 绿底 + 绿字 + 加粗 + 左侧 3px 绿竖条（选中态**不靠 JS**，纯 CSS 伪类） |
+| **按钮 DOM 嵌套过深**（v0.6.0） | 行内小按钮（置顶/重命名/删除、表格删除）用 `[class*="st-key-xxx_"] button` 定位——Streamlit 把 `st-key-*` 类挂在 `stElementContainer` 上，button 是其**后代**（非直接子元素），故选择器必须用后代组合器 |
 
 ## 9. 相关文档地图
 
 - 设计文档链（docs/设计-design/）：9 份说明书 + 功能清单 xlsx，**LLD 是开发直接依据**
 - 计划（docs/计划-plan/）：长期计划 / 毕设周期 / TodoList / Git 工作流规范 / 本文
 - 仓库规范：AGENTS.md（项目根，AI 会话必读）
+
+---
+
+## 10 本轮（v0.6.0）交接章节：前端企业级改版
+
+### 10.1 改了什么 & 为什么
+
+| 项 | v0.5.2（改前） | v0.6.0（改后） | 为什么 |
+|---|---|---|---|
+| **视觉方向** | 深色 IDE 风格（`#0D0E10` 深画布 / IDE 块式消息 / 非气泡） | **浅色**（底 `#F5F7FA` + 白卡片 + 8px 圆角 + **气泡左问右答**），深色降为**可切换备选** | 产品规格要求「统一采用浅色主题 + 背景 #f5f7fa + 白色卡片 + 8px 圆角 + 消息气泡左问右答」；原视觉标准是「按高保真 Demo 还原」的原型级实现，需升级为规范的企业级体验。**原 demo 文件保留不改**（作为深色主题取值来源 + 历史归档） |
+| **导航结构** | 活动栏（rail 52px）+ 侧边栏（248px）**双导航并存** | **删除活动栏**，问答端与管理端**共用同一套侧边栏**（问答区 / 管理区分组），回到「原生 sidebar + 主区」两栏 | 双导航并存正是规格所指「**导航分组混乱**」的根因；统一后用户不必在两套布局间切换心智，导航位置稳定 |
+| **注册安全** | 注册页有 `st.selectbox("角色", ["employee","admin"])` | **移除下拉框**，新注册用户一律 `employee`，角色分配**完全收归管理端** | **任何人可自助注册 admin 直通后台** = RBAC（基于角色的访问控制）**前端失控**，属严重安全设计缺陷 |
+| **设计系统** | 样式散落在 `bootstrap._TRAE_CSS` 一大段，各页面各写各的 | 新建 `src/web/design.py`：**令牌 + 组件 CSS + 通用 HTML 片段**收敛到单一模块 | 配色/圆角/间距不统一，登录页与主界面割裂、组件形态各异 |
+| **会话管理** | 只能看列表 + 续聊 | **重命名 / 删除（级联删问答记录）/ 置顶（排序置顶优先）** + 时间分组 + 搜索 | 补齐核心交互能力 |
+| **问答页** | IDE 块式消息流 + 顶部 crumb 面包屑 | **顶部状态栏（知识库 + 检索模式 + 模型胶囊）→ 气泡左问右答 → 底部居中输入区**；引用来源卡 + 👍/👎 反馈 + 导出 Markdown + 快捷键 | 规格 §二 P0-1 / P0-2 / P1-1 / P1-2 / P2-1 / P2-2。**注**：规格中的「输入区宽 80%」「最高 5 行」「引用 2~3 条」「点击展开原文」「单轮导出」等细节**未全部落地**，逐条落地状态见功能规格说明书 §5.3 与 §10.4 |
+| **管理端** | 文档页 IDE 表格 + 只读可见性矩阵 + 终端式日志 | 文档页**信息可视化**（文件类型图标 / 权限文字标签 / 块数悬浮提示 / 上传时间列 / 上传进度阶段状态 / 批量操作 / 筛选器 / 数据概览卡）；权限页 **RBAC 三级结构**（可给用户分配角色）；日志页**沿用终端样式 + 级别筛选** | 规格 §三 P0-1 / P0-2 / P1-1 / P2（其中**日志的时间筛选与成功失败筛选本轮暂缓**，见 §10.4） |
+| **测试** | pytest 105/105 | pytest **139/139**（新增 `tests/test_web_v060.py` 22 条 + 既有测试 3 条） | 全离线可测，回归护栏 |
+
+### 10.2 代码结构变化
+
+| 文件 | 变更 |
+|---|---|
+| `src/web/design.py` | **新增**（v0.6.0）：企业级设计系统——设计令牌（`RADIUS` / `FONT_*` / `GAP_MODULE` / `PAD_CONTENT` / `ROW_H` / `LEVEL_COLORS` / `FILE_TYPES`）+ `COMPONENT_CSS` + `file_type_meta` / `file_icon` / `pill` / `tag` / `alert` / `stat_card` / `file_permission_tag` / `esc` / `inject_design` |
+| `src/web/nav.py` | **新增**（v0.6.0）：统一侧边栏——`NAV_ITEMS`（六项，两组）/ `ADMIN_KEYS` / `sidebar` / `_nav_link` / `_session_list`（搜索 + 时间分组 + 置顶/重命名/删除） |
+| `src/web/rail.py` | **删除**（v0.6.0）：活动栏整体移除，导航统一到 `nav.py` |
+| `src/web/shell.py` | **修改**（v0.6.0）：三栏 → **两栏**（原生 sidebar + 主区），去掉 rail 依赖；`side_kind` 仅决定是否显示最近会话列表 |
+| `src/web/theme.py` | **修改**（v0.6.0）：`DEFAULT_THEME` 改 `"light"`；浅色令牌底色改 `#F5F7FA`、面板 `#FFFFFF`、次面板 `#F0F2F5`、主色 `#00A16F` |
+| `src/web/bootstrap.py` | **修改**（v0.6.0）：`ensure_app` 注入设计系统；`sidebar` / `admin_sidebar` 改为**委托 `nav.py`**；新增 `session_group_label`（今天/昨天/更早） |
+| `src/web/pages/login.py` | **修改**（v0.6.0）：卡片化布局 + 校验 + 错误提示条 + 记住用户名 + **移除角色自选** |
+| `src/web/pages/chat.py` | **修改**（v0.6.0）：布局重构（状态栏 / 气泡 / 底部输入区 / 空状态 / 停止生成）+ 引用来源卡 + 👍👎 反馈 + 导出 Markdown + 快捷键 |
+| `src/web/pages/sessions.py` | **修改**（v0.6.0）：面板化会话列表 + 时间分组 |
+| `src/web/pages/admin/*.py` | **修改**（v0.6.0，另一 teammate 负责）：文档管理可视化（页面侧私有函数 `_file_mtime` / `_fmt_ts` / `_doc_rows` / `_upload_state` / `_run_upload`，**复用 `design.py` 已有片段，不改 design 签名**）+ RBAC 三级页（角色变更走页面侧 `db.get_conn` 直连 UPDATE，**db.py 零改动**）+ 日志页沿用终端样式与级别筛选 |
+| `src/db.py` | **修改**（v0.6.0）：新增 `rename_session` / `delete_session` / `set_session_pinned` / `is_pinned` / `strip_pin`；`list_sessions` 排序改置顶优先 |
+| `tests/test_web_v060.py` | **新增**（v0.6.0）：22 条（设计系统 7 + 统一导航 3 + 注册安全 3 + 登录交互 4 + 会话管理 5） |
+| `tests/test_web.py` / `tests/test_web_admin.py` | **修改**：随 v0.6.0 口径同步（注册确认密码 + 角色固定 employee；默认主题断言改浅色） |
+| 文档联动 | LLD §1.10.2（Lead 改）/ 测试用例 §1.10 + §12 / 功能规格 §5 + FR 行改写 / 接口说明书 §6 / README / AGENTS / TodoList / 本文 / demo 归档注释 |
+
+### 10.3 踩过的坑清单（v0.6.0，全部已沉淀经验仓库）
+
+#### 10.3.1 Streamlit CSS 作用域三条纪律（最重要）
+
+1. **button 必须用后代选择器 + 显式覆写三态**
+   Streamlit 1.66 的 button **不是** `.stButton > button`——实际嵌在 `span.stTooltipHoverTarget` 里：
+   `.stElementContainer > .stButton > div > span.stTooltipHoverTarget > button`。
+   故写 **`.stButton button`**。且 Streamlit 自带深色底 `rgb(28,30,34)` + 浅色文字，**浅色主题下必须显式覆写默认 / hover / disabled 三态**——只覆写默认态会渲染成黑方块。
+2. **图标与文字硬编码色必须 `* { color: inherit !important }`**
+   Streamlit 给 `page_link` 图标 span 写了浅色内联 `color`、给文字的 `stMarkdownContainer > p` 写了 `rgba(237,239,241,.4)`（深色主题遗留）——浅色主题下撞色甚至隐形。
+   ⚠️ `color: inherit` 取**父元素计算值**——父层若仍是硬编码浅色则无效，故必须让**每一层后代**都 inherit，最终落到锚点自身的 `var(--text2)` / `var(--green)`。
+3. **不得用 HTML 标签包裹 Streamlit 组件**
+   `st.markdown("<div>…</div>")` 里的 widget **不会**被包进 div（标签被丢弃、内容错位跑出容器）。
+   正确做法：markdown **只画纯装饰**，组件样式用 CSS 选择器作用于其所在容器（登录页卡片用 `.block-container > .stVerticalBlock` 命中——DOM 实测这是内容的唯一容器）。
+
+> 补充：CSS 作用域定位**不得用 `:first-child` / `:nth-child`**（会误伤页面内嵌套 `st.columns`，实测主列被压成 44px）——用**标记类**；行内小按钮用 `[class*="st-key-xxx_"] button`（`st-key-*` 挂在 `stElementContainer` 上，button 是后代）。
+
+#### 10.3.2 HTML 包裹组件（已在 10.3.1 第 3 条展开）
+
+登录页最初想让整张卡片包在一个 `<div class="login-card">` 里——**实测标签被丢弃**，输入框跑出卡片。
+最终改为：**CSS 作用于 `.block-container > .stVerticalBlock`**（DOM 实测唯一内容容器）实现卡片外观，markdown 只保留品牌区与合规小字等纯装饰。
+
+#### 10.3.3 流式与 rerun 的先后顺序
+
+生成逻辑必须**在布局渲染之前**跑完这一轮。错误顺序的后果：「generating=True」态先渲染出「生成中」，而真正的流式跑到本轮**末尾**才跑——用户看到的是**永远停不下来的「生成中」**。
+正确顺序：① 若上一轮标记了生成 → **先**跑流式拿答案 → ② 渲染布局（此时已有最终答案）→ ③ 若本轮有新输入 → 标记生成并 `st.rerun()`。
+
+#### 10.3.4 `st.page_link` 的 disabled 选中态用法
+
+- `st.page_link` **不接受 `key` 参数**（Streamlit 1.66 签名为 page / label / icon / icon_position / help / disabled / use_container_width / width / query_params）→ 仅「页面未注册进 navigation 表」的**退化分支**用 key（退化为禁用按钮）。
+- 渲染为 **`<a>` 而非 `<button>`**：结构 `<a data-testid="stPageLink-NavLink">`，Material 图标在 `<span data-testid="stIconMaterial">` 内。
+- **选中态靠 `disabled=True`**：当前页传 `disabled=True` → CSS 用 `a[data-testid="stPageLink-NavLink"][disabled]` 命中 → 绿底 + 绿字 + 加粗 + 左侧 3px 绿竖条（**纯 CSS**，无 JS）。
+- 副作用：`disabled` 也让该链接不可点击（正是当前页所需）。
+
+#### 10.3.5 按钮 DOM 嵌套过深
+
+行内小按钮（会话的置顶/重命名/删除、表格的删除）不能用 `.stButton > button` 定位（见 10.3.1 第 1 条）。
+解法：按 widget key 生成的 `st-key-*` 类定位——`[class*="st-key-delbtn_"] button` / `[class*="st-key-lfchip_"] button`。
+⚠️ `st-key-*` 类挂在 `stElementContainer` 上，button 是其**后代**（非直接子元素），故选择器必须用**后代组合器**。
+另：Streamlit 的 `st.button(icon=...)` 渲染为 `<span role="img" aria-label="… icon">`，与 `page_link` 的 `stIconMaterial` **标记不同**，需分别用 `[role="img"]` 与 `[data-testid="stIconMaterial"]` 命中。
+
+#### 10.3.6 其他
+
+- **置顶不改表结构**：会话置顶状态存 `session.title` 的 `📌` 前缀标记（`is_pinned` / `strip_pin` 读写），`list_sessions` 用 SQL 表达式 `CASE WHEN title LIKE '📌%' THEN 1 ELSE 0 END` 排序——纯展示需求不值得改 schema。
+- **删除会话级联删审计**：`qa_record` 随会话走（会话是聚合根）；LangGraph 检查点不在本库职责内，同 id 重建会复用旧检查点 → 删除后建议不复用同 id。
+- **原生 sidebar 回归**：v0.5.2 为还原 demo 的「rail 在最左」把导航自绘到主区（隐藏原生 sidebar）；v0.6.0 删活动栏后**回到原生 sidebar**——原生 sidebar 永远在最左，正好匹配「侧栏 + 主区」两栏，且天然支持折叠（小屏收起导航扩大内容区）。
+
+### 10.4 暂缓项（明确记录，不要误认为已实现）
+
+| 项 | 状态 | 原因 | 下一步建议 |
+|---|---|---|---|
+| 上传文件的**精确百分比进度** | **暂缓** | Streamlit 的 `st.file_uploader` **无逐文件进度回调**——只能做**阶段状态**（上传中 / 向量化中 / 完成 / 失败），**不伪造百分比** | 已实现**阶段状态机**（上传中 → 向量化中 → 完成 / 失败）+ 每文件独立行 + 失败原因 + **重试按钮**，**不显示百分比数字**。要真实百分比需绕开 Streamlit 上传组件（自建端点 + 前端 XHR 进度事件） |
+| **检索平均耗时** | **暂缓** | 当前**无埋点数据**来源 | 概览卡该项显示「—」并标注「暂无埋点」；总文档数 / 总向量块数走 `list_sources`，今日问答次数走 `qa_record` 查询。在 `retrieval.hybrid_retrieve` / `agent.graph` 的 kb_node 加耗时打点（写日志或落库）后接入概览卡——**这是 v0.6.0 唯一的功能缺口** |
+| 日志页的**时间区间筛选** | **暂缓** | 日志行时间戳是纯文本，未实现区间解析 | 本轮只做**级别**筛选（ALL / INFO / WARN 胶囊 chip，页面侧过滤 `bootstrap.log_lines` 的结果） |
+| 日志页的**成功 / 失败筛选** | **暂缓** | 日志格式「时间 \| 级别 \| 模块 \| 消息」**无「成功 / 失败」字段** | 同上；级别着色（INFO 绿 / WARN 橙 / ERROR 红）已提供等价的可读性区分 |
+| 真正的**全局键盘监听** | **部分实现** | Streamlit **无全局键盘 API** | `Ctrl+N` 走「页面级 JS 监听器 → `query_params` 通知服务端」（Streamlit 唯一的前端→服务端通道）；`Ctrl+F` 直接聚焦侧栏搜索框 |
+| 「忘记密码」**真实找回流程** | **暂缓（仅占位）** | 需邮件/短信外部服务，与「全离线可测」约束冲突 | 如需实现需引入邮件服务 + 新配置项 + 降级策略 |
+| 上传**拖拽**交互 | **暂缓** | `st.file_uploader` 本身支持拖放，但无法自定义「拖入即显示待传列表」的交互 | 样式已在 `design.py` 的 `.upload-zone` / `[data-testid="stFileUploaderDropzone"]` 美化；自建组件才能做待传列表 |
+| 登录页**品牌 Logo 放大 20%** | **暂缓** | `.pixel-pal` 是 5×7 像素点阵（5px/格），未做整体放大 | 给 `.pixel-pal` 加 `transform: scale(1.2)` 即可 |
+| 登录页 Tab **底部绿色下划线** | **暂缓** | `design.py` **显式隐藏**了 Streamlit 自带的 `tab-highlight` / `tab-border` | 当前选中态靠**绿字 + 加粗**；要底部绿线需自绘伪元素（`::after`） |
+| 登录表单**输入框标红** | **部分实现** | `design.py` 备好了 `.input-error` 规则，但登录页**未给容器加该 class** | 红色小字提示（`.field-error`）已生效；补一个 `class="input-error"` 即可启用标红 |
+| 登录/注册**提交加载态** | **暂缓** | 按钮未实现提交中态 | `design.py` 已有 `.spinner` / `.spinner.dark`，但登录页未使用、无「登录中...」文案 |
+| 「忘记密码」占位入口 | **暂缓** | 本期不做真实找回流程 | 当前登录页**无此入口**；如需实现需引入邮件服务 + 新配置项 + 降级策略 |
+| 引用来源**「2~3 条」上限** | **部分实现** | 当前渲染**全部**引用，未截断 | 在 `chat.py` 的 `_msg_html` 引用卡片循环上加 `[:3]` |
+| 引用卡片**点击展开原文** | **暂缓** | 当前只展示**片段摘要**（截断至 120 字），无就地展开全文的交互 | 可用纯 HTML `<details>` 实现（消息气泡是自绘 HTML，嵌不进原生 widget） |
+| 输入区**80% 宽度 / 最高 5 行** | **部分实现** | `st.chat_input` 实际是**固定 760px 居中**，**未设行数上限** | Streamlit 原生输入框不支持百分比宽度与行数上限；要精确控制需自绘 textarea + 按钮（但会失去 Enter/Shift+Enter 原生语义） |
+
+### 10.5 下一步建议（按优先级）
+
+1. **论文**（等学校模板，用户会提供）：素材已备齐——测试用例说明书 §12 执行记录（v0.6.0）、§10.3 调优留痕、§5.3 幻觉实验。**这是最高优先级**。
+2. **检索耗时埋点**（补 FR-031 概览卡的「检索平均耗时」空缺）：在 kb_node 加耗时打点 → 落库或写日志 → 概览卡读真实值。这是 v0.6.0 唯一的**功能缺口**。
+3. **上传精确进度**：评估「自建上传端点 + XHR 进度事件」的可行性；若成本过高，**在 UI 上明示「阶段状态」**（当前已如此，不伪造百分比）。
+4. **Toast 提示统一**：`design.alert` 已有四种语义样式，但页面里仍混用 `st.error` / `st.success` / `st.info`（原生组件样式与设计系统不完全一致）——下一步把管理端与登录页的提示统一走 `design.alert`。
+5. **拖拽上传**：`st.file_uploader` 的 dropzone 已做样式美化；如需「拖入即预览 + 待传列表」，需自建组件（可考虑用 `st.components.v1` 包一层）。
+6. **消息内联引用展开**：当前引用来源卡在回答气泡**下方**独立区（文件名 + 片段摘要，截断至 120 字），规格提到「点击展开原文」——下一步做成点击卡片就地展开完整片段（自绘 HTML `<details>`，因气泡是纯 HTML 嵌不进原生 widget）。
+7. **登录页细节补齐**：Logo 放大 20% / Tab 底部绿下划线 / 输入框标红（补 `.input-error` class）/ 提交加载态（`.spinner` + 「登录中...」）/ 「忘记密码」占位入口——五项均为**小改动**，可一并做掉（详见 §10.4）。
+8. **可选补齐 FR-013 追问澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
+
+> a10（v0.5.2 双端拆分）收口完成：管理端四节 + 活动栏 + 深浅双主题落地，pytest 105/105 + Playwright 逐页验证。
+> **a11（v0.6.0 企业级改版）收口完成**：统一设计系统 + 统一侧边栏（删活动栏）+ 浅色默认主题 + 注册安全修复 + 会话管理 + 管理端 RBAC 三级页落地，pytest **139/139** 全绿（`tests/test_web_v060.py` 新增 22 条），文档全联动完成。

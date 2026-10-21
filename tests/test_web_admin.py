@@ -1,5 +1,10 @@
 """管理端与双主题 / 活动栏测试（v0.5.2，全离线）。
 
+> **版本说明**：本文件是 v0.5.2 的管理端测试（20 条）。
+> **v0.6.0 企业级改版的管理端新测试**（文档信息可视化 / RBAC 三分区 /
+> 角色切换写路径 / 防自降级 / 权限矩阵勾选 / 空间页 / 日志页）
+> 在 **`tests/test_web_admin_v060.py`**——两文件并存，按版本分列。
+
 覆盖（测试用例说明书 §1.9 TC-039~TC-045）：
 - theme：深/浅调色板切换（THEMES / current_theme / toggle_theme / palette_css）
 - rail：问答端与管理端入口集合（admin 才见「管理端」）
@@ -60,8 +65,14 @@ class TestTheme:
         from web.theme import palette_css
         css = palette_css("light")
         assert "--bg:" in css
-        assert "#F4F5F5" in css          # light 的底色写进变量
+        assert "#F5F7FA" in css          # light 的底色写进变量（v0.6.0 规格底色）
         assert "#00A16F" in css          # light 的主色写进变量
+
+    def test_light_is_default_theme(self):
+        """v0.6.0：默认浅色主题（登录页与主界面视觉统一，规格 §一 P0-3）。"""
+        from web.theme import DEFAULT_THEME, THEMES
+        assert DEFAULT_THEME == "light"
+        assert THEMES["light"]["bg"] == "#F5F7FA"
 
     def test_toggle_theme_roundtrip(self):
         """深 ⇄ 浅来回切换，session 状态随之变化。"""

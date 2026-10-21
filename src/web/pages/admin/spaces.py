@@ -1,12 +1,13 @@
-"""管理端 · 知识库空间（FR-036，v0.5.2）。
+"""管理端 · 知识库空间（FR-036，v0.6.0 企业级改版）。
 
-Trae 风格（demo `mp-spaces` 节）：顶部条 + 空间卡网格（Demo `.space-card`：
-状态点 + 名称 + 徽标 + 文档/块数 + 落盘目录说明）+ `stat-bar`。
+**v0.6.0 改版**：空间卡改用 design.py 的 `.space-card` 体系（与 v0.5.2
+bootstrap 里的旧同名类解耦——旧类名重复会互相覆盖），并补齐页面标题层级
+（`.pg-title` / `.pg-sub`）。
 
-空间语义：空间 = **同一 persist_dir 下的独立 Chroma collection**，数据完全
-隔离、互不影响。本页只做**切换**（写 `st.session_state["collection_name"]`
-让当前空间生效），**不新建空间**——新建 = 指定 `--collection` 名称后入库，
-collection 由 Chroma 按需创建。
+**空间语义**：空间 = **同一 persist_dir 下的独立 Chroma collection**，
+数据完全隔离、互不影响。本页只做**切换**（写
+`st.session_state["collection_name"]` 让当前空间生效），**不新建空间**
+——新建 = 指定 `--collection` 名称后入库，collection 由 Chroma 按需创建。
 """
 
 import sys
@@ -20,7 +21,7 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from web import bootstrap, shell  # noqa: E402
+from web import bootstrap, design, shell  # noqa: E402
 
 cfg = bootstrap.ensure_app()
 user = bootstrap.require_login()
@@ -32,25 +33,30 @@ if not bootstrap.require_admin(user):
 from config import get_embedder  # noqa: E402
 from document.indexer import list_sources  # noqa: E402
 
-# 默认空间名（Config.collection_name 默认值）——demo 的「默认」徽标
+# 默认空间名（Config.collection_name 默认值）——「默认」徽标
 DEFAULT_SPACE = "kb_collection"
 
-# 空间切换按钮：贴 demo `.op` 风格（文字链，非整宽块按钮）
+# 空间切换按钮：文字链风格（贴 demo `.op`）
 # 注意：Streamlit 把 `st-key-*` 类挂在 stElementContainer 上、button 是其
 # 后代（非直接子元素），故选择器必须用后代组合器。
 _SWITCH_CSS = """
 <style>
 [class*="st-key-switchsp_"] button {
-  width: auto !important; min-width: 0 !important; height: 24px !important;
-  min-height: 24px !important; padding: 3px 10px !important;
-  border-radius: 5px !important; border: 1px solid var(--border2) !important;
+  width: auto !important; min-width: 0 !important; height: 26px !important;
+  min-height: 26px !important; padding: 3px 12px !important;
+  border-radius: 6px !important; border: 1px solid var(--border2) !important;
   background: transparent !important; color: var(--text3) !important;
-  font-size: 11.5px !important; font-weight: 400 !important; text-align: left !important;
+  font-size: 12px !important; font-weight: 400 !important;
+  justify-content: flex-start !important;
 }
 [class*="st-key-switchsp_"] button:hover {
   color: var(--green) !important; border-color: var(--green-b) !important;
   background: var(--green-dim) !important;
 }
+/* 空间卡网格容器：与 design 的 .space-grid 同义（此处加 v6 隔离类，
+   避免与 bootstrap 旧 .space-card 同名规则互相覆盖） */
+.space-grid-v6 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.space-grid-v6 .space-card { margin: 0; }
 </style>
 """
 
@@ -83,30 +89,53 @@ def _space_stats(name: str, embedder) -> tuple[int, int]:
         return 0, 0
 
 
+def _space_card_html(name: str, active: bool, docs: int, chunks: int,
+                     is_default: bool, note: str) -> str:
+    """空间卡 HTML（design 的 .space-card 体系）。"""
+    badge = design.tag("默认", "primary") if is_default else ""
+    cur = design.tag("当前", "success") if active else ""
+    dot = "" if active else " dim"
+    return (
+        f'<div class="space-card{" on" if active else ""}">'
+        f'<div class="sc-head"><span class="dot{dot}"></span>'
+        f'<b>{design.esc(name)}</b>{badge}{cur}</div>'
+        f'<div class="sc-meta">{docs} 份文档 · {chunks} 个向量块</div>'
+        f'<div class="sc-foot">{design.esc(note)}</div>'
+        f"</div>"
+    )
+
+
 with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
     with main_col:
         # 当前空间：session 覆盖优先（管理端切换后生效），否则取配置
         current = st.session_state.get("collection_name") or cfg.collection_name
 
-        # 顶部条空间胶囊跟随当前空间（demo pickSpace 同步改 mSpace 文本）。
-        # admin_topbar 只认 cfg.collection_name，故用 dataclasses.replace 造
-        # 一份**副本**传进去——不改原 cfg，也不改全局配置语义。
+        # 顶部条空间胶囊跟随当前空间。admin_topbar 只认 cfg.collection_name，
+        # 故用 dataclasses.replace 造**副本**传进去——不改原 cfg。
         bootstrap.admin_topbar("知识库空间", replace(cfg, collection_name=current))
         st.markdown(_SWITCH_CSS, unsafe_allow_html=True)
 
+        st.markdown(
+            '<div class="pg-title">知识库空间</div>'
+            '<div class="pg-sub">空间 = 同一持久目录下的独立 Chroma collection，'
+            "数据互不影响；切换后管理端的文档 / 权限矩阵随之切换</div>"
+            '<div style="height:16px"></div>',
+            unsafe_allow_html=True,
+        )
+
         embedder = get_embedder(cfg)
         names = _list_collections()
-        # 默认空间始终占位展示（即使尚未建库），与 demo 的「默认」徽标一致
+        # 默认空间始终占位展示（即使尚未建库），与「默认」徽标一致
         if DEFAULT_SPACE not in names:
             names = [DEFAULT_SPACE] + names
 
-        # 卡片网格（Demo .space-grid 自适应；此处每行两张）
+        # 卡片网格（每行两张）
         cols = st.columns(2)
         for idx, name in enumerate(names):
             docs, chunks = _space_stats(name, embedder)
             with cols[idx % 2]:
                 st.markdown(
-                    bootstrap.space_card(
+                    _space_card_html(
                         name,
                         active=(name == current),
                         docs=docs,
@@ -122,10 +151,11 @@ with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
                     st.session_state["collection_name"] = name
                     st.rerun()
 
-        # 新建空间占位卡（Demo .space-card.ghost：虚线 + ＋）
+        # 新建空间占位卡（虚线 + ＋）
         with cols[len(names) % 2]:
             st.markdown(
-                '<div class="space-card ghost"><div class="sc-head"><b>＋ 新建空间</b></div>'
+                '<div class="space-card ghost"><div class="sc-head">'
+                "<b>＋ 新建空间</b></div>"
                 '<div class="sc-meta">指定名称即创建</div></div>',
                 unsafe_allow_html=True,
             )
@@ -135,9 +165,18 @@ with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
                     "例如 `python src/main.py build --collection space_new`。"
                 )
 
+        total_docs = 0
+        total_chunks = 0
+        for nm in names:
+            d, c = _space_stats(nm, embedder)
+            total_docs += d
+            total_chunks += c
         st.markdown(
-            '<div class="stat-bar"><span>空间 = 同一持久目录下的独立 Chroma collection，'
-            "数据互不影响</span>"
-            '<span class="mono dim">— --collection / config.collection_name</span></div>',
+            '<div class="stat-grid">'
+            + design.stat_card("空间数", len(names), "个", "含默认空间")
+            + design.stat_card("文档总数", total_docs, "份", "全部空间合计")
+            + design.stat_card("向量块总数", total_chunks, "块", "全部空间合计")
+            + design.stat_card("当前空间", current, "", "管理端当前操作对象")
+            + "</div>",
             unsafe_allow_html=True,
         )
