@@ -25,8 +25,12 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 WEB = SRC / "web"
 LOGIN_PAGE = str(WEB / "pages" / "login.py")
 CHAT_PAGE = str(WEB / "pages" / "chat.py")
-DOCS_PAGE = str(WEB / "pages" / "docs.py")
 SESSIONS_PAGE = str(WEB / "pages" / "sessions.py")
+# 管理端四页（v0.5.2：文档管理迁至 pages/admin/）
+ADMIN_DOCS_PAGE = str(WEB / "pages" / "admin" / "docs.py")
+ADMIN_USERS_PAGE = str(WEB / "pages" / "admin" / "users.py")
+ADMIN_SPACES_PAGE = str(WEB / "pages" / "admin" / "spaces.py")
+ADMIN_LOGS_PAGE = str(WEB / "pages" / "admin" / "logs.py")
 
 
 @pytest.fixture
@@ -164,7 +168,7 @@ class TestPageGuards:
         """employee 访问文档管理 → 权限不足提示（FR-028）。"""
         from db import init_db
         init_db(offline_cfg.db_path_abs)
-        at = AppTest.from_file(DOCS_PAGE)
+        at = AppTest.from_file(ADMIN_DOCS_PAGE)
         at.session_state["user"] = {"id": 2, "username": "zhangsan", "role": "employee"}
         at.run()
         assert any("权限不足" in e.value for e in at.error)

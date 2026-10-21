@@ -1,8 +1,8 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-10-21（v0.5.0 Streamlit Web 前端落地收口：FR-030~033 全部完成）
-> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（前端 UI 拍板落地，40/42 项已实现）
+> 最后更新：2026-10-21（v0.5.2 前端双端拆分：管理端四节 + 活动栏 + 深浅双主题）
+> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（前端 UI 拍板落地 + 双端拆分完成，40/42 项已实现）
 
 ---
 
@@ -33,6 +33,7 @@
 - [x] FR-035/036/037 配置管理 / 知识库空间 / 日志管理（v0.4.7 收口：pytest 76/76；--collection 参数 + 优先级 CLI>JSON>默认值 + logger 补挂修复路由日志不落文件缺口）
 - [x] **【卡点已解除】前端 UI 方案——以 Trae 风格（智能绿 + 深色画布 + 等宽字体）出高保真 Demo，用户拍板定稿**（前端 UI 方案-demo-trae.html 归档）
 - [x] FR-030/031/032/033 Web 前端四页（v0.5.0：登录注册 / 问答流式+引用跳转 / 文档管理 / 会话列表续聊；Streamlit + st.navigation 角色路由 + Trae 主题，pytest 85/85 + 浏览器实跑验证）
+- [x] **v0.5.2 双端拆分**：管理端四节补齐（文档管理 / 用户与权限 / 知识库空间 / 运行日志）+ 活动栏（问答 ⇄ 管理端）+ 深浅双主题 + 三栏外壳（rail | side | main）；pytest 105/85（新增 20 项）+ Playwright 逐页浏览器验证
 
 ---
 
@@ -50,6 +51,7 @@
 | 认证+RBAC+文档可见性 | ✅ | 10-21 | v0.4.6 |
 | 配置管理+知识库空间+日志管理 | ✅ | 10-21 | v0.4.7 |
 | Web 前端（FR-030~033，UI 拍板后） | ✅ | 10-21 | v0.5.0 |
+| Web 前端双端拆分（管理端四节 + 活动栏 + 双主题） | ✅ | 10-21 | v0.5.2 |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
 
 ---
@@ -66,6 +68,10 @@
 | langchain-chroma 过滤参数名为 filter 而非 where | similarity_search_with_score 用 filter 传 Chroma where 语法（传 where 与底层冲突 multiple values） | ✅ 已沉淀经验仓库 |
 | INSERT OR IGNORE 幂等失效 | OR IGNORE 依赖唯一约束——doc_visibility 加 (source, role) UNIQUE INDEX，否则重复映射堆积 rowcount 恒 1 | ✅ 已沉淀经验仓库 |
 | logging 模块级初始化 + _configured 缓存 → agent 路由/降级日志只进控制台不落文件（FR-037 缺口） | get_logger 语义分离「首配」与「补挂」（baseFilename 幂等）+ _init_logs 名单对齐实际 8 个 logger 名 + 原生 getLogger 统一改 get_logger | ✅ 已沉淀经验仓库 |
+| Streamlit `url_path` 不支持嵌套（`admin/docs` 抛 APIException + 整页白屏） | 改单段前缀 `admin_docs` / `admin_users` / `admin_spaces` / `admin_logs`（GitHub #8971） | ✅ 已沉淀经验仓库 |
+| `st.page_link` 无 key 参数 + 渲染为 `<a>` 而非 `<button>` | 退化分支才用 key；CSS 用 `[data-testid="stIconMaterial"]` 命中图标，文字标签用 CSS 隐藏只留图标 | ✅ 已沉淀经验仓库 |
+| CSS `:first-child` / `:nth-child` 误伤页面内嵌套 columns（主列被压成 44px） | 改用**标记类**定位（`.rail-brand` / `.sb-brand`），不用位置选择器 | ✅ 已沉淀经验仓库 |
+| 浅色主题下原生组件残留深色（聊天输入框描边 / rail 图标撞色） | 同步 `st.context.theme`（base + primary + 背景色）+ 两层容器都覆写 + icon `color: inherit` | ✅ 已沉淀经验仓库 |
 
 ---
 

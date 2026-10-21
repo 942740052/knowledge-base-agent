@@ -42,12 +42,12 @@
 │   ├── 设计-design/                  # 9 份说明书 + 功能清单 xlsx（LLD 为开发直接依据）
 │   ├── 计划-plan/                    # 长期计划 / 周期 / TodoList / 交接文档
 │   └── 论文-thesis/                  # 提纲 / 开题（正文等模板）
-├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / web(Streamlit 前端) / utils
+├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / web(Streamlit 前端：问答端 + 管理端) / utils
 ├── data/                             # 知识库素材 + 评测集
-└── tests/                            # pytest 85 项全离线
+└── tests/                            # pytest 105 项全离线
 ```
 
 ## 5. 当前版本与下一步（详见交接文档 §6）
 
-- 当前 **v0.5.0**：42 项功能已实现 40 项，pytest 85/85，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit 四页前端）
+- 当前 **v0.5.2**：42 项功能已实现 40 项，pytest 105/105，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **双端拆分前端**：问答端三页 + 管理端四页 + 活动栏 + 深浅双主题）
 - 下一步顺序：**论文（等学校模板，素材已备齐）**；可选补 FR-013 追问澄清（LLM 提示词层独立小功能）

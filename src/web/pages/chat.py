@@ -1,7 +1,12 @@
-"""问答页（FR-030 问答界面 / FR-011 流式 / FR-032 引用跳转，v0.5.0）。
+"""问答页（FR-030 问答界面 / FR-011 流式 / FR-032 引用跳转，v0.5.2）。
 
-侧栏：会话列表（FR-033 快捷入口）+ 空间/用户信息；主区：消息流 + 输入。
-流式渲染用双通道 stream（stream_answer），完成后替换为可点击引用角标。
+消息流按 Demo（前端UI方案-demo-trae.html）采用 IDE 块式自绘（非 Streamlit
+气泡）：user turn（像素点 + » 前缀）+ assistant turn（a-card 答案卡 + a-foot
+路由信息）+ 引用卡（:target 高亮跳转）。流式以闪烁光标推进，完成后替换为
+可点击引用角标 + 引用卡。
+
+v0.5.2：接入三栏外壳（rail | side | main）+ 深/浅主题切换按钮；
+问答端**不暴露管理端入口**（rail 的管理按钮仅 admin 可见）。
 """
 
 import sys
@@ -14,13 +19,13 @@ if str(SRC) not in sys.path:
 
 import streamlit as st  # noqa: E402
 
-from web import bootstrap  # noqa: E402
+from web import bootstrap, shell  # noqa: E402
+from web import theme as web_theme  # noqa: E402
 
 cfg = bootstrap.ensure_app()
 user = bootstrap.require_login()
 
 from agent.graph import cite_sources  # noqa: E402
-from db import get_history, list_sessions  # noqa: E402
 
 # ---- 会话状态初始化 ----
 if "thread_id" not in st.session_state:
@@ -29,72 +34,158 @@ if "messages" not in st.session_state:
     st.session_state["messages"] = []
 
 
-def _load_session_into_state(session_id: str) -> None:
-    """续聊：绑定 thread_id + 从审计历史恢复消息（多轮记忆由检查点恢复）。"""
-    st.session_state["thread_id"] = session_id
-    msgs = []
-    for h in get_history(cfg.db_path_abs, session_id):
-        msgs.append({"role": "user", "content": h["question"]})
-        msgs.append({"role": "assistant", "content": h["answer"], "citations": h["citations"]})
-    st.session_state["messages"] = msgs
+def _attach_frags(citations: list, context) -> list:
+    """把检索片段摘录（frag）嵌入 citation，供引用卡展示原文摘录。"""
+    out = []
+    for c in citations:
+        c = dict(c)
+        idx = int(c.get("no", 1)) - 1
+        if context and 0 <= idx < len(context):
+            doc = context[idx][0]
+            c["frag"] = (doc.page_content or "").strip()[:96] + "…"
+        out.append(c)
+    return out
 
 
-# ---- 侧栏：会话列表 + 用户/空间信息 ----
-with st.sidebar:
-    st.markdown("**会 话**")
-    if st.button("＋ 新建会话", key="new_chat"):
-        st.session_state["thread_id"] = str(uuid.uuid4())
-        st.session_state["messages"] = []
-        st.rerun()
-    user_id = user["id"] if user["role"] != "admin" else None
-    for s in list_sessions(cfg.db_path_abs, user_id=user_id):
-        label = (s["title"] or "（无标题）")[:16]
-        if st.button(f"{label} · {s['turns']}轮", key=f"sid_{s['id']}"):
-            _load_session_into_state(s["id"])
-            st.rerun()
-    st.divider()
-    mode = "离线自检" if cfg.offline else "在线（deepseek-chat）"
-    st.caption(f"空间 `{cfg.collection_name}` · {mode}")
-    st.caption(f"用户 {user['username']}（{user['role']}）")
-    if st.button("退出登录", key="logout"):
-        for k in list(st.session_state.keys()):
-            del st.session_state[k]
-        st.rerun()
-
-# ---- 主区：消息流 + 输入 ----
-st.title("知库")
-st.caption("回答基于已授权文档生成 · 角标 [n] 可点击跳转引用出处")
-
-for msg in st.session_state["messages"]:
-    with st.chat_message(msg["role"]):
-        if msg["role"] == "assistant" and msg.get("citations"):
-            st.markdown(bootstrap.citeify(msg["content"]), unsafe_allow_html=True)
-            for c in msg["citations"]:
-                st.markdown(bootstrap.refcard_html(c), unsafe_allow_html=True)
+def _render(flow, streaming_partial=None) -> None:
+    """把完整消息流（历史 + 可选流式临时块）渲染进 flow 容器。"""
+    parts = []
+    for msg in st.session_state["messages"]:
+        if msg["role"] == "user":
+            parts.append(bootstrap.q_turn(user["username"], msg["content"]))
         else:
-            st.markdown(msg["content"])
+            citations = msg.get("citations") or []
+            html = (
+                bootstrap.citeify(msg["content"])
+                if citations
+                else bootstrap._md_inline(msg["content"])
+            )
+            parts.append(
+                bootstrap.a_turn(
+                    "知库 · ZHIKU",
+                    html,
+                    route=msg.get("route", ""),
+                    score=msg.get("score"),
+                    n_refs=len(citations),
+                )
+            )
+            if citations:
+                parts.append(bootstrap.refs_html(citations))
+    if streaming_partial is not None:
+        parts.append(bootstrap.stream_turn("知库 · ZHIKU", streaming_partial))
+    flow.markdown(
+        '<div class="chatwrap">' + "".join(parts) + "</div>",
+        unsafe_allow_html=True,
+    )
 
-if prompt := st.chat_input("向知库提问…"):
-    st.session_state["messages"].append({"role": "user", "content": prompt})
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    with st.chat_message("assistant"):
-        graph = bootstrap.get_graph(cfg, user)
-        gen, final = bootstrap.stream_answer(graph, prompt, st.session_state["thread_id"])
-        box = st.empty()
-        full = ""
-        for chunk in gen:
-            full += chunk
-            box.markdown(full)
-        # 拒答/工具分支不经流式：从终态补打答案
-        if not full:
-            full = final.get("answer", "")
-            box.markdown(full)
-        else:
-            box.markdown(bootstrap.citeify(full), unsafe_allow_html=True)
-        citations = cite_sources(final) if final.get("route") == "kb" else []
-        for c in citations:
-            st.markdown(bootstrap.refcard_html(c), unsafe_allow_html=True)
-        st.session_state["messages"].append(
-            {"role": "assistant", "content": full, "citations": citations}
-        )
+
+def _input_meta_html(cfg, user: dict) -> str:
+    """输入区状态行（Demo `.input-row .meta`）。
+
+    展示当前生效的模型 / 检索链路 / 可见范围——让用户一眼看到
+    「这次问答是在什么口径下跑的」。
+
+    Args:
+        cfg: 应用配置。
+        user: 登录用户（决定可见性口径：admin 全库 / employee 按授权）。
+    """
+    from auth import visible_sources
+
+    model = "离线自检模型" if cfg.offline else cfg.chat_model
+    retrieval = (
+        "vector" if cfg.retrieval_mode == "vector" else "hybrid+rerank"
+    )
+    try:
+        vis = visible_sources(cfg.db_path_abs, user)
+        vis_text = "全库可见" if vis is None else f"{len(vis)} 类文档"
+    except Exception:
+        vis_text = "未知"
+    return (
+        '<div class="input-meta">模型 <b>'
+        + bootstrap._esc(model)
+        + "</b> · 检索 <b>"
+        + bootstrap._esc(retrieval)
+        + "</b> · 可见性 <b>"
+        + bootstrap._esc(vis_text)
+        + "</b></div>"
+    )
+
+
+def _theme_toggle() -> None:
+    """深 / 浅主题切换按钮（demo 的 theme-btn）。
+
+    切换后 rerun：inject_theme 会按新调色板重新注入 CSS 变量，
+    整页即时换色（结构 CSS 不变，颜色走变量）。
+
+    注：Streamlit 的 Material 图标要用 `icon=` 参数传（写成 label
+    虽然也能被 markdown 渲染成图标，但拿不到 `stIconMaterial`
+    标记，CSS 无法精准定位样式）。
+    """
+    cur = web_theme.current_theme()
+    icon = ":material/light_mode:" if cur == "dark" else ":material/dark_mode:"
+    if st.button(
+        icon,
+        key="theme_toggle",
+        help="切换深 / 浅主题",
+        width="content",
+    ):
+        web_theme.toggle_theme()
+        st.rerun()
+
+
+# ---- 三栏外壳（rail | 侧栏 | 主区） ----
+with shell.open_layout("chat", user, cfg, side_kind="chat") as main_col:
+    with main_col:
+        # ---- 顶部条（面包屑 + 空间/模式胶囊 + 主题切换） ----
+        # 主题按钮放在顶部条**同一行**右侧（demo 的 .top：crumb 左、胶囊中、
+        # 主题钮右）。用 columns 把按钮推到最右，避免 topbar 被切两段。
+        top_l, top_r = st.columns([11, 1], vertical_alignment="center")
+        with top_l:
+            bootstrap.topbar("企业知识库", "问答", cfg)
+        with top_r:
+            _theme_toggle()
+
+        # ---- 消息流（IDE 块式自绘） ----
+        flow = st.empty()
+        _render(flow)
+
+        # ---- 输入 ----
+        # 注：demo 的顺序是「输入框 → 状态行 → 提示行」，故状态行在
+        # st.chat_input **之后**渲染（Streamlit 按调用顺序输出）。
+        if prompt := st.chat_input("向知库提问…"):
+            st.session_state["messages"].append({"role": "user", "content": prompt})
+
+            graph = bootstrap.get_graph(cfg, user)
+            gen, final = bootstrap.stream_answer(
+                graph, prompt, st.session_state["thread_id"]
+            )
+
+            # 流式：闪烁光标推进
+            full = ""
+            for chunk in gen:
+                full += chunk
+                _render(flow, streaming_partial=full)
+
+            # 拒答 / 工具 / 闲聊分支不经流式：从终态补打答案
+            if not full:
+                full = final.get("answer", "")
+
+            route = final.get("route", "")
+            context = final.get("context") or []
+            score = max((s for _, s in context), default=None) if context else None
+            citations = cite_sources(final) if route == "kb" else []
+            citations = _attach_frags(citations, context)
+
+            st.session_state["messages"].append(
+                {
+                    "role": "assistant",
+                    "content": full,
+                    "citations": citations,
+                    "route": route,
+                    "score": score,
+                }
+            )
+            _render(flow)
+
+        # ---- 输入区状态行（Demo .input-row .meta：模型 / 检索 / 可见性） ----
+        st.markdown(_input_meta_html(cfg, user), unsafe_allow_html=True)

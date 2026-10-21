@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v0.5.0（2026-10-21）
+> 交接版本：v0.5.2（2026-10-21）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
 
@@ -11,14 +11,14 @@
 
 | 维度 | 状态 |
 |---|---|
-| 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端四页全部完成） |
-| 当前版本 | v0.5.0（Streamlit Web 前端四页收口） |
-| 测试 | pytest **85/85 全绿**（全离线可跑，无网络无密钥可复现）+ CLI/Web 实跑验证 |
+| 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成） |
+| 当前版本 | v0.5.2（Web 前端**双端拆分**：问答端 + 管理端四节 + 活动栏 + 深浅双主题） |
+| 测试 | pytest **105/105 全绿**（全离线可跑，无网络无密钥可复现）+ CLI/Web 实跑验证 + Playwright 浏览器逐页验证 |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
 | 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029） |
 | 系统管理 | 参数三级优先级（CLI > JSON > 默认值，密钥不可注入）+ `--collection` 多空间隔离 + 日志全链路落文件可追踪（FR-035/036/037） |
-| 前端 | **已实现**（FR-030~033：Streamlit 四页，Trae 风格主题，登录注册/问答流式+引用跳转/文档管理/会话列表续聊） |
+| 前端 | **已实现并双端拆分**（v0.5.2）：**问答端**（登录注册 / 问答流式+引用跳转 / 会话列表续聊）+ **管理端四节**（文档管理 / 用户与权限 / 知识库空间 / 运行日志）；两端共用**活动栏**（52px 竖条，问答 ⇄ 管理端）与**深浅双主题** |
 | 论文 | 素材已备齐，**等学校模板**（用户后续提供后再启动） |
 
 ## 2. 技术栈与架构要点
@@ -64,6 +64,11 @@
 - **用户与权限（v0.4.6）**：`user --register 用户名 [--role]` / `user --list-users` / `user --grant 来源 --role` / `user --revoke 来源 --role`；登录态注入 `chat/sessions/build --user 用户名`（getpass 输密码）
 - **知识库空间（v0.4.7）**：`build/chat/eval --collection 空间名`（默认 kb_collection，多空间完全隔离；显式指定优先于 --config JSON）
 - **MCP 演示**：`--config` JSON 传 `{"mcp_command": "python mcp_demo_server.py"}`（路径正斜杠）
+- **Web 前端（v0.5.2）**：`streamlit run src/web/app.py`（项目根目录；缺密钥自动降级离线自检）
+  - 路由：`/login` `/chat` `/sessions`（问答端）+ `/admin_docs` `/admin_users` `/admin_spaces` `/admin_logs`（管理端，仅 admin 注册）
+  - **url_path 必须单段**（`admin/docs` 会白屏，GitHub #8971）——管理端用 `admin_` 前缀
+  - 两端独立：问答端不向 employee 暴露管理端入口（活动栏的管理按钮仅 admin 可见）
+  - 深/浅主题：顶部条右上角切换，状态存 session（`st.session_state["theme"]`）
 
 ## 6. 下一步开发路线（按序执行）
 
@@ -71,8 +76,29 @@
 2. **可选补齐 FR-013 追问与澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
 
 > a7（v0.4.6）、a8（v0.4.7）、a9（v0.5.0 Web 前端）均已收口完成：CLI 层 + Web 层功能全部落地，pytest 85/85。
+> a10（v0.5.2 双端拆分）收口完成：管理端四节 + 活动栏 + 深浅双主题落地，pytest 105/105 + Playwright 逐页验证。
 
-## 7. 本轮（v0.5.0）新增/修改文件清单
+## 7. 本轮（v0.5.2）新增/修改文件清单
+
+| 文件 | 变更 |
+|---|---|
+| `src/web/theme.py` | **新增**：深/浅双调色板（THEMES 令牌表 / current_theme / set_theme / toggle_theme / palette_css / streamlit_theme） |
+| `src/web/rail.py` | **新增**：活动栏（52px 竖条，rail 渲染 + `_link` 用 `st.page_link` 真实跳转，未注册页退化为禁用按钮） |
+| `src/web/shell.py` | **新增**：三栏外壳 `open_layout(active, user, cfg, side_kind)` + `hide_native_sidebar` |
+| `src/web/pages/admin/docs.py` | **新增**（由旧 `pages/docs.py` 迁入）：管理端文档管理（上传 / IDE 表格 / 授权 / 删除 / stat-bar） |
+| `src/web/pages/admin/users.py` | **新增**：用户与权限（用户表 + 可见性矩阵，**只读**，矩阵两列 admin/employee） |
+| `src/web/pages/admin/spaces.py` | **新增**：知识库空间（collection 卡网格 + 切换当前空间 + ghost 新建卡只提示不真建） |
+| `src/web/pages/admin/logs.py` | **新增**：运行日志（终端样式 + ALL/INFO/WARN 过滤 chip） |
+| `src/web/pages/docs.py` | **删除**：迁移至 `pages/admin/docs.py`（避免两份文档管理页） |
+| `src/web/bootstrap.py` | **修改**：CSS 变量化（颜色全部走 CSS 变量，结构与调色板分离）+ 管理端原语（admin_sidebar / admin_topbar / space_card / log_lines / user_table_html / visibility_matrix_html / _session_date_label）+ `inject_theme(theme)` 参数化并同步 `st.context.theme` |
+| `src/web/app.py` | **修改**：注册管理端四页（`/admin_docs` `/admin_users` `/admin_spaces` `/admin_logs`） |
+| `src/web/pages/chat.py` | **修改**：接入三栏外壳 + 深浅主题切换按钮 + 输入区状态行（模型/检索/可见性） |
+| `src/web/pages/sessions.py` | **修改**：接入三栏外壳 |
+| `tests/test_web_admin.py` | **新增**：20 项（theme / 管理端原语 / 四页 AppTest / 两端独立 / 权限守卫，全离线） |
+| `tests/test_web.py` | **修改**：DOCS_PAGE 路径改为 `pages/admin/docs.py` |
+| 文档联动 | LLD §1.10.1（新增小节：theme / rail / shell / 管理端四页签名）+ 接口说明书 §5 + 功能规格 + 测试用例 §1.9 TC-039~045 + §10 执行记录 + README + TodoList + 本文 |
+
+## 7.1 上一轮（v0.5.0）新增/修改文件清单
 
 | 文件 | 变更 |
 |---|---|
@@ -101,6 +127,11 @@
 | PS5.1 配置文件 BOM | 读配置统一 `utf-8-sig`；Set-Content -Encoding UTF8 必带 BOM |
 | OpenAI 兼容接口取值 | 响应结构固定「答案块+计费块+元数据块」，键名必须逐字一致，打印原始 JSON 最可靠 |
 | 域外底噪致拒答失效 | 节标题块头 + 混合检索 + Cross-Encoder 重排（已根治） |
+| **Streamlit url_path 不支持嵌套**（v0.5.2） | `admin/docs` 抛 `StreamlitAPIException` 且整页白屏（GitHub #8971）→ 用单段前缀 `admin_docs` |
+| **st.page_link 无 key 参数 / 渲染为 `<a>`**（v0.5.2） | key 只在退化分支用；图标在 `[data-testid="stIconMaterial"]`；文字标签用 CSS 隐藏只留图标（否则撑破 52px 窄列） |
+| **CSS 位置选择器误伤嵌套 columns**（v0.5.2） | `:first-child` / `:nth-child` 会命中页面内嵌套的 columns（实测主列被压成 44px）→ 改用标记类 `.rail-brand` / `.sb-brand` |
+| **浅色主题原生组件残留深色**（v0.5.2） | 同步 `st.context.theme`（base + primary + 背景色）；聊天输入两层容器都要覆写；icon 用 `color: inherit` |
+| **st.context.theme 在裸模式不可用** | `inject_theme` 里 try/except 兜底——AppTest 无 ScriptRunContext 时跳过，不影响其余注入 |
 
 ## 9. 相关文档地图
 

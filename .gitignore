@@ -22,6 +22,9 @@ chroma_db/
 chroma_db_offline/
 *.sqlite3
 *.db
+# SQLite WAL 副产物（app.db-shm / app.db-wal）
+*.db-shm
+*.db-wal
 
 # 知识库素材缓存
 data/.cache/

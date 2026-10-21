@@ -188,40 +188,129 @@
 
 > 签名相对 §1.8 草案调整：①显式首参 `db_path`（与 db.py 风格一致）；②「首个注册用户默认 admin」改为「默认 employee」——init_db 种子 cli_user 已占 admin（数据库设计说明书 §4 种子数据），避免双管理员语义混淆；③login 的 session 绑定移出本函数（表示层职责，Web 落地时由 st.session_state 承接）。
 
-### 1.10 web 模块（Streamlit 表示层，FR-030~033，v0.5.0）
+### 1.10 web 模块（Streamlit 表示层，FR-030~033，v0.5.0；v0.5.1 视觉还原）
 
-> 目录 `src/web/`：`app.py`（路由与登录态守卫）+ `bootstrap.py`（共享基础设施）+ `pages/`（登录 / 问答 / 文档管理 / 会话列表）。认证用 session 方案（st.session_state + Cookie），JWT 本期不引入（接口设计说明书 §5.1）。页面与操作接口完整数据流见接口设计说明书 §5.2；Trae 风格视觉见 `.streamlit/config.toml` + `bootstrap.inject_theme`（前端 UI 方案-demo-trae.html 的设计落地）。
+> 目录 `src/web/`：`app.py`（路由与登录态守卫）+ `bootstrap.py`（共享基础设施 + Trae 渲染原语）+ `pages/`（登录 / 问答 / 文档管理 / 会话列表）。认证用 session 方案（st.session_state + Cookie），JWT 本期不引入（接口设计说明书 §5.1）。页面与操作接口完整数据流见接口设计说明书 §5.2。
+>
+> **视觉标准（v0.5.1 定稿）**：`docs/设计-design/前端UI方案-demo-trae.html`（用户拍板）——Intelligent Green 智能绿 `#00D68F` + 黑白分层灰阶（bg `#0D0E10` / panel `#16181B`）+ Pixel Pal 像素机器人 + 等宽字体（Cascadia Code）点缀。落地方式：`.streamlit/config.toml` 定基色 + `bootstrap._TRAE_CSS` 全量注入（设计令牌 `:root` CSS 变量 + Streamlit chrome 覆写：侧栏/按钮/输入框/聊天输入/上传区/expander/tabs/alert/滚动条逐组件面板化）+ 消息流自绘 HTML（IDE 块式，弃用 Streamlit 气泡）。
 
-#### bootstrap.py（共享基础设施）
+#### bootstrap.py（共享基础设施 + Trae 渲染原语）
 
 | 函数 | 签名 | 逻辑 |
 |---|---|---|
 | `load_config` | `() -> Config` | Web 配置加载：密钥齐 → 在线；缺任一密钥 → 自动降级离线（FR-038 自检可跑，与 CLI 缺密钥引导一致）。**测试注入点**：AppTest 用 monkeypatch 覆盖本函数返回「离线 + 临时 db/chroma」cfg，页面 `ensure_app` 走 patched 版本，不污染项目数据 |
 | `ensure_app` | `() -> Config` | 幂等初始化：`init_db` 建表 + cfg 缓存 `st.session_state` + `inject_theme`；返回 cfg |
-| `inject_theme` | `() -> None` | 注入 Trae 风格 CSS（智能绿 `#00D68F` 强调 + 深色画布 + 等宽字体 + 引用角标/引用卡样式），配合 `.streamlit/config.toml` 主题 |
+| `inject_theme` | `() -> None` | 注入 `_TRAE_CSS` 完整设计体系（v0.5.1 全量：设计令牌 / chrome 覆写 / Pixel Pal / 消息流 / 引用卡 / 管理表格 / 登录面板），配合 `.streamlit/config.toml` 主题 |
 | `current_user` | `() -> dict \| None` | 取登录态 `st.session_state["user"]` |
-| `require_login` | `() -> dict` | 登录守卫：未登录 `switch_or_stop("login")`（跳登录页） |
+| `require_login` | `() -> dict` | 登录守卫：未登录 `switch_or_stop(PAGE_LOGIN)`（真实浏览器下导航按登录态只注册 login，守卫为 AppTest 单页直跑兜底） |
 | `require_admin` | `(user) -> bool` | 权限守卫：`auth.has_permission(user, "upload")`（FR-028，upload/delete 仅 admin） |
-| `switch_or_stop` | `(page: str) -> None` | 容错跳页：`st.switch_page` 优先；AppTest/单页直跑无 navigation 注册表抛异常 → 兜底 `st.stop()`（见经验仓库 StreamlitAppTest 三坑之坑 2） |
+| `switch_or_stop` | `(page: str) -> None` | 容错跳页：`st.switch_page` 优先；AppTest/单页直跑无 navigation 注册表抛异常 → 兜底 `st.stop()`（见经验仓库 Streamlit 五坑之坑 2）。**v0.5.1 实测约束（坑 5）**：`st.switch_page` 只能跳「已注册进当前 navigation 表」的页面，未注册路径必抛 `StreamlitPageNotFoundError` |
+| `brand_row` | `() -> str` | 侧栏品牌行 HTML（Pixel Pal 5×7 像素机器人 + 知库 + ZHIKU·AGENT） |
+| `topbar` | `(crumb, page, cfg=None, extra="") -> None` | 顶部条（Demo `.top`）：等宽面包屑 `kb/<crumb>/<page>` + 空间胶囊（collection_name）+ 模式胶囊（离线黄点 / online 绿点） |
+| `sidebar` | `(active, user, cfg) -> None` | 完整侧栏（Demo `.side`）：品牌 + 导航（`# 问答`/`# 会话列表`/admin `# 文档管理`，当前页高亮禁用）+ 新建会话 + 会话列表（FR-033 user_id 过滤、当前会话高亮）+ 用户卡（首字头像 + 角色/可见范围）+ 退出登录 |
+| `q_turn` | `(username, text, ts="") -> str` | 用户消息块 HTML：等宽 turn-head（像素圆点 + 用户名大写）+ q-line（绿色 `»` 前缀 + 加粗问题） |
+| `a_turn` | `(username, content_html, ts="", route="", score=None, n_refs=0, cursor=False) -> str` | 助手回答卡 HTML（Demo `.a-card`，IDE 块式非气泡）：绿色像素块 turn-head + 面板化答案卡 + 可选闪烁光标（流式中）+ a-foot 终态信息条（route / rerank 分数 / 引用条数绿点） |
+| `typing_turn` | `(username) -> str` | 思考态 HTML（三点闪动动画，预留） |
+| `stream_turn` | `(username, partial_text, ts="") -> str` | 流式进行态 HTML：`a_turn(cursor=True)` 包裹已生成部分 |
+| `citeify` | `(answer: str) -> str` | 把 `[n]` 转为可点击 Trae 绿角标 `<sup class="cite"><a href="#ref-n">[n]</a></sup>`（FR-032） |
+| `refcard_html` | `(citation, frag="") -> str` | 引用卡 HTML（Demo `.refcard`）：绿块编号 + 来源 + `# 节标题` 位置 + 原文摘录 frag；`id="ref-n"` 锚点供角标跳转，`:target` CSS 高亮 |
+| `refs_html` | `(citations, context=None) -> str` | 引用卡组（Demo `.refs` 网格）；frag 优先取 citation 内嵌，否则按 no 从 context 检索片段截取 96 字 |
 | `get_graph` | `(cfg, user) -> CompiledGraph` | 图缓存：`st.session_state` 按 `user.id` 键缓存 `build_graph(cfg, user)`，避免每次提问重建 BM25/collection |
 | `clear_graph_cache` | `() -> None` | 文档增删后清 graph 缓存（BM25 语料重建，向量通道实时可见） |
 | `stream_answer` | `(graph, question, thread_id) -> (gen, final)` | 双通道 stream：`messages` 取 `AIMessageChunk` 流式增量（生成器 yield 文本）、`values` 取节点后终态（写入 final dict）；返回 (文本生成器, 终态 dict) |
-| `citeify` | `(answer: str) -> str` | 把 `[n]` 转为可点击 Trae 绿角标 `<sup class="cite"><a href="#ref-n">[n]</a></sup>`（FR-032 引用跳转） |
+| `_load_session_into_state` | `(cfg, session_id) -> None` | 续聊：绑定 thread_id + 从 qa_record 恢复 messages（多轮记忆由检查点恢复） |
+| 模块常量 | `PAGE_LOGIN/CHAT/DOCS/SESSIONS` | `st.switch_page` 页面路径常量（相对主脚本） |
 
 #### app.py（路由与登录态守卫）
 
-`st.set_page_config`（wide + Trae 主题）→ `inject_theme` → `ensure_app` → 按登录态用 `st.navigation` 注册页面：未登录仅 `login.py`；登录后 `chat.py` + `sessions.py`，`admin` 额外 `docs.py`（FR-028 角色导航）。
+`st.set_page_config`（wide）→ `ensure_app` → 按登录态用 `st.navigation` 注册页面：未登录仅 `login.py`；登录后 `chat.py` + `sessions.py`，`admin` 额外 `docs.py`（FR-028 角色导航）。
 
 #### pages/
 
 | 文件 | 对应功能 | 调用 |
 |---|---|---|
-| `pages/login.py` | FR-027 | `auth.login` / `auth.register`（普通 widget + 按钮，**非 st.form**——form 内 widget 在 AppTest 不可交互，见坑 1） |
-| `pages/chat.py` | FR-030/011/032 | `stream_answer` 流式渲染 + `citeify` 引用角标 + 引用卡锚点跳转（`#ref-n`） |
-| `pages/docs.py` | FR-031 | 上传（存 `data/` → `load_document` → `split_documents` → `add_documents`）/ 删除 `delete_by_source` / 列表 `list_sources` + 授权 chip `set_visibility`/`remove_visibility`（admin） |
-| `pages/sessions.py` | FR-033/014 | `db.list_sessions`（按 user_id 过滤）/ `get_history` / 续聊（跳 chat 并绑定 thread_id） |
+| `pages/login.py` | FR-027 | `auth.login` / `auth.register`（普通 widget + 按钮，**非 st.form**——坑 1）；品牌卡居中（Pixel Pal）+ chip 式 tabs + 隐藏侧栏。**成功跳转用 `st.rerun()` 而非 `switch_or_stop`**——登录/注册时刻 chat 页尚未注册进 navigation 表，`st.switch_page` 必抛 `StreamlitPageNotFoundError`（坑 5，Playwright 实测），rerun 后 app.py 按登录态重建页面表自动落 chat 默认页 |
+| `pages/chat.py` | FR-030/011/032 | `sidebar` + `topbar` + `flow = st.empty()` 单容器自绘消息流（`q_turn`/`a_turn`/`refs_html` 组装 `.chatwrap`）：流式以 `stream_turn` 闪烁光标推进，完成后 `citeify` 角标 + 引用卡 + a-foot（route/score/引用数）；提问后从终态取 `route`/`context`（score=max 分数）写 session_state 供历史渲染 |
+| `pages/docs.py` | FR-031 | `sidebar` + `topbar` + 上传（存 `data/` → `load_document` → `split_documents` → `add_documents`）/ IDE 表格（`fico` 类型角标 + 来源 + 块数 + 授权 checkbox + 删除按钮）/ `stat-bar` 统计条；`clear_graph_cache`（admin） |
+| `pages/sessions.py` | FR-033/014 | `sidebar` + `topbar` + `db.list_sessions`（按 user_id 过滤）面板化容器 + 续聊（`_load_session_into_state` + 跳 chat）+ expander 历史明细（拒答标记 + 引用角标） |
 
 > 页面路由（`/`、`/chat`、`/docs`、`/sessions`）与权限边界（admin 全量 / employee 本人会话）见接口设计说明书 §5.1/§5.3。
+
+### 1.10.1 v0.5.2 双端拆分扩展（管理端四节 + 活动栏 + 双主题）
+
+> **背景**：设计文档 `前端UI方案-demo-trae.html` 的管理端（`pageAdmin`）含四节——文档管理 / 用户与权限 / 知识库空间 / 运行日志；v0.5.0 Web 层只落地「文档管理」一页（问答端独立于管理端）。v0.5.2 补齐管理端其余三节，并按 demo 补全两端共用的**活动栏（rail）**与**深/浅双主题**。
+>
+> **角色模型口径**：demo 可见性矩阵画了 admin / manager / employee 三列，但数据库设计说明书 §4 与 `db.py` 的 CHECK 约束只允许 `('admin','employee')`，全仓无 manager。v0.5.2 **按数据库两角色落地**（矩阵两列），demo 的 manager 列视为原型稿遗留，不动数据模型。
+>
+> **新增模块**：`src/web/theme.py`（双调色板 + 主题状态）+ `src/web/rail.py`（活动栏）。两者均为**纯展示层**，不触碰业务逻辑。
+>
+> **两端独立原则**：问答端（`/chat` `/sessions` `/login`）与管理端（`/admin/*`）页面集合、侧栏组件、渲染原语互不复用；唯一的共享层是 `bootstrap.py` 的通用原语与 `theme.py` / `rail.py`。
+
+#### theme.py（双主题：深/浅调色板）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `THEMES` | `dict[str, dict]` | 两套设计令牌：`dark`（bg `#0D0E10` / panel `#16181B` / green `#00D68F`）与 `light`（bg `#F4F5F5` / panel `#FFFFFF` / green `#00A16F`），取自 demo `[data-theme=dark|light]` 两段 CSS 变量 |
+| `current_theme` | `() -> str` | 取 `st.session_state["theme"]`，缺省 `"dark"`（与 `.streamlit/config.toml` 的 base=dark 一致） |
+| `set_theme` | `(name: str) -> None` | 写 `st.session_state["theme"]`；非法值回落 `"dark"` |
+| `toggle_theme` | `() -> str` | 在 dark / light 间切换，返回新主题名（供按钮回调用） |
+| `palette_css` | `(theme: str) -> str` | 由调色板生成 CSS 变量块（`:root{--bg:...;--panel:...;--green:...}` 等），配合 `bootstrap._TRAE_CSS` 的**结构样式**使用——结构样式只写布局/间距/字号，颜色一律引用 CSS 变量，切主题即时生效且不需重载 CSS |
+
+> **实现要点**：v0.5.1 的 `_TRAE_CSS` 把颜色写死在部分规则里。v0.5.2 抽出 `theme.py` 后，`bootstrap.inject_theme` 改为「结构 CSS（固定） + 调色板 CSS（随主题）」两段注入，颜色统一走 CSS 变量。
+
+#### rail.py（活动栏：问答 ⇄ 管理端）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `rail` | `(active: str, user: dict, cfg) -> None` | 渲染 52px 固定竖条（demo `.rail`）：Pixel Pal 品牌标 + 问答按钮 + 管理端按钮（仅 admin 可见）+ 会话历史按钮 + 底部设置按钮 |
+
+> **实现约束**：Streamlit 1.66 无原生「最左侧竖条」容器，且 demo 的 `onclick=switchPage` 是纯 JS。v0.5.2 采用「**自绘 rail HTML（外观）+ `st.page_link`（真实跳转）**」组合：rail 视觉层用 HTML 渲染图标与高亮态，跳转由 `st.page_link` 承担（保留可访问性与真实导航），`st.page_link` 的原生按钮用 CSS 贴合竖条样式。
+
+#### rail.py（活动栏：问答 ⇄ 管理端）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `rail` | `(active: str, user: dict) -> None` | 渲染 52px 固定竖条（demo `.rail`）：Pixel Pal 品牌标 + 问答 + 管理端（仅 admin 可见）+ 会话历史 + 底部设置 |
+| `_link` | `(item_key: str, widget_key: str, on: bool) -> None` | 单个 rail 入口：`st.page_link` 优先（真实跳转），页面未注册进 navigation 表时退化为禁用按钮（坑 5 兜底，视觉完整且不抛异常） |
+
+> **实现约束（v0.5.2 实测）**：① `st.page_link` **不接受 key 参数**（1.66 签名为 page / label / icon / icon_position / help / disabled / use_container_width / width / query_params），故仅退化分支用 key；② `st.page_link` 渲染为 **`<a>`**（不是 `<button>`），Material 图标在 `<span data-testid="stIconMaterial">` 内——CSS 选择器据此命中；③ page_link 自带文字标签会横向撑破 52px 窄列，故用 CSS 隐藏文字只留图标（与 demo 的纯图标竖条一致）。
+
+#### shell.py（三栏外壳）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `open_layout` | `(active: str, user: dict, cfg, side_kind: str = "chat")` | 上下文管理器，yield 主区列容器：`st.columns([0.9, 4.3, 17])` 铺 rail / side / main 三栏；`side_kind` 决定侧栏内容（`chat` 问答端 / `admin` 管理端）——**两端独立** |
+| `hide_native_sidebar` | `() -> None` | 隐藏 Streamlit 原生 sidebar 并把主容器左偏移归零（原生 sidebar 永远在最左，与 demo 的「rail 在最左」顺序相反） |
+
+> **实现约束**：① demo 的列宽 52 / 248 / 剩余换算为 Streamlit 相对权重 `0.9 / 4.3 / 17`（实测渲染 44px / 253px / 1031px）；② **CSS 作用域必须用标记类**（`.rail-brand` / `.sb-brand`）而非 `:first-child` / `:nth-child`——后者会误伤页面内嵌套的 columns（如顶部条的左右两列，实测曾把主列压成 44px）。
+
+#### bootstrap.py 增量（v0.5.2）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `inject_theme` | `(theme: str \| None = None) -> None` | 参数化：注入结构 CSS（`_TRAE_CSS`，固定）+ `theme.palette_css(theme)` 调色板 CSS（随主题）；`theme` 缺省取 `theme.current_theme()` |
+| `admin_sidebar` | `(active: str, user: dict, cfg, container=None) -> None` | 管理端侧栏（demo 管理端 `.side`）：品牌 + CONSOLE 四项（键→(标签, 页面路径) 取模块级 `ADMIN_TABS` 常量，当前项高亮禁用）+ 底部 admin 用户卡（圆形头像 + 「全库可见」）。`container` 为渲染目标容器（v0.5.2 三栏外壳传 side 列容器）；None 时用原生 `st.sidebar` |
+| `admin_topbar` | `(crumb: str, cfg, extra: str = "") -> None` | 管理端顶部条（demo `console/管理/<页>` 面包屑 + 空间胶囊） |
+| `space_card` | `(name: str, active: bool, docs: int = 0, chunks: int = 0, is_default: bool = False, note: str = "") -> str` | 空间卡 HTML（demo `.space-card`：状态点 + 名称 + 徽标 + 文档/块数 + 落盘目录说明） |
+| `log_lines` | `(path: str, limit: int = 300) -> list[dict]` | 解析 `logs/run.log`（`时间 \| 级别 \| 模块 \| 消息` 格式，utils.logger._FORMAT）：返回 `[{"time","level","module","message"}]`，解析失败行归为 `{"level":"RAW","message":原行}`；文件不存在返回空列表 |
+| `user_table_html` | `(users: list[dict], employee_visible: list[str], total_docs: int) -> str` | 用户表**行** HTML（demo `.tbl` 首表，`<table>` 外壳由页面拼）：用户名 + 角色徽标 + 可见文档数（admin=「全部 · N」，employee=「授权数 / N」）+ 注册时间 |
+| `visibility_matrix_html` | `(sources: list[str], employee_visible: list[str]) -> str` | 可见性矩阵**行** HTML（demo `.tbl matrix`）：文档 × 角色（admin 恒亮 / employee 按 `doc_visibility` 授权亮起） |
+| `_session_date_label` | `(updated_at: str) -> str` | 会话日期标记（demo 侧栏右侧）：今天 / 昨天 / MM-DD / 空串 |
+
+#### pages/admin/（管理端四页，v0.5.2 新增）
+
+| 文件 | 对应功能 | 调用 |
+|---|---|---|
+| `pages/admin/docs.py` | FR-031 | 由 v0.5.0 `pages/docs.py` 迁入（内容不变，仅侧栏换 `admin_sidebar`）；上传（存 `data/` → `load_document` → `split_documents` → `add_documents`）/ IDE 表格（`fico` 类型角标 + 来源 + 块数 + 授权 checkbox + 删除按钮）/ `stat-bar` 统计条；`clear_graph_cache`（admin） |
+| `pages/admin/users.py` | FR-028/029 | `db.list_users` + `db.get_visibility` → 用户表 + 可见性矩阵（真 `<table><thead>`，表头与数据列同表决定天然对齐）；**只读**——授权变更走 CLI `user --grant/--revoke`，Web 端本期不开写路径（并发写易与 CLI 互相覆盖） |
+| `pages/admin/spaces.py` | FR-036 | `chromadb.PersistentClient.list_collections()` 列空间 + `document.indexer.list_sources` 统计块数（单空间失败 try/except 兜底，不影响其他）；切换写 `st.session_state["collection_name"]`（docs / users / spaces 三页统一读该值 → 跨页生效）；ghost 卡只给提示**不真建空间** |
+| `pages/admin/logs.py` | FR-037 | `bootstrap.log_lines` 读 `logs/run.log` → 终端样式（demo `.term`：时间/级别/模块/消息四列 + 级别着色）+ ALL / INFO / WARN 级别过滤 chip（局部 CSS 覆写为 demo 的 `.lf-chip` 外观） |
+
+> **路由变更**：`/docs` → `/admin_docs`（v0.5.2 新增 `/admin_users`、`/admin_spaces`、`/admin_logs`）；问答端 `/chat`、`/sessions`、`/login` 路由不变。**两端独立**——问答端不暴露管理端入口（rail 的管理按钮仅 admin 可见），管理端不复用问答端的消息流组件。
+>
+> **路由约束（v0.5.2 实测）**：Streamlit **不支持嵌套 url_path**（`admin/docs` 抛 `StreamlitAPIException`，GitHub #8971，且会让浏览器把静态资源解析到 `/admin/` 下 → 整页白屏），故管理端用单段前缀 `admin_xxx`。对外分享链接形如 `/admin_docs`。
+>
+> **空间切换的作用域**：切换写 `st.session_state["collection_name"]`，页面用 `dataclasses.replace(cfg, collection_name=space)` 造 cfg 副本给 `admin_topbar` 与 `list_sources`，**不改原 cfg**（避免污染全局配置）。
 
 ### 1.11 config.py（顶层配置）
 

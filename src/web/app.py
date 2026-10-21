@@ -1,8 +1,10 @@
-"""Web 主入口：路由与登录态守卫（FR-030~033，v0.5.0，LLD §1.10）。
+"""Web 主入口：路由与登录态守卫（FR-030~033，v0.5.0；v0.5.2 双端拆分）。
 
 运行：`streamlit run src/web/app.py`（项目根目录）。
 按登录态用 st.navigation 注册页面：未登录仅 login；登录后 chat + sessions，
-admin 额外 docs（FR-028 角色导航）。
+admin 额外注册管理端四页（/admin/docs|users|spaces|logs）——**两端独立**：
+问答端不暴露管理端入口（rail 的管理按钮仅 admin 可见），管理端不复用
+问答端的消息流组件。
 """
 
 import sys
@@ -34,6 +36,16 @@ else:
         st.Page("pages/sessions.py", title="会话列表", url_path="sessions"),
     ]
     if user.get("role") == "admin":
-        pages.insert(1, st.Page("pages/docs.py", title="文档管理", url_path="docs"))
+        # 管理端四页（v0.5.2）：文档管理 / 用户与权限 / 知识库空间 / 运行日志
+        # 注：Streamlit 不支持嵌套 url_path（`/` 会抛 StreamlitAPIException，
+        # 见 GitHub #8971），故管理端用单段前缀 admin_xxx 区分问答端路由。
+        pages.extend(
+            [
+                st.Page("pages/admin/docs.py", title="文档管理", url_path="admin_docs"),
+                st.Page("pages/admin/users.py", title="用户与权限", url_path="admin_users"),
+                st.Page("pages/admin/spaces.py", title="知识库空间", url_path="admin_spaces"),
+                st.Page("pages/admin/logs.py", title="运行日志", url_path="admin_logs"),
+            ]
+        )
 
 st.navigation(pages).run()

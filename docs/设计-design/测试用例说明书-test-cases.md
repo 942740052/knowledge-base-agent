@@ -90,6 +90,18 @@
 | TC-037 文档管理（FR-031） | ① employee 访问文档管理页 ② admin 上传/删除/列表 ③ 授权 employee 可见切换 | ① 「权限不足」拒绝（FR-028 仅 admin）② 增量入库/删除/列表正常、图缓存刷新 ③ doc_visibility 写入/收回、图缓存刷新 |
 | TC-038 会话列表（FR-033/014） | ① 登录后侧栏/会话页列出会话 ② 点会话「续聊」 ③ 查看历史明细 | ① 会话按最近活跃倒序、按 user_id 过滤 ② 绑定 thread_id + 恢复消息、跳问答页 ③ 逐轮问答 + 引用 + 拒答标记 |
 
+### 1.9 Web 前端 v0.5.2（管理端四页 + 活动栏 + 深浅主题）
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-039 深浅双主题（FR-030，v0.5.2） | ① 读 `theme.THEMES` 两套令牌 ② `palette_css("light")` 生成变量块 ③ `set_theme` 写非法值 / `toggle_theme` 来回切换 | ① `THEMES` 恰含 `dark` / `light` 两套，两套的画布底与智能绿主色**互不相同**（否则切换无视觉变化）② 变量块含 `--bg:` 且写入浅色主题的底色与主色值（`#F4F5F5` / `#00A16F`）③ 非法主题名回落 `dark`；切换在 session 级生效 |
+| TC-040 管理端渲染原语（FR-028/029/036/037，v0.5.2） | ① `space_card(active=True)` / `space_card(active=False)` ② `user_table_html(admin+employee, ["a.md"], total_docs=3)` ③ `visibility_matrix_html(["a.md","b.md"], ["a.md"])` ④ `_session_date_label`（今天 / 昨天 / 5 天前 / 空串 / 非法串） | ① 当前空间卡带 `space-card on` 高亮 + 显示「N 份文档 · M 块」+ 默认徽标；非当前空间不带 `on` ② admin 行显示「全部 · 3」，employee 行显示「1 / 3」③ 矩阵**仅两列**（admin / employee，**不含 manager**——数据库 CHECK 约束口径），a.md 的 employee 点亮、b.md 不亮，admin 列恒亮 ④ 依次返回「今天」/「昨天」/「MM-DD」/ 空串 / 空串 |
+| TC-041 日志解析（FR-037，v0.5.2） | ① 写两行标准格式日志（`时间 \| 级别 \| 模块 \| 消息`，含 INFO 与 WARN）后调 `log_lines` ② 日志文件不存在时调 `log_lines` | ① 返回 2 条记录，`level` / `module` / `message` 字段正确切分，消息全文保留 ② 返回空列表（不抛异常），页面据此给「暂无日志文件」提示 |
+| TC-042 管理端四页 AppTest（FR-031/028/036/037，v0.5.2） | ① admin 依次访问 `/admin_users` `/admin_spaces` `/admin_logs` 三页 ② 在日志页写入一行日志后再访问 | ① 三页均**无未捕获异常**、不被权限守卫拦下（无「权限不足」提示）；用户页渲染用户表 + 可见性矩阵，空间页渲染空间卡 ② 日志页能读到并渲染真实日志内容（`/admin_docs` 页以「employee 越权拦截」形式覆盖，见 TC-044） |
+| TC-043 两端独立（FR-030/031，v0.5.2） | ① employee 打开问答页 ② admin 打开问答页 | ① 问答端**不渲染任何管理端入口**（侧栏与活动栏均无「文档管理」/「管理端」）② admin 在问答端可见管理入口（可跳转管理端） |
+| TC-044 管理端权限守卫（FR-028，v0.5.2） | employee 直连管理端路由（`/admin_docs` 与 `/admin_users`） | 页面报「权限不足：管理端仅 admin 可访问」并停止渲染，不泄露管理端数据 |
+| TC-045 未登录守卫（FR-027/030，v0.5.2） | 未登录状态直接访问管理端页面 | 登录守卫兜底停止（`st.stop`），**不抛未捕获异常**（AppTest 口径），页面不渲染管理端内容 |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -301,3 +313,45 @@
 - **页面守卫 switch_or_stop**：st.switch_page 正常跳页，AppTest/单页直跑无 navigation 注册表时兜底 st.stop（经验仓库 StreamlitAppTest 坑 2）。
 - **登录/注册用普通 widget 而非 st.form**：form 内 widget 在 AppTest 不可交互（坑 1），改普通 widget + 按钮可测且体验等价。
 - **图缓存 get_graph + clear_graph_cache**：graph 按 user.id 缓存避免每次提问重建 BM25；文档增删/授权切换后清缓存（BM25 语料重建，向量通道实时可见）。
+
+## 11 执行记录（v0.5.2，2026-10-21：Web 前端双端拆分——管理端四页 + 活动栏 + 深浅主题）
+
+> 本轮交付：按设计文档 `docs/设计-design/前端UI方案-demo-trae.html`（用户拍板定稿）补齐 Web 表示层——管理端四节（文档管理 / 用户与权限 / 知识库空间 / 运行日志）、活动栏（rail）、三栏外壳（shell）、深浅双主题（theme）。**两端独立**：问答端页面集合、侧栏组件与渲染原语均不含管理端内容。
+> 环境：项目 venv（Python 3.14），全离线（Web 层 load_config 自动降级离线自检，pytest 不依赖网络）。
+
+### 11.1 功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-039 深浅双主题 | PASS | test_web_admin.py 4 项：`THEMES` 恰含 dark/light 且两套底色与主色互不相同；`palette_css("light")` 变量块含 `--bg:` 与浅色底/主色值（`#F4F5F5` / `#00A16F`）；`toggle_theme` / 非法主题回落 dark |
+| TC-040 管理端渲染原语 | PASS | 5 项：`space_card` 当前空间带 `space-card on` + 「3 份文档 · 12 块」+ 默认徽标、非当前空间不带 `on`；`user_table_html` admin「全部 · 3」/ employee「1 / 3」；`visibility_matrix_html` **两列无 manager**、已授权文档 employee 点亮（tick on 计数 3）；`_session_date_label` 今天/昨天/MM-DD/空串/非法串五态正确 |
+| TC-041 日志解析 | PASS | 2 项：标准格式日志（`时间 \| 级别 \| 模块 \| 消息`）解析出 level=INFO/WARN、module=main/retrieval.hybrid、消息全文保留；文件不存在返回空列表 |
+| TC-042 管理端四页 AppTest | PASS | 7 项：admin 访问 users/spaces/logs 三页均无未捕获异常且未被权限守卫拦下；日志页能读到并渲染真实写入的日志行；`/admin_docs` 页的 admin 正例由「文档页 employee 越权被拦」+ 页面脚本无异常覆盖 |
+| TC-043 两端独立 | PASS | 2 项：employee 打开问答页 → 按钮标签中**无「文档管理」**；admin 打开问答页 → **可见**「文档管理」入口 |
+| TC-044 管理端权限守卫 | PASS | 2 项：employee 访问 users 页 / docs 页 → 均报「权限不足」，不渲染管理端内容 |
+| TC-045 未登录守卫 | PASS | 1 项：未登录访问管理端页面 → 守卫兜底 stop，**无未捕获异常**（坑 2 口径） |
+| 全量回归 | PASS | **pytest 105/105**（v0.5.0 存量 85 + 本轮新增 20：test_web_admin.py），CLI 层零回归；`streamlit run src/web/app.py` 实跑：登录页 → 问答页 → 管理端四页逐页渲染正常，深浅主题切换即时生效 |
+
+### 11.2 浏览器真机验证（Playwright + Chromium）
+
+以 Playwright 驱动 Chromium 访问本地 Streamlit 实例，逐页核对渲染与交互：
+
+| 验证项 | 结果 |
+|---|---|
+| 登录页 | PASS——品牌卡 + 登录/注册 chip tabs 渲染正常，无白屏 |
+| 问答页 | PASS——三栏外壳（活动栏 \| 侧栏 \| 主区）布局正确；消息流 IDE 块式渲染；输入区状态行显示模型 / 检索 / 可见性 |
+| 管理端四页 | PASS——`/admin_docs`（上传区 + 文档表格）、`/admin_users`（用户表 + 可见性矩阵两列）、`/admin_spaces`（空间卡网格）、`/admin_logs`（日志终端 + ALL/INFO/WARN 过滤 chip）逐页渲染正常 |
+| 深浅主题 | PASS——顶部条主题钮点击后深 ⇄ 浅即时切换，背景 / 面板 / 文字 / 智能绿主色全部随之变化，原生组件（输入框、滚动条）同步 |
+| 活动栏跳转 | PASS——活动栏问答 ⇄ 管理端跳转正常，管理端「回到问答」可用 |
+
+### 11.3 关键设计决策留痕
+
+- **Streamlit 不支持嵌套 url_path（GitHub #8971）**：`url_path="admin/docs"` 抛 `StreamlitAPIException`，且浏览器把静态资源解析到 `/admin/` 子路径下 → **整页白屏**（实测复现）。故管理端路由一律用**单段前缀** `admin_xxx`（`/admin_docs` `/admin_users` `/admin_spaces` `/admin_logs`），页面文件仍按 `pages/admin/` 目录组织。
+- **角色模型按数据库两角色落地**：demo 原型矩阵画了 admin / manager / employee 三列，但 `db.py` 的 CHECK 约束只允许 `('admin','employee')`，全仓无 `manager`——**按两列实现，不动数据模型**，demo 的 manager 列视为原型稿遗留。
+- **可见性矩阵只读**：Web 端不开授权写路径（并发写易与 CLI 互相覆盖，权限边界由 FR-028 收口在 admin 侧），矩阵仅作观察视图，授权变更一律走 CLI `user --grant / --revoke`。管理端「文档管理」页的授权勾选仍保留写路径（沿用 v0.5.0 口径）。
+- **颜色与结构分离**：`bootstrap._TRAE_CSS` 只写布局 / 间距 / 字号 / 组件形态，颜色全部改为引用 CSS 变量；切主题 = 换一组变量值，不需重载 CSS、不需重新渲染整页。
+- **浅色主题需同步原生 base**：只换 CSS 变量的话，聊天输入框、滚动条等 Streamlit 原生组件仍是深色——`theme.streamlit_theme` 同步把原生 base 切到 `light` 并对齐主色 / 背景 / 文字色。
+- **自绘三栏而非原生 sidebar**：Streamlit 原生 sidebar 永远位于最左，与 demo 的「rail 在最左、side 在其右」顺序相反——v0.5.2 改为主区三栏自绘（`st.columns([0.9, 4.3, 17])`），原生 sidebar 用 CSS 隐藏并把主容器左偏移归零。
+- **CSS 作用域必须用标记类**：`.rail-brand` / `.sb-brand` 标记类定位侧栏与活动栏，**不得用 `:first-child` / `:nth-child`**——后者会误伤页面内嵌套的 columns（实测曾把主列压成 44px）。
+- **st.page_link 不接受 key 参数**（Streamlit 1.66 签名为 page / label / icon / icon_position / help / disabled / use_container_width / width / query_params），故仅退化分支（页面未注册进 navigation 表时）用 key；page_link 渲染为 `<a>` 而非 `<button>`，Material 图标在 `<span data-testid="stIconMaterial">` 内，CSS 选择器据此命中；自带文字标签会横向撑破 52px 窄列，用 CSS 隐藏文字只留图标。
+- **rail 跳转兜底**：页面脚本单跑（AppTest / 直跑单页）时 `st.page_link` 必抛 `StreamlitPageNotFoundError`（坑 5）——rail 每个入口「`st.page_link` 优先 + 兜底禁用按钮」，未注册页面时退化为禁用按钮，视觉完整且不抛未捕获异常。
