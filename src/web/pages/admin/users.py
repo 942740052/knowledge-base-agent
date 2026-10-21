@@ -76,22 +76,12 @@ ROLE_VALUES = ("employee", "admin")
 # 那样卡片 div 只会包住装饰文字，表格 / 按钮会掉出卡片（实测确认）。
 # 正解：用 `st.container(key="mod_users")` 拿 `.st-key-mod_users` 钩子，
 # **整块容器**由 CSS 画成卡片；`.card-head` 仍用 markdown 画（纯装饰）。
+#
+# 注：卡片外观（白底 + 圆角 + 阴影 + 标题栏）已在 **design.py 统一**
+# （`[class*="st-key-mod_"]` 通用规则），本页只保留细粒度差异。
 _PAGE_CSS = """
 <style>
-/* ---- 卡片式分区：三个模块物理隔开（容器即卡片） ---- */
-.st-key-mod_users, .st-key-mod_roles, .st-key-mod_perm {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 16px 16px 8px;
-  margin-bottom: 24px;
-  box-shadow: var(--shadow-1);
-}
-.mod-head {
-  display: flex; align-items: center; gap: 10px;
-  padding-bottom: 12px; border-bottom: 1px solid var(--border);
-  margin-bottom: 14px;
-}
+/* ---- 本页专有：角色标签 / 权限树 ---- */
 .mod-head .mh-title { font-size: 14px; font-weight: 500; color: var(--text); }
 .mod-head .mh-idx {
   width: 20px; height: 20px; border-radius: var(--radius-tag);
@@ -152,21 +142,9 @@ _PAGE_CSS = """
   background: var(--panel2);
 }
 
-/* ---- 折叠区块（st.expander）：Streamlit 默认深色摘要条 → 改浅色 ---- */
-.st-key-mod_perm [data-testid="stExpander"] {
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-comp) !important;
-  background: var(--panel) !important;
-  overflow: hidden;
-}
-.st-key-mod_perm [data-testid="stExpander"] summary,
-.st-key-mod_perm [data-testid="stExpander"] [data-testid="stExpanderHeader"] {
-  background: var(--panel2) !important;
-  color: var(--text) !important;
-}
-.st-key-mod_perm [data-testid="stExpander"] summary * {
-  color: var(--text) !important;
-}
+/* ---- 折叠区块（st.expander）的浅色样式已在 design.py 统一 ----
+   （Streamlit 默认深色摘要条，浅色主题下突兀），
+   本页只保留该页特有的细粒度规则。 */
 </style>
 """
 

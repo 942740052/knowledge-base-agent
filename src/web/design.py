@@ -843,7 +843,8 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
 .space-card.on { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-dim); }
 .space-card.ghost { border-style: dashed; color: var(--text3); background: transparent; box-shadow: none; }
 .space-card .sp-check {
-  position: absolute; top: 10px; right: 10px; width: 20px; height: 20px;
+  /* 规格 §二 5：选中态对勾在**左上角**（原为右上角） */
+  position: absolute; top: 10px; left: 12px; width: 20px; height: 20px;
   border-radius: 50%; background: var(--green); color: #fff;
   display: flex; align-items: center; justify-content: center; font-size: 12px;
 }
@@ -940,6 +941,55 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
 .pw-strength .bar { flex: 1; height: 3px; border-radius: 2px; background: var(--panel2); overflow: hidden; }
 .pw-strength .bar i { display: block; height: 100%; border-radius: 2px; transition: width var(--dur) var(--ease); }
 .pw-strength .txt { font-size: 12px; color: var(--text3); flex-shrink: 0; }
+
+/* ========== 折叠区块（st.expander） ==========
+   Streamlit 的 expander 摘要条自带**深色底**，浅色主题下是突兀黑块
+   （v0.7.0 实测）——这里统一覆写为浅色，页面侧不用再各自兜一遍。 */
+.stExpander {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-comp) !important;
+  background: var(--panel) !important;
+  overflow: hidden;
+}
+.stExpander summary,
+.stExpander [data-testid="stExpanderHeader"] {
+  background: var(--panel2) !important;
+  color: var(--text) !important;
+}
+.stExpander summary * { color: var(--text) !important; }
+.stExpander [data-testid="stExpanderDetails"] { background: var(--panel) !important; }
+
+/* ========== 卡片容器原语 ==========
+   因 Streamlit 的 widget **不能被 HTML 标签包裹**（AGENTS.md §3.1 纪律 3），
+   「白色卡片物理分区」只能靠 `st.container(key=...)` 取 `.st-key-*` 钩子后
+   用 CSS 画卡片。故这里提供**通用规则**：任何以 `.st-key-mod_*` 命名的
+   容器（即「模块卡片」）自动获得白卡外观 + 标题栏间距。
+   页面侧只需 `st.container(key="mod_xxx")` + 一个 `.mod-head` 标题块。 */
+[class*="st-key-mod_"] {
+  background: var(--panel) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-card) !important;
+  box-shadow: var(--shadow-1) !important;
+  padding: 18px 20px !important;
+  margin-bottom: var(--gap-module, 24px) !important;
+}
+[class*="st-key-mod_"] .mod-head {
+  display: flex; align-items: center; gap: 8px;
+  padding-bottom: 12px; margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+[class*="st-key-mod_"] .mod-head .mh-idx {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-tag);
+  background: var(--green-dim); color: var(--green);
+  font-size: 11px; font-weight: 600;
+}
+[class*="st-key-mod_"] .mod-head .mh-title {
+  font-size: 14px; font-weight: 500; color: var(--text);
+}
+[class*="st-key-mod_"] .mod-head .mh-aux {
+  margin-left: auto; font-size: 12px; color: var(--text3);
+}
 
 /* ===================================================================
    15. 动效 / 焦点态（规格 §三 1、§四 1）

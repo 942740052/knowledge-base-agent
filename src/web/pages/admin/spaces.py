@@ -89,13 +89,13 @@ _PAGE_CSS = """
 .st-key-spacegrid [data-testid="stColumn"] [data-testid="stVerticalBlock"] {
   width: 100% !important; min-width: 0 !important; height: 100% !important;
 }
-/* ---- 左上角对勾（规格要求在左上，design 默认在右上 → 这里覆盖定位） ---- */
+/* ---- 左上角对勾（规格 §二 5）----
+   定位已在 design.py 统一（.space-card .sp-check → top/left），
+   这里只做本页的细节微调（对勾配色 + 字重）。 */
 .st-key-spacegrid .sp-check {
-  position: absolute; top: 12px; right: auto !important; left: 14px !important;
-  width: 20px; height: 20px; border-radius: 50%;
-  background: var(--green); color: var(--green-ink);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 12px; font-weight: 700; line-height: 1;
+  top: 12px !important; left: 14px !important;
+  background: var(--green) !important; color: var(--green-ink) !important;
+  font-weight: 700 !important; line-height: 1 !important;
 }
 /* 选中时给标题让位，避免对勾压住空间名 */
 .st-key-spacegrid [data-testid="stColumn"]:has(.sp-check) .sc-head {
