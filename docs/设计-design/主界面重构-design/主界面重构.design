@@ -6,23 +6,92 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 0, "y": 0, "group": 0 },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-chat-welcome.html",
         "interactions": [
-          { "domId": "session-item-1", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "打开会话进入对话态" },
-          { "domId": "session-item-2", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "打开会话进入对话态" },
-          { "domId": "session-item-3", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "打开会话进入对话态" },
-          { "domId": "session-item-4", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "打开会话进入对话态" },
-          { "domId": "session-item-5", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "打开会话进入对话态" },
-          { "domId": "chip-suggest-1", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "提问进入对话态" },
-          { "domId": "chip-suggest-2", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "提问进入对话态" },
-          { "domId": "chip-suggest-3", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "提问进入对话态" },
-          { "domId": "chip-suggest-4", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "提问进入对话态" },
-          { "domId": "btn-send", "targetPageId": "page-page-chat-thread", "hideEdge": true, "transitionLabel": "发送提问进入对话态" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" }
+          {
+            "domId": "session-item-1",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "打开会话进入对话态"
+          },
+          {
+            "domId": "session-item-2",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "打开会话进入对话态"
+          },
+          {
+            "domId": "session-item-3",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "打开会话进入对话态"
+          },
+          {
+            "domId": "session-item-4",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "打开会话进入对话态"
+          },
+          {
+            "domId": "session-item-5",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "打开会话进入对话态"
+          },
+          {
+            "domId": "chip-suggest-1",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "提问进入对话态"
+          },
+          {
+            "domId": "chip-suggest-2",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "提问进入对话态"
+          },
+          {
+            "domId": "chip-suggest-3",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "提问进入对话态"
+          },
+          {
+            "domId": "chip-suggest-4",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "提问进入对话态"
+          },
+          {
+            "domId": "btn-send",
+            "targetPageId": "page-page-chat-thread",
+            "hideEdge": true,
+            "transitionLabel": "发送提问进入对话态"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          }
         ],
         "stateGroup": "chat",
         "stateRole": "base"
@@ -34,14 +103,38 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 1, "y": 0, "group": 0 },
+      "canvasData": {
+        "x": 480,
+        "y": 0,
+        "group": 0
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-chat-thread.html",
         "interactions": [
-          { "domId": "btn-new-session", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "新建会话回到欢迎态" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" }
+          {
+            "domId": "btn-new-session",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "新建会话回到欢迎态"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          }
         ],
         "stateGroup": "chat",
         "stateRole": "derived",
@@ -54,13 +147,32 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 2, "y": 0, "group": 0 },
+      "canvasData": {
+        "x": 960,
+        "y": 0,
+        "group": 0
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-sessions.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          }
         ]
       }
     },
@@ -70,13 +182,32 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 3, "y": 0, "group": 0 },
+      "canvasData": {
+        "x": 1440,
+        "y": 0,
+        "group": 0
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-kb-overview.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          }
         ]
       }
     },
@@ -86,13 +217,32 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 4, "y": 0, "group": 0 },
+      "canvasData": {
+        "x": 1920,
+        "y": 0,
+        "group": 0
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-profile.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          }
         ]
       }
     },
@@ -102,20 +252,74 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 0, "y": 1, "group": 1 },
+      "canvasData": {
+        "x": 0,
+        "y": 373,
+        "group": 1
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-admin-dashboard.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "link-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "查看全部会话" },
-          { "domId": "link-admin-logs", "targetPageId": "page-page-admin-logs", "hideEdge": true, "transitionLabel": "查看全部日志" },
-          { "domId": "nav-admin-docs", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-users", "targetPageId": "page-page-admin-users", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-spaces", "targetPageId": "page-page-admin-spaces", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-logs", "targetPageId": "page-page-admin-logs", "hideEdge": true, "transitionLabel": "管理区导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "link-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "查看全部会话"
+          },
+          {
+            "domId": "link-admin-logs",
+            "targetPageId": "page-page-admin-logs",
+            "hideEdge": true,
+            "transitionLabel": "查看全部日志"
+          },
+          {
+            "domId": "nav-admin-docs",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-users",
+            "targetPageId": "page-page-admin-users",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-spaces",
+            "targetPageId": "page-page-admin-spaces",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-logs",
+            "targetPageId": "page-page-admin-logs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          }
         ]
       }
     },
@@ -125,18 +329,62 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 1, "y": 1, "group": 1 },
+      "canvasData": {
+        "x": 480,
+        "y": 373,
+        "group": 1
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-admin-docs.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-admin-dashboard", "targetPageId": "page-page-admin-dashboard", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-users", "targetPageId": "page-page-admin-users", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-spaces", "targetPageId": "page-page-admin-spaces", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-logs", "targetPageId": "page-page-admin-logs", "hideEdge": true, "transitionLabel": "管理区导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-admin-dashboard",
+            "targetPageId": "page-page-admin-dashboard",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-users",
+            "targetPageId": "page-page-admin-users",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-spaces",
+            "targetPageId": "page-page-admin-spaces",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-logs",
+            "targetPageId": "page-page-admin-logs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          }
         ]
       }
     },
@@ -146,18 +394,62 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 2, "y": 1, "group": 1 },
+      "canvasData": {
+        "x": 960,
+        "y": 373,
+        "group": 1
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-admin-users.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-admin-dashboard", "targetPageId": "page-page-admin-dashboard", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-docs", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-spaces", "targetPageId": "page-page-admin-spaces", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-logs", "targetPageId": "page-page-admin-logs", "hideEdge": true, "transitionLabel": "管理区导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-admin-dashboard",
+            "targetPageId": "page-page-admin-dashboard",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-docs",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-spaces",
+            "targetPageId": "page-page-admin-spaces",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-logs",
+            "targetPageId": "page-page-admin-logs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          }
         ]
       }
     },
@@ -167,21 +459,80 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 3, "y": 1, "group": 1 },
+      "canvasData": {
+        "x": 1440,
+        "y": 373,
+        "group": 1
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-admin-spaces.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "link-admin-docs-1", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "查看空间文档" },
-          { "domId": "link-admin-docs-2", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "查看空间文档" },
-          { "domId": "link-admin-docs-3", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "查看空间文档" },
-          { "domId": "nav-admin-dashboard", "targetPageId": "page-page-admin-dashboard", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-docs", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-users", "targetPageId": "page-page-admin-users", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-logs", "targetPageId": "page-page-admin-logs", "hideEdge": true, "transitionLabel": "管理区导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "link-admin-docs-1",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "查看空间文档"
+          },
+          {
+            "domId": "link-admin-docs-2",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "查看空间文档"
+          },
+          {
+            "domId": "link-admin-docs-3",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "查看空间文档"
+          },
+          {
+            "domId": "nav-admin-dashboard",
+            "targetPageId": "page-page-admin-dashboard",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-docs",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-users",
+            "targetPageId": "page-page-admin-users",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-logs",
+            "targetPageId": "page-page-admin-logs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          }
         ]
       }
     },
@@ -191,18 +542,62 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792692600000,
-      "canvasData": { "x": 4, "y": 1, "group": 1 },
+      "canvasData": {
+        "x": 1920,
+        "y": 373,
+        "group": 1
+      },
       "devMetadata": {
         "htmlSrc": "pages/page-admin-logs.html",
         "interactions": [
-          { "domId": "nav-chat", "targetPageId": "page-page-chat-welcome", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-sessions", "targetPageId": "page-page-sessions", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-kb-overview", "targetPageId": "page-page-kb-overview", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-profile", "targetPageId": "page-page-profile", "hideEdge": true, "transitionLabel": "侧边栏导航" },
-          { "domId": "nav-admin-dashboard", "targetPageId": "page-page-admin-dashboard", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-docs", "targetPageId": "page-page-admin-docs", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-users", "targetPageId": "page-page-admin-users", "hideEdge": true, "transitionLabel": "管理区导航" },
-          { "domId": "nav-admin-spaces", "targetPageId": "page-page-admin-spaces", "hideEdge": true, "transitionLabel": "管理区导航" }
+          {
+            "domId": "nav-chat",
+            "targetPageId": "page-page-chat-welcome",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-sessions",
+            "targetPageId": "page-page-sessions",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-kb-overview",
+            "targetPageId": "page-page-kb-overview",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-profile",
+            "targetPageId": "page-page-profile",
+            "hideEdge": true,
+            "transitionLabel": "侧边栏导航"
+          },
+          {
+            "domId": "nav-admin-dashboard",
+            "targetPageId": "page-page-admin-dashboard",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-docs",
+            "targetPageId": "page-page-admin-docs",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-users",
+            "targetPageId": "page-page-admin-users",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          },
+          {
+            "domId": "nav-admin-spaces",
+            "targetPageId": "page-page-admin-spaces",
+            "hideEdge": true,
+            "transitionLabel": "管理区导航"
+          }
         ]
       }
     }

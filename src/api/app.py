@@ -13,7 +13,7 @@ SRC = Path(__file__).resolve().parent.parent  # api/ 的父目录 = src/
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fastapi import Depends, FastAPI, HTTPException  # noqa: E402
+from fastapi import Depends, FastAPI, HTTPException, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
@@ -44,6 +44,18 @@ def create_app() -> FastAPI:
         version="1.1.0",
         description="前后端分离演进（v1.1）——REST + SSE 网关，业务内核复用",
     )
+
+    # 缓存策略（v1.5.1 根治浏览器缓存旧版入口）：HTML 入口禁强缓存（每次协商校验，
+    # 发新版立即生效）；/assets/ 文件名含内容 hash，可安全长缓存一年
+    @app.middleware("http")
+    async def cache_control(request: Request, call_next):
+        resp = await call_next(request)
+        ct = resp.headers.get("content-type", "")
+        if ct.startswith("text/html"):
+            resp.headers["Cache-Control"] = "no-cache"
+        elif request.url.path.startswith("/assets/"):
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return resp
 
     # CORS：开发默认全放行；生产收紧为白名单（见接口设计说明书 §8.3）
     app.add_middleware(
