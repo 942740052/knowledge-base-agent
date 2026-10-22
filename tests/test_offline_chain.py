@@ -116,8 +116,13 @@ def test_graph_routes(offline_cfg, sample_data_dir):
     state = graph.invoke({"question": "什么是大模型幻觉？"}, cfg)
     assert state["route"] == "kb" and "[1]" in state["answer"]
 
+    # v1.4：有检索结果但低分 → fallback 兜底闲聊（不再冷拒答）
     state = graph.invoke({"question": "红烧肉怎么做才好吃？"}, cfg)
-    assert state["route"] == "refuse" and "暂无" in state["answer"]
+    assert state["route"] == "fallback" and state["answer"]
+
+    # 元能力问句（v1.4 正则）→ 闲聊分支
+    state = graph.invoke({"question": "你能回答什么问题？"}, cfg)
+    assert state["route"] == "casual" and state["answer"]
 
     state = graph.invoke({"question": "你好"}, cfg)
     assert state["route"] == "casual" and state["answer"]

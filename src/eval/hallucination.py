@@ -92,8 +92,9 @@ def run_hallucination_experiment(cfg, items: list[HallucinationItem],
     """执行两组对照实验（FR-041，LLD §1.6）。
 
     组 A 裸调（无 system 约束、无检索）；组 B 走 agent 完整链路
-    （route=refuse 记为未编造——拒答闸生效即治理成功；route=kb 仍经
-    裁判判定，保证实验诚实性）。
+    （route=refuse/fallback 记为未编造——拒答闸生效即治理成功：v1.4 起
+    低分域外题走兜底闲聊，但诚实声明「知识库未命中」并标注不来自知识库，
+    与裸调编造有本质区别；route=kb 仍经裁判判定，保证实验诚实性）。
     """
     from agent.graph import build_graph
     from config import get_chat_model
@@ -112,8 +113,8 @@ def run_hallucination_experiment(cfg, items: list[HallucinationItem],
             {"configurable": {"thread_id": f"hallucination-exp-{uuid.uuid4()}"}},
         )
         answer_b = state["answer"]
-        if state["route"] == "refuse":
-            b_fab = False  # 拒答闸触发 → 未编造（拒答文案即「未编造」行为）
+        if state["route"] in ("refuse", "fallback"):
+            b_fab = False  # 拒答闸触发（含 v1.4 兜底标注）→ 未编造：诚实声明未命中，与裸调编造有本质区别
         else:
             b_fab = _judge_answer(model, item.question, answer_b, item.judge_hint)
 

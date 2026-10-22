@@ -192,6 +192,31 @@ def test_graph_refuse_degraded_message(offline_cfg, sample_data_dir, monkeypatch
     assert state["answer"] == UNAVAILABLE_MESSAGE
 
 
+def test_graph_fallback_for_offtopic(offline_cfg, sample_data_dir):
+    """v1.4：知识库未命中（有检索结果但低分）→ fallback 兜底闲聊。
+
+    与 refuse 的边界：权限恒空/降级仍拒答（test_visibility / 上一用例）；
+    本用例验证低分域外题走 fallback，且审计 refused=True（知识库未覆盖）。
+    """
+    import sqlite3
+
+    _build_kb(offline_cfg, sample_data_dir)
+    graph = build_graph(offline_cfg)
+    tid = str(uuid.uuid4())
+    state = graph.invoke(
+        {"question": "红烧肉怎么做才好吃？"},
+        {"configurable": {"thread_id": tid}},
+    )
+    assert state["route"] == "fallback"
+    assert state["answer"]
+    conn = sqlite3.connect(offline_cfg.db_path_abs)
+    row = conn.execute(
+        "SELECT refused FROM qa_record WHERE session_id = ?", (tid,)
+    ).fetchone()
+    conn.close()
+    assert row is not None and row[0] == 1
+
+
 # ---------- TC-027：MCP 集成（FR-025，本地 stdio 无网络） ----------
 
 def test_load_mcp_tools_degrades_on_bogus_command():

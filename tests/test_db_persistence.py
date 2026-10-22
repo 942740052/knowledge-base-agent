@@ -154,5 +154,6 @@ def test_graph_audit_persistence(offline_cfg, sample_data_dir):
     history = get_history(offline_cfg.db_path_abs, tid)
     assert len(history) == 2
     assert history[0]["refused"] is False and history[0]["citations"], "kb 轮应带引用明细"
-    assert history[1]["refused"] is True and history[1]["citations"] == [], "拒答轮应带标记无引用"
-    assert "暂无" in history[1]["answer"]
+    # v1.4：域外低分轮走 fallback 兜底闲聊——审计仍按「知识库未覆盖」标 refused
+    assert history[1]["refused"] is True and history[1]["citations"] == [], "未命中轮应带标记无引用"
+    assert history[1]["answer"]  # 兜底闲聊有回答内容（离线为闲聊模板）

@@ -5,7 +5,8 @@
 messages 取流式增量、values 取终态，逐块推送：
   - `event: token`（data: {delta}）——流式文本增量
   - `event: final`（data: {route, answer, score, citations}）——终态
-拒答 / 工具 / 闲聊分支无 token 事件，仅发 final。SSE 协议见接口设计说明书 §8.2。
+拒答分支不调模型、无 token 事件仅发 final；kb / 闲聊 / 兜底闲聊（v1.4）/ 工具
+分支由模型流式产出 token。SSE 协议见接口设计说明书 §8.2。
 """
 
 import json

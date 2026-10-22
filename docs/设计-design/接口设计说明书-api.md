@@ -550,7 +550,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 ```
 
 - 逐块：`event: token`，`data: {delta}`（来自 `stream_answer` 的 messages 通道流式增量）；
-- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；拒答/工具/闲聊分支**无 token 事件**，仅发 final）；
+- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库）；
 - 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录。
 
 ### 8.3 鉴权与错误约定

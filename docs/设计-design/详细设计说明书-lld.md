@@ -98,18 +98,19 @@
 
 | 组件 | 逻辑 |
 |---|---|
-| `State`（TypedDict） | 字段：`question` / `route`（kb / casual / refuse / **tools**）/ `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题）/ `degraded`（v0.4.5 新增，FR-026：检索降级标记，True 时拒答分支用「暂不可用」文案） |
+| `State`（TypedDict） | 字段：`question` / `route`（kb / casual / **fallback** / refuse / **tools**）/ `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题）/ `degraded`（v0.4.5 新增，FR-026：检索降级标记，True 时拒答分支用「暂不可用」文案） |
 | `rewrite_node`（v0.4.4 新增，FR-015） | 调 `qa.rewrite.rewrite_query` 产出 `rewritten_question`；首轮/离线透传原问题 |
-| `classify_node` | 判定意图，优先级：**工具意图（FR-024，v0.4.5：`tools_enabled` 且 `is_tool_intent` 命中，规则先于闲聊——工具关键词比泛化的「你能帮我」闲聊匹配更具体；匹配 `rewritten_question`，多轮追问「那上海呢」经改写后可正确路由）→ 闲聊（匹配原始问题）→ 检索分数路由**；检索通道消费 `rewritten_question`；检索异常 → route=refuse + `degraded=True`（FR-026）；分类器整体异常 → 默认 route=kb（宁检索勿闲聊，接口设计说明书 §4.2），空 context 由 kb_node 兜底 |
+| `classify_node` | 判定意图，优先级：**工具意图（FR-024，v0.4.5：`tools_enabled` 且 `is_tool_intent` 命中，规则先于闲聊——工具关键词比泛化的「你能帮我」闲聊匹配更具体；匹配 `rewritten_question`，多轮追问「那上海呢」经改写后可正确路由）→ 闲聊（匹配原始问题，v1.4 正则扩展：元能力问句「你能回答什么」等命中闲聊，避免被拒答闸误杀）→ 检索分数路由**；检索通道消费 `rewritten_question`；**低于阈值拆两种（v1.4）：检索恒空（权限不可见/空库）→ route=refuse（统一拒答，不泄露存在性，保住 FR-029 语义）；有结果但低分 → route=fallback（兜底闲聊：声明未命中 + 通用知识流式回答 + 标注不来自知识库，防幻觉与体验的折中）**；检索异常 → route=refuse + `degraded=True`（FR-026）；分类器整体异常 → 默认 route=kb（宁检索勿闲聊，接口设计说明书 §4.2），空 context 由 kb_node 兜底 |
 | `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路）；生成用原始 question；**空 context（分类降级进入）→ 返回「暂不可用」提示（FR-026）；生成经 `stream_answer_safe`，流式中断保留已生成部分 + 尾部中断标记（FR-026）** |
 | `casual_node` | 直接生成闲聊回答；生成经 `stream_answer_safe`（中断降级同 kb_node） |
+| `fallback_node`（v1.4 新增） | 兜底闲聊分支（仅「有检索结果但不达阈值」进入）：system 提示词约束三段式输出——①声明「知识库中暂无相关内容」②通用知识简要回答③标注「以上内容不来自企业知识库，仅供参考」；多轮历史注入（FR-012，`[system, ...history, human]` 同 kb_node 位置约定）；生成经 `stream_answer_safe`（流式，SSE 有 token 事件）；离线模式由 `OfflineChatModel` 闲聊模板兜底（FR-038 链路不断） |
 | `tools_node`（v0.4.5 新增，FR-024/025/026） | 工具调用分支：**在线且绑定成功** → `bind_tools` 单轮工具循环（模型决策 tool_calls → `run_tool_calls` 执行 → ToolMessage 回填 → 二次 invoke 终答，见 §2.8）；**离线或绑定失败** → `select_tool_by_rule` 规则选工具（FR-026/038 降级）；工具链路的多轮历史只追加「原问题 + 终答」两条消息，中间 tool_calls / ToolMessage 不入 State.messages（保持上下文干净）；节点整体异常 → WARN + 「暂不可用」提示，不崩溃 |
-| `refuse_node` | 返回拒答文案：`degraded=True` → `UNAVAILABLE_MESSAGE`（知识库暂不可用）；否则 `REFUSAL_MESSAGE`（知识库未覆盖）——两类拒答语义分开（接口设计说明书 §4.2） |
-| `audit_node`（v0.4.4 新增，FR-021） | 三分支后的公共汇聚点：`create_session` 登记/upsert 会话（title 取首轮问题前 20 字）+ `save_qa_record` 落问答与引用明细；**thread_id 从 LangGraph RunnableConfig（configurable）取，缺失时跳过落库**；db 异常降级记日志不影响回答输出 |
-| `route_decision` | 条件边：按 `route` 分流（kb / casual / refuse / **tools** 四分支） |
+| `refuse_node` | 返回拒答文案（v1.4 收窄：仅检索恒空/降级进入）：`degraded=True` → `UNAVAILABLE_MESSAGE`（知识库暂不可用）；否则 `REFUSAL_MESSAGE`（知识库未覆盖）——两类拒答语义分开（接口设计说明书 §4.2） |
+| `audit_node`（v0.4.4 新增，FR-021） | 各分支后的公共汇聚点：`create_session` 登记/upsert 会话（title 取首轮问题前 20 字）+ `save_qa_record` 落问答与引用明细；**`refused` 口径（v1.4）：`route in (refuse, fallback)`——知识库未覆盖（含低分兜底）统一按未命中归档，幻觉实验（FR-041）同口径**；**thread_id 从 LangGraph RunnableConfig（configurable）取，缺失时跳过落库**；db 异常降级记日志不影响回答输出 |
+| `route_decision` | 条件边：按 `route` 分流（kb / casual / fallback / refuse / **tools** 五分支） |
 | `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3）；构建时调 `db.init_db` 确保业务表存在；**v0.4.5：构建时装载工具集（本地演示工具 + `mcp_command` 非空时 `load_mcp_tools` 拉取 MCP 工具，FR-025）** |
 
-图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / refuse / tools} → audit_node → END`
+图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / fallback / refuse / tools} → audit_node → END`
 
 #### tools.py（v0.4.5 实现，FR-024/025/026）
 

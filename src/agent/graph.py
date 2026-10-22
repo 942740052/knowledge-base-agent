@@ -1,24 +1,26 @@
 """Agent 编排图（FR-022 意图分类路由 / FR-023 多轮记忆 / FR-012 多轮对话）。
 
 职责：用 LangGraph 组织 Agent 流程——查询改写 → 意图分类 → 条件边路由 →
-生成/拒答 → 审计落库。
+生成/兜底/拒答 → 审计落库。
 设计依据：详细设计说明书 §1.5、§2.7，接口设计说明书 §4.2。
 
 图结构：
 START → rewrite_node（FR-015 指代消解，首轮/离线透传）
-      → classify_node → route_decision → {kb / casual / refuse / tools}
+      → classify_node → route_decision → {kb / casual / fallback / refuse / tools}
       → audit_node（FR-014/021 会话登记 + 问答审计落库）→ END
 
 路由策略（FR-022，离线可测，无额外 LLM 开销）：
 1. 工具意图命中（时间/天气/员工关键词，tools_enabled 且工具集非空，匹配
    rewritten_question——多轮追问「那上海呢」经改写后可正确路由）→ tools（FR-024）
-2. 闲聊规则命中（问候 / 身份类问句，匹配原始问题）→ casual
+2. 闲聊规则命中（问候 / 身份 / 元能力问句，匹配原始问题）→ casual
    （工具判定先于闲聊：「你能帮我查天气吗」会被「你能帮我」闲聊正则误吞）
 3. 混合检索（hybrid_retrieve 统一入口，FR-016/017）最高分 ≥ 阈值 → kb（引用生成）
    - hybrid 模式：RRF 融合 + Cross-Encoder 重排分数 vs rerank_refuse_threshold
    - 降级/对照/离线：余弦相似度口径 vs effective_refuse_threshold（v0.3.0 行为）
-4. 低于阈值 → refuse（拒答，防幻觉核心链路）；检索异常 → 降级拒答 + degraded
-   标记 → 「知识库暂不可用」文案（FR-026，接口设计说明书 §4.2）
+4. 检索有结果但低于阈值 → fallback（兜底闲聊 v1.4：声明知识库未命中 →
+   通用知识流式回答 → 标注不来自知识库，防幻觉与体验的折中）
+   检索恒空（权限不可见 / 空库，FR-029）→ refuse（统一拒答，不泄露存在性）
+   检索异常 → 降级拒答 + degraded 标记 → 「知识库暂不可用」文案（FR-026）
 
 多轮记忆（FR-023）：SqliteSaver 检查点持久化到 app.db（checkpoints 表，
 数据库设计说明书 §3.3），thread_id 隔离会话，重启可恢复；
@@ -66,8 +68,23 @@ _CASUAL_PATTERNS = [
         r"^(再见|拜拜|bye)[,，。！!\s]*$",
         r"(谢谢|感谢|多谢)",
         r"(你是谁|你叫什么|你的名字|介绍一?下你(自己)?|你能做什么|你会什么|你能帮我)",
+        # 元能力问句（v1.4）：「你能回答什么问题」等问系统能力的问题
+        # 属于闲聊而非知识检索——正则放检索之前，避免被拒答闸误杀
+        r"(你能(回答|答|处理|查|解决)(什么|哪些|什么样)|什么(问题|事)(你)?(都|能)|你能干什么|你擅长什么)",
     )
 ]
+
+# 兜底闲聊 system 提示词（v1.4，FR-018 体验演进）：诚实声明未命中 +
+# 通用知识回答 + 标注来源，三段式结构防「假装来自知识库」的混淆
+_FALLBACK_SYSTEM = (
+    "你是企业知识库智能问答助手「知库」。用户的问题未在企业知识库中检索到相关内容。"
+    "请严格按以下结构回答："
+    "1. 第一句简短说明「知识库中暂无相关内容」；"
+    "2. 随后基于你的通用知识尽力简要回答用户的问题；"
+    "3. 结尾用一句提醒：以上内容不来自企业知识库，仅供参考，"
+    "企业相关问题建议换一种问法，或联系管理员补充相关资料。"
+    "保持简短友好，总长度不超过 150 字。"
+)
 
 # 工具调用 system 提示词（FR-024 在线循环，LLD §2.8）
 _TOOLS_SYSTEM_PROMPT = (
@@ -88,7 +105,7 @@ class State(TypedDict):
 
     question: str                                   # 当前轮问题（原始）
     rewritten_question: str                          # 改写后检索问题（FR-015；首轮/离线等于原问题）
-    route: str                                       # 意图路由：kb / casual / refuse / tools
+    route: str                                       # 意图路由：kb / casual / fallback / refuse / tools
     context: list                                    # 检索片段（带距离）
     answer: str                                      # 当前轮回答
     degraded: bool                                   # 检索降级标记（FR-026）
@@ -164,6 +181,9 @@ def build_graph(config: Config, user: dict | None = None):
         「你能帮我查天气吗」会被泛化的「你能帮我」闲聊正则误吞。
         分数走 hybrid_retrieve 统一入口（FR-016/017）：口径由返回值
         指示（"rerank" / "cosine"），阈值随口径切换（LLD §2.5）。
+        低于阈值拆两种（v1.4）：检索恒空（权限/空库）→ refuse（不泄露
+        存在性）；有结果但低分 → fallback 兜底闲聊（声明未命中 + 通用
+        知识回答 + 标注来源）。
         降级（FR-026）：检索失败 → refuse + degraded 标记（暂不可用文案）；
         分类器整体异常 → 默认走知识库链路（宁检索勿闲聊，空 context 由
         kb_node 兜底）。
@@ -190,9 +210,17 @@ def build_graph(config: Config, user: dict | None = None):
             else:
                 threshold = config.effective_refuse_threshold
             if should_refuse(max_score, threshold):
-                logger.info("意图路由 → 拒答（口径 %s，最高分 %.4f < 阈值 %.4f）",
+                if not scored:
+                    # 检索恒空（FR-029 权限不可见 / 空库）：保持拒答——
+                    # 兜底闲聊会用通用知识「答出来」，且统一文案不泄露
+                    # 未授权文档的存在性（retriever 契约，LLD §2.9）
+                    logger.info("意图路由 → 拒答（检索恒空：权限不可见或空库）")
+                    return {"route": "refuse", "context": scored}
+                # 有检索结果但不达阈值（v1.4）：不再冷拒答，走兜底闲聊——
+                # 声明未命中 + 通用知识回答 + 标注不来自知识库（防幻觉折中）
+                logger.info("意图路由 → 兜底闲聊（口径 %s，最高分 %.4f < 阈值 %.4f）",
                             metric, max_score, threshold)
-                return {"route": "refuse", "context": scored}
+                return {"route": "fallback", "context": scored}
             logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
             return {"route": "kb", "context": scored}
         except Exception as e:  # noqa: BLE001 —— 分类失败默认走知识库链路（§4.2）
@@ -233,6 +261,26 @@ def build_graph(config: Config, user: dict | None = None):
         messages = [SystemMessage(content="你是企业知识库智能问答助手，请简短友好地回应闲聊。"),
                     HumanMessage(content=state["question"])]
         answer = stream_answer_safe(chat_model, messages)
+        return {"answer": answer,
+                "messages": [HumanMessage(content=state["question"]),
+                             AIMessage(content=answer)]}
+
+    def fallback_node(state: State) -> dict:
+        """兜底闲聊（v1.4，FR-018 体验演进）：知识库未命中 → 通用知识流式回答。
+
+        与 refuse 的边界：检索恒空（权限不可见/空库）和检索降级仍走
+        refuse；仅「有检索结果但不达阈值」进入本节点。三段式输出
+        （声明未命中 → 通用知识回答 → 标注不来自知识库）由 system
+        提示词约束；多轮历史同样注入（FR-012）。离线模式由
+        OfflineChatModel 的闲聊模板兜底（FR-038 链路不断）。
+        """
+        messages = [SystemMessage(content=_FALLBACK_SYSTEM)]
+        history = state.get("messages", [])
+        if history:
+            messages = messages + list(history)
+        messages.append(HumanMessage(content=state["question"]))
+        answer = stream_answer_safe(chat_model, messages)
+        logger.info("兜底闲聊完成（未命中 → 通用知识回答）")
         return {"answer": answer,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=answer)]}
@@ -287,15 +335,17 @@ def build_graph(config: Config, user: dict | None = None):
                              AIMessage(content=answer)]}
 
     def refuse_node(state: State) -> dict:
-        """拒答（FR-018/026）：未覆盖 → REFUSAL_MESSAGE；降级 → 暂不可用。"""
+        """拒答（FR-018/026，v1.4 收窄）：检索恒空 → 统一拒答文案（不泄露
+        存在性）；降级 → 暂不可用。低分但有检索结果已改走 fallback_node。"""
         msg = UNAVAILABLE_MESSAGE if state.get("degraded") else REFUSAL_MESSAGE
         return {"answer": msg,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=msg)]}
 
     def route_decision(state: State) -> str:
-        """条件边（FR-022/024）：按 route 分流到对应节点（四分支）。"""
+        """条件边（FR-022/024）：按 route 分流到对应节点（五分支）。"""
         return {"kb": "kb_node", "casual": "casual_node",
+                "fallback": "fallback_node",
                 "refuse": "refuse_node", "tools": "tools_node"}[state["route"]]
 
     def audit_node(state: State, config: RunnableConfig) -> dict:
@@ -320,7 +370,10 @@ def build_graph(config: Config, user: dict | None = None):
             save_qa_record(
                 db_path, tid,
                 question=state["question"], answer=state["answer"],
-                refused=state["route"] == "refuse",
+                # refused 口径（v1.4）：知识库未覆盖 = refuse（权限/空库/
+                # 降级）+ fallback（低分兜底）——兜底回答不经知识库，审计
+                # 与幻觉实验（FR-041）均按「未命中」归档
+                refused=state["route"] in ("refuse", "fallback"),
                 citations=cite_sources(state) if state["route"] == "kb" else None,
             )
         except Exception as e:  # noqa: BLE001 —— 落库失败不影响主流程
@@ -333,13 +386,14 @@ def build_graph(config: Config, user: dict | None = None):
     graph.add_node("classify_node", classify_node)
     graph.add_node("kb_node", kb_node)
     graph.add_node("casual_node", casual_node)
+    graph.add_node("fallback_node", fallback_node)
     graph.add_node("tools_node", tools_node)
     graph.add_node("refuse_node", refuse_node)
     graph.add_node("audit_node", audit_node)
     graph.add_edge(START, "rewrite_node")
     graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
-    for node in ("kb_node", "casual_node", "tools_node", "refuse_node"):
+    for node in ("kb_node", "casual_node", "fallback_node", "tools_node", "refuse_node"):
         graph.add_edge(node, "audit_node")
     graph.add_edge("audit_node", END)
     return graph.compile(checkpointer=checkpointer)
