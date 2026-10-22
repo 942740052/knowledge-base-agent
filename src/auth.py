@@ -15,6 +15,7 @@
   ValueError → 捕获转 None（种子用户不可登录，仅作 CLI 免登录时的会话归属）。
 """
 
+import re
 import sqlite3
 
 import bcrypt
@@ -24,6 +25,10 @@ from db import create_user, get_user_by_username, get_visibility
 # 角色白名单（与 user 表 CHECK 约束一致）
 VALID_ROLES = ("admin", "employee")
 
+# 密码复杂度：须同时包含字母和数字（与前端强度门槛一致）
+_MIXED_RE = re.compile(r"[a-zA-Z]")
+_DIGIT_RE = re.compile(r"\d")
+
 
 def register(db_path: str, username: str, password: str, role: str = "employee") -> dict:
     """注册（FR-027）：用户名唯一校验 → bcrypt 哈希 → 入库 → 返回完整用户 dict。
@@ -31,12 +36,14 @@ def register(db_path: str, username: str, password: str, role: str = "employee")
     默认角色 employee：种子用户 cli_user 已占 admin 位（init_db），注册 ID
     自 2 递增（LLD §1.9 调整说明）；显式 role="admin" 可注册管理员。
     Raises:
-        ValueError：用户名或密码为空 / 角色非法 / 用户名已存在（UNIQUE 冲突转换）。
+        ValueError：用户名或密码为空 / 密码未同时包含字母和数字 / 角色非法 / 用户名已存在（UNIQUE 冲突转换）。
     """
     if not username or not username.strip():
         raise ValueError("用户名不能为空")
     if not password:
         raise ValueError("密码不能为空")
+    if not (_MIXED_RE.search(password) and _DIGIT_RE.search(password)):
+        raise ValueError("密码需同时包含字母和数字")
     if role not in VALID_ROLES:
         raise ValueError(f"非法角色「{role}」：必须为 admin 或 employee")
     password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")

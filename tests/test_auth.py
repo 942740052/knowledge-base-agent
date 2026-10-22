@@ -50,6 +50,18 @@ class TestRegister:
         with pytest.raises(ValueError, match="密码不能为空"):
             register(db, "x", "")
 
+    def test_register_pure_letters_rejected(self, db):
+        with pytest.raises(ValueError, match="密码需同时包含字母和数字"):
+            register(db, "x", "abcdefgh")
+
+    def test_register_pure_digits_rejected(self, db):
+        with pytest.raises(ValueError, match="密码需同时包含字母和数字"):
+            register(db, "x", "12345678")
+
+    def test_register_mixed_password_ok(self, db):
+        u = register(db, "x", "ab12cd34")
+        assert u["username"] == "x"
+
     def test_register_admin(self, db):
         u = register(db, "boss", "pw123456", role="admin")
         assert u["role"] == "admin"
