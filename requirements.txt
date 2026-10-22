@@ -31,10 +31,7 @@ langgraph-checkpoint-sqlite  # SqliteSaver：LangGraph 会话记忆持久化（F
 bcrypt                       # 用户密码哈希（FR-027）
 pyjwt                        # Web 登录态 JWT 令牌（签发/校验，FR-027 Web 化）
 
-# --- 表示层（Streamlit，FR-030）---
-streamlit
-
-# --- 后端网关（v1.1 演进，前后端分离阶段 1）---
+# --- 后端网关（v1.1 演进，前后端分离；v1.2 起 Streamlit 表示层已移除）---
 fastapi
 uvicorn
 python-multipart               # FastAPI 文件上传（/api/docs）

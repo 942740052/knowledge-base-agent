@@ -1,7 +1,8 @@
 """SSE 流式问答路由（v1.1 演进，LLD §1.10.4）。
 
-复用业务内核 `agent.graph.build_graph` + `web.bootstrap.stream_answer`
-（双通道：messages 取流式增量、values 取终态），逐块推送：
+复用业务内核 `agent.graph.build_graph`，流式辅助 `stream_answer` 自 v1.2 起
+内聚于本模块（原 web.bootstrap 实现，纯 LangGraph 双通道、零框架依赖）：
+messages 取流式增量、values 取终态，逐块推送：
   - `event: token`（data: {delta}）——流式文本增量
   - `event: final`（data: {route, answer, score, citations}）——终态
 拒答 / 工具 / 闲聊分支无 token 事件，仅发 final。SSE 协议见接口设计说明书 §8.2。
@@ -16,9 +17,34 @@ from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user
 from agent.graph import build_graph, cite_sources
-from web.bootstrap import stream_answer
 
 router = APIRouter()
+
+
+def stream_answer(graph, question, thread_id):
+    """双通道流式（LLD §1.10）：messages 取流式增量、values 取终态。
+
+    Returns:
+        (gen, final)：gen 为文本增量生成器（供手动消费），final 为 dict
+        （消费完 gen 后写入终态：route / answer / context 等）。
+    """
+    final: dict = {}
+    invoke_cfg = {"configurable": {"thread_id": thread_id}}
+
+    def gen():
+        from langchain_core.messages import AIMessageChunk
+        for mode_key, payload in graph.stream(
+            {"question": question}, invoke_cfg, stream_mode=["messages", "values"]
+        ):
+            if mode_key == "messages":
+                chunk, _ = payload
+                if isinstance(chunk, AIMessageChunk) and chunk.content:
+                    yield chunk.content
+            else:
+                final.clear()
+                final.update(payload)
+
+    return gen(), final
 
 
 class ChatBody(BaseModel):

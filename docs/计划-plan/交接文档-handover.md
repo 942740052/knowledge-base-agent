@@ -576,3 +576,25 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 9. **快捷键**：**不必在 Streamlit 形态下再试**——Streamlit 无键盘 API，已明确暂缓；**待 v1.1 前后端分离后由前端 SPA 统一提供**（Ctrl+N 新建会话 / Ctrl+F 聚焦搜索）。
 
 > **a13（v0.8.0 前端第三轮精修）收口完成**：登录页单卡片 3D 翻转（45:55 + ≥80px 安全边距）+ 组件风格统一（设计系统 v3：分段控件 / 绿色文字按钮 / 四级文字体系 / 文件类型标签 / 统计卡 tone / 空间卡角标 / 危险红按钮通用态 / 输入框外壳浅色化 / 自定义复选框 / 会话条目状态）+ 信息层级分层（问答页顶部分层 / 2×2 引导卡 / 输入框 48px）+ 卡片化（白卡 + 柔和阴影 + 8px 栅格）+ 文字可读性治理（辅助文案统一收敛到次级灰）+ **JWT 无状态登录态**（**新增 `src/web/auth_jwt.py`**）+ **历史遗留三处 `<script>` 死代码清理**（「查看原文」改原生 `<a>` ✅ / 侧栏折叠改服务端 `<style>` ✅ / 快捷键明确暂缓 ⏸️）落地，pytest **187/187** 全绿（新建 `tests/test_web_v080.py` **23 条** + `tests/test_web.py` **+4 条**），文档全联动完成。
+
+## 13 本轮（v1.1.1 + v1.2）交接章节：Vue 登录页改版 + Streamlit 移除
+
+> **定位**：v1.1 前后端分离落地后的两轮收尾——v1.1.1 把 Vue SPA 登录页升级为企业级左右分栏；v1.2 依用户拍板「之前的 Streamlit 端不要了」，**彻底移除 Streamlit 表示层**，主入口唯一为 FastAPI :8000。
+
+### 13.1 v1.1.1（Vue 登录页企业级改版）
+
+- `frontend/src/views/LoginView.vue` 完全重写：左 44% 品牌区（深色渐变 + 知识图谱 SVG + slogan「让每一次提问都有出处」+ 三条能力点）+ 右 360px 表单区 `margin:auto` 弹性居中；
+- **视口锁定**：`100dvh` + `overflow:hidden`，消除右侧上下滚动；内容超高才内部滚动；
+- 完整功能：el-form rules 校验 / 密码强度三档 / 记住用户名 / 401 错误反馈补齐（`showError` 读 `err.response.data.detail`）/ 第三方登录占位（企业微信/钉钉/GitHub）/ `:focus-visible` / <880px 响应式；
+- `frontend/src/styles/tokens.css` 增补 Element Plus 主色阶变量对齐翡翠绿 #10B981。
+
+### 13.2 v1.2（Streamlit 表示层移除）
+
+| 步骤 | 内容 | 结果 |
+|---|---|---|
+| ① 依赖内聚 | `web/auth_jwt.py` 权威实现上移 `src/api/auth_jwt.py`（替换 re-export，HS256 签发/校验行为不变）；`web.bootstrap.stream_answer` 内聚进 `api/chat.py`（纯 LangGraph 双通道实现，零框架依赖） | `src/api/` 不再引用 `web` 包 |
+| ② 删除 | `src/web/` 全目录 + `.streamlit/config.toml` + `requirements.txt` streamlit 行 + 6 个 web 测试文件（test_web / v060 / v070 / v080 / admin / admin_v060，共 111 条用例） | 仓库无 streamlit 触点 |
+| ③ 回归 | 全量 pytest | **86/86 全绿**（197 − 111 = 86） |
+| ④ 文档 | README（版本行/目录/运行方式/成果）/ TodoList（第九阶段勾选）/ 本文档 / 演进方案 / AGENTS 目录口径 | 论文提纲待学校模板 |
+
+**当前形态**：业务内核（agent/retrieval/document/auth/db/config）+ FastAPI 网关（`src/api/`）+ Vue 3 SPA（`frontend/`）——CLI 六模式（`src/main.py`）保留不变。

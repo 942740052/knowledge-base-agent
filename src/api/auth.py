@@ -1,7 +1,7 @@
 """认证路由（v1.1 演进，LLD §1.10.4）。
 
-`POST /api/auth/login` / `register`：bcrypt 校验 → 签发 JWT（与 Streamlit
-双形态共用 `web.auth_jwt`，令牌互认）。注册角色固定 employee（对齐现策略）。
+`POST /api/auth/login` / `register`：bcrypt 校验 → 签发 JWT（`api.auth_jwt`
+权威实现，v1.2 起唯一形态）。注册角色固定 employee（对齐现策略）。
 """
 
 from fastapi import APIRouter, HTTPException

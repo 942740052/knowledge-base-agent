@@ -516,6 +516,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 ## 8 前后端分离 API 规范（v1.1 演进）
 
 > 依据《前后端分离演进方案-architecture-evolution.md》。业务内核原样复用；JWT 承载演进为 `Authorization: Bearer`（双形态共用 `auth_jwt`，令牌互认）。全量接口离线可测（httpx TestClient + 离线 fixture）。
+> **✅ v1.2**：Streamlit 已移除，`auth_jwt` 权威实现归一 `src/api/auth_jwt.py`——「双形态互认」历史化，唯一 Web 形态为 FastAPI :8000 + Vue SPA。
 
 ### 8.1 REST 接口清单
 
@@ -634,7 +635,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | `.pg-aux` | **辅助文案**（12px `--text2`）——承载信息的辅助文案**不得用 `--text3`** | ✅ 已实现 |
 | `.stat-card .sc-label` / `.stat-card .sc-hint` / `.upload-zone .uz-sub` / `.sc-foot` / `.login-compliance` / `.cell-aux` | 辅助文案**统一收敛到 `--text2`**（可读性回归的守护点） | ✅ 已实现 |
 
-### 9.3 `web.auth_jwt` —— JWT 令牌认证（**v0.8.0 新增模块**）
+### 9.3 ~~`web.auth_jwt`~~ → `src/api/auth_jwt` —— JWT 令牌认证（**v0.8.0 新增；v1.2 起上移 `src/api/` 归一**）
 
 > **职责**：把登录态**无状态化**——登录成功签发 **HS256**（对称加密签名算法，签名密钥与服务端一致即可验签）JWT（JSON Web Token，一种「把用户信息签成一段可校验的字符串」的令牌格式），令牌存 `st.session_state["jwt_token"]`；每次页面运行由 `bootstrap.current_user` 经 `verify_token` 校验还原登录态——**过期 / 篡改自动登出**。
 >

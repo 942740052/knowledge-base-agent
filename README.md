@@ -3,9 +3,9 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：v0.8.0（Web 前端**第三轮精修**：**登录页单卡片 3D 翻转** + **组件风格统一** + **信息层级清晰** + **交互反馈完整** + **卡片化布局** + **文字可读性治理** + **JWT 无状态登录态**；核心引擎 + 表示层全部就绪）+ **v1.1 前后端分离已落地**（FastAPI 网关 + Vue 3 SPA，业务内核原样复用，见《前后端分离演进方案-architecture-evolution.md》）+ **v1.1.1**（Vue 登录页企业级改版：左右分栏 + 视口锁定 + 第三方登录占位；**Streamlit SSR 弃用**，主入口唯一为 FastAPI :8000）
+> 当前版本：**v1.2**（**Streamlit 表示层彻底移除**：`src/web/` + `.streamlit/` 删除、auth_jwt/stream_answer 内聚归一至 `src/api/`、streamlit 依赖与 6 个 web 测试文件移除，pytest 86/86；主入口唯一为 FastAPI :8000）← 历史：v0.8.0（Web 前端**第三轮精修**：**登录页单卡片 3D 翻转** + **组件风格统一** + **信息层级清晰** + **交互反馈完整** + **卡片化布局** + **文字可读性治理** + **JWT 无状态登录态**；核心引擎 + 表示层全部就绪）+ **v1.1 前后端分离已落地**（FastAPI 网关 + Vue 3 SPA，业务内核原样复用，见《前后端分离演进方案-architecture-evolution.md》）+ **v1.1.1**（Vue 登录页企业级改版：左右分栏 + 视口锁定 + 第三方登录占位）
 
-> 前后端分离演进（v1.1）进展：**阶段 1 API 化 ✅**（`src/api/` FastAPI 网关：REST + SSE + JWT `Authorization` 头鉴权，pytest 197/197）→ **阶段 2 Vue 3 SPA ✅**（`frontend/`：登录/问答/会话/管理端四视图 + SSE 流式 + 路由守卫）→ **阶段 3 收尾 ✅**（静态托管 `frontend/dist` + 前后端联调验证打通）→ **v1.1.1 收尾迭代 ✅**（Vue 登录页左右分栏改版 + EP 主色对齐翡翠绿 + Streamlit 弃用口径记录）
+> 前后端分离演进（v1.1）进展：**阶段 1 API 化 ✅**（`src/api/` FastAPI 网关：REST + SSE + JWT `Authorization` 头鉴权，pytest 197/197）→ **阶段 2 Vue 3 SPA ✅**（`frontend/`：登录/问答/会话/管理端四视图 + SSE 流式 + 路由守卫）→ **阶段 3 收尾 ✅**（静态托管 `frontend/dist` + 前后端联调验证打通）→ **v1.1.1 收尾迭代 ✅**（Vue 登录页左右分栏改版 + EP 主色对齐翡翠绿 + Streamlit 弃用口径记录）→ **v1.2 Streamlit 移除 ✅**（`src/web/` 删除 + 依赖内聚归一 + pytest 86/86 回归）
 
 ---
 
@@ -86,13 +86,12 @@
 │   ├── guard/                       # refuse（拒答+暂不可用双文案）/ citation（引用溯源）
 │   ├── agent/                       # graph（LangGraph 编排）/ tools（工具+MCP+降级）
 │   ├── eval/                        # dataset / metrics / hallucination（幻觉实验）
-│   ├── web/                         # Streamlit 前端（**v1.1.1 起弃用**，兼容保留待移除——auth_jwt.py 与 bootstrap.stream_answer 仍被 src/api/ 复用，删除前需先解耦；app.py 路由 + bootstrap.py + design.py + nav.py + theme.py + feedback.py + shell.py + pages/）
-│   ├── api/                         # FastAPI 网关（v1.1 演进规划：app.py 路由+鉴权中间件 / auth.py 登录签发 JWT / chat.py SSE 流式 / docs.py / admin.py）
+│   ├── api/                         # FastAPI 网关（v1.1 起：app.py 路由+静态托管 / auth.py 登录签发 JWT / auth_jwt.py JWT 权威实现（v1.2 归一） / chat.py SSE 流式（stream_answer 内聚） / docs.py / admin.py）
 │   └── utils/                       # logger / retry / offline（离线假实现）
 ├── frontend/                        # Vue 3 SPA（v1.1 演进：Vite + Element Plus + Pinia，SSE 流式问答 / 引用卡 / 管理端视图）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 187 项，全绿）
+└── tests/                           # pytest（离线 86 项，全绿；v1.2 移除 111 条 Streamlit 端用例）
 ```
 
 ## 五、运行方式
@@ -137,24 +136,14 @@ python src/main.py experiment
 # 7. 全量离线测试（无外部 API 依赖）
 python -m pytest tests/ -v
 
-# 8. Web 前端（Streamlit，**v1.1.1 起弃用**——兼容保留待移除，日常请用第 9 条 uvicorn :8000）
-streamlit run src/web/app.py
-#    浏览器打开 http://localhost:8501：
-#    问答端  /login（**单卡片 3D 翻转**：正面登录 / 背面注册，45:55 分栏 + ≥80px 安全边距；注册页带实时密码强度与确认密码校验） /chat（顶部 48px 全局栏 + **分层**面包屑状态栏 + 气泡左问右答 + 可折叠引用来源 + 消息 hover 操作条） /sessions（历史会话续聊，支持重命名/删除/置顶，删除走二次确认）
-#    管理端  /admin_docs（文档管理） /admin_users（用户与权限 RBAC 三级页） /admin_spaces（知识库空间） /admin_logs（运行日志，**胶囊式分段控件**筛级别）—— 仅 admin
-#    全局布局：48px 顶部栏（Logo + 搜索占位 + 空间切换 / 主题切换 / 用户头像）→ 240px 侧边栏（问答区 / 管理区分组，当前页左侧 2px 绿条高亮）→ 流体内容区（问答 900px / 管理 1200px 限宽，左右边距 24px）
-#    侧边栏右上角可一键收起（admin），收起后内容区自动变宽
-#    默认浅色主题（底 #F8FAFC + 白卡片 + 翡翠绿 #10B981），顶栏按钮可切换深 / 浅（两主题主色相同）
-#    无 API 密钥时自动降级离线自检模式
-
-# 9. 前后端分离（v1.1——见《前后端分离演进方案-architecture-evolution.md》）
-# 9a. 后端 API 服务（FastAPI 网关，阶段 1）
+# 8. 前后端分离（v1.1——见《前后端分离演进方案-architecture-evolution.md》；v1.2 起唯一 Web 形态）
+# 8a. 后端 API 服务（FastAPI 网关）
 uvicorn src.api.app:app --port 8000
 #     /api/health 健康检查；/docs 自动 OpenAPI 文档；无密钥自动降级离线
-# 9b. 前端 Vue SPA（阶段 2：Vue 3 + Vite + Element Plus）
+# 8b. 前端 Vue SPA
 cd frontend && npm install && npm run dev      # 开发：http://localhost:5173（/api 代理到 8000）
 cd frontend && npm run build                   # 生产：构建到 frontend/dist，由 FastAPI 静态托管
-#     JWT 与 Streamlit 双形态共用（令牌互认）
+#     JWT 权威实现：src/api/auth_jwt.py（v1.2 归一，Streamlit 端已移除）
 ```
 
 ## 六、当前成果（截至 v0.8.0）
@@ -185,6 +174,8 @@ cd frontend && npm run build                   # 生产：构建到 frontend/dis
   - **后端**：`/api/auth`（JWT 签发，双形态令牌互认）/ `/api/chat`（**SSE 流式** `event: token`/`final`）/ `/api/sessions` / `/api/docs` / `/api/admin/*`；`get_current_user`（Bearer 鉴权中间件）+ `require_admin`（RBAC 403）；
   - **前端**：登录/注册、问答（SSE 流式 `ReadableStream` + 引用卡）、会话列表、管理端四页（文档上传/用户/空间/日志）；axios 拦截器 + 路由守卫；Vite 代理 /api→8000；
   - **验证**：pytest **197/197** 全绿（含 `tests/test_api.py` 10 条）+ Playwright 浏览器全链路（注册→SSE 问答→会话→admin 四页→文档上传入库→登出）
+- **Vue 登录页企业级改版（v1.1.1）**：左右分栏（左 44% 品牌区：渐变 + 知识图谱 SVG + slogan「让每一次提问都有出处」+ 三条能力点；右 360px 表单区 `margin:auto` 弹性居中）+ **视口锁定**（`100dvh` + `overflow:hidden`，零滚动条）+ 完整功能（声明式校验 / 密码强度三档 / 记住用户名 / 401 错误反馈 / focus-visible / <880px 响应式）+ 第三方登录占位（企业微信/钉钉/GitHub）+ Element Plus 主色阶对齐翡翠绿
+- **Streamlit 表示层移除（v1.2）**：删除 `src/web/` 全目录 + `.streamlit/` + streamlit 依赖 + 6 个 web 测试文件（111 条用例）；**依赖内聚归一**——JWT 权威实现自 `web/auth_jwt.py` 上移至 `src/api/auth_jwt.py`（HS256 签发/校验不变），`stream_answer` 双通道流式辅助自 `web/bootstrap.py` 内聚进 `src/api/chat.py`（纯 LangGraph 实现，零框架依赖）；回归 pytest **86/86** 全绿；**主入口唯一为 FastAPI :8000**
 - **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑、Streamlit AppTest 三坑（st.form 不可交互 / switch_page 未注册异常 / 相对路径解析）、Streamlit 前端双端布局与主题切换五坑（url_path 嵌套白屏 / page_link 签名与渲染结构 / CSS 位置选择器误伤嵌套 columns / 浅色主题原生组件残留 / 窄列图标撑破布局）、**Streamlit CSS 作用域三条纪律**（button 后代选择器 + 三态覆写 / 图标与文字 `* { color: inherit }` / 不得用 HTML 标签包裹组件）、**v0.7.0 新增三坑**（Streamlit 组件不可被 HTML 包裹 → 用 `st.container(key=...)` 拿 `.st-key-*` 钩子 / `stHeader` 遮挡自绘顶栏 → `pointer-events: none` + 压低 z-index / 表格列对齐必须表头与数据行同权重 `st.columns`）、**v0.8.0 新增四坑**（`st.markdown` 里的 `<script>` **不执行** → 交互必须原生 widget + 状态由 server 端 class 驱动 / 组件不可被 HTML 包裹 → 3D 翻转用 CSS 定位兄弟节点 / `st.container(key=)` 与 `st.button(key=)` 共用 key 命名空间 / 隐藏面 `visibility: hidden` 必须配 `pointer-events: none`）+ **v0.8.0 静默失效坑**（历史遗留的 `<script>` 可能一直失效——v0.6.0/v0.7.0 期间写的 3 处全是死代码，用户以为能用实际点了没反应且不报错）——均沉淀经验仓库
 
 ## 七、进度

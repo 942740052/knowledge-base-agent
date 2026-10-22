@@ -131,6 +131,8 @@
 - **部署**：后端托管 `frontend/dist` 静态目录，单服务启动（`uvicorn src.api.app:app`）；
 - **切换策略**：Streamlit 保留为「管理 CLI 形态」或下线；双轨共存期文档标注。
 
+> **✅ v1.2 已执行「下线」分支（2026-10-22）**：`src/web/` 全目录与 `.streamlit/` 已删除，streamlit 依赖移除；`web/auth_jwt` 权威实现上移 `src/api/auth_jwt.py`、`web.bootstrap.stream_answer` 内聚进 `api/chat.py`——本方案 §4/§5 中「双轨并存 / 保留 src/web」的共存期描述就此**历史化**，当前**唯一 Web 形态**为 FastAPI :8000 + Vue SPA。回归 pytest 86/86 全绿。
+
 ---
 
 ## 6 关键设计细节

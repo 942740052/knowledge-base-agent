@@ -1,8 +1,8 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-10-22（v1.1.1：Vue 登录页企业级改版 + EP 主色对齐翡翠绿 + Streamlit 弃用口径）
-> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（v0.8.0 前端第三轮精修完成，40/42 项已实现）；第七阶段（前端第三轮精修 v0.8.0）✅ 完成；**第八阶段（前后端分离演进 v1.1）✅ 三阶段全部落地**（API 化 + Vue 3 SPA + 收尾）；**第九阶段（前后端分离收尾 v1.1.1）🔄 进行中**（Vue 登录页改版 ✅，Streamlit 移除待依赖解耦）
+> 最后更新：2026-10-22（v1.2：Streamlit 表示层彻底移除——src/web 删除 + auth_jwt/stream_answer 内聚归一 src/api + pytest 86/86）
+> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（v0.8.0 前端第三轮精修完成，40/42 项已实现）；第七阶段（前端第三轮精修 v0.8.0）✅ 完成；**第八阶段（前后端分离演进 v1.1）✅ 三阶段全部落地**（API 化 + Vue 3 SPA + 收尾）；**第九阶段（前后端分离收尾）✅ v1.1.1 登录页改版 + v1.2 Streamlit 移除全部完成**（主入口唯一为 FastAPI :8000，pytest 86/86）
 
 ---
 
@@ -171,14 +171,14 @@
 - [x] **阶段 2：前端 SPA 化（Vue 3 定稿）**——`frontend/` Vue 3 + Vite + TypeScript + Element Plus + Pinia + vue-router + axios：登录/注册（JWT 签发，双形态令牌互认）、问答（**SSE 流式** `ReadableStream` 解析 token/final + 引用卡 :target）、会话列表、管理端四页（文档上传删除/用户/空间/日志）；axios 拦截器统一 Bearer 头 + 401 跳登录；路由守卫（未登录→/login、admin 页 employee 拦截）；Vite 代理 /api→8000；`npm run build` 产出 dist；Playwright 浏览器全链路验证（注册→SSE 问答→会话→admin 四页→文档上传 3 行入库→登出）
 - [x] **阶段 3：收尾切换**——CORS（dev 同源经 Vite 代理 /api→8000，生产静态托管无需 CORS，`allow_origins` 保留可收紧项）+ **静态托管**（FastAPI `app.mount("/", StaticFiles(frontend/dist))`，实测 `:8000/` 返回 SPA）+ **前后端联调验证**（Playwright：SPA 登录→SSE 流式问答+引用卡→会话列表全链路打通）；Streamlit 保留 SSR 兼容形态（双轨并存，JWT 令牌互认）
 
-## 第九阶段：前后端分离收尾（v1.1.1，2026-10-22）🔄 进行中
+## 第九阶段：前后端分离收尾（v1.1.1 → v1.2，2026-10-22）✅ Streamlit 移除完成
 
-> 口径变更（**用户拍板**）：「之前的 Streamlit 端不要了，项目得前后分离，要求工程化、规范架构」——主入口**唯一**为 `uvicorn src.api.app:app --port 8000`（FastAPI 静态托管 Vue SPA）；`src/web/` Streamlit 端降级为**弃用兼容保留**（注意：`web/auth_jwt.py` 与 `web.bootstrap.stream_answer` 仍被 `src/api/` 复用，**移除前必须先解耦**）。
+> 口径变更（**用户拍板**）：「之前的 Streamlit 端不要了，项目得前后分离，要求工程化、规范架构」——主入口**唯一**为 `uvicorn src.api.app:app --port 8000`（FastAPI 静态托管 Vue SPA）。
 
 - [x] **Vue 登录页企业级改版**——居中单卡片 → **左右分栏**：左 44% 深色渐变品牌区（知库 Logo + 知识图谱 SVG 插画 + slogan + 三条真实能力点），右白底表单区 360px 垂直水平居中；**整页 100dvh 视口锁定**（`overflow:hidden` + `margin:auto` 弹性居中，桌面零滚动条，实测 `scrollHeight === innerHeight`，仅窄高视口才内部滚动）；登录/注册**自定义分段切换**；**el-form rules 声明式校验**（用户名 2–20 / 密码 ≥6 / 两次一致）；注册**密码强度条**（弱红/中橙/强绿三段）；**记住用户名**（localStorage `zhiku_remember_username`）；「忘记密码」引导联系管理员（企业场景）；**第三方登录占位**（企业微信/钉钉/GitHub 线性图标圆钮，点击提示暂未接入，后端 OAuth 为后续项）；登录失败 **401 错误提示补齐**（修复拦截器对 401 不弹消息的 UX 缺口）；`:focus-visible` 焦点可达；<880px 品牌区隐藏响应式
 - [x] **EP 主色全局对齐**——`frontend/src/styles/tokens.css` 增补 Element Plus 官方色阶变量 `--el-color-primary(-light-3/5/7/8/9, -dark-2)` 对齐翡翠绿 #10B981（修复全站 EP 按钮/复选框/焦点默认蓝色与品牌不符）；浏览器实测五项全过（桌面布局 / 错密反馈 / 强度条 / OAuth 占位 / 800×700 响应式，零滚动条、主色绿）
-- [ ] **Streamlit 端移除**（依赖解耦先行）：① `web/auth_jwt` → 上移内聚（`src/auth_jwt.py` 或并入 `api/`）；② `api/chat.py` 对 `web.bootstrap.stream_answer` 的复用内聚化；③ 删 `src/web/` + `streamlit` 依赖 + 相关测试用例；④ 文档目录/运行方式/论文提纲口径清零
-- [ ] **论文提纲终稿口径同步**（JWT + 前后端分离唯一形态 + Streamlit 移除后更新 §5.6/§7.2）
+- [x] **Streamlit 端移除（v1.2）**——① `web/auth_jwt` 权威实现上移 `src/api/auth_jwt.py`（替换 re-export，HS256 签发/校验行为不变）；② `web.bootstrap.stream_answer` 内聚进 `api/chat.py`（纯 LangGraph 双通道实现，零框架依赖）；③ 删 `src/web/` 全目录 + `.streamlit/` + `streamlit` 依赖行 + 6 个 web 测试文件（111 条用例）；④ 回归 **pytest 86/86 全绿** + README/TodoList/交接文档/演进方案/AGENTS 口径同步（论文提纲待学校模板后随初稿统一）
+- [ ] **论文提纲终稿口径同步**（JWT + 前后端分离唯一形态，等学校模板）
 
 ---
 

@@ -28,7 +28,7 @@
 └─────────────────────────────────────────────┘
 ```
 
-> **双形态说明**：演进前为 Streamlit 服务端渲染（SSR）单进程形态（v0.8.0，页面直调业务模块）；演进后为前后端分离形态——**业务内核（编排/检索/存储层）完全复用**，仅表示层替换为「Vue 3 SPA + FastAPI 网关」。SSR 形态保留为兼容 / 管理 CLI 形态（详见 §3.6）。
+> **双形态说明**：演进前为 Streamlit 服务端渲染（SSR）单进程形态（v0.8.0，页面直调业务模块）；演进后为前后端分离形态——**业务内核（编排/检索/存储层）完全复用**，仅表示层替换为「Vue 3 SPA + FastAPI 网关」。~~SSR 形态保留为兼容 / 管理 CLI 形态（详见 §3.6）~~ **v1.2 起 SSR 形态已彻底移除**（`src/web/` 删除），当前唯一 Web 形态为 FastAPI :8000 + Vue SPA。
 
 - **前端展示层**：Vue 3 SPA（Vite + Element Plus），承载登录/问答/会话/管理端视图，通过 HTTP/JSON + SSE 与 API 服务交互，JWT 令牌经 `Authorization` 头携带（演进后）
 - **API 服务层**：FastAPI 网关——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
@@ -182,6 +182,7 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
 > 双形态共用同一 `auth_jwt` 签发 / 校验函数与 `JWT_SECRET`——**令牌跨形态互认**，
 > 共存期 Streamlit 与 API 登录态等价。密钥 `JWT_SECRET` 与 API 密钥同源管理
 > （环境变量注入，不入 Git）。
+> **✅ v1.2**：`auth_jwt` 权威实现归一至 `src/api/auth_jwt.py`（Streamlit 端已随 `src/web/` 移除），互认描述历史化。
 
 ### 3.6 前后端分离 API 链路（v1.1 演进，演进方案 §5 阶段 1）
 
@@ -199,6 +200,7 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
 
 > SSR 兼容：演进阶段 1 起 API 与 Streamlit **双轨并存**（各自独立端口，JWT 互认）；
 > 前端 SPA 完成后（阶段 2/3），Streamlit 保留为管理 CLI 形态或下线。
+> **✅ v1.2 已执行「下线」：Streamlit 移除，唯一 Web 形态为 FastAPI :8000 + Vue SPA。**
 
 ---
 
@@ -221,7 +223,7 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
   │ 浏览器客户端   │                            │ 硅基流动 API  │
   └──────────────┘                            └─────────────┘
 
-兼容形态：Streamlit（SSR，独立端口）在演进阶段 1 保留，与 API 双轨并存（JWT 互认）
+~~兼容形态：Streamlit（SSR，独立端口）在演进阶段 1 保留，与 API 双轨并存（JWT 互认）~~  ← v1.2 起移除
 ```
 
 - 外部依赖仅两个：DeepSeek 对话 API、硅基流动 embedding/rerank API（密钥经环境变量注入）

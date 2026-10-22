@@ -21,7 +21,7 @@ _security = HTTPBearer(auto_error=False)
 
 
 def get_cfg():
-    """API 配置（在线/离线自动降级，语义与 web.bootstrap.load_config 一致）。"""
+    """API 配置（在线/离线自动降级，语义与 config.load_config 一致）。"""
     online = _load_config(offline=False)
     if online.deepseek_api_key and online.siliconflow_api_key:
         return online

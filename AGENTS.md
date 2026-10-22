@@ -51,7 +51,7 @@
 
 1. LLD 签名补全 → 2. 代码实现 → 3. pytest 新增用例（离线可测）→ 4. 全量 `pytest tests -q` 全绿 → 5. CLI 实跑真实链路（在线 + 离线）→ 6. 文档全联动（§1.2 清单）→ 7. 经验仓库回写（如有坑）→ 8. Git 双备份推送（§1.3）
 
-## 3.1 Streamlit CSS 作用域三条纪律（v0.6.0 实测，违反必出视觉 bug）
+## 3.1 ~~Streamlit CSS 作用域三条纪律~~（历史存档：v1.2 起 Streamlit 已移除；第 1、3 条对 Vue SPA 仍适用——scoped 样式只写组件内，全局样式统一进 `frontend/src/styles/`）
 
 > 写在 `src/web/design.py` 的 `COMPONENT_CSS` 里供全产品复用。**改任何前端样式前先读这三条**。
 
@@ -118,12 +118,15 @@
 │   ├── 设计-design/                  # 9 份说明书 + 功能清单 xlsx（LLD 为开发直接依据）
 │   ├── 计划-plan/                    # 长期计划 / 周期 / TodoList / 交接文档
 │   └── 论文-thesis/                  # 提纲 / 开题（正文等模板）
-├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / web(Streamlit 前端：问答端 + 管理端) / utils
+├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / api(FastAPI 网关：REST + SSE + JWT) / utils —— web(Streamlit) 已于 v1.2 移除
+├── frontend/                         # Vue 3 SPA（v1.1：Vite + Element Plus + Pinia，唯一 Web 形态）
 ├── data/                             # 知识库素材 + 评测集
-└── tests/                            # pytest 187 项全离线
+└── tests/                            # pytest 86 项全离线（v1.2 移除 111 条 Streamlit 端用例）
 ```
 
-### 4.1 `src/web/` 展示层模块职责（v0.8.0）
+### 4.1 ~~`src/web/` 展示层模块职责~~（历史存档：v1.2 起整目录已移除，主入口唯一为 FastAPI :8000）
+
+> 下表为 v0.5.0–v0.8.0 Streamlit 形态的历史职责记录，**仅作论文素材与演进追溯**；其中 `auth_jwt` 已上移 `src/api/auth_jwt.py`、`stream_answer` 已内聚 `src/api/chat.py`（v1.2）。
 
 | 模块 | 职责 | 状态 |
 |---|---|---|
@@ -140,5 +143,6 @@
 
 ## 5. 当前版本与下一步（详见交接文档 §6）
 
-- 当前 **v0.8.0**：42 项功能已实现 40 项，pytest **187/187**，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **前端第三轮精修**：**登录页单卡片 3D 翻转**（45:55 分栏 + ≥80px 安全边距）+ **组件风格统一**（设计系统 v3：分段控件 / 绿色文字按钮 / 四级文字体系 / 文件类型标签 / 统计卡 tone / 空间卡角标 / 危险红按钮通用态 / 输入框外壳浅色化 / 自定义复选框）+ **信息层级分层**（问答页顶部分层 / 引导卡 2×2 / 输入框 48px / 会话条目状态）+ **卡片化** + **文字可读性治理**（承载信息的辅助文案统一收敛到次级灰）+ **JWT 无状态登录态**（`auth_jwt.py`）+ **历史遗留 `<script>` 死代码清理**（「查看原文」改原生 `<a>` / 侧栏折叠改服务端 `<style>` / 快捷键明确暂缓）；v0.7.0 的设计令牌统一 / 48px 顶栏 / 240px 侧栏 / Toast 与二次确认 / 空状态插画与 v0.6.0 的统一设计系统 / 统一侧边栏 / 浅色默认主题 / 注册安全修复 / 会话管理 / RBAC 三级页全部保留）
+- 当前 **v1.2**（2026-10-22）：**Streamlit 表示层彻底移除**——`src/web/` + `.streamlit/` 删除、streamlit 依赖与 6 个 web 测试文件移除；依赖内聚归一（JWT 权威实现 → `src/api/auth_jwt.py`，`stream_answer` → `api/chat.py`）；回归 pytest **86/86** 全绿；主入口**唯一**为 `uvicorn src.api.app:app --port 8000`（FastAPI 静态托管 Vue SPA）。历史迭代：v1.1 前后端分离落地（FastAPI 网关 + Vue 3 SPA + 静态托管联调）→ v1.1.1 Vue 登录页企业级改版（左右分栏 + 视口锁定 + EP 主色对齐 + 第三方登录占位）→ v1.2 Streamlit 移除
+- 历史 **v0.8.0**（Streamlit 形态终版）：42 项功能已实现 40 项，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **前端第三轮精修**：**登录页单卡片 3D 翻转**（45:55 分栏 + ≥80px 安全边距）+ **组件风格统一**（设计系统 v3）+ **信息层级分层** + **卡片化** + **文字可读性治理** + **JWT 无状态登录态** + **历史遗留 `<script>` 死代码清理**；v0.7.0 / v0.6.0 的设计令牌统一 / 48px 顶栏 / 240px 侧栏 / 统一设计系统 / 注册安全修复等全部随 v1.2 形态退役，设计资产由 Vue SPA 沿用（tokens.css 同源令牌））
 - 下一步顺序：**论文（等学校模板，素材已备齐）**；可选补 FR-013 追问澄清（LLM 提示词层独立小功能）

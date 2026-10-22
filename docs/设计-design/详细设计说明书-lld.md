@@ -571,6 +571,7 @@
 ### 1.10.4 v1.1 前后端分离演进（api 网关 + frontend SPA）
 
 > **依据**：《前后端分离演进方案-architecture-evolution.md》。演进**不重写业务内核**（agent/retrieval/qa/document/auth/db 原样复用），仅新增 `src/api/`（FastAPI 网关）与 `frontend/`（Vue 3 SPA）两层，Streamlit 降为 SSR 兼容形态。JWT 令牌承载从 `session_state` 演进为 `Authorization: Bearer` 头（双形态共用 `auth_jwt` 签发/校验，令牌互认）。
+> **✅ v1.2 更新（2026-10-22）**：Streamlit 已彻底移除（`src/web/` 删除）——`auth_jwt` 权威实现上移 `src/api/auth_jwt.py`、`stream_answer` 内聚 `src/api/chat.py`，「SSR 兼容形态 / 双形态令牌互认」就此历史化，**唯一 Web 形态**为 FastAPI :8000 + Vue SPA。
 
 #### src/api/app.py（FastAPI 入口）
 
