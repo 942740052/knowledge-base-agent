@@ -204,8 +204,13 @@ def _session_list(user: dict, cfg) -> None:
         '<div class="nav-group-label">最近会话</div>', unsafe_allow_html=True
     )
 
+    # 搜索框：带放大镜图标（v0.8.0 规格 §二 1「搜索框增加放大镜图标」）
+    st.markdown(
+        '<div class="sess-search-icon">⌕</div>', unsafe_allow_html=True
+    )
     keyword = st.text_input(
-        "搜索会话", key="sess_search", placeholder="按标题搜索…"
+        "搜索会话", key="sess_search", placeholder="按标题搜索…",
+        label_visibility="collapsed",
     ).strip()
 
     user_id = user["id"] if user.get("role") != "admin" else None
@@ -242,15 +247,19 @@ def _session_list(user: dict, cfg) -> None:
 
             col_main, col_ops = st.columns([4, 1.2], vertical_alignment="center")
             with col_main:
-                if st.button(
-                    label,
-                    key=f"sid_{sid}",
-                    disabled=is_cur,
-                    use_container_width=True,
-                    help=raw_title,
-                ):
-                    bootstrap._load_session_into_state(cfg, sid)
-                    bootstrap.switch_or_stop(bootstrap.PAGE_CHAT)
+                # v0.8.0：会话条目加**选中态**（左侧 3px 绿边 + 浅绿背景）
+                # 与 hover 态（浅灰背景）——靠 st-key 钩子 + CSS 驱动
+                # （当前会话用 disabled 表达选中）。
+                with st.container(key=f"sessitem_{'cur' if is_cur else sid}"):
+                    if st.button(
+                        label,
+                        key=f"sid_{sid}",
+                        disabled=is_cur,
+                        use_container_width=True,
+                        help=raw_title,
+                    ):
+                        bootstrap._load_session_into_state(cfg, sid)
+                        bootstrap.switch_or_stop(bootstrap.PAGE_CHAT)
             with col_ops:
                 _session_ops(cfg, sid, raw_title, pinned)
 

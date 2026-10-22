@@ -1,5 +1,21 @@
 """管理端 · 文档管理（FR-031，v0.7.0 管理端改版，LLD §1.10.3）。
 
+**v0.8.0 改版要点**（第三轮精修：组件风格统一 / 信息层级清晰 / 交互反馈完整）：
+- **上传区**：虚线框**加大内边距**（36/24/24）；上传图标**放大到 56px** 并配
+  **浅绿底色块**；主文案加粗（15px/600）；「支持 md/txt/pdf/docx」与
+  「入库后自动切片并向量化」**分两行**用 12px 次级灰；Upload 按钮升级为
+  **全局主按钮**（实心绿底白字 + 42px 高）并居中；底部「200MB per file」
+  由 Streamlit 自带（`stFileUploaderDropzoneInstructions`）收敛为 12px 辅助灰；
+- **统计卡片**：4 张统一白卡 + 浅阴影；左侧图标配**对应色系浅底色块**
+  （绿 / 蓝 / 橙 / 中性，色源 `design.LEVEL_COLORS`）；数字 24px/600 加粗；
+  说明小号灰色（text2）；信息**左对齐**；
+- **筛选与表格**：筛选下拉沿用设计系统统一样式；表头浅灰底 + 加粗
+  （design.py 的 `.tbl-th`）；**表格行 hover 浅灰背景**（页面局部 CSS）；
+  文件类型改用**不同底色的圆角标签**（`design.file_tag` → MD/TXT/DOCX
+  各一色系）；**操作列改绿色文字按钮**（页面局部 CSS 把原生 button 覆写成
+  `.act-link` 形态，删除为危险红）；
+- **底部统计信息**收敛到规范辅助灰色（`.pg-aux` → text2）。
+
 **v0.7.0 改版要点**（规格 §二 3）：
 - **上传区**：标准拖拽上传框——虚线边框 + hover 背景变浅绿 + 居中上传图标 +
   格式限制用灰色小字标注在下方（`.upload-zone` / `.uz-icon` / `.uz-title` /
@@ -63,14 +79,14 @@ from document.splitter import build_splitter, split_documents  # noqa: E402
 # 故选择器一律用后代组合器（AGENTS.md §3.1 纪律 1）。
 _ROW_CSS = f"""
 <style>
-/* ---- 上传区：标准拖拽框（虚线 + hover 变浅绿） ---- */
+/* ---- 上传区（规格 §二 3：更大留白 + 大图标块 + 主次文案分层） ---- */
 .st-key-upload_zone_box {{
   border: 1.5px dashed var(--border2);
   border-radius: var(--radius-card);
-  padding: 28px 20px 18px;
+  padding: 36px 24px 24px;
   background: var(--panel);
   text-align: center;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
   transition: background {design.DUR} {design.EASE}, border-color {design.DUR} {design.EASE};
 }}
 .st-key-upload_zone_box:hover {{
@@ -78,94 +94,128 @@ _ROW_CSS = f"""
   background: var(--green-dim);
 }}
 .st-key-upload_zone_box [data-testid="stFileUploaderDropzone"] {{
-  background: transparent !important; border: none !important; padding-top: 10px;
+  background: transparent !important; border: none !important;
+  display: flex !important; flex-direction: column !important;
+  align-items: center !important; justify-content: center !important;
+  padding-top: 4px !important;
 }}
+/* 上传按钮：升级为**全局主按钮**形态（实心绿底白字）+ 放大居中 */
 .st-key-upload_zone_box [data-testid="stFileUploaderDropzone"] button {{
-  background: var(--panel) !important; color: var(--green) !important;
-  border: 1px solid var(--green-b) !important;
-  border-radius: var(--radius-comp) !important;
-  font-size: 13px !important; min-height: 34px !important; padding: 0 18px !important;
+  background: var(--green) !important; color: #fff !important;
+  border: none !important; border-radius: var(--radius-comp) !important;
+  font-size: 14px !important; font-weight: 500 !important;
+  min-height: 42px !important; padding: 0 28px !important;
+  margin-top: 6px !important; box-shadow: none !important;
   transition: all {design.DUR} {design.EASE} !important;
 }}
 .st-key-upload_zone_box [data-testid="stFileUploaderDropzone"] button:hover {{
-  background: var(--green-dim) !important;
+  background: #059669 !important; color: #fff !important;
 }}
-/* 图标块（上传图标） */
+/* 图标块：放大 + 浅绿底色块（规格「上传图标放大并配浅绿底色块」） */
 .st-key-upload_zone_box .uz-icon {{
-  width: 44px; height: 44px; border-radius: var(--radius-card);
+  width: 56px; height: 56px; border-radius: var(--radius-card);
   background: var(--green-dim); color: var(--green);
   display: flex; align-items: center; justify-content: center;
-  font-size: 22px; margin: 0 auto 10px;
+  font-size: 26px; margin: 0 auto 14px;
 }}
 /* 居中：Streamlit 的 markdown 容器默认左对齐 → 显式居中 */
 .st-key-upload_zone_box [data-testid="stMarkdownContainer"] {{
   text-align: center !important;
 }}
+/* 主文案：加粗（层级一） */
 .st-key-upload_zone_box .uz-title {{
-  font-size: 14px; font-weight: 500; color: var(--text); line-height: 20px;
+  font-size: 15px; font-weight: 600; color: var(--text); line-height: 22px;
   text-align: center;
 }}
+/* 次级说明：12px 规范次级灰（层级三） */
 .st-key-upload_zone_box .uz-sub {{
-  font-size: 12px; color: var(--text3); line-height: 18px; margin-top: 2px;
+  font-size: 12px; color: var(--text2); line-height: 18px; margin-top: 4px;
   text-align: center;
 }}
-/* 上传按钮也居中 */
-.st-key-upload_zone_box [data-testid="stFileUploaderDropzone"] {{
-  display: flex !important; flex-direction: column !important;
-  align-items: center !important; justify-content: center !important;
+/* 底部「xxx per file」限制说明：12px 辅助灰 */
+.st-key-upload_zone_box [data-testid="stFileUploaderDropzoneInstructions"] {{
+  font-size: 12px !important; color: var(--text2) !important;
+  margin-top: 10px !important;
 }}
 
-/* ---- 操作列：图标钮 + hover 才显示 ----
-   行容器挂 st-key-docrow_ 前缀的 key，操作区挂 st-key-docact_ 前缀的 key；
-   父行 hover 时把操作区淡入（设计系统用 .list-actions 的 opacity 过渡语义，
-   但 Streamlit 的 widget 无法被 HTML 标签包裹，故按容器 key 定位）。 */
-[class*="st-key-docact_"] {{
-  opacity: 0;
-  transition: opacity {design.DUR} {design.EASE};
-}}
-[class*="st-key-docrow_"]:hover [class*="st-key-docact_"],
-[class*="st-key-docrow_"]:focus-within [class*="st-key-docact_"] {{
-  opacity: 1;
-}}
-/* 注：按钮选择器必须覆盖 .stButton 与 .stDownloadButton 两种形态，
-   且用后代组合器（AGENTS.md §3.1 纪律 1）；比 design.py 的通用规则多一级
-   类选择器，保证特异性更高、不会被通用规则盖掉。 */
+/* ---- 操作列：绿色文字按钮（规格 §二 2「操作列改为绿色文字按钮」）----
+   行容器挂 st-key-docrow_ 前缀的 key，操作区挂 st-key-docact_ 前缀的 key。
+   操作区**常驻可见**（文字链比图标钮更易识别点击目标，不再 hover 才现）。
+   注：原生 st.button / st.download_button 无法被 HTML 标签包裹
+   （AGENTS.md §3.1 纪律 3），故用容器 key 定位后做视觉覆盖。 */
 [class*="st-key-docact_"] .stButton button,
 [class*="st-key-docact_"] .stDownloadButton button {{
-  width: 28px !important; min-width: 28px !important; height: 28px !important;
-  min-height: 28px !important; padding: 0 !important;
+  height: 28px !important; min-height: 28px !important;
+  padding: 0 9px !important;
   border-radius: var(--radius-tag) !important;
-  border: 1px solid transparent !important; background: transparent !important;
-  color: var(--text3) !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--green) !important;
+  font-size: 13px !important; font-weight: 500 !important;
+  box-shadow: none !important;
   transition: all {design.DUR} {design.EASE} !important;
 }}
 [class*="st-key-docact_"] .stButton button:hover,
 [class*="st-key-docact_"] .stDownloadButton button:hover {{
-  background: var(--panel2) !important; color: var(--text) !important;
-  border-color: var(--border2) !important;
+  background: var(--green-dim) !important; color: var(--green) !important;
+  border-color: transparent !important;
 }}
-[class*="st-key-docact_del_"] .stButton button:hover {{
-  background: rgba(239,68,68,.09) !important; color: #EF4444 !important;
-  border-color: rgba(239,68,68,.24) !important;
+/* 删除：危险红（写在通用规则之后，靠书写顺序覆盖同特异性的绿色） */
+[class*="st-key-docact_del_"] .stButton button,
+[class*="st-key-docact_del_"] .stDownloadButton button {{
+  color: var(--err) !important;
+}}
+[class*="st-key-docact_del_"] .stButton button:hover,
+[class*="st-key-docact_del_"] .stDownloadButton button:hover {{
+  background: rgba(239,68,68,.10) !important; color: var(--err) !important;
+}}
+
+/* ---- 表格行 hover 浅灰底（规格「表格行 hover 浅灰背景」） ---- */
+[class*="st-key-docrow_"]:hover [data-testid="stHorizontalBlock"] {{
+  background: var(--panel2);
+  border-radius: var(--radius-tag);
 }}
 
 /* ---- 文件名列内的勾选框 ---- */
 [class*="st-key-docsel_"] label {{ padding-left: 0 !important; margin-bottom: 0 !important; }}
 
-/* ---- 卡片式模块（筛选 / 批量操作栏） ---- */
-.mod-card {{
-  background: var(--panel); border: 1px solid var(--border);
-  border-radius: var(--radius-card); padding: 12px 16px; margin-bottom: 16px;
-  box-shadow: var(--shadow-1);
+/* ---- 统计卡：4 张统一白卡 + 左侧图标配对应色系浅底色块 ----
+   色系顺序：绿 / 蓝 / 橙 / 中性。颜色源头是 design.LEVEL_COLORS（语义色表），
+   浅底色由同一色值派生（8 位 hex = RGB + alpha）——页面不写死色值。 */
+.stat-grid .stat-card:nth-child(1) .sc-icon {{
+  background: var(--green-dim); color: var(--green);
+}}
+.stat-grid .stat-card:nth-child(2) .sc-icon {{
+  background: var(--adm-blue-dim); color: var(--adm-blue);
+}}
+.stat-grid .stat-card:nth-child(3) .sc-icon {{
+  background: var(--adm-warn-dim); color: var(--warn);
+}}
+.stat-grid .stat-card:nth-child(4) .sc-icon {{
+  background: var(--adm-muted-dim); color: var(--text2);
 }}
 </style>
 """
+
+# 页面局部色板（注入为 CSS 变量）：颜色源头是 design.LEVEL_COLORS 语义色表，
+# 浅底色由同一色值派生（8 位 hex = RGB + alpha）——页面不写死色值。
+_TINT_CSS = (
+    "<style>:root{"
+    f"--adm-blue:{design.LEVEL_COLORS['blue']};"
+    f"--adm-blue-dim:{design.LEVEL_COLORS['blue']}1A;"
+    f"--adm-warn-dim:{design.LEVEL_COLORS['warn']}1E;"
+    f"--adm-muted-dim:{design.LEVEL_COLORS['muted']}1A;"
+    f"--adm-err-dim:{design.LEVEL_COLORS['error']}1A;"
+    "}</style>"
+)
 
 embedder = get_embedder(cfg)
 
 # 表格列权重（表头与每行共用 → 像素级对齐）
 # 顺序：文件名 | 类型 | 向量块数 | 授权范围 | 上传时间 | 操作
-W = [3.2, 0.7, 1.0, 1.4, 1.5, 1.2]
+# v0.8.0：「类型」列放圆角标签、「操作」列放三个文字按钮 → 两列都加宽，
+# 文件名列相应收窄（文件名本身不参与列内换行，靠 ellipsis 截断）。
+W = [2.9, 0.9, 1.0, 1.4, 1.4, 1.8]
 _COLS = ("文件名", "类型", "向量块数", "授权范围", "上传时间", "操作")
 
 
@@ -361,6 +411,7 @@ with shell.open_layout("docs", user, cfg, side_kind="admin") as main_col:
 
         bootstrap.admin_topbar("文档管理", replace(cfg, collection_name=space))
         st.markdown(_ROW_CSS, unsafe_allow_html=True)
+        st.markdown(_TINT_CSS, unsafe_allow_html=True)
 
         st.markdown(
             '<div class="pg-title">文档管理</div>'
@@ -369,13 +420,13 @@ with shell.open_layout("docs", user, cfg, side_kind="admin") as main_col:
             unsafe_allow_html=True,
         )
 
-        # ---- 上传区（标准拖拽框：虚线 + 图标 + 格式说明） ----
+        # ---- 上传区（大图标块 + 主文案 + 两行次级说明） ----
         with st.container(key="upload_zone_box"):
             st.markdown(
                 '<div class="uz-icon">⬆</div>'
                 '<div class="uz-title">拖入文件，或点击选择上传</div>'
                 '<div class="uz-sub">支持 md / txt / pdf / docx</div>'
-                '<div class="uz-sub">入库后自动切分并向量化 · 同名文件去重幂等</div>',
+                '<div class="uz-sub">入库后自动切片并向量化</div>',
                 unsafe_allow_html=True,
             )
             uploaded = st.file_uploader(
@@ -533,17 +584,20 @@ with shell.open_layout("docs", user, cfg, side_kind="admin") as main_col:
                                     help="勾选以批量操作",
                                 )
                         with s2:
+                            # 文件名列：类型图标 + 文件名（图标便于扫读，
+                            # 「类型」列另有不同底色的圆角标签）
                             st.markdown(
                                 f'<div class="cell-main">'
+                                f'{design.file_icon(Path(src).suffix)}'
                                 f'<span class="cell-name" title="{design.esc(src)}">'
                                 f"{design.esc(name)}</span></div>",
                                 unsafe_allow_html=True,
                             )
                     with c2:
-                        # 「类型」列：独立图标（图标不再塞在文件名里）
+                        # 「类型」列：**不同底色的圆角标签**（MD/TXT/DOCX 各一色系）
                         st.markdown(
                             f'<div class="cell-main">'
-                            f'{design.file_icon(Path(src).suffix)}</div>',
+                            f'{design.file_tag(Path(src).suffix)}</div>',
                             unsafe_allow_html=True,
                         )
                     with c3:
@@ -564,14 +618,15 @@ with shell.open_layout("docs", user, cfg, side_kind="admin") as main_col:
                             unsafe_allow_html=True,
                         )
                     with c6:
-                        # 操作列：hover 才淡入（三个图标钮）
+                        # 操作列：**绿色文字按钮**（规格 §二 2）——文字比图标钮
+                        # 更易识别点击目标；删除用危险红。
                         with st.container(key=f"docact_{i}"):
                             a1, a2, a3 = st.columns(3, vertical_alignment="center")
                             with a1:
                                 data = _file_bytes(src)
                                 if data is not None:
                                     st.download_button(
-                                        "", data=data, file_name=name,
+                                        "下载", data=data, file_name=name,
                                         key=f"docact_dl_{i}",
                                         icon=":material/download:",
                                         help="下载原始文件",
@@ -579,7 +634,7 @@ with shell.open_layout("docs", user, cfg, side_kind="admin") as main_col:
                                     )
                             with a2:
                                 if st.button(
-                                    "", key=f"docact_perm_{i}",
+                                    "授权", key=f"docact_perm_{i}",
                                     icon=":material/manage_accounts:",
                                     help="权限设置（切换 employee 是否可见）",
                                     width="content",
@@ -602,7 +657,7 @@ with shell.open_layout("docs", user, cfg, side_kind="admin") as main_col:
                                     st.rerun()
                             with a3:
                                 if st.button(
-                                    "", key=f"docact_del_{i}",
+                                    "删除", key=f"docact_del_{i}",
                                     icon=":material/delete:",
                                     help="删除文档", width="content",
                                 ):

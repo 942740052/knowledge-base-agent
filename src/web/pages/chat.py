@@ -108,9 +108,12 @@ def _msg_html(msg: dict, username: str, idx: int) -> str:
             loc = c.get("section") or ""
             frag = c.get("frag", "")
             # 「查看原文」入口：把来源记进 session，供会话页引用清单定位
+            # ⚠️ v0.8.0 修复：原先用 `<div class="cite-go" data-cite=...>` +
+            #    页面级 JS 监听点击 → **但 `<script>` 不会被执行**（实测），
+            #    所以这个入口**从来点不动**。现改为**真实 `<a href>` 链接**，
+            #    走浏览器原生导航（query 参数）→ 服务端 `_handle_cite_jump()` 读取。
             go = (
-                f'<div class="cite-go" data-cite="{design.esc(src)}">'
-                "查看原文 ›</div>"
+                f'<a class="cite-go" href="?src={design.esc(src)}">查看原文 ›</a>'
             )
             cards.append(
                 f'<div class="cite-card"><div><span class="cite-src">'
@@ -228,11 +231,14 @@ def _collect_feedback() -> None:
 
 
 def _status_bar() -> None:
-    """顶部状态栏（规格 §二 2：面包屑 + 轻量标签）。
+    """顶部区域（v0.8.0 规格 §二 1「顶部区域分层」）。
 
-    改造要点：旧的「调试感标签」（kb_collection / 检索 vector 全部描边）
-    改为「左侧知识库名称 + 右侧浅底深字标签（向量检索 / 离线模式）」——
-    去掉描边绿，干净不抢注意力。
+    **分层结构**（解决旧版「面包屑与状态标签混排、功能分区不清晰」）：
+    - 第一行：左侧**面包屑路径**（知识库 / 问答），右侧**状态标签**
+      （向量检索绿 / 离线模式橙 / 其余灰）；
+    - 第二行：左侧「新建」「清空」**次按钮**（工具条独立成行）。
+
+    旧版是「面包屑 + 标签 + 工具条」全挤在一行——v0.8.0 拆成两行。
     """
     from auth import visible_sources
 
@@ -246,6 +252,7 @@ def _status_bar() -> None:
 
     st.markdown(
         '<div class="status-bar">'
+        '<div class="sb-row">'
         f'<div class="sb-crumb"><span class="sb-kb">'
         f'{design.esc(cfg.collection_name)}</span>'
         f'<span class="sb-sep">/</span>'
@@ -259,7 +266,7 @@ def _status_bar() -> None:
         )
         + f'{design.tag(vis_text, "muted")}'
         + f'{design.tag(model, "muted")}'
-        "</div></div>",
+        "</div></div></div>",
         unsafe_allow_html=True,
     )
 
@@ -304,30 +311,17 @@ def _input_dock() -> str | None:
 
 
 def _cite_jump() -> None:
-    """「查看原文」跳转（规格 §二 2）。
+    """「查看原文」跳转（规格 §二 2）——v0.8.0 已改为**原生链接**，无需 JS。
 
-    实现：页面级 JS 监听 `.cite-go` 点击 → 把来源名写进
-    `st.query_params["src"]`（Streamlit 唯一的前端→服务端通道）→
-    下一轮服务端读到后，在**管理端文档管理页**定位该文档。
+    历史：曾用「页面级 JS 监听 `.cite-go` 点击 → 写 `st.query_params["src"]`」
+    实现，但 **v0.8.0 实测 `st.markdown` 里的 `<script>` 不会被浏览器执行**
+    （Streamlit 用 `innerHTML` 插入，`innerHTML` 插入的 script 不执行）
+    → 该入口**从来点不动**。
+    现改为在引用卡里输出**真实 `<a href="?src=...">`**（浏览器原生导航），
+    服务端由 `_handle_cite_jump()` 读取 query 参数完成跳转与定位。
+
+    本函数保留为空实现，仅作**占位说明**，避免调用方改动。
     """
-    st.markdown(
-        """
-<script>
-(function () {
-  if (window.__zhiku_cite) { return; }
-  window.__zhiku_cite = true;
-  document.addEventListener("click", function (e) {
-    var el = e.target.closest(".cite-go");
-    if (!el) { return; }
-    var url = new URL(window.location.href);
-    url.searchParams.set("src", el.getAttribute("data-cite") || "");
-    window.location.href = url.toString();
-  });
-})();
-</script>
-""",
-        unsafe_allow_html=True,
-    )
 
 
 def _handle_cite_jump() -> None:
@@ -353,12 +347,13 @@ def _handle_cite_jump() -> None:
 
 
 def _toolbar() -> None:
-    """会话工具条：新建会话 / 清空对话 / 导出 Markdown。
+    """会话工具条（v0.8.0：独立第二行，**次按钮**样式）。
 
-    布局：导出范围选择器与「导出」钮**上下排**（同一列内两个块），
-    避免挤在一行导致按钮文字被截断。
+    规格 §二 1：「第二行左侧放置『新建』『清空』次按钮」。
+    旧版与面包屑挤在一行 → v0.8.0 拆成独立的第二行，
+    「新建」「清空」用**次按钮**（不是主按钮，降低视觉权重）。
     """
-    c1, c2, c3, c4 = st.columns([1, 1, 1.6, 6], vertical_alignment="bottom")
+    c1, c2, c3, c4 = st.columns([1, 1, 1.6, 6], vertical_alignment="center")
     with c1:
         if st.button("新建会话", key="new_chat", use_container_width=True):
             st.session_state["thread_id"] = str(uuid.uuid4())
@@ -458,32 +453,17 @@ def _run_generation(question: str) -> None:
 def _shortcuts() -> None:
     """快捷键（规格 §二 P2-2）：Ctrl+N 新建会话 / Ctrl+F 聚焦会话搜索。
 
-    注：Streamlit 无全局键盘监听 API，故注册在页面级 JS 监听器上——
-    命中后用 query_params 通知服务端（Streamlit 唯一的前端→服务端通道）。
+    ⚠️ **v0.8.0 实测：Streamlit 无全局键盘监听 API，而唯一能补的
+    `<script>` 不会被浏览器执行**（`innerHTML` 插入的 script 不执行）
+    → 原先注册的页面级 keydown 监听**是死代码**（快捷键从来按不响）。
+
+    **处置**：不再伪装成可用功能。Streamlit 的 `st.chat_input` /
+    `st.text_input` 本身支持浏览器**原生快捷键**（Ctrl+F 聚焦浏览器
+    搜索、Ctrl+N 新建浏览器窗口），业务级快捷键**待 v1.1 前后端分离
+    改造后**由前端 SPA 统一提供（见《前后端分离演进方案》）。
+
+    本函数保留为空实现，仅作**占位说明**，避免调用方改动。
     """
-    st.markdown(
-        """
-<script>
-(function () {
-  if (window.__zhiku_shortcuts) { return; }
-  window.__zhiku_shortcuts = true;
-  document.addEventListener("keydown", function (e) {
-    if (!(e.ctrlKey || e.metaKey)) { return; }
-    var k = (e.key || "").toLowerCase();
-    if (k === "f") {
-      var box = document.querySelector('[data-testid="stSidebar"] input');
-      if (box) { e.preventDefault(); box.focus(); box.select(); }
-    } else if (k === "n") {
-      var url = new URL(window.location.href);
-      url.searchParams.set("new_chat", "1");
-      window.location.href = url.toString();
-    }
-  });
-})();
-</script>
-""",
-        unsafe_allow_html=True,
-    )
 
 
 def _handle_shortcut_query() -> None:

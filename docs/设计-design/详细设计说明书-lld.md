@@ -201,7 +201,7 @@
 | `load_config` | `() -> Config` | Web 配置加载：密钥齐 → 在线；缺任一密钥 → 自动降级离线（FR-038 自检可跑，与 CLI 缺密钥引导一致）。**测试注入点**：AppTest 用 monkeypatch 覆盖本函数返回「离线 + 临时 db/chroma」cfg，页面 `ensure_app` 走 patched 版本，不污染项目数据 |
 | `ensure_app` | `() -> Config` | 幂等初始化：`init_db` 建表 + cfg 缓存 `st.session_state` + `inject_theme`；返回 cfg |
 | `inject_theme` | `() -> None` | 注入 `_TRAE_CSS` 完整设计体系（v0.5.1 全量：设计令牌 / chrome 覆写 / Pixel Pal / 消息流 / 引用卡 / 管理表格 / 登录面板），配合 `.streamlit/config.toml` 主题 |
-| `current_user` | `() -> dict \| None` | 取登录态 `st.session_state["user"]` |
+| `current_user` | `() -> dict \| None` | **JWT 无状态校验（v0.5.1）**：读 `st.session_state["jwt_token"]` → `auth_jwt.verify_token` 还原 user dict；令牌缺失/过期/篡改 → 清登录态返回 None（未登录） |
 | `require_login` | `() -> dict` | 登录守卫：未登录 `switch_or_stop(PAGE_LOGIN)`（真实浏览器下导航按登录态只注册 login，守卫为 AppTest 单页直跑兜底） |
 | `require_admin` | `(user) -> bool` | 权限守卫：`auth.has_permission(user, "upload")`（FR-028，upload/delete 仅 admin） |
 | `switch_or_stop` | `(page: str) -> None` | 容错跳页：`st.switch_page` 优先；AppTest/单页直跑无 navigation 注册表抛异常 → 兜底 `st.stop()`（见经验仓库 Streamlit 五坑之坑 2）。**v0.5.1 实测约束（坑 5）**：`st.switch_page` 只能跳「已注册进当前 navigation 表」的页面，未注册路径必抛 `StreamlitPageNotFoundError` |
@@ -220,6 +220,15 @@
 | `stream_answer` | `(graph, question, thread_id) -> (gen, final)` | 双通道 stream：`messages` 取 `AIMessageChunk` 流式增量（生成器 yield 文本）、`values` 取节点后终态（写入 final dict）；返回 (文本生成器, 终态 dict) |
 | `_load_session_into_state` | `(cfg, session_id) -> None` | 续聊：绑定 thread_id + 从 qa_record 恢复 messages（多轮记忆由检查点恢复） |
 | 模块常量 | `PAGE_LOGIN/CHAT/DOCS/SESSIONS` | `st.switch_page` 页面路径常量（相对主脚本） |
+
+#### auth_jwt.py（JWT 令牌认证，v0.5.1，FR-027 Web 化）
+
+> 依赖 `pyjwt`。令牌存 `st.session_state["jwt_token"]`（Streamlit 会话内持有），每次页面运行由 `bootstrap.current_user` 无状态校验——**不落库、无服务端 session 记录**，满足 JWT 无状态特性。
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `create_token` | `(user: dict, secret: str | None = None) -> str` | 签发 HS256 JWT：payload `{sub=user.id, username, role, iat, exp=now+24h}`；`secret` 缺省取 `JWT_SECRET` 环境变量（无则开发默认值 `"zhiku-jwt-dev-secret-0123456789abcdef"`，32 字节） |
+| `verify_token` | `(token: str, secret: str | None = None) -> dict \| None` | 校验签名 + 过期时间（`verify_exp=True`）；成功还原 `{id, username, role}`，任何异常（过期/篡改/格式错误）返回 None |
 
 #### app.py（路由与登录态守卫）
 
@@ -476,7 +485,7 @@
 | 区域 | 结构 | 实现要点 | 落地状态 |
 |---|---|---|---|
 | **全局顶部栏** | **48px** 固定顶栏，贯穿全站：左 Logo + 产品名「知库」→ 中全局搜索 → 右空间胶囊 / 主题切换钮 / 用户头像菜单 | `st.container(key="topbar")` 取 `.st-key-topbar` 钩子 + CSS `position: fixed`（`z-index: 9999`）；5 列布局 `st.columns([2, 4, 2, 0.6, 2])`；**用户信息由侧边栏底部迁至此处** | ✅ 已实现（**全局搜索为视觉占位，未接真实搜索**） |
-| **侧边栏** | **240px** 固定左栏：品牌行 + 折叠开关 → 问答区（问答 / 会话列表）→ 分割线 → 管理区（文档管理 / 用户与权限 / 知识库空间 / 运行日志，仅 admin 可见）→ 最近会话（仅问答端）→ 分割线 + 退出登录 | 宽度由 `--sidebar-w` 驱动；**分组标题 + 分割线**分区；**选中态 = 左侧 2px 绿条 + 浅绿背景**（`a[data-testid="stPageLink-NavLink"][disabled]::before`）；**折叠态**由 `<script>` 写 `data-collapsed="true"` → CSS 把宽度归零（内容区自动变宽） | ✅ 已实现 |
+| **侧边栏** | **240px** 固定左栏：品牌行 + 折叠开关 → 问答区（问答 / 会话列表）→ 分割线 → 管理区（文档管理 / 用户与权限 / 知识库空间 / 运行日志，仅 admin 可见）→ 最近会话（仅问答端）→ 分割线 + 退出登录 | 宽度由 `--sidebar-w` 驱动；**分组标题 + 分割线**分区；**选中态 = 左侧 2px 绿条 + 浅绿背景**（`a[data-testid="stPageLink-NavLink"][disabled]::before`）；**折叠态**——⚠️ **v0.8.0 修订**：原用 `<script>` 写 `data-collapsed="true"` → **死代码**（`<script>` 不执行，侧栏从未真正收起）；现改为**服务端直接输出 `<style>`** 收窄侧栏（**实测 240px → 1px**），见 §1.10.5 | ✅ 已实现（**v0.8.0 修好折叠**） |
 | **内容区** | **流体布局 + 最大宽度限制**：问答页 **900px**（阅读视线）/ 管理表格页 **1200px**，左右边距 **24px** | 由 `shell.open_layout` 按 `side_kind` **覆写 `:root` 的 `--content-w`**（`<style>:root{--content-w:...}</style>`），CSS 侧 `max-width: var(--content-w, 1200px)`；`padding-top: calc(var(--topbar-h) + 20px)` 为顶栏让位 | ✅ 已实现 |
 | **登录页** | **左右分栏**：左 **40%** 品牌价值区（渐变 `#0F172A`→`#134E4A`→`#065F46` + 知识图谱 SVG + slogan「企业知识智能问答系统」+ 三条能力点）；右 **60%** 垂直居中放登录卡片（**360px 宽 / 32px 内边距**） | `.login-side`（`position: fixed` 宽 40%）+ `st.container(key="login_card")` 取 `.st-key-login_card` 钩子（`margin-left: 40%` + `min-height: 100vh` 垂直居中）；**卡片本体 = tabs 容器**（只给 tabs 加卡片底，避免双层卡片）；`@media (max-width: 900px)` 窄屏隐藏左侧 | ✅ 已实现 |
 
@@ -542,22 +551,206 @@
 
 | 规格条目 | 实现口径 | 原因 |
 |---|---|---|
-| 顶栏「**全局搜索**」 | ⚠️ **纯装饰占位** | 未接真实搜索（需跨会话 / 文档 / 用户的统一检索后端） |
-| 顶栏「**通知**」入口 | ⏸️ **未渲染** | 无通知中心数据源 |
-| 消息「**复制 / 重新生成**」 | ⚠️ **按钮已渲染但无逻辑** | 消息区是自绘 HTML，HTML 按钮无法触发 Streamlit rerun；重新生成还需**保留上一轮问题与检索上下文**（当前 `messages` 未保留） |
-| 输入框「**附件上传**」 | ⚠️ **图标为伪元素**（`pointer-events: none`） | `st.chat_input` **不支持附件**（无上传参数），需自建输入组件 |
-| 权限「**树形结构**」 | ✅ **已实现**（`st.expander` 按目录分组折叠） | Streamlit **无真正的树控件**（`st.tree` 不存在）——用 `st.expander` 分组折叠近似；分组规则：按 `Path(source).parent.name`，无目录归「根目录」组，组名字典序排序 |
+| 顶栏「**全局搜索**」 | ⚠️ **纯装饰占位** | 未接真实搜索（需跨会话 / 文档 / 用户的统一检索后端）——**v0.8.0 仍为纯装饰**（见 §1.10.5 §1.10.5.5） |
+| 顶栏「**通知**」入口 | ⏸️ **未渲染** | 无通知中心数据源——**v0.8.0 仍未渲染** |
+| 消息「**复制 / 重新生成**」 | ⚠️ **按钮已渲染但无逻辑** | 消息区是自绘 HTML，HTML 按钮无法触发 Streamlit rerun；重新生成还需**保留上一轮问题与检索上下文**（当前 `messages` 未保留）——**v0.8.0 未改** |
+| 输入框「**附件上传**」 | ⚠️ **图标为伪元素**（`pointer-events: none`） | `st.chat_input` **不支持附件**（无上传参数），需自建输入组件——**v0.8.0 未改** |
+| 权限「**树形结构**」 | ✅ **已实现**（`st.expander` 按目录分组折叠） | Streamlit **无真正的树控件**（`st.tree` 不存在）——用 `st.expander` 分组折叠近似；分组规则：按 `Path(source).parent.name`，无目录归「根目录」组，组名字典序排序。**v0.8.0 补做了层级视觉**（父节点展开/折叠箭头 + 文件夹图标；子节点左缩进 26px + 导引竖线 + 横向连接短线），但**控件语义仍是 expander**（见 §1.10.5 §1.10.5.5） |
 | 权限「**全选 / 反选**」 | ✅ **已实现**（真写库） | 「全选 / 反选」+ 组级「全选本组 / 取消本组」；写 `doc_visibility` 后调 `bootstrap.clear_graph_cache()` 重建 BM25 语料 |
-| 文档列表操作列「**下载 / 权限设置**」 | ✅ **已实现**（三个图标钮，hover 才显示） | 下载读源文件；权限设置就地翻转 employee 可见性；删除走二次确认 |
-| 统计卡「**左侧图标**」 | ✅ **已实现**（`stat_card(..., icon=...)` 已启用） | 文档页 📄 / 🧩 / 💬 / ⚡；空间页 📁 / 📄 / 🧩 / 🎯 |
-| 上传区「**图标**」 | ✅ **已实现**（`⬆`，`.uz-icon`） | 虚线框 + hover 变浅绿 + 图标/标题/格式小字**居中** |
-| 空间卡「**左上角对勾**」 | ✅ **已实现** | `.sp-check` 定位已在 design.py 统一为 `top/left`；`pages/admin/spaces.py` 已渲染；另有「新建空间」加号卡（`.gp-plus`，虚线描边） |
-| 角色「**改彩色标签替代表格内下拉框**」 | ✅ **已实现**（标签 + 行尾 popover 切换） | 表格内**只显示彩色标签**（admin 绿 / employee 蓝），下拉框已移除；切换入口为行尾「改角色」按钮 → `st.popover` → `st.radio` → 「确认修改」→ **再弹二次确认框** → 写库；**防自降级**：当前登录用户自己那行 popover `disabled=True` |
-| 日志「**关键词搜索 + 高亮 + 分页**」 | ✅ **已实现** | 搜索框过滤 + `<mark>` 高亮命中片段；每页 50 行 + 上一页/下一页 + 页码（**每个级别 tab 各自独立页码**）；级别筛选改 `st.tabs`（选中态底部绿条） |
+| 文档列表操作列「**下载 / 权限设置**」 | ✅ **已实现**（三个按钮，hover 才显示） | 下载读源文件；权限设置就地翻转 employee 可见性；删除走二次确认。**v0.8.0 改「绿色文字按钮」形态**（见 §1.10.5 §1.10.5.2） |
+| 统计卡「**左侧图标**」 | ✅ **已实现**（`stat_card(..., icon=...)` 已启用） | 文档页 📄 / 🧩 / 💬 / ⚡；空间页 📁 / 📄 / 🧩 / 🎯。**v0.8.0 追加第 6 参 `tone`（显式色系）**，但**页面尚未显式传参**（见 §1.10.5 §1.10.5.2） |
+| 上传区「**图标**」 | ✅ **已实现**（`⬆`，`.uz-icon`） | 虚线框 + hover 变浅绿 + 图标/标题/格式小字**居中**；**v0.8.0 追加**：图标放大 + 主文案加粗 + 格式与入库说明**分两行**次级灰 |
+| 空间卡「**左上角对勾**」 | ✅ **已实现** | `.sp-check` 定位已在 design.py 统一为 `top/left`；`pages/admin/spaces.py` 已渲染；另有「新建空间」加号卡（`.gp-plus`，虚线描边）。**v0.8.0 追加右上角「当前」角标 `.sp-flag`**（见 §1.10.5 §1.10.5.2） |
+| 角色「**改彩色标签替代表格内下拉框**」 | ✅ **已实现**（标签 + 行尾 popover 切换） | 表格内**只显示彩色标签**（admin 绿 / employee 蓝），下拉框已移除；切换入口为行尾「改角色」按钮 → `st.popover` → `st.radio` → 「确认修改」→ **再弹二次确认框** → 写库；**防自降级**：当前登录用户自己那行 popover `disabled=True`。**v0.8.0 改「全局次按钮」形态**（见 §1.10.5 §1.10.5.2） |
+| 日志「**关键词搜索 + 高亮 + 分页**」 | ✅ **已实现** | 搜索框过滤 + `<mark>` 高亮命中片段；每页 50 行 + 上一页/下一页 + 页码（**每个级别各自独立页码**）；**v0.8.0 级别筛选由 `st.tabs` 改为胶囊式分段控件**（见 §1.10.5 §1.10.5.2） |
 | 管理端 **Toast / 二次确认接入** | ✅ **四页全部接入** | `feedback.py` 与 `shell.open_layout` 挂载已就绪；**文档删除 / 批量删除 / 改角色**均走 `request_confirm` + `consume_confirm`；载荷另存页面自己的 session key（`_delete_target` / `_role_req`） |
 | 空状态（**管理端四页**） | ✅ **已接入插画** | 文档页（无文档）、空间页、日志页（无日志 / 无匹配）均用 `design.empty_art`；权限矩阵无文档时用 `st.info`（内容本身即提示，无需插画） |
-| **完整 ARIA 标注 / 屏幕阅读器适配** | ⏸️ **未做** | 键盘 Tab 焦点态已做（`:focus-visible` 2px 主色描边） |
+| **完整 ARIA 标注 / 屏幕阅读器适配** | ⏸️ **未做** | 键盘 Tab 焦点态已做（`:focus-visible` 2px 主色描边）——**v0.8.0 仍未做**（见 §1.10.5 §1.10.5.5） |
 | **`--dur` / `--ease` CSS 变量登记** | ✅ **已补登**（`_STRUCT` 11 项 / `_VAR_MAP` 29 项） | 初版漏登动效两项 → 浏览器无定义 → 整条 `transition` 失效。已由 `test_motion_tokens_registered` 守护 |
+
+### 1.10.4 v1.1 前后端分离演进（api 网关 + frontend SPA）
+
+> **依据**：《前后端分离演进方案-architecture-evolution.md》。演进**不重写业务内核**（agent/retrieval/qa/document/auth/db 原样复用），仅新增 `src/api/`（FastAPI 网关）与 `frontend/`（React SPA）两层，Streamlit 降为 SSR 兼容形态。JWT 令牌承载从 `session_state` 演进为 `Authorization: Bearer` 头（双形态共用 `auth_jwt` 签发/校验，令牌互认）。
+
+#### src/api/app.py（FastAPI 入口）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `create_app` | `() -> FastAPI` | 组装：CORS 中间件（白名单可配）+ 路由注册（auth/chat/sessions/docs/admin）+ 静态托管 `frontend/dist`；`uvicorn src.api.app:app` 启动 |
+| `get_current_user` | `(Authorization: str = Depends(oauth2_scheme)) -> dict` | 解析 `Bearer <token>` → `auth_jwt.verify_token` → 还原 `{id, username, role}`；失败抛 401（过期/篡改统一） |
+| `require_admin` | `(user: dict = Depends(get_current_user)) -> dict` | RBAC：`auth.has_permission(user, "upload")` 否则 403（对齐现 `bootstrap.require_admin`） |
+
+#### src/api/auth.py（认证路由）
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `POST /api/auth/login` | `(body: LoginBody) -> {token, user}` | `auth.login` 校验 bcrypt → `auth_jwt.create_token` 签发 → 返回 `{token, user}`；失败 401 统一文案（防枚举） |
+| `POST /api/auth/register` | `(body: RegisterBody) -> {token, user}` | `auth.register`（角色固定 employee，对齐现策略）→ 注册即登录签发 JWT |
+
+#### src/api/chat.py（SSE 流式问答）
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `POST /api/chat` | `(body: ChatBody, user=Depends(get_current_user)) -> StreamingResponse` | 复用 `agent.graph.build_graph(cfg, user)` + 双通道 `stream_answer`：`messages` 逐块推 `event: token`（`data: {delta}`）；`values` 终态推 `event: final`（`route/answer/citations/score`）；拒答/工具/闲聊分支仅发 `final`；返回 `text/event-stream`（SSE 协议见接口设计说明书 §8.2） |
+
+#### src/api/docs.py + admin.py（文档 / 管理端）
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `GET/POST /api/docs` | `(user=Depends(get_current_user))` | GET `list_sources`（按可见性）；POST 上传 → `load_document` → `split_documents` → `add_documents` → 清图缓存 |
+| `DELETE /api/docs/{source}` | `(user=Depends(require_admin))` | `delete_by_source` + 清图缓存 |
+| `GET /api/sessions` `/api/sessions/{id}/history` | `(user=Depends(get_current_user))` | `list_sessions`（user_id 过滤）/ `get_history` |
+| `GET /api/admin/users` `/spaces` `/logs` | `(user=Depends(require_admin))` | 复用 `bootstrap.log_lines` / chromadb 列举 / 用户表（与 SSR 管理端同源） |
+
+#### src/api/auth_jwt.py（JWT 签发/校验）
+
+> 与 `web/auth_jwt.py` **同一实现**（双端共用 `JWT_SECRET`，令牌跨形态互认）。演进落地时二选一：① 迁移至 `src/api/` 并让 `web/` import 之；② 保留 `web/auth_jwt.py` 为权威实现，`api/` import。签名见 §1.10 auth_jwt 小节（create_token / verify_token 不变）。
+
+#### frontend/（React SPA，演进后）
+
+```
+frontend/
+├── index.html / vite.config.ts / package.json
+├── src/
+│   ├── main.tsx / App.tsx（路由守卫：无 token / 401 → 登录）
+│   ├── api/         # axios 实例（拦截器带 Authorization: Bearer）+ SSE 消费（ReadableStream）
+│   ├── pages/       # Login / Chat（SSE 流式 + 引用卡 :target）/ Sessions / Admin（docs/users/spaces/logs）
+│   ├── components/  # 复用智能绿设计令牌（抽取自 web/design.py → CSS 变量）
+│   └── store/       # token（localStorage）+ 会话状态
+└── dist/            # 构建产物，由 FastAPI 静态托管
+```
+
+### 1.10.5 v0.8.0 组件风格统一与信息层级优化
+
+> **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。
+>
+> **背景**：v0.7.0 把**令牌真正统一**并**重建全局布局框架**（48px 顶栏 + 240px 侧栏 + 流体内容区），但**各页面的组件形态仍然各写各的**——同一个「操作按钮」在不同页面长得不一样、辅助文案的灰度深浅不一、登录页的登录/注册用 Tab 切换不符合「一张卡一面」的直觉。
+>
+> **v0.8.0 做三件事**：① **登录页改单卡片 3D 翻转**（45:55 分栏 + ≥80px 安全边距）；② **后台管理全页面精修**（组件风格统一 / 信息层级 / 交互反馈 / 卡片化 / 文字可读性）；③ **新增 `auth_jwt` 模块**，把登录态**无状态化**。
+>
+> **本节是 v0.8.0 的签名级依据**——写代码前先读本节，再动 `src/web/`。
+
+#### 1.10.5.1 登录页 3D 翻转的实现结构
+
+**① DOM 层级（实测）**
+
+```
+.block-container
+└── st-key-login_card                     ← st.container(key="login_card")
+    └── st-key-flip_card_front            ← st.container(key=f"flip_card_{face}")  ★朝向由 key 承载
+        └── stLayoutWrapper               ← ① 外层 wrapper（负责整体 rotateY）
+            └── st-key-flip_front         ← st.container(key="flip_front")   正面：登录
+        └── stLayoutWrapper               ← ② 内层 wrapper（与 ① 叠放）
+            └── st-key-flip_back          ← st.container(key="flip_back")    背面：注册
+```
+
+> **关键事实（DOM 实测）**：**正反两面各自在一个 `stLayoutWrapper` 里**——`flip_card` 的两个子节点**都是** `stLayoutWrapper`，各自包一个 `stVerticalBlock.st-key-flip_front` / `_back`。
+>
+> **因此不能用「一个 `<div>` 里放正反两面」**——Streamlit 的 HTML 标签**不能包裹组件**（AGENTS.md §3.1 纪律 3），正反两面只能是 `st.container(key=...)` 渲染出的**兄弟节点**，必须**用 CSS 定位叠放**。
+
+**② CSS 规则表**
+
+| 规则 | 值 | 作用 |
+|---|---|---|
+| `.st-key-flip_card_front, .st-key-flip_card_back { perspective }` | `1200px` | 外层**透视**——3D 旋转的视觉基础 |
+| `.st-key-flip_card_front, .st-key-flip_card_back { min-height }` | `620px` | **正反两面同高**（按内容更多的**背面**定高） |
+| `.st-key-flip_card_* { position }` | `relative` + `flex: none` | 定位上下文（`.st-key-flip_card_*` 是 `stVerticalBlock`，Streamlit 用 flex 布局，直接写 `height` 会被 flex 拉伸规则抵消，故改用 `min-height` + `flex: none`） |
+| `.st-key-flip_card_* > [data-testid="stLayoutWrapper"]` | `position: absolute; inset: 0` + `transform-style: preserve-3d` + `transition: transform .6s cubic-bezier(0.4, 0, 0.2, 1)` | 两个 wrapper **绝对定位叠放**；承载 0.6s 缓动的翻转 |
+| `.st-key-flip_card_back > [data-testid="stLayoutWrapper"]` | `transform: rotateY(180deg)` | 背面态：整卡沿 **Y 轴 180°** 旋转 |
+| `.st-key-flip_card_* .st-key-flip_front, .st-key-flip_card_* .st-key-flip_back` | `position: absolute; inset: 0` + `backface-visibility: hidden` + `display: flex; flex-direction: column` + `background: var(--panel)` + `border: 1px solid var(--border)` + `border-radius: var(--radius-card)` + `box-shadow: var(--shadow-2)` + `padding: 40px 36px` | 卡片本体（**正反两面各一份**）；**上下 40px / 左右 36px** 内边距；`--shadow-2` 柔和投影 |
+| `.st-key-flip_card_* .st-key-flip_* *` | `backface-visibility: hidden` | 背面内容也要**背向隐藏**（子元素独立成层时父级的 backface 不生效） |
+| `.st-key-flip_card_front .st-key-flip_back, ... *` | `visibility: hidden` + **`pointer-events: none`** | 正面态：**显式隐藏**背面（否则两面文字叠在一起——`backface-visibility` 只管「转过去」，不管「同角度叠放」）；**必须同时禁 `pointer-events`**——否则隐藏面的 wrapper 仍占满整卡会**拦截点击** |
+| `.st-key-flip_card_back > [data-testid="stLayoutWrapper"]:has(.st-key-flip_front)` | `pointer-events: none` | 隐藏面的 **wrapper** 也要禁 `pointer-events`（用 `:has()` 选中） |
+| `.st-key-flip_card_back .st-key-flip_back` | `transform: rotateY(180deg)` | 背面态：背面内容**自身再转 180°**才能把镜像文字转正（3D 卡片经典做法） |
+| `.st-key-flip_card_back .st-key-flip_front, ... *` | `visibility: hidden` + `pointer-events: none` | 背面态：正面被 backface 隐藏后**再显式隐藏一次**（防透显 + 防拦截点击） |
+| `.st-key-login_card` | `margin-left: 45%` + `max-width: 380px` + `padding: 80px 24px` + `min-height: 100vh` + `justify-content: center` + `align-items: center` | 右侧 55% 主区：**垂直 + 水平双居中**；**上下 ≥80px 安全边距**（解决「注册表单更长时底部角色说明 / 用户协议被视口遮挡」） |
+| `.login-side` | `position: fixed` + `width: 45%` + `min-width: 360px` | 左侧 **45%** 品牌价值区 |
+| `.st-key-login_card .st-key-to_register button, .st-key-login_card .st-key-to_login button` | `background: transparent` + `color: var(--green)` + `text-decoration: underline` | 底部切换入口：**文字链**形态（不是实心按钮） |
+
+**③ 朝向机制（server 端 class 驱动）**
+
+| 环节 | 实现 |
+|---|---|
+| 状态存储 | `st.session_state["login_face"]`，取值 `"front"`（默认）/ `"back"` |
+| 容器 key | `st.container(key=f"flip_card_{_face}")` → 类名 `.st-key-flip_card_front` / `.st-key-flip_card_back` |
+| 翻转触发 | **原生 `st.button`**：`key="to_register"`（切到背面）/ `key="to_login"`（切回正面）——HTML 按钮无法触发 Streamlit rerun，`<script>` 又不会执行，**原生 widget 是唯一可行入口** |
+| 交互序列 | 点击 → 写 `st.session_state["login_face"]` → `st.rerun()` → server 端按新朝向渲染**不同 key 的容器** → CSS 命中 `.st-key-flip_card_back` 完成翻转 |
+
+> **为什么不能用 `<script>` 直接改 class**：Streamlit 用 **`innerHTML`** 插入 markdown，而 **`innerHTML` 插入的 `<script>` 不执行**——DOM 里能看到脚本文本，但 `window.__x` 是 `undefined`（v0.8.0 实测）。**这是本轮最关键的坑**，详见 §1.10.5.4。
+
+#### 1.10.5.2 设计系统 v3 新增类清单
+
+| 类名 / 选择器 | 用途 | 落地情况 |
+|---|---|---|
+| `.seg` / `.seg-item` / `.seg-item.on` | **分段控件**（胶囊式）基础形态 | ✅ `pages/admin/logs.py` 级别筛选 |
+| `.seg-item.on.seg-green` / `.seg-blue` / `.seg-orange` / `.seg-red` / `.seg-gray` | 选中段**实心色底白字**（ALL 绿 / INFO 蓝 / WARN 橙 / ERROR 红） | ✅ |
+| `[class*="st-key-seg_"]` + `[class*="st-key-seg_all_on"]` / `_info_on` / `_warn_on` / `_error_on` | **server 端 class 驱动的选中态**（`st.container(key=f"seg_{name}_{'on'|'off'}")`） | ✅ |
+| `.st-key-segbar` | 分段控件**外壳**（一个胶囊壳 + 若干药丸项） | ✅ |
+| `.act-link` / `.act-link.danger` | **绿色文字按钮**（`.danger` 红字） | ✅ |
+| `.col-actions .stButton button` / `.list-actions .stButton button` / `[class*="st-key-"][class*="act_"] .stButton button` | 原生 `st.button` **操作列覆写**为绿色文字链 | ✅ `pages/admin/docs.py`（`key=f"docact_{i}"`） |
+| `[class*="_danger"] .stButton button` / `[class*="_danger"] .stDownloadButton button` | **危险红按钮通用态**（容器 key 带 `_danger` 后缀） | ✅ |
+| `.t-l1` / `.t-l2` / `.t-l3` / `.t-l4` | **四级文字体系**（16/500 `--text`、14/500 `--text`、14/400 `--text2`、12/400 `--text2`；行高 24/22/20/18） | ✅ |
+| `.t-link` | **可点击文字**（品牌色 + 下划线） | ✅ 登录页「忘记密码？」「《用户协议》」 |
+| `.ftag` + `.ftag-md/.txt/.pdf/.docx/.doc/.web/.other` | **文件类型标签** | ✅ `pages/admin/docs.py`「类型」列 |
+| `.sc-tone-green/.blue/.orange/.red/.gray` | **统计卡图标色系**（显式 tone） | ⚠️ **类已就绪，页面尚未显式传 `tone`**（走 `.sc-icon:nth-of-type(n)` 顺序兜底） |
+| `.sp-flag` | **空间卡右上角「当前」角标**（绿底白字） | ✅ `pages/admin/spaces.py`（与左上 `.sp-check` 并存） |
+| `[data-testid="stTextInputRootElement"]` | **输入框外壳浅色化**（原自带**黑底 `rgb(22,24,27)`**——密码框「眼睛」周围是黑块）；改用 `var(--panel)`，眼睛按钮改**内嵌透明** | ✅ |
+| `[data-testid="stCheckbox"] label > div` | **自定义复选框**（品牌绿填充 + 白勾，`aria-checked="true"`） | ✅ |
+| `[class*="st-key-sessitem_cur"]` / `[class*="st-key-sessitem_"]:hover` | **会话条目状态**（选中：左侧 3px 绿边 + 浅绿底；hover：浅灰底） | ✅ `nav._session_list` |
+| `.tbl-th` | **表头样式**（浅灰底 `var(--panel2)` + `font-weight: 600`） | ✅ `pages/admin/docs.py` |
+| `.suggest-grid` / `.suggest-item` | **引导问题卡**（2×2 网格 + 浅灰圆角卡，hover 变浅绿底） | ✅ `pages/chat.py` 空态 |
+| `.st-key-flip_card_front` / `_back` / `.st-key-flip_front` / `_back` | **3D 翻转卡片** | ✅ `pages/login.py` |
+| `.pg-aux` / `.stat-card .sc-label` / `.stat-card .sc-hint` / `.upload-zone .uz-sub` / `.sc-foot` / `.login-compliance` / `.cell-aux` | 辅助文案**统一收敛到 `--text2`**（**不得用 `--text3`**） | ✅（可读性回归的守护点） |
+| `.login-side` / `.st-key-login_card` | 登录页 **45:55** 分栏 + **≥80px** 安全边距 | ✅ |
+
+**附：`design.py` v0.8.0 新增 API**
+
+| 接口 | 签名 | 说明 | 边界 |
+|---|---|---|---|
+| `stat_card` | `(label: str, value, unit: str = "", hint: str = "", icon: str = "", tone: str = "") -> str` | 统计概览卡 HTML（左侧图标 + 加粗数字 + 灰色说明） | **v0.8.0 末尾追加第 6 个参数 `tone`**（向后兼容，既有 5 参调用无需改）；`tone` ∈ `green`/`blue`/`orange`/`red`/`gray` → 渲染 `sc-icon sc-tone-<tone>`；**留空则由 `.sc-icon:nth-of-type(n)` 顺序兜底**（不随语义固定）；非法值落回基础绿 |
+| `file_tag` | `(ext: str) -> str` | 文件类型圆角标签 HTML（`<span class="ftag ftag-xxx">EXT</span>`） | 扩展名**自动补点**、**大小写不敏感**；标签文字为**大写扩展名、最多 4 字符**；**未知类型回落 `ftag-other`**（不抛异常） |
+
+#### 1.10.5.3 `auth_jwt` 模块签名表（v0.8.0 新增模块）
+
+> 依赖 `pyjwt`（已进 `requirements.txt`，已装 **2.15.1**）。令牌存 `st.session_state["jwt_token"]`，每次页面运行由 `bootstrap.current_user` 无状态校验——**不落库、无服务端 session 记录**。
+
+| 函数 | 签名 | 说明 | 边界 |
+|---|---|---|---|
+| `_secret` | `(secret: str \| None) -> str` | 解析签名密钥：**显式传参 > 环境变量 `JWT_SECRET` > 开发默认值** | 默认值 `DEFAULT_SECRET = "zhiku-jwt-dev-secret-0123456789abcdef"`（32 字节）；**私有函数** |
+| `create_token` | `(user: dict, secret: str \| None = None) -> str` | 签发 **HS256** JWT：payload `{sub: str(user["id"]), username, role, iat, exp}` | **有效期 24 小时**（`TOKEN_TTL_HOURS = 24`）；`exp` 用 **UTC**；`user` 缺 `id`/`username`/`role` → **抛 `KeyError`** |
+| `verify_token` | `(token: str, secret: str \| None = None) -> dict \| None` | 校验**签名 + 过期时间**（`options={"verify_exp": True}`）；成功还原 `{id, username, role}` | **过期 / 篡改 / 格式错误 / 密钥不符**任一异常**统一返回 `None`**（`except Exception` 兜住，**不抛异常**） |
+
+> **`bootstrap.current_user` 双路径语义**：① **JWT 优先**——读 `session_state["jwt_token"]` → `verify_token` 还原 user；令牌无效 → **清登录态**（`pop("jwt_token")` + `pop("user")`）并返回 `None`（自动登出）；② **session 回退**——**无 `jwt_token`** 时读 `session_state["user"]` 直接返回（兼容**旧登录路径**与**单元测试直接注入 user dict**）。**回退只在「没有 JWT 令牌」时生效**——一旦存在令牌，JWT 是唯一权威。
+
+#### 1.10.5.4 技术约束小节（v0.8.0 实战，写代码前必读）
+
+| # | 约束 | 说明 |
+|---|---|---|
+| **①** | **`st.markdown` / `st.html` 里的 `<script>` 不会被浏览器执行** | Streamlit 用 **`innerHTML`** 插入 markdown，而 **`innerHTML` 插入的 `<script>` 不执行**——DOM 里**能看到**脚本文本，但 `window.__x` 是 **`undefined`**。**实测后果**：3D 翻转最初用 `<script>` 绑定点击 → **点了没反应**（且不报错，极难定位）。**正解**：① **交互入口必须是原生 `st.button`**（能触发 rerun）；② **视觉状态由 server 端 class 驱动**——`st.container(key=f"xxx_{'on' if cond else 'off'}")` 拿到 `.st-key-xxx_on` 钩子，再由 CSS 命中。**回归防护**：`tests/test_web_v080.py::test_no_script_tags`（登录页）+ `::test_chat_has_no_dead_scripts`（问答页）+ `::test_shell_has_no_dead_scripts`（`shell.py` 源码） |
+| **②** | **组件不可被 HTML 包裹**（§3.1 纪律 3 的延伸） | HTML 标签**不能包裹** Streamlit 组件——标签被丢弃、内容错位。**3D 翻转因此不能用「一个 `<div>` 里放正反两面」实现**：正反两面是 `st.container(key=...)` 渲染出的**兄弟节点**，只能**用 CSS 定位叠放**（`position: absolute; inset: 0`），再各自转正 / 反转 |
+| **③** | **`st.container(key=)` 与 `st.button(key=)` 共用 key 命名空间** | 二者的 `key` **落在同一个命名空间**——同一页面内 **key 不得重复**（重复会抛 `StreamlitAPIException`）。**后果**：分段控件的「容器 key」与「按钮 key」必须**错开命名**（如容器 `seg_all_on` / 按钮 `log_seg_ALL`），否则撞名 |
+| **④** | **隐藏面拦截点击** | CSS 把两个元素**绝对定位叠放**时，隐藏的那个虽 `visibility: hidden`，但它的**父容器仍占满整卡**，会**拦截点击**——表现为「另一面的按钮点不动」。**解法**：隐藏面同时设 `pointer-events: none`，并用 `:has()` 选中对应 wrapper 一并禁用 |
+| **⑤** | **历史遗留的 `<script>` 需逐处核实——它们可能一直失效** | 约束 ① **不是 v0.8.0 才有的现象**——**v0.6.0 / v0.7.0 期间写的 `<script>` 同样不可信**。**v0.8.0 浏览器实测发现 3 处全是死代码**（`window.__zhiku_cite` / `__zhiku_shortcuts` 均为 `undefined`）：① `pages/chat.py` `_shortcuts()`（Ctrl+N / Ctrl+F）② `pages/chat.py` `_cite_jump()`（「查看原文」跳转）③ `shell.open_layout` 的侧边栏 `data-collapsed`（折叠）——**用户以为能用、实际点了没反应，且不报错**。**修法**：能用**原生 widget / 原生 `<a>`** 就用；**不能用的明确标注暂缓，不装成可用功能**。**回归防护**：约束 ① 的三条用例 |
+
+> **v0.8.0 收口状态**：三处历史遗留 `<script>` **已全部处置完毕**——「查看原文」✅ 改真实 `<a href="?src=...">`（服务端 `_handle_cite_jump()` 照常读取）；侧栏折叠 ✅ 改**服务端直接输出 `<style>`** 收窄侧栏（**实测 240px → 1px**）；快捷键 ⏸️ 明确暂缓（改空实现 + 标注，待 v1.1 前端 SPA 提供）。**当前 `src/web/` 下不再有真实 `<script>` 标签**。
+
+#### 1.10.5.5 v0.8.0 落地状态标注（规格 ↔ 实现差异）
+
+> v0.8.0 的暂缓项清单见功能规格说明书 §7.7 与交接文档 §12.4；此处只登记**实现层面**的关键差异。
+
+| 规格条目 | 实现口径 | 原因 |
+|---|---|---|
+| 登录页「**翻转后自动聚焦首个输入框**」 | ⏸️ **未实现**（用呼吸光晕替代） | Streamlit 的 `st.text_input` **没有 `autofocus` 参数**（1.66 的 protobuf `TextInput` 也没这个字段），且 `<script>` 不执行（§1.10.5.4 ①）→ **真正的自动聚焦不可实现**。**折中**：翻转后给**当前朝向的第一个输入框**加一圈**呼吸光晕**（`design.py` 的 `@keyframes flip-hint`，`animation: flip-hint 1.8s ease-in-out 0.35s 2`）作视觉引导——**聚焦态仍需用户点击获得** |
+| **快捷键 Ctrl+N / Ctrl+F** | ⏸️ **明确暂缓**（空实现 + 标注） | Streamlit **无全局键盘监听 API** + `<script>` 不执行 → **不可能实现**；原实现是**死代码**（快捷键从来按不响）。**待 v1.1 前后端分离后由前端 SPA 统一提供** |
+| 「**查看原文**」跳转 | ✅ **已修** | 原实现靠页面级 JS 监听 `.cite-go` 点击 → **死代码**（从来点不动）；已改为**真实 `<a href="?src=...">` 链接**（浏览器原生导航），服务端 `_handle_cite_jump()` 照常读取 |
+| **侧边栏折叠** | ✅ **已修** | 原实现靠 JS 写 `data-collapsed` 属性 → **死代码**（侧栏从未真正收起）；已改为**服务端直接输出 `<style>`** 收窄侧栏 → **实测 240px → 1px** |
+| 3D 翻转在「**极低宽度**」下的降级 | ⏸️ **未做** | `@media (max-width: 900px)` **只隐藏左侧品牌区**，**翻转动画仍在** |
+| 统计卡「**显式 tone 色系**」 | ⚠️ **API 与类已就绪，页面未显式传参** | 当前走 `.sc-icon:nth-of-type(n)` **顺序兜底**配色（绿→蓝→橙→灰）——**色系不随语义固定** |
+| 权限树「**真正树控件**」 | ⚠️ **`st.expander` 折叠近似** | Streamlit **无真正的树控件**（`st.tree` 不存在）；**层级视觉已做足**（父节点箭头 + 文件夹图标；子节点缩进 26px + 导引竖线 + 连接短线） |
+| 「**完整 ARIA 标注 / 屏幕阅读器适配**」 | ⏸️ **未做** | 只做了 `:focus-visible` 键盘焦点态 |
+| 消息「**复制 / 重新生成**」 | ⚠️ **按钮已渲染但无逻辑** | 消息区是自绘 HTML，HTML 按钮无法触发 rerun（§1.10.5.4 ①）；重新生成还需保留上一轮问题与检索上下文 |
+| 输入框「**附件 / 图片上传**」 | ⚠️ **仍为伪元素** | `st.chat_input` 不支持附件 |
+| 顶栏「**全局搜索** / **通知**」 | ⚠️ **纯装饰 / 未渲染** | 无统一检索后端；无通知中心数据源 |
 
 ### 1.11 config.py（顶层配置）
 

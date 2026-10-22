@@ -114,7 +114,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 .pg-title { font-size: 16px; font-weight: 500; color: var(--text); line-height: 24px; }
 .pg-sub   { font-size: 14px; font-weight: 500; color: var(--text2); line-height: 22px; }
 .pg-body  { font-size: 14px; font-weight: 400; color: var(--text); line-height: 20px; }
-.pg-aux   { font-size: 12px; font-weight: 400; color: var(--text3); line-height: 18px; }
+.pg-aux   { font-size: 12px; font-weight: 400; color: var(--text2); line-height: 18px; }
 .pg-mono  { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 
 /* ===================================================================
@@ -246,7 +246,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 
 /* 分组标题 + 分割线 */
 .nav-group-label {
-  font-size: 12px; font-weight: 500; color: var(--text3);
+  font-size: 12px; font-weight: 500; color: var(--text2);
   letter-spacing: .4px; padding: 16px 12px 6px;
 }
 .nav-sep { border: none; border-top: 1px solid var(--border); margin: 10px 6px; }
@@ -391,6 +391,20 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   width: 26px; height: 26px; border-radius: var(--radius-tag); margin-right: 10px;
   font-size: 10px; font-weight: 700; flex-shrink: 0; letter-spacing: -.2px;
 }
+/* 文件类型标签（v0.8.0 规格 §二 2「MD/TXT/DOCX 文件类型统一为不同底色的
+   圆角标签」）——按扩展名给不同色系，与图标色块呼应。 */
+.ftag {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 34px; padding: 2px 8px; border-radius: var(--radius-tag);
+  font-size: 11px; font-weight: 700; letter-spacing: .3px;
+}
+.ftag-md   { color: #2563EB; background: rgba(59,130,246,.12); }
+.ftag-txt  { color: #64748B; background: rgba(100,116,139,.12); }
+.ftag-pdf  { color: #DC2626; background: rgba(239,68,68,.12); }
+.ftag-docx { color: #2563EB; background: rgba(59,130,246,.12); }
+.ftag-doc  { color: #2563EB; background: rgba(59,130,246,.12); }
+.ftag-web  { color: #047857; background: rgba(16,185,129,.12); }
+.ftag-other{ color: #64748B; background: rgba(100,116,139,.12); }
 
 /* ===================================================================
    4. 按钮（四态：默认 / hover / active / 禁用，规格 §三 1）
@@ -466,18 +480,23 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
    5. 表单控件（42px 高 + 主色焦点光晕 + 错误红框）
    =================================================================== */
 [data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea {
-  background: var(--panel) !important; border: 1px solid var(--border2) !important;
+  background: var(--panel) !important; border: 1px solid var(--border) !important;
   border-radius: var(--radius-comp) !important; color: var(--text) !important;
   font-size: 14px !important; height: 42px !important; padding: 0 12px !important;
   font-family: var(--font) !important;
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease) !important;
 }
 [data-testid="stTextArea"] textarea { height: auto !important; min-height: 76px !important; }
+[data-testid="stTextInput"] input:hover, [data-testid="stTextArea"] textarea:hover {
+  border-color: var(--border2) !important;
+}
 [data-testid="stTextInput"] input:focus, [data-testid="stTextArea"] textarea:focus {
   border-color: var(--green) !important;
   box-shadow: 0 0 0 3px var(--green-dim) !important;
   outline: none !important;
 }
+[data-testid="stTextInput"] input::placeholder,
+[data-testid="stTextArea"] textarea::placeholder { color: var(--text3) !important; }
 [data-testid="stTextInput"] label, [data-testid="stTextArea"] label,
 [data-testid="stSelectbox"] label, [data-testid="stCheckbox"] label {
   font-size: 14px !important; color: var(--text) !important; font-weight: 400 !important;
@@ -487,6 +506,162 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   border-color: #EF4444 !important; background: rgba(239,68,68,.03) !important;
 }
 .field-error { font-size: 12px; color: #EF4444; margin-top: 6px; line-height: 18px; }
+
+/* ---- 密码可见按钮 / 输入框外壳（v0.8.0）----
+   Streamlit 的输入框外壳 `stTextInputRootElement` 自带**深色底**
+   （rgb(22,24,27)）→ 浅色主题下，密码框右侧的「眼睛」按钮周围
+   是一块突兀的黑色（实测）。故把外壳底色改成面板色，
+   并让眼睛图标（`[data-testid="stIconMaterial"]`）与输入框融为一体。 */
+[data-testid="stTextInputRootElement"] {
+  background: var(--panel) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-comp) !important;
+  overflow: hidden !important;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease) !important;
+}
+[data-testid="stTextInputRootElement"]:focus-within {
+  border-color: var(--green) !important;
+  box-shadow: 0 0 0 3px var(--green-dim) !important;
+}
+[data-testid="stTextInputRootElement"] input {
+  background: transparent !important; border: none !important;
+  box-shadow: none !important;
+}
+/* 眼睛按钮：内嵌透明样式，与输入框融为一体 */
+[data-testid="stTextInputRootElement"] [data-testid="stIconMaterial"] {
+  background: transparent !important; color: var(--text3) !important;
+  border-radius: var(--radius-tag) !important;
+  transition: all var(--dur) var(--ease) !important;
+}
+[data-testid="stTextInputRootElement"] [data-testid="stIconMaterial"]:hover {
+  color: var(--text) !important; background: var(--panel2) !important;
+}
+[data-testid="stTextInputRootElement"] button {
+  background: transparent !important; border: none !important;
+  box-shadow: none !important;
+}
+[data-testid="stTextInputRootElement"] button:hover {
+  background: var(--panel2) !important;
+}
+
+/* ---- 自定义复选框（v0.8.0）----
+   浏览器原生 checkbox 与全页设计语言割裂——改为品牌绿填充 + 白色对勾。
+   Streamlit 1.66 的 React Aria checkbox 结构是 `label > div`（不是
+   `[data-testid="stWidgetLabel"]`），故选择器命中 `label > div`。 */
+[data-testid="stCheckbox"] label > div:not([data-testid="stWidgetLabel"]) {
+  width: 16px !important; height: 16px !important; min-width: 16px !important;
+  border: 1px solid var(--border2) !important;
+  border-radius: var(--radius-tag) !important;
+  background: var(--panel) !important;
+  transition: all var(--dur) var(--ease) !important;
+  cursor: pointer;
+}
+[data-testid="stCheckbox"] label > div:not([data-testid="stWidgetLabel"]):hover {
+  border-color: var(--green) !important; background: var(--green-dim) !important;
+}
+[data-testid="stCheckbox"] label > div[aria-checked="true"],
+[data-testid="stCheckbox"] label > div[data-checked="true"] {
+  background: var(--green) !important; border-color: var(--green) !important;
+}
+/* 选中态的对勾（React Aria 用 svg 画） */
+[data-testid="stCheckbox"] label > div[aria-checked="true"] svg,
+[data-testid="stCheckbox"] label > div[data-checked="true"] svg {
+  stroke: #fff !important; color: #fff !important;
+}
+/* 复选框的文字标签 */
+[data-testid="stCheckbox"] label p,
+[data-testid="stCheckbox"] label [data-testid="stMarkdownContainer"] p {
+  color: var(--text2) !important; font-size: 14px !important;
+}
+
+/* ---- 分段控件（胶囊式，v0.8.0）----
+   规格：「ALL 选中用实心绿底白字，INFO/WARN/ERROR 分别对应蓝/橙/红色系，
+   未选中为浅灰底」。
+   ⚠️ **实现约束**：`st.markdown` 里的 `<script>` 不会被浏览器执行
+   （v0.8.0 实测）→ 选中态**必须靠 server 端 class 驱动**，
+   页面侧用 `st.container(key=f"seg_{name}_{'on' if cur else 'off'}")` 拿到
+   `.st-key-seg_xxx_on` 钩子，再由下面的 CSS 选中态规则命中。 */
+.seg {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px;
+  background: var(--panel2); border-radius: var(--radius-comp);
+  border: 1px solid var(--border);
+}
+.seg-item {
+  padding: 5px 14px; border-radius: var(--radius-tag);
+  font-size: 13px; font-weight: 500; color: var(--text2);
+  background: transparent; border: none; cursor: pointer;
+  transition: all var(--dur) var(--ease); white-space: nowrap;
+}
+.seg-item:hover { color: var(--text); background: rgba(255,255,255,.5); }
+.seg-item.on { background: var(--panel); color: var(--text); box-shadow: var(--shadow-1); }
+.seg-item.on.seg-green { background: var(--green); color: #fff; box-shadow: none; }
+.seg-item.on.seg-blue  { background: #3B82F6; color: #fff; box-shadow: none; }
+.seg-item.on.seg-orange{ background: #F59E0B; color: #fff; box-shadow: none; }
+.seg-item.on.seg-red   { background: #EF4444; color: #fff; box-shadow: none; }
+.seg-item.on.seg-gray  { background: var(--text3); color: #fff; box-shadow: none; }
+
+/* **server 端 class 驱动**的选中态（推荐用法）：
+   页面侧 `st.container(key=f"seg_{name}_{'on' if cur else 'off'}")`
+   → 命中 `.st-key-seg_*_on` 规则。 */
+/* ---- 分段控件外壳（v0.8.0）----
+   视觉上应是「**一个**胶囊壳 + 若干药丸项」，而不是四个独立药丸。
+   故提供 `.st-key-segbar` 作为**外层壳**，内层各段去掉自己的壳。 */
+.st-key-segbar {
+  display: inline-flex !important; align-items: center !important;
+  gap: 2px !important; padding: 3px !important;
+  background: var(--panel2) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-comp) !important;
+}
+.st-key-segbar > div { background: transparent !important; }
+/* 壳内的段：无边框无底色（底色由选中态规则给） */
+.st-key-segbar [class*="st-key-seg_"] {
+  background: transparent !important; border: none !important;
+  padding: 0 !important; border-radius: var(--radius-tag) !important;
+}
+/* 壳内的段若自带壳样式，会重复边框——用 `:not` 排除 */
+.st-key-segbar [class*="st-key-seg_"] > div { background: transparent !important; }
+.st-key-segbar [class*="st-key-seg_"] .stButton button {
+  background: transparent !important; border: none !important;
+  box-shadow: none !important; min-height: 30px !important; padding: 0 14px !important;
+  font-size: 13px !important; font-weight: 500 !important;
+  color: var(--text2) !important; border-radius: var(--radius-tag) !important;
+  transition: all var(--dur) var(--ease) !important;
+}
+.st-key-segbar [class*="st-key-seg_"] .stButton button:hover {
+  color: var(--text) !important; background: rgba(255,255,255,.5) !important;
+}
+/* 壳内的选中段：实心色底白字 */
+.st-key-segbar [class*="_on"] .stButton button { color: #fff !important; }
+.st-key-segbar .st-key-seg_all_on   { background: var(--green) !important; }
+.st-key-segbar .st-key-seg_info_on  { background: #3B82F6 !important; }
+.st-key-segbar .st-key-seg_warn_on  { background: #F59E0B !important; }
+.st-key-segbar .st-key-seg_error_on { background: #EF4444 !important; }
+[class*="st-key-seg_"] {
+  display: inline-flex !important; align-items: center !important;
+  padding: 3px !important; border-radius: var(--radius-comp) !important;
+  background: var(--panel2) !important;
+  border: 1px solid var(--border) !important;
+}
+[class*="st-key-seg_"] > div { background: transparent !important; }
+/* 选中态：实心色底白字（按级别配色） */
+[class*="st-key-seg_all_on"]   { background: var(--green) !important; border-color: var(--green) !important; }
+[class*="st-key-seg_info_on"]  { background: #3B82F6 !important; border-color: #3B82F6 !important; }
+[class*="st-key-seg_warn_on"]  { background: #F59E0B !important; border-color: #F59E0B !important; }
+[class*="st-key-seg_error_on"] { background: #EF4444 !important; border-color: #EF4444 !important; }
+[class*="st-key-seg_"][class*="_on"] .stButton button {
+  background: transparent !important; border: none !important;
+  color: #fff !important; font-weight: 500 !important;
+  box-shadow: none !important; min-height: 30px !important; padding: 0 12px !important;
+}
+[class*="st-key-seg_"]:not([class*="_on"]) .stButton button {
+  background: transparent !important; border: none !important;
+  color: var(--text2) !important; font-weight: 500 !important;
+  box-shadow: none !important; min-height: 30px !important; padding: 0 12px !important;
+}
+[class*="st-key-seg_"]:not([class*="_on"]) .stButton button:hover {
+  color: var(--text) !important; background: var(--panel) !important;
+}
 
 /* 提示条 */
 .alert-bar {
@@ -577,7 +752,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-1); }
 .list-head, .list-row { display: flex; align-items: center; padding: 0 16px; }
 .list-head {
-  height: 38px; font-size: 12px; font-weight: 500; color: var(--text3);
+  height: 38px; font-size: 12px; font-weight: 500; color: var(--text2);
   background: var(--panel2); border-bottom: 1px solid var(--border); letter-spacing: .3px;
 }
 .list-row {
@@ -588,7 +763,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 .list-row:hover { background: var(--panel2); }
 .list-row .cell-main { flex: 1; min-width: 0; display: flex; align-items: center; }
 .list-row .cell-name { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.list-row .cell-aux { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--text3); }
+.list-row .cell-aux { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--text2); }
 .list-actions { display: flex; gap: 4px; align-items: center; opacity: 0; transition: opacity var(--dur) var(--ease); }
 .list-row:hover .list-actions { opacity: 1; }
 /* 通用 hover 显隐（v0.7.0）：用 st.container(key=...) 挂 st-key-* 钩子的行，
@@ -598,15 +773,25 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 
 /* 用 st.columns 拼的表格：表头 / 数据列同一套权重 → 像素级对齐 */
 .tbl-th {
-  font-size: 12px; font-weight: 500; color: var(--text3);
-  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  font-size: 12px; font-weight: 600; color: var(--text2);
+  padding: 9px 12px; border-bottom: 1px solid var(--border);
   letter-spacing: .3px; white-space: nowrap;
+  background: var(--panel2);   /* v0.8.0：表头浅灰底 + 加粗 */
+  border-radius: var(--radius-tag) var(--radius-tag) 0 0;
 }
 .cell-main, .cell-aux { padding: 6px 0; }
 .cell-name { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cell-aux { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--text3); }
+.cell-aux { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--text2); }
+/* v0.8.0：表格数据行 hover 浅灰底（用 st-key 钩子的行也能命中） */
+[class*="st-key-"]:hover > div > div > [data-testid="stHorizontalBlock"] {
+  background: var(--panel2);
+}
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
-.tbl th { font-size: 12px; font-weight: 500; color: var(--text3); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tbl th {
+  font-size: 12px; font-weight: 600; color: var(--text2); text-align: left;
+  padding: 10px 12px; border-bottom: 1px solid var(--border);
+  background: var(--panel2); white-space: nowrap;
+}
 .tbl td { padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .tbl tbody tr { transition: background var(--dur) var(--ease); }
 .tbl tbody tr:hover { background: var(--panel2); }
@@ -615,6 +800,71 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 .matrix th:not(:first-child), .matrix td:not(:first-child) { text-align: center; width: 96px; }
 .tick { cursor: pointer; color: var(--text3); opacity: .35; font-size: 14px; transition: all var(--dur) var(--ease); }
 .tick.on { color: var(--green); opacity: 1; }
+
+/* ---- 操作列：绿色文字按钮（v0.8.0）----
+   规格：「操作列改为绿色文字按钮」——比图标钮更易识别点击目标。
+   ⚠️ Streamlit 的表格操作列是**原生 st.button**（不是 HTML），
+   故用 `.act-link` 的视觉规则作用在按钮上：
+   页面侧给操作列容器加 class `col-actions`，或直接用
+   `[class*="st-key-docact_"]` 这类钩子。 */
+.act-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 8px; border-radius: var(--radius-tag);
+  font-size: 13px; color: var(--green); cursor: pointer;
+  background: transparent; border: none;
+  transition: all var(--dur) var(--ease); white-space: nowrap;
+}
+.act-link:hover { background: var(--green-dim); color: var(--green); }
+.act-link.danger { color: #EF4444; }
+.act-link.danger:hover { background: rgba(239,68,68,.10); color: #DC2626; }
+
+/* 表格操作列里的原生按钮 → 绿色文字链 */
+[class*="st-key-"][class*="act_"] .stButton button,
+.col-actions .stButton button,
+.list-actions .stButton button {
+  background: transparent !important; border: none !important;
+  box-shadow: none !important; color: var(--green) !important;
+  font-size: 13px !important; font-weight: 500 !important;
+  padding: 2px 6px !important; min-height: 24px !important;
+  border-radius: var(--radius-tag) !important;
+  transition: all var(--dur) var(--ease) !important;
+}
+[class*="st-key-"][class*="act_"] .stButton button:hover,
+.col-actions .stButton button:hover,
+.list-actions .stButton button:hover {
+  background: var(--green-dim) !important; color: var(--green) !important;
+}
+/* 危险操作（删除）用红字 */
+.col-actions .stButton button[data-testid="stBaseButton-primary"],
+.list-actions .stKey__del button { color: #EF4444 !important; }
+/* 危险红按钮通用态（v0.8.0）：容器 key 带 `_danger` 后缀 → 按钮红字 */
+[class*="_danger"] .stButton button,
+[class*="_danger"] .stDownloadButton button {
+  color: #EF4444 !important;
+}
+[class*="_danger"] .stButton button:hover,
+[class*="_danger"] .stDownloadButton button:hover {
+  background: rgba(239,68,68,.10) !important; color: #DC2626 !important;
+}
+
+/* ===================================================================
+   7.5 四级文字体系（v0.8.0 规格「二 · 规范文字层级」）
+   —— 建立明确的四级字阶与色阶，替代「凭感觉调浅」的写法。
+   =================================================================== */
+.t-l1 { font-size: 16px; font-weight: 500; line-height: 24px; color: var(--text); }
+.t-l2 { font-size: 14px; font-weight: 500; line-height: 22px; color: var(--text); }
+.t-l3 { font-size: 14px; font-weight: 400; line-height: 20px; color: var(--text2); }
+.t-l4 { font-size: 12px; font-weight: 400; line-height: 18px; color: var(--text2); }
+/* 辅助/说明文字：统一收敛到 text2（不再用 text3 的过浅色）——
+   规格「所有辅助文案统一使用规范次级灰色，保证可读性」 */
+.pg-aux { font-size: 12px; line-height: 18px; color: var(--text2) !important; }
+.cell-aux { color: var(--text2) !important; }
+/* 协议类文字：品牌色 + 下划线，明确可点击（规格「协议文字增加品牌色 + 下划线」） */
+.t-link {
+  color: var(--green); text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer;
+}
+.t-link:hover { color: var(--green-h, #059669); }
 
 /* ===================================================================
    9. 统计卡（左侧图标 + 加粗数字 + 灰色说明，规格 §二 3）
@@ -633,11 +883,59 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   display: flex; align-items: center; justify-content: center;
   background: var(--green-dim); color: var(--green); font-size: 16px;
 }
+/* ---- 统计卡图标色系（v0.8.0 规格 §二 2「左侧图标配对应色系浅底色块」）----
+   提供**两套**机制，页面侧二选一：
+   ① **tone 类**（推荐，稳定）：`stat_card(..., tone="blue")` →
+      `<div class="sc-icon sc-tone-blue">`；
+   ② **顺序兜底**：`.stat-card:nth-child(n)` —— 仅在页面没有显式 tone 时生效，
+      故**放在 tone 规则之后**（同权重时后者胜），显式 tone 不会被串色。 */
+.sc-tone-green { background: rgba(16,185,129,.12) !important; color: #047857 !important; }
+.sc-tone-blue  { background: rgba(59,130,246,.12) !important; color: #2563EB !important; }
+.sc-tone-orange{ background: rgba(245,158,11,.14) !important; color: #B45309 !important; }
+.sc-tone-red   { background: rgba(239,68,68,.12) !important; color: #DC2626 !important; }
+.sc-tone-gray  { background: rgba(100,116,139,.12) !important; color: #64748B !important; }
+/* 顺序兜底（仅对**没有** tone 类的图标生效） */
+.stat-card .sc-icon:not([class*="sc-tone-"]):nth-of-type(1) { background: rgba(16,185,129,.12); color: #047857; }
+.stat-card .sc-icon:not([class*="sc-tone-"]):nth-of-type(2) { background: rgba(59,130,246,.12); color: #2563EB; }
+.stat-card .sc-icon:not([class*="sc-tone-"]):nth-of-type(3) { background: rgba(245,158,11,.14); color: #B45309; }
+.stat-card .sc-icon:not([class*="sc-tone-"]):nth-of-type(4) { background: rgba(100,116,139,.12); color: #64748B; }
 .stat-card .sc-body { min-width: 0; }
-.stat-card .sc-label { font-size: 12px; color: var(--text3); line-height: 18px; margin-bottom: 2px; }
+.stat-card .sc-label { font-size: 12px; color: var(--text2); line-height: 18px; margin-bottom: 2px; }
 .stat-card .sc-value { font-size: 24px; font-weight: 600; color: var(--text); line-height: 30px; letter-spacing: -.4px; }
-.stat-card .sc-unit { font-size: 13px; color: var(--text3); font-weight: 400; margin-left: 4px; }
-.stat-card .sc-hint { font-size: 12px; color: var(--text3); line-height: 18px; margin-top: 2px; }
+.stat-card .sc-unit { font-size: 13px; color: var(--text2); font-weight: 400; margin-left: 4px; }
+.stat-card .sc-hint { font-size: 12px; color: var(--text2); line-height: 18px; margin-top: 2px; }
+
+/* ---- 侧边会话区（v0.8.0 规格 §二 1）----
+   「会话条目增加选中态（左侧 3px 绿边 + 浅绿背景）与 hover 态（浅灰背景），
+   会话标题用正文字号，时间用小号灰色，拉开信息层级」 */
+.sess-search-icon {
+  position: absolute; z-index: 5; pointer-events: none;
+  left: 34px; top: 3px; color: var(--text3); font-size: 13px;
+}
+/* 搜索框内缩，给放大镜图标让位 */
+[data-testid="stSidebar"] .st-key-sess_search input { padding-left: 28px !important; }
+/* 会话条目容器：hover 浅灰底 + 左侧绿边 */
+.st-key-sessitem_cur, .st-key-sessitem_cur { position: relative; }
+[class*="st-key-sessitem_"] {
+  border-radius: var(--radius-comp) !important;
+  transition: background var(--dur) var(--ease) !important;
+}
+[class*="st-key-sessitem_"]:hover { background: var(--panel2) !important; }
+/* 选中态：左侧 3px 绿边 + 浅绿背景 */
+[class*="st-key-sessitem_cur"] {
+  background: var(--green-dim) !important;
+  border-left: 3px solid var(--green) !important;
+  padding-left: 6px !important;
+}
+[class*="st-key-sessitem_cur"] .stButton button {
+  background: transparent !important; border: none !important;
+  color: var(--green) !important; font-weight: 500 !important;
+  opacity: 1 !important;
+}
+[class*="st-key-sessitem_cur"] .stButton button:disabled { color: var(--green) !important; }
+/* 会话标题：正文字号；时间：小号灰（会话标题与时间拉开层级） */
+.sess-title { font-size: 13px; color: var(--text2); line-height: 18px; }
+.sess-time { font-size: 11px; color: var(--text2); line-height: 16px; }
 
 /* ===================================================================
    10. 状态栏（面包屑 + 轻量标签，规格 §二 2）
@@ -648,11 +946,25 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
   background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--radius-card); box-shadow: var(--shadow-1);
 }
+.status-bar .sb-row { display: flex; align-items: center; gap: 12px; width: 100%; }
 .status-bar .sb-crumb { display: flex; align-items: center; gap: 8px; }
 .status-bar .sb-kb { font-size: 14px; font-weight: 500; color: var(--text); }
 .status-bar .sb-sep { color: var(--text3); font-size: 14px; }
 .status-bar .sb-page { font-size: 14px; color: var(--text2); }
 .status-bar .sb-tags { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+/* ---- 问答页顶部分层（v0.8.0 规格 §二 1）----
+   第一行：面包屑 + 状态标签（.status-bar）
+   第二行：新建 / 清空 次按钮（独立成行，工具条不与面包屑混排） */
+.chat-toolbar { margin: -8px 0 20px 0; }
+.chat-toolbar [data-testid="stButton"] button {
+  background: var(--panel) !important; color: var(--text2) !important;
+  border: 1px solid var(--border2) !important;
+}
+.chat-toolbar [data-testid="stButton"] button:hover {
+  background: var(--panel2) !important; color: var(--text) !important;
+  border-color: var(--green) !important;
+}
 
 /* ===================================================================
    11. 对话区（气泡左问右答 + 引用折叠卡 + hover 操作）
@@ -689,7 +1001,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 /* 引用来源：可折叠灰色小卡 + 原文跳转入口（规格 §二 2） */
 .cite-block { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .cite-block .cite-title {
-  font-size: 12px; color: var(--text3); margin-bottom: 8px;
+  font-size: 12px; color: var(--text2); margin-bottom: 8px;
   display: flex; align-items: center; gap: 6px; cursor: pointer;
   list-style: none; user-select: none;
   transition: color var(--dur) var(--ease);
@@ -704,13 +1016,14 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
 }
 .cite-card:hover { background: var(--panel); border-color: var(--border2); }
 .cite-card .cite-src { font-size: 13px; font-weight: 500; color: var(--text); }
-.cite-card .cite-loc { font-size: 12px; color: var(--text3); margin-left: 6px; }
+.cite-card .cite-loc { font-size: 12px; color: var(--text2); margin-left: 6px; }
 .cite-card .cite-frag { font-size: 13px; color: var(--text2); line-height: 20px; margin-top: 4px; }
 .cite-card .cite-go {
   font-size: 12px; color: var(--green); cursor: pointer; margin-top: 6px;
   display: inline-block; transition: color var(--dur) var(--ease);
+  text-decoration: none;   /* v0.8.0：改为真实 <a> 后需去掉浏览器默认下划线 */
 }
-.cite-card .cite-go:hover { text-decoration: underline; }
+.cite-card .cite-go:hover { text-decoration: underline; color: #059669; }
 sup.cite { font-size: 10px; color: var(--green); cursor: pointer; padding: 0 2px; }
 sup.cite a { color: var(--green); text-decoration: none; }
 sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
@@ -729,32 +1042,43 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
 .msg-actions .ma-btn:hover { color: var(--green); background: var(--green-dim); }
 .msg-actions .ma-btn:active { transform: scale(.94); }
 
-/* 空状态（规格 §三 3：插画 + 引导文案 + 操作按钮） */
+/* 空状态（规格 §三 3：插画 + 引导文案 + 操作按钮；
+   v0.8.0：放大插画 + 加粗加大主文案 + 辅助说明次级灰） */
 .empty-state {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; padding: 56px 24px; gap: 10px;
+  text-align: center; padding: 64px 24px; gap: 10px;
 }
-.empty-state .es-art { margin-bottom: 12px; opacity: .9; }
-.empty-state .es-title { font-size: 16px; font-weight: 500; color: var(--text); line-height: 24px; }
+.empty-state .es-art { margin-bottom: 16px; opacity: .95; }
+.empty-state .es-art svg { width: 88px !important; height: 88px !important; }
+.empty-state .es-title {
+  font-size: 20px; font-weight: 600; color: var(--text); line-height: 28px;
+}
 .empty-state .es-sub { font-size: 14px; color: var(--text2); line-height: 22px; }
 .empty-state .es-actions { margin-top: 14px; display: flex; gap: 8px; }
-.suggest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 20px; max-width: 640px; }
+
+/* ---- 引导问题卡片（v0.8.0 规格 §二 1）----
+   「4 个引导问题按钮统一为浅灰圆角样式，2×2 居中排列，
+   hover 时变为浅绿底色」 */
+.suggest-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin-top: 20px; width: 100%; max-width: 560px;
+}
 .suggest-item {
-  display: flex; align-items: center; gap: 8px; padding: 12px 14px;
-  border: 1px solid var(--border); border-radius: var(--radius-card);
-  background: var(--panel); font-size: 14px; color: var(--text2);
-  cursor: pointer; text-align: left;
-  box-shadow: var(--shadow-1);
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 14px; border-radius: var(--radius-card);
+  background: var(--panel2); border: 1px solid transparent;
+  font-size: 14px; color: var(--text2); text-align: left; cursor: pointer;
   transition: all var(--dur) var(--ease);
 }
 .suggest-item:hover {
-  border-color: var(--green); color: var(--text);
-  box-shadow: var(--shadow-2); transform: translateY(-2px);
+  background: var(--green-dim); border-color: var(--green-b, rgba(16,185,129,.2));
+  color: var(--text); transform: translateY(-2px);
+  box-shadow: var(--shadow-1);
 }
-.suggest-item .s-ico { color: var(--green); flex-shrink: 0; }
+.suggest-item .s-ico { color: var(--green); font-weight: 700; flex-shrink: 0; }
 
 /* ===================================================================
-   11. 输入区（44px + 多行 + 附件按钮，规格 §二 2）
+   11. 输入区（48px + 多行 + 附件按钮，v0.8.0 规格 §二 1）
    =================================================================== */
 [data-testid="stChatInput"] {
   max-width: 100% !important; margin: 0 auto !important; width: 100% !important;
@@ -774,14 +1098,14 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
   font-size: 14px !important; line-height: 22px !important;
   color: var(--text) !important; background: transparent !important;
   font-family: var(--font) !important;
-  min-height: 44px !important;
+  min-height: 48px !important;      /* v0.8.0：输入框高度加至 48px */
   border: none !important; box-shadow: none !important; outline: none !important;
 }
 /* 左侧附件按钮（规格 §二 2）：Streamlit 的 chat_input 自带发送钮，
    附件钮用绝对定位贴在输入框左侧内缘（textarea 左侧留出 32px 让位） */
 [data-testid="stChatInput"] { position: relative; }
 [data-testid="stChatInput"]::before {
-  content: "📎"; position: absolute; left: 46px; bottom: 14px; z-index: 5;
+  content: "📎"; position: absolute; left: 46px; bottom: 16px; z-index: 5;
   font-size: 15px; opacity: .45; cursor: pointer; pointer-events: none;
   transition: opacity var(--dur) var(--ease);
 }
@@ -794,8 +1118,9 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
 [data-testid="stChatInput"] button[kind="primary"]:hover { background: #059669 !important; }
 [data-testid="stChatInput"] button[kind="primary"]:active { background: #047857 !important; transform: scale(.96); }
 [data-testid="stChatInput"] button[kind="primary"] svg { color: #fff !important; }
+/* 快捷键提示：12px 辅助灰，右下角（规格 §二 1：保证可读） */
 .input-hint {
-  max-width: 820px; margin: 6px auto 0; font-size: 12px; color: var(--text3);
+  max-width: 820px; margin: 8px auto 0; font-size: 12px; color: var(--text2);
   text-align: right; line-height: 18px;
 }
 
@@ -811,7 +1136,7 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
 .upload-zone:hover { border-color: var(--green); background: var(--green-dim); color: var(--text); }
 .upload-zone .uz-icon { font-size: 24px; color: var(--green); }
 .upload-zone .uz-title { font-size: 14px; font-weight: 500; color: var(--text); }
-.upload-zone .uz-sub { font-size: 12px; color: var(--text3); }
+.upload-zone .uz-sub { font-size: 12px; color: var(--text2); }
 [data-testid="stFileUploaderDropzone"] { background: transparent !important; border: none !important; }
 [data-testid="stFileUploaderDropzone"] button {
   background: var(--panel2) !important; color: var(--green) !important;
@@ -848,11 +1173,19 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
   border-radius: 50%; background: var(--green); color: #fff;
   display: flex; align-items: center; justify-content: center; font-size: 12px;
 }
+/* 「当前」角标（v0.8.0：右上角绿底白字小标，与左上对勾并存——
+   对勾标**位置**，角标标**状态**） */
+.sp-flag {
+  position: absolute; top: 10px; right: 10px;
+  padding: 2px 7px; border-radius: var(--radius-tag);
+  background: var(--green); color: #fff;
+  font-size: 11px; font-weight: 600; line-height: 16px; white-space: nowrap;
+}
 .sc-head { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 14px; font-weight: 500; }
 .sc-head .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
 .sc-head .dot.dim { background: var(--text3); }
 .sc-meta { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
-.sc-foot { font-size: 12px; border-top: 1px solid var(--border); padding-top: 10px; color: var(--text3); }
+.sc-foot { font-size: 12px; border-top: 1px solid var(--border); padding-top: 10px; color: var(--text2); }
 
 .term {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-card);
@@ -865,67 +1198,189 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
 .term .lv.i { color: #059669; }
 .term .lv.w { color: #B45309; }
 .term .lv.e { color: #DC2626; }
-.term .time { flex-shrink: 0; color: var(--text3); font-size: 11px; }
-.term .md { flex-shrink: 0; width: 150px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; }
+.term .time { flex-shrink: 0; color: var(--text2); font-size: 11px; }
+.term .md { flex-shrink: 0; width: 150px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; }
 .term .ln-msg { color: var(--text2); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .term mark { background: rgba(245,158,11,.28); color: inherit; border-radius: 2px; }
 
 /* ===================================================================
-   14. 登录页（左右分栏，规格 §二 1）
-   注：Streamlit 的 markdown / widget 各自成块，HTML 标签无法跨块包裹，
-   故左右分栏用 **CSS 定位** 实现：左侧品牌区 position:fixed 独立成块，
-   右侧主区用 margin-left 让位。 */
+   14. 登录页（v0.8.0：45:55 分栏 + 单卡片 3D 翻转）
+   -------------------------------------------------------------------
+   注：Streamlit 的 markdown / widget 各自成块，HTML 标签无法跨块包裹
+   （AGENTS.md §3.1 纪律 3），故左右分栏与翻转都用 **CSS 定位** 实现：
+   左侧品牌区 `position: fixed` 独立成块，右侧主区用 margin-left 让位；
+   卡片正反两面用 `transform: rotateY()` + `backface-visibility: hidden`。
+   =================================================================== */
 .login-side {
-  position: fixed; top: 0; left: 0; bottom: 0; width: 40%; min-width: 340px;
+  position: fixed; top: 0; left: 0; bottom: 0;
+  width: 45%; min-width: 360px;      /* v0.8.0：品牌区 45% */
   background: linear-gradient(160deg, #0F172A 0%, #134E4A 60%, #065F46 100%);
   color: #fff; display: flex; flex-direction: column; justify-content: center;
   padding: 48px 44px; overflow: hidden; z-index: 5;
 }
-.login-side .ls-tag { font-size: 12px; letter-spacing: 2px; color: rgba(255,255,255,.55); text-transform: uppercase; }
+.login-side .ls-tag { font-size: 12px; letter-spacing: 2px; color: rgba(255,255,255,.62); text-transform: uppercase; }
 .login-side .ls-title { font-size: 30px; font-weight: 600; line-height: 40px; margin: 14px 0 10px; }
-.login-side .ls-sub { font-size: 14px; line-height: 24px; color: rgba(255,255,255,.72); max-width: 340px; }
+.login-side .ls-sub { font-size: 14px; line-height: 24px; color: rgba(255,255,255,.78); max-width: 340px; }
 .login-side .ls-graph { margin-top: 32px; opacity: .9; }
 .login-side .ls-feats { margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
-.login-side .ls-feat { display: flex; align-items: center; gap: 10px; font-size: 13px; color: rgba(255,255,255,.82); }
+.login-side .ls-feat { display: flex; align-items: center; gap: 10px; font-size: 13px; color: rgba(255,255,255,.88); }
 .login-side .ls-feat .dot { width: 5px; height: 5px; border-radius: 50%; background: #10B981; }
-/* 右侧主区：让出左侧 40%
-   注：Streamlit 的 widget 不能被 HTML 标签包裹，故用 **container key**
-   拿到稳定的 `st-key-login_card` 钩子，再用 CSS 把整块推到右侧。 */
+
+/* 右侧主区：让出左侧 45%；上下预留 ≥80px 安全边距（v0.8.0）——
+   解决「注册表单更长时底部角色说明 / 用户协议被视口遮挡」。 */
 .st-key-login_card {
-  margin-left: 40% !important; min-width: 340px;
-  max-width: 360px !important; margin-right: auto !important;
-  padding: 48px 24px !important;
-  /* 垂直居中：撑满视口高度后用 flex 对齐 */
-  min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+  margin-left: 45% !important; min-width: 360px;
+  max-width: 380px !important; margin-right: auto !important;
+  padding: 80px 24px !important;      /* 上下安全边距 ≥80px */
+  min-height: 100vh;
+  display: flex !important; flex-direction: column !important;
+  justify-content: center !important; align-items: center !important;
 }
 .st-key-login_card > div { background: transparent !important; padding: 0 !important; }
-/* 卡片本体 = tabs 容器（DOM 实测：品牌区是 stMarkdown 兄弟节点，
-   表单在 tabs → stTabPanel → stVerticalBlock 里）。
-   故**只给 tabs 容器加卡片底**，纵向块不加——否则会出现双层卡片。 */
-.st-key-login_card [data-testid="stTabs"] {
+
+/* ---- 3D 翻转卡片（v0.8.0）----
+   一张卡、正反两面：正面登录 / 背面注册，切换入口在卡片底部。
+   ⚠️ **实现约束**（v0.8.0 实测，两条都踩过）：
+   ① Streamlit 的 HTML 标签**不能包裹组件**（AGENTS.md §3.1 纪律 3），
+      故正反两面**不是**同一 `<div>` 的子节点——它们是
+      `st.container(key=...)` 渲染出的**兄弟节点** → 用 CSS 定位叠放；
+   ② `st.markdown` / `st.html` 里的 `<script>` **不会被浏览器执行**
+      （DOM 里能看到脚本文本，但 innerHTML 插入的 script 不执行），
+      故**不能用 JS 驱动翻转** → 朝向用**容器 key 的类名**驱动
+      （`st.container(key="flip_card_front")` → `.st-key-flip_card_front`），
+      翻转入口用**原生 st.button** 改 session 后 rerun。 */
+.st-key-flip_card_front, .st-key-flip_card_back { perspective: 1200px; width: 100%; }
+/* 卡片本体：撑出统一高度（正反两面绝对定位叠放其中）。
+   注：`.st-key-flip_card_*` 是 stVerticalBlock，Streamlit 用 flex 布局，
+   直接写 height 会被 flex 拉伸规则抵消 → 改用 `min-height` + `flex: none`。 */
+.st-key-flip_card_front, .st-key-flip_card_back {
+  min-height: 620px !important;             /* 卡片尺寸统一（正面/背面同高，
+                                               按**背面**（注册，内容更多）定高） */
+  position: relative !important;
+  flex: none !important;
+}
+/* 翻转体：整卡沿 Y 轴旋转，带 0.6s 缓动 */
+.st-key-flip_card_front > [data-testid="stLayoutWrapper"],
+.st-key-flip_card_back > [data-testid="stLayoutWrapper"] {
+  position: absolute !important; inset: 0;
+  transform-style: preserve-3d;
+  transition: transform .6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+/* 翻到背面：整卡沿 Y 轴 180° */
+.st-key-flip_card_back > [data-testid="stLayoutWrapper"] {
+  transform: rotateY(180deg);
+}
+/* 正反两面**各自在一个 stLayoutWrapper 里**（DOM 实测：
+   flip_card 的两个子节点都是 stLayoutWrapper，各自包一个
+   stVerticalBlock.st-key-flip_front / _back），
+   故把这两个 wrapper 绝对定位叠放（inset:0），再各自转正/反转。 */
+.st-key-flip_card_front .st-key-flip_front,
+.st-key-flip_card_front .st-key-flip_back,
+.st-key-flip_card_back .st-key-flip_front,
+.st-key-flip_card_back .st-key-flip_back {
+  position: absolute !important; inset: 0;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  display: flex !important; flex-direction: column !important;
   background: var(--panel) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-card) !important;
-  box-shadow: var(--shadow-1) !important;
-  padding: 20px 32px 32px !important;
-  margin-top: 0 !important;
+  box-shadow: var(--shadow-2) !important;   /* v0.8.0：柔和投影提升层级感 */
+  padding: 40px 36px !important;             /* v0.8.0：上下 40 / 左右 36 */
+  overflow-y: auto;
 }
-.st-key-login_card [data-testid="stTabs"] [data-baseweb="tab-list"] {
-  margin-top: -20px;
+/* 背面内容也要背向隐藏（子元素独立成层时父级的 backface 不生效） */
+.st-key-flip_card_front .st-key-flip_front *,
+.st-key-flip_card_front .st-key-flip_back *,
+.st-key-flip_card_back .st-key-flip_front *,
+.st-key-flip_card_back .st-key-flip_back * {
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
-.st-key-login_card [data-testid="stTabs"] [data-testid="stTabPanel"] [data-testid="stVerticalBlock"] {
-  background: transparent !important;
-  border: none !important; box-shadow: none !important; padding: 0 !important;
+/* ---- 朝向可见性 ----
+   正面态：父容器未旋转 → 正面朝前可见，背面**显式隐藏**
+   （否则两面文字叠在一起——backface-visibility 只管「转过去」，
+     不管「同角度叠放」）；
+   背面态：父容器已旋转 180° → 正面变成「背面朝前」被 backface 隐藏，
+          背面则需要**自身再转 180°**才能把镜像的文字转正（3D 卡片经典做法）。
+
+   ⚠️ **pointer-events**：隐藏的那一面虽然 `visibility: hidden`，
+   但它的 **stLayoutWrapper 仍占满整卡**，会**拦截点击**——
+   故隐藏面必须同时禁掉 pointer-events。 */
+.st-key-flip_card_front .st-key-flip_back,
+.st-key-flip_card_front .st-key-flip_back * {
+  visibility: hidden !important; pointer-events: none !important;
 }
+/* 隐藏面的 **stLayoutWrapper** 也要禁 pointer-events——
+   它铺满整卡，不禁会拦截正面面的点击（实测「立即注册」点不动）。 */
+.st-key-flip_card_front > [data-testid="stLayoutWrapper"]:has(.st-key-flip_back),
+.st-key-flip_card_back > [data-testid="stLayoutWrapper"]:has(.st-key-flip_front) {
+  pointer-events: none !important;
+}
+.st-key-flip_card_back .st-key-flip_back { transform: rotateY(180deg); }
+/* 背面态：正面朝后被 backface 隐藏；再显式隐藏一次防止透显 + 拦截点击 */
+.st-key-flip_card_back .st-key-flip_front,
+.st-key-flip_card_back .st-key-flip_front * {
+  visibility: hidden !important; pointer-events: none !important;
+}
+/* 卡片底部切换入口（推到卡片底部） */
+.flip-switch {
+  text-align: center; margin-top: auto; padding-top: 18px;
+  border-top: 1px solid var(--border); font-size: 13px; color: var(--text2);
+}
+/* 卡片内纵向块：给「标题区 / 表单 / 底部切换」之间留出呼吸感，
+   避免 markdown 块与按钮贴死（实测「角色提示」压在「注册」钮上）。
+   注：Streamlit 的 markdown 与 widget 各自成块 → 用块间距而非嵌套容器。 */
+.st-key-flip_front > [data-testid="stVerticalBlock"],
+.st-key-flip_back > [data-testid="stVerticalBlock"] { gap: 2px !important; }
+.st-key-flip_front [data-testid="stMarkdownContainer"] p,
+.st-key-flip_back [data-testid="stMarkdownContainer"] p { margin-bottom: 2px !important; }
+/* 底部切换按钮：文字链样式（不是实心按钮） */
+.st-key-login_card .st-key-to_register button,
+.st-key-login_card .st-key-to_login button {
+  background: transparent !important; border: none !important;
+  box-shadow: none !important; color: var(--green) !important;
+  font-size: 13px !important; font-weight: 500 !important;
+  min-height: 28px !important; padding: 0 !important;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.st-key-login_card .st-key-to_register button:hover,
+.st-key-login_card .st-key-to_login button:hover { color: #059669 !important; }
+
+/* ---- 翻转后的输入提示（v0.8.0）----
+   规格要求「翻转后自动聚焦首个输入框」。
+   ⚠️ **实测不可实现**：Streamlit 的 `st.text_input` **没有 autofocus 参数**
+   （1.66 的 protobuf `TextInput` 也没有该字段），而唯一能补上的
+   `<script>` **不会被浏览器执行**（v0.8.0 实测）。
+   → 折中：翻转后给当前朝向的**第一个输入框加一圈呼吸光晕**，
+     作为「请在此输入」的视觉引导（聚焦态仍由用户点击获得）。
+   实现：给朝向容器加 `.is-front` / `.is-back` 修饰 class。 */
+.st-key-flip_card_front .st-key-flip_front [data-testid="stTextInput"] input:first-of-type,
+.st-key-flip_card_back .st-key-flip_back [data-testid="stTextInput"] input:first-of-type {
+  animation: flip-hint 1.8s ease-in-out 0.35s 2;
+}
+@keyframes flip-hint {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+  50%      { box-shadow: 0 0 0 3px rgba(16,185,129,.28); }
+}
+}
+.flip-switch .t-link { font-weight: 500; }
+
+/* 登录/注册页内的标题区 */
+.login-brand { margin-bottom: 24px; }
+.login-brand .lb-text { text-align: left; }
+.login-brand .t { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: 1px; line-height: 28px; }
+.login-brand .s { font-size: 13px; color: var(--text2); margin-top: 4px; }
+.login-compliance { text-align: center; font-size: 12px; color: var(--text2); margin-top: 14px; line-height: 18px; }
+.login-compliance a, .login-compliance .t-link { color: var(--green); text-decoration: underline; text-underline-offset: 2px; }
+
 @media (max-width: 900px) {
   .login-side { display: none !important; }
-  .st-key-login_card { margin-left: 0 !important; max-width: 100% !important; }
+  .st-key-login_card { margin-left: 0 !important; max-width: 100% !important; padding: 32px 20px !important; }
 }
 .login-brand { text-align: center; margin-bottom: 24px; }
 .login-brand .lb-text { text-align: left; }
 .login-brand .t { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: 1px; line-height: 28px; }
-.login-brand .s { font-size: 13px; color: var(--text3); margin-top: 4px; }
-.login-compliance { font-size: 12px; color: var(--text3); text-align: center; margin-top: 20px; line-height: 18px; }
+.login-brand .s { font-size: 13px; color: var(--text2); margin-top: 4px; }
+.login-compliance { font-size: 12px; color: var(--text2); text-align: center; margin-top: 20px; line-height: 18px; }
 .login-compliance a { color: var(--green); text-decoration: none; }
 .login-compliance a:hover { text-decoration: underline; }
 .lg-field { border-radius: var(--radius-comp); transition: box-shadow var(--dur) var(--ease); }
@@ -988,7 +1443,7 @@ sup.cite a:hover { background: var(--green-dim); border-radius: 3px; }
   font-size: 14px; font-weight: 500; color: var(--text);
 }
 [class*="st-key-mod_"] .mod-head .mh-aux {
-  margin-left: auto; font-size: 12px; color: var(--text3);
+  margin-left: auto; font-size: 12px; color: var(--text2);
 }
 
 /* ===================================================================
@@ -1073,13 +1528,30 @@ def toast(message: str, kind: str = "success") -> str:
     )
 
 
-def stat_card(label: str, value, unit: str = "", hint: str = "", icon: str = "") -> str:
-    """统计概览卡 HTML（左侧图标 + 加粗数字 + 灰色说明）。"""
+def stat_card(
+    label: str,
+    value,
+    unit: str = "",
+    hint: str = "",
+    icon: str = "",
+    tone: str = "",
+) -> str:
+    """统计概览卡 HTML（左侧图标 + 加粗数字 + 灰色说明）。
+
+    Args:
+        label: 指标名。
+        value: 指标值。
+        unit: 单位（可空）。
+        hint: 下方说明（可空）。
+        icon: 左侧图标字符（可空）。
+        tone: 图标色系（v0.8.0）——`green`/`blue`/`orange`/`red`/`gray`。
+            **留空则按卡片顺序自动配色**（`.sc-icon:nth-of-type(n)` 兜底规则）。
+            显式传 tone 时**不会**被顺序规则串色。
+    """
     u = f'<span class="sc-unit">{esc(unit)}</span>' if unit else ""
     h = f'<div class="sc-hint">{esc(hint)}</div>' if hint else ""
-    ico = (
-        f'<div class="sc-icon">{icon}</div>' if icon else ""
-    )
+    tone_cls = f" sc-tone-{tone}" if tone else ""
+    ico = f'<div class="sc-icon{tone_cls}">{icon}</div>' if icon else ""
     return (
         f'<div class="stat-card">{ico}<div class="sc-body">'
         f'<div class="sc-label">{esc(label)}</div>'
@@ -1092,6 +1564,31 @@ def file_permission_tag(employee_visible: bool) -> str:
     if employee_visible:
         return tag("employee 角色", "info")
     return tag("仅管理员", "muted")
+
+
+# 文件扩展名 → 标签色系（v0.8.0 规格 §二 2「不同底色的圆角标签」）
+_FTAG_CLASS = {
+    ".md": "ftag-md", ".txt": "ftag-txt", ".pdf": "ftag-pdf",
+    ".docx": "ftag-docx", ".doc": "ftag-doc", ".html": "ftag-web",
+    ".htm": "ftag-web", ".csv": "ftag-txt", ".json": "ftag-txt",
+}
+
+
+def file_tag(ext: str) -> str:
+    """文件类型圆角标签（v0.8.0：按扩展名给不同底色）。
+
+    Args:
+        ext: 扩展名（带或不带点均可，大小写不敏感）。
+
+    Returns:
+        `<span class="ftag ftag-xxx">EXT</span>` HTML。
+    """
+    e = (ext or "").strip().lower()
+    if not e.startswith("."):
+        e = "." + e
+    label = e[1:].upper()[:4] if len(e) > 1 else "?"
+    cls = _FTAG_CLASS.get(e, "ftag-other")
+    return f'<span class="ftag {cls}">{esc(label)}</span>'
 
 
 def empty_art(kind: str = "doc") -> str:

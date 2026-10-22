@@ -141,6 +141,23 @@
 | TC-071 **动效令牌登记**（v0.7.0 P4 回归防护） | ① 调 `theme.palette_css("light")` 检查 `--dur` / `--ease` ② 比对 `theme._STRUCT["dur"/"ease"]` 与 `web.design.DUR` / `EASE` | ① CSS 含 `--dur:180ms` 与 `--ease:cubic-bezier(0.16, 1, 0.3, 1)` ② **两边完全一致**——防「Python 常量改了、CSS 变量没登记」导致 `var(--dur) var(--ease)` 整条 `transition` **静默失效**（过渡动画不生效，变量拼错**不报错**）（pytest test_motion_tokens_registered） |
 | TC-072 **二次确认「取消」清标记**（v0.7.0 P2 回归防护） | ① 临时页面预置 `_confirm_req` 并调 `feedback.maybe_dialog()` ② 在 AppTest 里点「取消」按钮（`key == "_confirm_cancel"`）③ 读 `st.session_state["_confirm_req"]` | ① 弹窗渲染出「取消」「确认」两个按钮 ② 点击后**不抛异常** ③ `_confirm_req` **被清空**——防「取消按钮只画不响应 → 弹窗纹丝不动，且标记残留 → 下次任意 rerun 弹窗又弹回来」（pytest test_confirm_cancel_clears_request） |
 
+### 1.12 Web 前端 v0.8.0（前端第三轮精修：组件风格统一 / 信息层级 / 卡片化 / 文字可读性）
+
+> 本节对应 v0.8.0「**后台管理系统全页面优化方案**」一轮改版——规格核心「**组件风格统一 + 信息层级清晰 + 交互反馈完整 + 卡片化布局 + 文字可读性**」。代码已落地，测试文件 `tests/test_web_v080.py`（**新建，23 条**）覆盖下表全部条目。
+> **本节全部用例离线执行**，不依赖网络与外部 API（Web 层 `load_config` 缺密钥自动降级离线自检）。
+>
+> **用例编号续 §1.11 的 TC-072 往后排**（TC-073 ~ TC-078，另有 **TC-075b** 补强回归用例）。
+
+| 用例 | 操作 | 预期 |
+|---|---|---|
+| TC-073 **设计系统 v3：分段控件 / 文字按钮 / 四级文字 / 文件类型标签 / 输入框外壳 / 自定义复选框**（v0.8.0 §二） | ① 读 `web.design.COMPONENT_CSS` 检查 `.seg` / `.seg-item` ② 检查四种级别配色类 ③ 检查 server 端选中态选择器 ④ 检查 `.act-link` / `.act-link.danger` ⑤ 检查四级文字类 ⑥ 调 `design.file_tag()` 传 `.md` / `txt` / `PDF` / `.docx` / `.xyz` ⑦ 检查输入框外壳选择器 ⑧ 检查复选框选择器 | ① `.seg {` 与 `.seg-item {` 均存在 ② `.seg-item.on.seg-green` / `.seg-blue` / `.seg-orange` / `.seg-red` **四种色系类均存在** ③ `[class*="st-key-seg_"]` / `[class*="st-key-seg_all_on"]` / `[class*="st-key-seg_error_on"]` **均存在**（server 端 class 驱动选中态——**不能用 JS**，见 v0.8.0 实测）④ `.act-link {` 与 `.act-link.danger` 存在，且 `.list-actions .stButton button` 存在（原生按钮的操作列覆写）⑤ `.t-l1 {` ~ `.t-l4 {` **四级齐备**，且 `.t-link {` 存在、`text-decoration: underline` 存在 ⑥ `.md` → 含 `ftag` + `MD` + `ftag-md`；`txt` → `ftag-txt`；`PDF` → `ftag-pdf`；`.docx` → `ftag-docx`；**未知 `.xyz` → 回落 `ftag-other`** ⑦ `[data-testid="stTextInputRootElement"]` 存在，且其规则块内含 `var(--panel)`——**输入框外壳浅色化**（原自带**黑底 `rgb(22,24,27)`**，密码框「眼睛」周围是黑块）⑧ `[data-testid="stCheckbox"] label > div` 存在且含 `aria-checked="true"`——**自定义复选框**（品牌绿填充 + 白勾）（pytest test_segmented_control_css / test_act_link_css / test_text_hierarchy_css / test_file_tag_api / test_input_shell_is_light / test_custom_checkbox_css） |
+| TC-074 **文字可读性回归：承载信息的辅助文案不得用第三级灰**（v0.8.0 §二） | ① 读 `COMPONENT_CSS`，逐个检查承载信息的辅助文案类 ② 读 `theme.THEMES` 的 `text2` | ① `.pg-aux` / `.stat-card .sc-label` / `.stat-card .sc-hint` / `.upload-zone .uz-sub` / `.sc-foot` / `.login-compliance` **六个类块内均含 `color: var(--text2)`**——**不得**用 `--text3`（过浅，长文本可读性不足）；**装饰性**元素（图标、占位符）仍可用 `--text3` ② `light` 与 `dark` 两主题**都定义了 `text2`**（pytest test_aux_text_not_too_light / test_secondary_color_defined） |
+| TC-075 **登录页 3D 翻转：结构 / 朝向切换 / 无真实 `<script>` / CSS 就位**（v0.8.0 §一） | ① AppTest 打开登录页，检查页面 HTML 与按钮 ② 点 `to_register` 按钮后再检查 ③ 读 `COMPONENT_CSS` 检查 3D 相关声明 ④ **排除注入的 `<style>` 块后**检查页面是否含成对 `<script>` 标签 | ① 页面含「欢迎回来」（正面）与「创建账号」（背面）；**底部切换入口是原生 `st.button`**（`key == "to_register"` 与 `key == "to_login"`）——HTML 按钮无法触发 rerun ② 点击后 `session_state["login_face"] == "back"`，且背面出现「立即登录」入口 ③ CSS 含 `perspective: 1200px` / `rotateY(180deg)` / `backface-visibility: hidden` / `cubic-bezier(0.4, 0, 0.2, 1)`，且含 `width: 45%` 与 `padding: 80px 24px`（45:55 分栏 + 80px 安全边距）④ **不含**真实 `<script>` / `</script>` 标签——**Streamlit 不会执行 `innerHTML` 插入的 `<script>`**（v0.8.0 实测：DOM 里有脚本文本但 `window.__x` 是 `undefined`）；CSS 注释里提到 `<script>` 字样**不算**（pytest test_flip_structure_in_dom / test_flip_switch_works / test_flip_css_present / test_no_script_tags） |
+| TC-075b **历史遗留 `<script>` 死代码回归：问答页 / `shell.py`**（v0.8.0 补强，回归防护） | ① AppTest 以 admin 打开**问答页**，**排除注入的 `<style>` 块后**检查页面是否含 `<script>` ② 读 `src/web/shell.py` 源码，**剔除 docstring 与行注释**后检查是否含 `<script>` | ① 问答页**不含**真实 `<script>` 标签——v0.8.0 实测发现 `_shortcuts()`（Ctrl+N/Ctrl+F）与 `_cite_jump()`（查看原文跳转）靠页面级 JS 监听 → **`<script>` 不执行 → 从来没生效**（浏览器实测 `window.__zhiku_cite` / `__zhiku_shortcuts` 均为 `undefined`）；现已改为**「查看原文」用真实 `<a href="?src=...">`**（浏览器原生导航，服务端 `_handle_cite_jump()` 照常读取）+ **快捷键明确标注暂缓**（Streamlit 无全局键盘 API，待 v1.1 SPA 改造）② `shell.py` 源码（剔除说明性文字后）**不含** `<script>`——侧栏收起态原先靠 JS 写 `data-collapsed` 属性 → **死代码**（侧栏从未真正收起）；现已改为**服务端直接输出 `<style>`** 收窄侧栏（**实测 240px → 1px，折叠真的生效了**）（pytest test_chat_has_no_dead_scripts / test_shell_has_no_dead_scripts） |
+| TC-076 **问答主界面：顶部分层 / 引导卡 / 输入框 48px / 会话条目状态**（v0.8.0 §二） | ① AppTest 以 admin 打开问答页，检查 HTML ② 检查工具条按钮 ③ 检查引导卡与插画 ④ 读 `COMPONENT_CSS` 检查引导卡 hover 与输入框高度 | ① HTML 含 `sb-crumb`（面包屑）与 `sb-tags`（状态标签），且含「向量检索」标签 ② 存在 `key == "new_chat"` 与 `key == "clear_chat"` 两个按钮（**工具条独立成第二行**）③ HTML 含 `suggest-item` + `suggest-grid`（2×2 网格），且含 `es-art` + `<svg`（**真 SVG 插画**）④ `.suggest-item:hover` 块内含 `green-dim`（hover 变浅绿底）；`[data-testid="stChatInput"] textarea` 的 `min-height: 48px`（**输入框加高至 48px**）；`[class*="st-key-sessitem_cur"]` 存在且含 `border-left: 3px solid var(--green)`（**会话条目选中态**）+ `[class*="st-key-sessitem_"]:hover`（**浅灰底 hover 态**）（pytest test_header_layered / test_toolbar_second_row / test_suggestion_cards / test_suggestion_card_hover_style / test_session_item_states_css） |
+| TC-077 **布局框架不变项 + 表格表头样式**（v0.8.0 回归防护） | ① 读 `web.nav.CONTENT_W` / `CONTENT_W_CHAT` ② AppTest 以 admin 打开问答页，检查顶栏与侧栏 ③ 读 `COMPONENT_CSS` 的 `.tbl-th` 块 | ① `CONTENT_W == "1200px"` / `CONTENT_W_CHAT == "900px"`——**v0.8.0 不改内容区宽度** ② HTML 含 `tb-logo` + `tb-search`（**48px 顶栏在位**），且存在 `key == "theme_toggle"` 与 `key == "side_collapse"` ③ `.tbl-th` 块内含 `font-weight: 600`（**加粗**）与 `var(--panel2)`（**浅灰底**）（pytest test_content_widths_unchanged / test_topbar_and_sidebar_present / test_table_header_style） |
+| TC-078 **【安全】注册页仍无角色下拉框**（v0.8.0 回归防护） | AppTest 打开登录页，统计 `selectbox` 数量 | `selectbox` 数为 **0**——v0.8.0 改版**不得**把角色下拉框加回来（AGENTS.md 铁律 §1.8 的**安全回归防护**，见 TC-051 / TC-070）（pytest test_still_no_role_selector） |
+
 ---
 
 ## 2 评测集设计（检索效果）
@@ -496,3 +513,60 @@
 - **【暂缓】权限树形结构**：Streamlit **无真正的树控件**，用 `st.expander` 折叠实现；**「全选 / 反选」按钮未实现**。
 - **【暂缓】完整 ARIA 标注与屏幕阅读器适配**：键盘 **Tab 焦点态已做**（`:focus-visible` 2px 主色描边），其余未做。
 - **【部分实现】管理端 Toast / 二次确认接入**：`web/feedback.py` 与 `shell.open_layout` 的挂载**已就绪**，但**当前仅问答页 / 侧栏会话操作接入**（新建会话 / 清空对话 / 置顶 / 删除会话）——**管理端四页尚未调用**（文档删除 / 批量删除 / 改角色等危险操作**仍无二次确认**）。
+
+## 14 执行记录（v0.8.0，2026-10-22：前端第三轮精修——组件风格统一 / 信息层级 / 卡片化 / 文字可读性）
+
+> 本轮交付：v0.8.0 是**前端第三轮精修**，规格核心（用户诉求原文「**后台管理系统全页面优化方案**」）：**组件风格统一 + 信息层级清晰 + 交互反馈完整 + 卡片化布局 + 文字可读性**。上一轮 v0.7.0 做的是**设计令牌统一 + 全局布局框架重建**。
+> 环境：项目 venv（Python 3.14），**全部离线执行，不依赖网络与外部 API**（Web 层 `load_config` 缺密钥自动降级离线自检，pytest 不触网）。
+
+### 14.1 新增功能测试用例结果（pytest）
+
+| 用例 | 结果 | 证据摘要 |
+|---|---|---|
+| TC-073 设计系统 v3（分段控件 / 文字按钮 / 四级文字 / 文件类型标签 / 输入框外壳 / 自定义复选框） | PASS | 6 项：`COMPONENT_CSS` 含 `.seg {` / `.seg-item {`；四种级别配色类 `.seg-item.on.seg-green` / `.seg-blue` / `.seg-orange` / `.seg-red` **齐备**；**server 端 class 驱动**的 `[class*="st-key-seg_"]` / `[class*="st-key-seg_all_on"]` / `[class*="st-key-seg_error_on"]` **均存在**；`.act-link {` + `.act-link.danger` + `.list-actions .stButton button` 均存在；`.t-l1` ~ `.t-l4` **四级齐备** + `.t-link` 的 `text-decoration: underline`；`file_tag()` 对 `.md`/`.txt`/`PDF`/`.docx`/`.xyz` 分别给出 `ftag-md`/`ftag-txt`/`ftag-pdf`/`ftag-docx`/**`ftag-other`（未知回落）**；`[data-testid="stTextInputRootElement"]` 规则块内含 `var(--panel)`（**输入框外壳浅色化**）；`[data-testid="stCheckbox"] label > div` 含 `aria-checked="true"`（**自定义复选框**） |
+| TC-074 文字可读性回归（承载信息的辅助文案不得用第三级灰） | PASS | 2 项：`.pg-aux` / `.stat-card .sc-label` / `.stat-card .sc-hint` / `.upload-zone .uz-sub` / `.sc-foot` / `.login-compliance` **六个类块内均含 `color: var(--text2)`**（**已从过浅的 `--text3` 收敛**）；`light` 与 `dark` 两主题**都定义了 `text2`** |
+| TC-075 登录页 3D 翻转（结构 / 朝向切换 / 无真实 `<script>` / CSS 就位） | PASS | 5 项：页面含「欢迎回来」（正面）与「创建账号」（背面）；底部切换入口为**原生 `st.button`**（`key == "to_register"` / `key == "to_login"`）；点击「立即注册」后 `session_state["login_face"] == "back"` 且背面出现「立即登录」入口；CSS 含 `perspective: 1200px` / `rotateY(180deg)` / `backface-visibility: hidden` / `cubic-bezier(0.4, 0, 0.2, 1)` / `width: 45%` / `padding: 80px 24px`；**排除注入的 `<style>` 块后，页面不含任何成对 `<script>` 标签**（**回归防护**——防「又用 `<script>` 绑定翻转点击 → 点了没反应」） |
+| TC-075b **历史遗留 `<script>` 死代码回归：问答页 / `shell.py`**（v0.8.0 补强，回归防护） | ① AppTest 打开**问答页**，排除注入的 `<style>` 块后检查页面是否含 `<script>` ② 读 `src/web/shell.py` 源码，**剔除 docstring 与行注释**后检查是否含 `<script>` | ① 问答页**不含**真实 `<script>` 标签——v0.8.0 实测发现 `_shortcuts()`（Ctrl+N/Ctrl+F）与 `_cite_jump()`（查看原文跳转）靠页面级 JS 监听 → **`<script>` 不执行 → 从来没生效**；现已改为**查看原文用真实 `<a href="?src=...">`**（浏览器原生导航）+ **快捷键明确标注暂缓**（Streamlit 无键盘 API，待 v1.1 SPA 改造）② `shell.py` 源码（剔除说明性文字后）**不含** `<script>`——侧栏收起态原先靠 JS 写 `data-collapsed` 属性 → **死代码**（侧栏从未真正收起）；现已改为**服务端直接输出 `<style>`** 收窄侧栏（**实测 240px → 1px，折叠真的生效了**）（pytest test_chat_has_no_dead_scripts / test_shell_has_no_dead_scripts） |
+| TC-076 问答主界面（顶部分层 / 引导卡 / 输入框 48px / 会话条目状态） | PASS | 5 项：HTML 含 `sb-crumb` + `sb-tags` + 「向量检索」标签；存在 `key == "new_chat"` 与 `key == "clear_chat"`（**工具条独立成第二行**）；含 `suggest-item` + `suggest-grid` + `es-art` + `<svg`（**真 SVG 插画**）；`.suggest-item:hover` 块内含 `green-dim`（**hover 变浅绿底**）；`[class*="st-key-sessitem_cur"]` 含 `border-left: 3px solid var(--green)`（**选中态**）+ `:hover` 浅灰底 |
+| TC-077 布局框架不变项 + 表格表头样式 | PASS | 3 项：`nav.CONTENT_W == "1200px"` / `CONTENT_W_CHAT == "900px"`（**v0.8.0 不改内容区宽度**）；HTML 含 `tb-logo` + `tb-search` 且存在 `key == "theme_toggle"` / `key == "side_collapse"`；`.tbl-th` 块内含 `font-weight: 600`（**加粗**）+ `var(--panel2)`（**浅灰底**） |
+| TC-078 **【安全】注册页仍无角色下拉框** | PASS | 1 项：`selectbox` 数为 **0**——**角色下拉框未回归**（AGENTS.md 铁律 §1.8 守住了） |
+| **全量回归** | PASS | **pytest 187/187 全绿**（v0.7.0 存量 160 + 本轮新增 **27**：新建 `tests/test_web_v080.py` **23 条**（含 2 条「历史遗留 `<script>` 死代码」回归防护）+ `tests/test_web.py` **+4 条**（JWT 令牌认证类 `TestJwtAuth` 的 4 条：签发/验签、过期拒绝、篡改拒绝、错密钥拒绝）），CLI 层零回归；**全部离线执行，不依赖网络与外部 API** |
+
+> **测试数口径（本轮实测，非估算）**：`pytest tests --collect-only -q` 实际收集 **187 项**（test item）。计数按 pytest **用例项**而非测试函数——`tests/test_agent_tools.py::test_is_tool_intent` 带 `@pytest.mark.parametrize` 的 6 组参数算 6 项。
+>
+> **分文件实测明细（`--collect-only` 逐文件统计，共 187 项）**：
+>
+> | 测试文件 | 项数 | 测试文件 | 项数 |
+> |---|---|---|---|
+> | `tests/test_agent_tools.py` | 20 | `tests/test_web_v080.py` | **23** |
+> | `tests/test_auth.py` | 17 | `tests/test_web_v060.py` | 23 |
+> | `tests/test_web_admin.py` | 21 | `tests/test_web_v070.py` | 20 |
+> | `tests/test_web_admin_v060.py` | 9 | `tests/test_web.py` | **15** |
+> | `tests/test_config_space_log.py` | 10 | `tests/test_offline_chain.py` | 7 |
+> | `tests/test_db_persistence.py` | 6 | `tests/test_visibility.py` | 7 |
+> | `tests/test_doc_manage.py` | 3 | `tests/test_hybrid.py` | 6 |
+> | **合计** | **187** | | |
+>
+> **与 v0.7.0 记录（160 项）的差额说明**：本轮在 160 的基础上**新增 27 项**——① `tests/test_web_v080.py` 为**新建**测试文件，含 **23 条**用例（设计系统 v3 6 + 文字可读性 2 + 登录页 3D 翻转 5 + **历史遗留 `<script>` 死代码回归 2** + 问答页 4 + 布局与框架 4；其中「无真实 `<script>` 标签」「问答页 / `shell.py` 无死代码」「注册页仍无角色下拉框」属**回归防护**）；② `tests/test_web.py` **新增 4 条**（`TestJwtAuth`：JWT 签发/验签、过期令牌拒绝、篡改令牌拒绝、错误密钥拒绝——对应 v0.8.0 新增模块 `src/web/auth_jwt.py`）。
+>
+> **同步修改的既有测试**：`tests/test_web.py` 的登录/注册用例**断言随 v0.8.0 登录态口径修订**——登录/注册成功后**签发 `jwt_token`**（不再直接写 `session_state["user"]`），断言改为「`jwt_token` 存在且能被 `verify_token` 还原出用户名 / 角色」；失败路径断言由 `"user" not in session_state` 改为 `"jwt_token" not in session_state`。这些是**既有用例的断言修订**，**不增加项数**。
+
+### 14.2 关键设计决策留痕
+
+- **⚠️【本轮最关键的坑】`st.markdown` / `st.html` 里的 `<script>` 不会被浏览器执行**：Streamlit 用 **`innerHTML`** 插入 markdown 内容，而 **`innerHTML` 插入的 `<script>` 不执行**——DOM 里**能看到**脚本文本，但 `window.__x` 是 **`undefined`**。**实测后果**：v0.8.0 的 3D 翻转最初用 `<script>` 绑定点击事件 → **点了没反应**（且不报错）。**正解**：① **交互入口必须是原生 `st.button`**（能触发 rerun）；② **视觉状态由 server 端 class 驱动**——`st.container(key=f"xxx_{'on' if cond else 'off'}")` 拿到 `.st-key-xxx_on` 钩子，再由 CSS 命中。**本轮已加三条回归防护**：`tests/test_web_v080.py::test_no_script_tags`（登录页不得含成对 `<script>`）、`::test_chat_has_no_dead_scripts`（问答页不得含 `<script>`）、`::test_shell_has_no_dead_scripts`（`shell.py` 源码剔除注释后不得含 `<script>`）。
+- **⚠️【静默失效】历史遗留的三处 `<script>` 从来没执行过**：浏览器实测确认 `window.__zhiku_cite` / `window.__zhiku_shortcuts` **均为 `undefined`**——**快捷键（Ctrl+N / Ctrl+F）**、**「查看原文」跳转**、**侧栏折叠**三处 v0.6.0/v0.7.0 期间写的 `<script>` **全是死代码**：用户以为能用、实际点了没反应，**且不报错**。**处置**（v0.8.0）：① **「查看原文」→ ✅ 已修**——改用**真实 `<a href="?src=...">` 链接**（浏览器原生导航），服务端 `_handle_cite_jump()` 照常读 query 参数 → **现在真的能点了**；② **侧栏折叠 → ✅ 已修**——改用**服务端直接输出 `<style>`** 收窄侧栏 → **实测 240px → 1px，折叠真的生效了**（此前从未生效）；③ **快捷键 → ⏸️ 明确暂缓**——Streamlit **无全局键盘监听 API**，且 `<script>` 不执行 → **不可能实现**；改为**空实现 + 明确标注暂缓**，待 v1.1 前后端分离后由前端 SPA 统一提供。**教训**：**能用原生 widget / 原生 `<a>` 就用；不能用的就明确标注暂缓，不装成可用功能。**
+- **⚠️【配套坑】隐藏面拦截点击**：CSS 把正反两面**绝对定位叠放**时，隐藏的那个虽 `visibility: hidden`，但它的**父容器仍占满整卡**，会**拦截点击**——表现为「另一面的按钮点不动」。**解法**：隐藏面同时设 `pointer-events: none`，并用 `:has()` 选中对应 wrapper 一并禁用。**这条已写进 AGENTS.md §3.3 与接口设计说明书 §9.5**。
+- **3D 翻转的 DOM 层级（实测）**：正反两面**各自在一个 `stLayoutWrapper` 里**——`flip_card` 的两个子节点都是 `stLayoutWrapper`，各自包一个 `stVerticalBlock.st-key-flip_front` / `_back`。故实现上必须把两个 wrapper **绝对定位叠放**（`inset: 0`），再各自转正 / 反转；**不能**用「一个 `<div>` 里放正反两面」——组件不可被 HTML 包裹（AGENTS.md §3.1 纪律 3）。
+- **输入框外壳自带黑底**：Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,24,27)`**，浅色主题下表现为「密码框的眼睛按钮周围是黑块」。**解法**：对 `[data-testid="stTextInputRootElement"]` 显式覆写为 `var(--panel)` 并把眼睛按钮改为**内嵌透明**样式。
+- **文字可读性治理（本轮重点）**：v0.7.0 之后多处辅助文案用了**第三级灰 `--text3`（浅色主题下 `#94A3B8`）**，长文本可读性不足。本轮确立口径：**承载信息的辅助文案一律用次级灰 `--text2`（`#64748B`）**；**装饰性**元素（占位符、图标、`.tick`）仍可用 `--text3`。已由 `test_aux_text_not_too_light` 守护。
+- **JWT 无状态登录态（v0.8.0 落地）**：新增模块 `src/web/auth_jwt.py`（`create_token` / `verify_token` / `_secret`，依赖 `pyjwt`），登录/注册成功后签发 HS256 令牌（**24h 过期**）存入 `session_state["jwt_token"]`；`bootstrap.current_user()` 改为**双路径**——**JWT 优先**（令牌无效即清登录态返回 `None`），**无令牌时回退**读 `session_state["user"]`（兼容旧路径与单元测试直接注入 user dict）。**回退只在「没有 JWT 令牌」时生效**——一旦存在令牌，JWT 是唯一权威。
+- **统计卡 `tone` 色系：API 已就绪但页面未显式传参**：`stat_card(..., tone=...)`（第 6 个参数）与五套 `sc-tone-*` 类**均已实现**，但当前页面调用**未传 `tone`**，走 `.sc-icon:nth-of-type(n)` 的**顺序兜底**配色（绿→蓝→橙→灰）——**色系不随语义固定**（如「错误数」不会自动变红）。已登记为**暂缓项**（功能规格说明书 §7.7）。
+- **【暂缓】顶栏「全局搜索」/「通知」入口**：仍是装饰占位——**全局搜索**是纯装饰（`div.tb-search` + 占位文案），**通知**入口**未渲染**。
+- **【暂缓】消息 hover 的「复制 / 重新生成」**：消息区是**自绘 HTML**，HTML 按钮无法触发 Streamlit rerun——按钮**已渲染但无逻辑**；**重新生成**还需保留上一轮问题与检索上下文并重走编排图，当前 `messages` 结构未保留这些字段。
+- **【暂缓】输入框「附件 / 图片上传」**：`st.chat_input` **不支持附件**，图标是 `::before` 伪元素 + `pointer-events: none`，**无任何上传逻辑**。
+- **【暂缓】权限树用 `st.expander` 折叠近似**：Streamlit **无真正的树控件**（`st.tree` 不存在）——本轮已把**层级视觉**做足（父节点 `st.expander` 带展开/折叠箭头 + 文件夹图标 + `.tree-group` 计数徽标；子节点左缩进 26px + 导引竖线 + 横向连接短线），但**控件语义仍是 expander**。
+- **【暂缓】完整 ARIA 标注与屏幕阅读器适配**：只做了 `:focus-visible` 键盘焦点态，**完整 ARIA 未做**。
+- **【暂缓】翻转后「自动聚焦首个输入框」——用呼吸光晕替代，但真正的自动聚焦未实现**：Streamlit 的 `st.text_input` **没有 `autofocus` 参数**（1.66 的 protobuf `TextInput` 也没这个字段），且 `<script>` 不执行 → **真正的自动聚焦不可实现**。**折中方案**：翻转后给**当前朝向的第一个输入框**加一圈**呼吸光晕**（`design.py` 的 `@keyframes flip-hint`，`animation: flip-hint 1.8s ease-in-out 0.35s 2`）作为「请在此输入」的**视觉引导**——**聚焦态仍需用户点击获得**。
+- **【暂缓】快捷键 Ctrl+N / Ctrl+F**：Streamlit **无全局键盘监听 API** + `<script>` 不执行 → **不可能实现**；已改为**空实现 + 明确标注暂缓**，待 v1.1 前后端分离后由前端 SPA 统一提供。
+- **【暂缓】3D 翻转在极低宽度下未做降级**：`@media (max-width: 900px)` **只隐藏左侧品牌区**，**翻转动画仍在**——小屏上可能出现两面叠放不理想。
+- **【暂缓】上传精确百分比进度 / 检索平均耗时**：沿用 v0.6.0 遗留缺口——`st.file_uploader` 无逐文件进度回调，只呈现**阶段状态**；概览卡「检索平均耗时」显示「—」+「暂无埋点」。

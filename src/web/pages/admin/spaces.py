@@ -1,5 +1,16 @@
 """管理端 · 知识库空间（FR-036，v0.7.0 管理端改版）。
 
+**v0.8.0 改版要点**（第三轮精修：卡片状态统一 / 层级清晰 / 重心平衡）：
+- **当前空间卡**：绿色边框 + **浅绿底色** + **右上角「当前」绿色角标**
+  （`.sp-flag`）——与 v0.7.0 的**左上角对勾**并存（对勾标位置、角标标状态）；
+- **普通空间卡**：白卡 + 浅阴影，**hover 时轻微上浮（-3px）+ 边框变绿**；
+- **新建空间卡**：虚线边框 + 图标文字居中，**尺寸与实体卡完全一致**
+  （同 padding / 同栅格轨道 / 同 hover 反馈）；
+- **统计卡片**：与文档管理页**完全一致**的设计规范，4 张等宽，左侧图标配
+  对应色系浅底色块（绿 / 蓝 / 橙 / 中性）；
+- **留白平衡**：加大卡片行间距（32px）与上下留白，避免内容过度靠上、
+  页面头重脚轻。
+
 **v0.7.0 改版要点**（规格 §二 5）：
 - **空间卡改网格布局**（`.space-grid`），统一样式（卡片 / 阴影 / 圆角一致）；
 - **选中态**：绿色边框 + **左上角对勾**（`.sp-check`），一眼看清「当前正在
@@ -68,22 +79,26 @@ _PAGE_CSS = """
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 16px !important;
+  padding: 18px !important;
   box-shadow: var(--shadow-1);
   position: relative;
   transition: border-color var(--dur) var(--ease),
               box-shadow var(--dur) var(--ease),
               transform var(--dur) var(--ease);
 }
+/* 普通空间卡：hover 时轻微上浮 + 边框变绿（规格 §二 5） */
 .st-key-spacegrid [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:hover {
   border-color: var(--green);
   box-shadow: var(--shadow-2);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
-/* 选中态：绿边框 + 外发光（列里有对勾 = 当前空间） */
+/* 选中态（当前空间）：绿色边框 + **浅绿底色** + 外发光
+   （列里有对勾 = 当前空间，v0.8.0 用 `:has(.sp-check)` 判定） */
 .st-key-spacegrid [data-testid="stColumn"]:has(.sp-check) {
   border-color: var(--green) !important;
+  background: var(--green-dim) !important;
   box-shadow: 0 0 0 3px var(--green-dim) !important;
+  transform: none !important;
 }
 .st-key-spacegrid [data-testid="stColumn"] > div,
 .st-key-spacegrid [data-testid="stColumn"] [data-testid="stVerticalBlock"] {
@@ -97,6 +112,15 @@ _PAGE_CSS = """
   background: var(--green) !important; color: var(--green-ink) !important;
   font-weight: 700 !important; line-height: 1 !important;
 }
+/* ---- 右上角「当前」角标（v0.8.0：绿色角标）----
+   与左上角对勾并存——对勾标位置，角标标状态。 */
+.st-key-spacegrid .sp-flag {
+  position: absolute; top: 12px; right: 12px;
+  padding: 2px 9px; border-radius: var(--radius-tag);
+  background: var(--green); color: var(--green-ink);
+  font-size: 11px; font-weight: 600; line-height: 16px;
+  letter-spacing: .3px;
+}
 /* 选中时给标题让位，避免对勾压住空间名 */
 .st-key-spacegrid [data-testid="stColumn"]:has(.sp-check) .sc-head {
   padding-left: 26px;
@@ -107,7 +131,8 @@ _PAGE_CSS = """
   margin-bottom: 10px !important;
 }
 .st-key-spacegrid .sc-foot { margin-bottom: 2px; }
-/* ---- 加号卡片（新建空间）：与业务卡同构，虚线描边 ---- */
+/* ---- 加号卡片（新建空间）：与业务卡**同尺寸**，虚线描边 ----
+   关键：min-height 与业务卡一致 → 尺寸与实体卡完全相同（规格 §二 5）。 */
 .st-key-spacegrid [data-testid="stColumn"]:has(.gp-plus) {
   border-style: dashed !important;
   border-color: var(--border2) !important;
@@ -118,20 +143,35 @@ _PAGE_CSS = """
 .st-key-spacegrid [data-testid="stColumn"]:has(.gp-plus):hover {
   border-color: var(--green) !important;
   background: var(--green-dim) !important;
+  transform: translateY(-3px) !important;
 }
 .st-key-spacegrid .gp-plus {
-  width: 40px; height: 40px; border-radius: var(--radius-card);
+  width: 44px; height: 44px; border-radius: var(--radius-card);
   background: var(--green-dim); color: var(--green);
   display: flex; align-items: center; justify-content: center;
-  font-size: 22px; margin: 0 auto 8px;
+  font-size: 24px; margin: 0 auto 10px;
 }
 .st-key-spacegrid .gp-title {
   font-size: 14px; font-weight: 500; color: var(--text); text-align: center;
 }
 .st-key-spacegrid .gp-sub {
-  font-size: 12px; color: var(--text3); text-align: center; margin-top: 2px;
+  font-size: 12px; color: var(--text2); text-align: center; margin-top: 2px;
 }
-/* ---- 切换按钮：贴在卡片底部 ---- */
+/* ---- 统计卡：与文档管理页**完全一致**的规范 ----
+   4 张等宽白卡 + 浅阴影；左侧图标配对应色系浅底色块（绿 / 蓝 / 橙 / 中性）。 */
+.stat-grid .stat-card:nth-child(1) .sc-icon {
+  background: var(--green-dim); color: var(--green);
+}
+.stat-grid .stat-card:nth-child(2) .sc-icon {
+  background: var(--adm-blue-dim); color: var(--adm-blue);
+}
+.stat-grid .stat-card:nth-child(3) .sc-icon {
+  background: var(--adm-warn-dim); color: var(--warn);
+}
+.stat-grid .stat-card:nth-child(4) .sc-icon {
+  background: var(--adm-muted-dim); color: var(--text2);
+}
+/* ---- 切换按钮：贴在卡片底部（次按钮形态） ---- */
 [class*="st-key-switchsp_"] button {
   width: auto !important; min-width: 0 !important; height: 26px !important;
   min-height: 26px !important; padding: 0 12px !important;
@@ -146,6 +186,18 @@ _PAGE_CSS = """
 }
 </style>
 """
+
+
+# 页面局部色板（注入为 CSS 变量）：颜色源头是 design.LEVEL_COLORS 语义色表，
+# 浅底色由同一色值派生（8 位 hex = RGB + alpha）——页面不写死色值。
+_TINT_CSS = (
+    "<style>:root{"
+    f"--adm-blue:{design.LEVEL_COLORS['blue']};"
+    f"--adm-blue-dim:{design.LEVEL_COLORS['blue']}1A;"
+    f"--adm-warn-dim:{design.LEVEL_COLORS['warn']}1E;"
+    f"--adm-muted-dim:{design.LEVEL_COLORS['muted']}1A;"
+    "}</style>"
+)
 
 
 def _list_collections() -> list[str]:
@@ -180,17 +232,19 @@ def _space_body_html(name: str, active: bool, docs: int, chunks: int,
                      is_default: bool, note: str) -> str:
     """空间卡内容 HTML（标题 + 状态点 + 徽标 + 统计 + 说明）。
 
-    选中态的对勾（`.sp-check`）画在这里——列的 CSS 用 `:has(.sp-check)`
-    判定「当前空间」。
+    选中态双重标识（v0.8.0 规格 §二 5）：
+    - **左上角对勾**（`.sp-check`）——位置标；
+    - **右上角「当前」绿色角标**（`.sp-flag`）——状态标。
+    列的 CSS 用 `:has(.sp-check)` 判定「当前空间」（浅绿底 + 绿边框）。
     """
     badge = design.tag("默认", "primary") if is_default else ""
-    cur = design.tag("当前", "success") if active else ""
     dot = "" if active else " dim"
     check = '<span class="sp-check">✓</span>' if active else ""
+    flag = '<span class="sp-flag">当前</span>' if active else ""
     return (
-        f"{check}"
+        f"{check}{flag}"
         f'<div class="sc-head"><span class="dot{dot}"></span>'
-        f"<b>{design.esc(name)}</b>{badge}{cur}</div>"
+        f"<b>{design.esc(name)}</b>{badge}</div>"
         f'<div class="sc-meta">{docs} 份文档 · {chunks} 个向量块</div>'
         f'<div class="sc-foot">{design.esc(note)}</div>'
     )
@@ -205,12 +259,14 @@ with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
         # 故用 dataclasses.replace 造**副本**传进去——不改原 cfg。
         bootstrap.admin_topbar("知识库空间", replace(cfg, collection_name=current))
         st.markdown(_PAGE_CSS, unsafe_allow_html=True)
+        st.markdown(_TINT_CSS, unsafe_allow_html=True)
 
         st.markdown(
             '<div class="pg-title">知识库空间</div>'
             '<div class="pg-sub">空间 = 同一持久目录下的独立 Chroma collection，'
             "数据互不影响；切换后管理端的文档 / 权限矩阵随之切换</div>"
-            '<div style="height:16px"></div>',
+            # v0.8.0：加大上方留白 + 下方留白，平衡视觉重心（避免内容过度靠上）
+            '<div style="height:24px"></div>',
             unsafe_allow_html=True,
         )
 
@@ -259,7 +315,7 @@ with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
                         "例如 `python src/main.py build --collection space_new`。"
                     )
 
-        # ---- 底部概览卡（带图标统计卡） ----
+        # ---- 底部概览卡（与文档管理页**完全一致**的统计卡规范，4 张等宽） ----
         total_docs = 0
         total_chunks = 0
         for nm in names:
@@ -267,7 +323,8 @@ with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
             total_docs += d
             total_chunks += c
         st.markdown(
-            '<div style="height:24px"></div>'
+            # v0.8.0：加大卡片行间距 + 上下留白，平衡页面视觉重心
+            '<div style="height:32px"></div>'
             '<div class="stat-grid">'
             + design.stat_card(
                 "空间数", len(names), "个", "含默认空间", icon="🗂️"
@@ -281,6 +338,7 @@ with shell.open_layout("spaces", user, cfg, side_kind="admin") as main_col:
             + design.stat_card(
                 "当前空间", current, "", "管理端当前操作对象", icon="🎯"
             )
-            + "</div>",
+            + "</div>"
+            '<div style="height:32px"></div>',
             unsafe_allow_html=True,
         )

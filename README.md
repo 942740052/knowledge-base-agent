@@ -3,7 +3,7 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：v0.7.0（Web 前端**第二轮精修**：**设计令牌统一** + **48px 全局顶部栏** + **240px 侧边栏 + 流体内容区** + **左右分栏登录页** + **Toast 与二次确认** + **空状态插画** + **暗黑模式适配**；核心引擎 + 表示层全部就绪）
+> 当前版本：v0.8.0（Web 前端**第三轮精修**：**登录页单卡片 3D 翻转** + **组件风格统一** + **信息层级清晰** + **交互反馈完整** + **卡片化布局** + **文字可读性治理** + **JWT 无状态登录态**；核心引擎 + 表示层全部就绪）+ **v1.1 前后端分离演进方案已入框**（规划：FastAPI 网关 + React SPA，业务内核原样复用，见《前后端分离演进方案-architecture-evolution.md》）
 
 ---
 
@@ -37,6 +37,16 @@
 | **Toast 与二次确认**（v0.7.0） | 操作成功/失败**右上角 Toast** 浮层；删除等**危险操作先弹确认框**（`st.dialog`）再执行 | **新增模块 `src/web/feedback.py`**（`notify` / `render_toasts` / `request_confirm` / `consume_confirm`） |
 | **空状态插画**（v0.7.0） | 空白页杜绝：SVG 线性插画 + 引导文案 + 操作按钮 | `design.empty_art(kind)`（doc / chat / search） |
 | **暗黑模式适配**（v0.7.0） | 深色主题令牌独立成表（底 `#0F172A` / 面板 `#1E293B`），与浅色**共用同一主色**——登录页与内页绿色无色差 | `theme.THEMES["dark"]` / 顶栏主题切换钮 |
+| **登录页单卡片 3D 翻转**（v0.8.0） | 一张卡、正反两面（正面登录 / 背面注册），**取消 Tab 切换**；45:55 分栏 + **≥80px 安全边距**；沿 Y 轴 180° 翻转（`perspective: 1200px` / `backface-visibility: hidden` / 0.6s ease） | `pages/login.py` 的 `st.container(key=f"flip_card_{face}")` + `design.py` 的 `.st-key-flip_card_front/_back` |
+| **组件风格统一**（v0.8.0） | 全站同一组件同一形态：输入框**外壳浅色化**（原自带黑底）+ 密码「眼睛」**内嵌透明** + **自定义复选框**（品牌绿填充 + 白勾）+ 表格**表头浅灰底加粗** + 操作列**绿色文字按钮** + 危险操作**红字** | `design.py` 的 `[data-testid="stTextInputRootElement"]` / `[data-testid="stCheckbox"]` / `.tbl-th` / `.act-link` / `[class*="_danger"]` |
+| **信息层级清晰**（v0.8.0） | 问答主界面**顶部分层**（第一行面包屑 + 状态标签 / 第二行新建·清空次按钮）；空态**插画放大 + 主文案加粗**、4 个引导问题改 **2×2 浅灰圆角卡**（hover 变浅绿底）；输入框加高至 **48px**；侧边会话条目加**选中态**（左侧 3px 绿边 + 浅绿底）与 **hover 态**（浅灰底） | `pages/chat.py` + `design.py` 的 `.suggest-grid` / `.suggest-item` / `.st-key-sessitem_cur` / `[data-testid="stChatInput"] textarea` |
+| **胶囊式分段控件**（v0.8.0） | 运行日志级别筛选由 `st.tabs` 改为**分段控件**：ALL 绿 / INFO 蓝 / WARN 橙 / ERROR 红（选中实心底白字）、未选中浅灰底；一个胶囊壳 + 若干药丸项 | `design.py` 的 `.seg` / `.seg-item.on` + `[class*="st-key-seg_xxx_on"]`（**server 端 class 驱动**） |
+| **权限树层级缩进**（v0.8.0） | 权限分配改**层级可视化**：父节点 `st.expander` 带展开/折叠箭头 + 文件夹图标 + 计数徽标；子节点**左缩进 26px + 导引竖线 + 横向连接短线** | `pages/admin/users.py` + `design.py` 的 `.tree-group` / `.tree-leaf` |
+| **空间卡「当前」角标**（v0.8.0） | 当前空间卡 = **绿边框 + 浅绿底色** + 右上角**「当前」绿色角标**（与左上对勾并存）；普通卡白卡 + 浅阴影、hover 上浮 + 边框变绿；新建空间卡与实体卡同尺寸 | `pages/admin/spaces.py` + `design.py` 的 `.sp-flag` / `.sp-check` |
+| **文件类型标签**（v0.8.0） | 文档列表「类型」列改**不同底色的圆角标签**（MD 蓝 / TXT 灰 / PDF 红 / DOCX 蓝 / WEB 绿 / 其它灰） | `design.file_tag(ext)` + `.ftag-*` |
+| **文字可读性治理**（v0.8.0） | 确立**四级文字体系**（`.t-l1` ~ `.t-l4`）+ **可点击文字**（`.t-link` 品牌色 + 下划线）；**承载信息的辅助文案统一收敛到次级灰 `--text2`**，不再用过浅的 `--text3` | `design.py` + `tests/test_web_v080.py::test_aux_text_not_too_light`（回归守护） |
+| **JWT 无状态登录态**（v0.8.0） | 登录/注册成功签发 **HS256 JWT**（24h 过期），令牌存 `session_state["jwt_token"]`；页面每次运行经 `verify_token` **无状态校验**还原登录态（过期/篡改自动登出）；无令牌时**回退**读 `session_state["user"]`（兼容旧路径与测试） | **新增模块 `src/web/auth_jwt.py`**（`create_token` / `verify_token` / `_secret`）+ `bootstrap.current_user()` |
+| **前后端分离演进**（v1.1 规划） | 业务内核原样复用，表示层演进为「FastAPI 网关 + React SPA」：REST + SSE 流式问答 / JWT `Authorization` 头鉴权中间件 / 双形态令牌互认 | `src/api/`（FastAPI）+ `frontend/`（React）——**见《前后端分离演进方案-architecture-evolution.md》** |
 
 ## 三、技术栈
 
@@ -48,7 +58,10 @@
 - **关系数据库**：SQLite（会话 / 审计 / LangGraph 检查点）
 - **编排框架**：LangChain + LangGraph
 - **工具协议**：MCP（Model Context Protocol）—— langchain-mcp-adapters + FastMCP（stdio）
-- **表示层**：Streamlit（Web 前端，v0.7.0 前端第二轮精修：**设计令牌统一** `theme._STRUCT` + `design.py` + **48px 全局顶部栏** `nav.topbar()` + **240px 侧边栏 / 流体内容区** `nav.CONTENT_W` / **操作反馈** `feedback.py`（Toast + 二次确认）；页面集合：问答端「登录 / 问答 / 会话列表」+ 管理端「文档管理 / 用户与权限 / 知识库空间 / 运行日志」，两端共用同一套侧边栏）
+- **表示层（SSR 兼容形态）**：Streamlit（Web 前端，v0.8.0 前端第三轮精修：**登录页单卡片 3D 翻转** `flip_card_front/_back` + **组件风格统一**（输入框外壳浅色化 / 自定义复选框 / 绿色文字按钮 / 分段控件）+ **信息层级分层** + **文字可读性治理** + **JWT 无状态登录态** `auth_jwt.py`；沿用 v0.7.0 的 **设计令牌统一** `theme._STRUCT` + `design.py` + **48px 全局顶部栏** `nav.topbar()` + **240px 侧边栏 / 流体内容区** `nav.CONTENT_W` + **操作反馈** `feedback.py`；页面集合：问答端「登录 / 问答 / 会话列表」+ 管理端「文档管理 / 用户与权限 / 知识库空间 / 运行日志」，两端共用同一套侧边栏）
+- **后端网关（v1.1 演进）**：FastAPI（REST + SSE 流式问答 / JWT 鉴权中间件 `Authorization: Bearer` / CORS / 静态托管，见演进方案）
+- **前端 SPA（v1.1 演进）**：React 18 + Vite + Ant Design（登录 / 问答 / 会话 / 管理端视图，SSE 流式渲染，设计令牌沿用智能绿体系）
+- **认证**：JWT（pyjwt，HS256 无状态令牌，24h 过期；SSR 形态存 `session_state`，演进后经 HTTP 头承载，双形态令牌互认）
 - **语言**：Python 3.11+
 
 ## 四、目录结构
@@ -70,11 +83,13 @@
 │   ├── guard/                       # refuse（拒答+暂不可用双文案）/ citation（引用溯源）
 │   ├── agent/                       # graph（LangGraph 编排）/ tools（工具+MCP+降级）
 │   ├── eval/                        # dataset / metrics / hallucination（幻觉实验）
-│   ├── web/                         # Streamlit 前端（app.py 路由 + bootstrap.py 基础设施 + design.py 设计系统（v0.7.0 令牌统一） + nav.py 统一侧边栏与顶部栏 + theme.py 主题与结构令牌 + feedback.py 操作反馈（Toast + 二次确认）+ shell.py 布局外壳 + pages/ 问答端三页 + pages/admin/ 管理端四页）
+│   ├── web/                         # Streamlit 前端（app.py 路由 + bootstrap.py 基础设施 + design.py 设计系统（v0.7.0 令牌统一 + v0.8.0 设计系统 v3） + nav.py 统一侧边栏与顶部栏 + theme.py 主题与结构令牌 + feedback.py 操作反馈（Toast + 二次确认）+ auth_jwt.py JWT 无状态登录态（v0.8.0 新增） + shell.py 布局外壳 + pages/ 问答端三页 + pages/admin/ 管理端四页）
+│   ├── api/                         # FastAPI 网关（v1.1 演进规划：app.py 路由+鉴权中间件 / auth.py 登录签发 JWT / chat.py SSE 流式 / docs.py / admin.py）
 │   └── utils/                       # logger / retry / offline（离线假实现）
+├── frontend/                        # React SPA（v1.1 演进规划：Vite + Ant Design，SSE 流式问答 / 引用卡 / 管理端视图）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 160 项，全绿）
+└── tests/                           # pytest（离线 187 项，全绿）
 ```
 
 ## 五、运行方式
@@ -119,18 +134,24 @@ python src/main.py experiment
 # 7. 全量离线测试（无外部 API 依赖）
 python -m pytest tests/ -v
 
-# 8. Web 前端（Streamlit，v0.7.0 前端第二轮精修）
+# 8. Web 前端（Streamlit，v0.8.0 前端第三轮精修）
 streamlit run src/web/app.py
 #    浏览器打开 http://localhost:8501：
-#    问答端  /login（左右分栏：左品牌价值区 + 右登录卡片；注册页带实时密码强度与确认密码校验） /chat（顶部 48px 全局栏 + 面包屑状态栏 + 气泡左问右答 + 可折叠引用来源 + 消息 hover 操作条） /sessions（历史会话续聊，支持重命名/删除/置顶，删除走二次确认）
-#    管理端  /admin_docs（文档管理） /admin_users（用户与权限 RBAC 三级页） /admin_spaces（知识库空间） /admin_logs（运行日志）—— 仅 admin
+#    问答端  /login（**单卡片 3D 翻转**：正面登录 / 背面注册，45:55 分栏 + ≥80px 安全边距；注册页带实时密码强度与确认密码校验） /chat（顶部 48px 全局栏 + **分层**面包屑状态栏 + 气泡左问右答 + 可折叠引用来源 + 消息 hover 操作条） /sessions（历史会话续聊，支持重命名/删除/置顶，删除走二次确认）
+#    管理端  /admin_docs（文档管理） /admin_users（用户与权限 RBAC 三级页） /admin_spaces（知识库空间） /admin_logs（运行日志，**胶囊式分段控件**筛级别）—— 仅 admin
 #    全局布局：48px 顶部栏（Logo + 搜索占位 + 空间切换 / 主题切换 / 用户头像）→ 240px 侧边栏（问答区 / 管理区分组，当前页左侧 2px 绿条高亮）→ 流体内容区（问答 900px / 管理 1200px 限宽，左右边距 24px）
 #    侧边栏右上角可一键收起（admin），收起后内容区自动变宽
 #    默认浅色主题（底 #F8FAFC + 白卡片 + 翡翠绿 #10B981），顶栏按钮可切换深 / 浅（两主题主色相同）
 #    无 API 密钥时自动降级离线自检模式
+
+# 9. API 服务（FastAPI，v1.1 演进规划——见《前后端分离演进方案-architecture-evolution.md》）
+uvicorn src.api.app:app          # 待实现：REST + SSE（/api/chat 流式问答）+ JWT Authorization 头鉴权
+#    curl 示例（实现后）：
+#    curl -X POST /api/auth/login -d '{"username":"zhangsan","password":"..."}' → {token, user}
+#    curl -H "Authorization: Bearer <token>" /api/sessions
 ```
 
-## 六、当前成果（截至 v0.7.0）
+## 六、当前成果（截至 v0.8.0）
 
 - **功能**：42 项功能清单已实现 40 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性 + 配置管理/知识库空间/日志管理 + Web 前端问答/文档管理/引用跳转/会话列表）
 - **检索质量**：rerank 分数带正向 [0.9995, 0.9999] / 域外 [0.0005, 0.0009]，分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治；评测 10/10 全 PASS
@@ -140,17 +161,21 @@ streamlit run src/web/app.py
 - **会话与审计**：每轮问答（含拒答/闲聊/工具）自动落 SQLite——问题/回答/拒答标记/引用明细；`sessions` 模式可查会话列表与逐轮明细；多轮指代消解改写已接入编排图
 - **认证与权限（v0.4.6）**：bcrypt 注册/登录（种子用户不可登录）；RBAC 矩阵（employee 越权管理被拦截、会话限本人）；文档可见性三通道过滤——授权文档正常回答带引用、未授权内容正确拒答且内容零泄露（pytest 全离线验证）
 - **配置 / 空间 / 日志（v0.4.7）**：参数三级优先级（CLI > JSON > 默认值）+ 密钥防注入；`--collection` 多空间隔离（删除/重建互不影响）；日志全链路可查可追踪——修复路由/降级日志只进控制台不落文件的缺口（`logs/run.log` 按模块过滤、时间线回放）
-- **Web 前端（v0.7.0 前端第二轮精修）**：在 v0.6.0「有设计系统」的基础上，把**令牌真正统一**、**重建全局布局框架**、**逐页按新规格精修**——
-  - **设计令牌统一**（`theme._STRUCT` + `design.py`）：色彩 / 圆角 / 阴影 / 字体字号 / 动效全部登记为令牌，页面只引用 `var(--xxx)` 不写死值。翡翠绿 `#10B981` 主色（**深浅两主题共用同一主色**）、新灰阶五色（`#F8FAFC` / `#F1F5F9` / `#CBD5E1` / `#64748B` / `#1E293B`，弃纯黑纯白）、圆角三级（卡片 8 / 组件 6 / 标签 4px）、阴影三级、Inter 字体栈、四级字号（16/14/14/12px + 行高 24/22/20/18）、动效 150–200ms ease-out
-  - **全局布局框架重建**（`nav.py` + `shell.py`）：**48px 全局顶部栏**（Logo + 搜索占位 + 空间切换 / 主题切换 / 用户头像，**用户信息由侧边栏迁至顶栏**）→ **240px 侧边栏**（分组标题 + 分割线，选中态「左侧 2px 绿条 + 浅绿背景」，可一键收起）→ **流体内容区**（问答 900px / 管理 1200px 限宽 + 左右边距 24px）
-  - **操作反馈**（**新增 `src/web/feedback.py`**）：右上角 **Toast** 浮层（成功/失败/警告/信息）+ **危险操作二次确认**（`st.dialog`，确认钮用危险色）
-  - **登录页左右分栏**：左 40% 品牌价值区（渐变底 + 知识图谱 SVG + slogan + 三条能力点），右 60% 垂直居中 360px 登录卡片；注册页**实时密码强度提示**（弱/中/强）+ **确认密码实时校验**
-  - **问答主界面精修**：状态栏改「面包屑 + 浅底深字标签」；欢迎页加**空状态插画** + 引导文案 + 白色小卡片式快捷提问；引用来源改**可折叠 `<details>` 灰卡** + 「查看原文 ›」；消息 **hover 操作条**；输入框 44px 高 + 提示移到右下角 + 左侧附件图标
-  - **空状态插画**（`design.empty_art`）+ **暗黑模式适配** + 键盘 `:focus-visible` 焦点态
-  - **v0.6.0 基础仍全部保留**：统一设计系统 `design.py` / 统一侧边栏 `nav.py`（删活动栏）/ 浅色默认主题 / **【安全】注册安全修复**（注册页无角色自选）/ 会话管理（重命名·删除·置顶）/ RBAC 三级页 / 引用来源 + 👍👎 反馈 + 导出 Markdown + 快捷键
+- **Web 前端（v0.8.0 前端第三轮精修）**：在 v0.7.0「令牌统一 + 布局框架重建」的基础上，做**组件风格统一 + 信息层级清晰 + 交互反馈完整 + 卡片化 + 文字可读性**——
+  - **登录页单卡片 3D 翻转**：一张卡、正反两面（正面登录 / 背面注册），**取消 Tab 切换**；**45:55 分栏** + **≥80px 安全边距**（解决「注册表单更长时底部角色说明 / 用户协议被视口遮挡」）；沿 Y 轴 180° 翻转（`perspective: 1200px` / `backface-visibility: hidden` / 0.6s `cubic-bezier(0.4,0,0.2,1)`）；卡片内边距上下 40px / 左右 36px + `--shadow-2` 柔和投影
+  - **组件风格统一**：输入框**外壳浅色化**（原自带黑底 `rgb(22,24,27)`，密码框「眼睛」周围是黑块）+ 密码眼睛**内嵌透明** + **自定义复选框**（品牌绿填充 + 白勾）+ 表格**表头浅灰底加粗** + **行 hover 浅灰底** + 操作列**绿色文字按钮** + 危险操作**红字**（通用态 `[class*="_danger"]`）
+  - **信息层级清晰**：问答主界面**顶部分层**（第一行面包屑 + 状态标签 / 第二行新建·清空次按钮）；空态**插画放大 + 主文案加粗加大**、4 个引导问题改 **2×2 浅灰圆角卡**（hover 变浅绿底）；输入框**加高至 48px**；快捷键提示 12px 辅助灰；侧边会话区**搜索框加放大镜**、会话条目**选中态**（左侧 3px 绿边 + 浅绿底）与 **hover 态**（浅灰底）
+  - **胶囊式分段控件**：运行日志级别筛选由 `st.tabs` 改为**分段控件**（ALL 绿 / INFO 蓝 / WARN 橙 / ERROR 红，未选中浅灰底）+ 一个胶囊壳；日志列表**行高 + 行底分隔线**、三列对齐、**ERROR 行浅红底**、分页**当前页绿底白字**
+  - **权限树层级缩进**：父节点 `st.expander` 带**展开/折叠箭头 + 文件夹图标** + 计数徽标；子节点**左缩进 26px + 导引竖线 + 横向连接短线**
+  - **知识库空间页**：当前空间卡 = **绿边框 + 浅绿底色 + 右上角「当前」绿色角标**（与左上对勾并存）；普通卡白卡 + 浅阴影、hover 上浮 + 边框变绿；新建空间卡与实体卡同尺寸
+  - **文件类型标签**：文档「类型」列改**不同底色的圆角标签**（`design.file_tag`）
+  - **文字可读性治理**：**四级文字体系** `.t-l1` ~ `.t-l4` + **可点击文字** `.t-link`；**承载信息的辅助文案统一收敛到次级灰 `--text2`**（不再用过浅的 `--text3`）——已由 `test_aux_text_not_too_light` 回归守护
+  - **JWT 无状态登录态**（**新增 `src/web/auth_jwt.py`**）：登录/注册成功签发 **HS256 JWT**（24h 过期）存 `session_state["jwt_token"]`；`bootstrap.current_user()` **双路径**——JWT 优先（无效即自动登出）+ 无令牌时回退读 `session_state["user"]`
+  - **历史遗留 `<script>` 死代码清理**（本轮**静默失效**的坑）：浏览器实测发现 v0.6.0/v0.7.0 期间写的 3 处 `<script>` **从来没执行过**（`window.__zhiku_cite` / `__zhiku_shortcuts` 均为 `undefined`）——**「查看原文」→ ✅ 改真实 `<a href="?src=...">`**（原生导航，真能点了）；**侧栏折叠 → ✅ 改服务端输出 `<style>`**（240px → 1px，真生效了）；**快捷键 → ⏸️ 明确暂缓**（Streamlit 无键盘 API，不可能实现）——**能用原生 widget / 原生 `<a>` 就用，不能用的不装成可用功能**
+  - **v0.7.0 基础仍全部保留**：**设计令牌统一**（`theme._STRUCT` + `design.py`，翡翠绿 `#10B981` 深浅共用、灰阶五色、圆角三级、阴影三级、四级字号、动效 150–200ms ease-out）+ **48px 全局顶部栏** + **240px 侧边栏 / 流体内容区** + **操作反馈 `feedback.py`**（Toast + 二次确认）+ **空状态插画** + **暗黑模式适配** + **【安全】注册安全修复**（注册页无角色自选）
   - 后端登录态已全量就绪（auth/build_graph(user)），Web 层 st.session_state 绑定；无密钥自动降级离线自检
-- **测试**：pytest **158/158**（离线全绿）+ TC-001~070 全 PASS + Playwright 真浏览器逐页验证（v0.5.2 口径）；v0.7.0 新增 `tests/test_web_v070.py` **18 条**（设计令牌 v2 / `design` 新增 API / `feedback` 模块 / 布局框架 / 登录页增强）+ `tests/test_web_v060.py` **+1 条**（结构令牌登记）
-- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑、Streamlit AppTest 三坑（st.form 不可交互 / switch_page 未注册异常 / 相对路径解析）、Streamlit 前端双端布局与主题切换五坑（url_path 嵌套白屏 / page_link 签名与渲染结构 / CSS 位置选择器误伤嵌套 columns / 浅色主题原生组件残留 / 窄列图标撑破布局）、**Streamlit CSS 作用域三条纪律**（button 后代选择器 + 三态覆写 / 图标与文字 `* { color: inherit }` / 不得用 HTML 标签包裹组件）、**v0.7.0 新增三坑**（Streamlit 组件不可被 HTML 包裹 → 用 `st.container(key=...)` 拿 `.st-key-*` 钩子 / `stHeader` 遮挡自绘顶栏 → `pointer-events: none` + 压低 z-index / 表格列对齐必须表头与数据行同权重 `st.columns`）——均沉淀经验仓库
+- **测试**：pytest **187/187**（离线全绿）+ TC-001~078 全 PASS；v0.8.0 新增 `tests/test_web_v080.py` **23 条**（设计系统 v3 / 文字可读性 / 登录页 3D 翻转 / **历史遗留 `<script>` 死代码回归** / 问答页分层 / 布局不变项）+ `tests/test_web.py` **+4 条**（JWT 签发·过期·篡改·错密钥）
+- **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑、Streamlit AppTest 三坑（st.form 不可交互 / switch_page 未注册异常 / 相对路径解析）、Streamlit 前端双端布局与主题切换五坑（url_path 嵌套白屏 / page_link 签名与渲染结构 / CSS 位置选择器误伤嵌套 columns / 浅色主题原生组件残留 / 窄列图标撑破布局）、**Streamlit CSS 作用域三条纪律**（button 后代选择器 + 三态覆写 / 图标与文字 `* { color: inherit }` / 不得用 HTML 标签包裹组件）、**v0.7.0 新增三坑**（Streamlit 组件不可被 HTML 包裹 → 用 `st.container(key=...)` 拿 `.st-key-*` 钩子 / `stHeader` 遮挡自绘顶栏 → `pointer-events: none` + 压低 z-index / 表格列对齐必须表头与数据行同权重 `st.columns`）、**v0.8.0 新增四坑**（`st.markdown` 里的 `<script>` **不执行** → 交互必须原生 widget + 状态由 server 端 class 驱动 / 组件不可被 HTML 包裹 → 3D 翻转用 CSS 定位兄弟节点 / `st.container(key=)` 与 `st.button(key=)` 共用 key 命名空间 / 隐藏面 `visibility: hidden` 必须配 `pointer-events: none`）+ **v0.8.0 静默失效坑**（历史遗留的 `<script>` 可能一直失效——v0.6.0/v0.7.0 期间写的 3 处全是死代码，用户以为能用实际点了没反应且不报错）——均沉淀经验仓库
 
 ## 七、进度
 

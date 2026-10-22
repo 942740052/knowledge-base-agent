@@ -106,7 +106,7 @@
 
 ## 5 表示层与认证接口（FR-027 ~ FR-033 / FR-036 / FR-037）
 
-> 技术选型：Streamlit（Python 原生，单人毕设体量下开发效率最高，FR-030「Streamlit / Gradio」二选一定为 Streamlit）。认证采用服务端 session（Streamlit `st.session_state` + Cookie），JWT 仅在后续前后端分离时启用，本期不引入。
+> 技术选型：Streamlit（Python 原生，单人毕设体量下开发效率最高，FR-030「Streamlit / Gradio」二选一定为 Streamlit）。**认证采用 JWT 令牌（v0.5.1 落地，FR-027 Web 化）**：登录成功由 `web.auth_jwt.create_token` 签发 HS256 签名令牌（含用户信息 + 过期时间），令牌存 `st.session_state["jwt_token"]`，每次页面运行经 `verify_token` 无状态校验还原登录态（过期/篡改自动登出）；密钥取环境变量 `JWT_SECRET`（缺省开发默认值，生产必须配置）。
 >
 > **v0.5.2 结构变更**：表示层拆为**问答端**（§5.1 上半）与**管理端**（§5.1 下半）两套页面，路由由 `/docs` 迁至 `/admin_docs` 并新增三个管理端路由；§5.5 补「双端拆分与主题」的模块职责与令牌表。
 >
@@ -134,7 +134,7 @@
 
 | 操作 | 调用 | 数据流 | 对应功能 |
 |---|---|---|---|
-| 登录 | `auth.login(username, password) -> user` | 校验 bcrypt 哈希 → 绑定 session | FR-027 |
+| 登录 | `auth.login(username, password) -> user` + `web.auth_jwt.create_token(user) -> str` | 校验 bcrypt 哈希 → **签发 JWT**（存 `st.session_state["jwt_token"]`） | FR-027 |
 | 注册 | `auth.register(username, password, role)` | 唯一性校验 → bcrypt 入库 | FR-027 |
 | 提问 | `agent.graph.stream(question, thread_id)` | SSE 流式回传答案增量 | FR-030 / FR-011 |
 | 上传文档 | `document.load_document → build_index` | 表单文件 → 全链路入库 | FR-031 / FR-001~005 |
@@ -510,3 +510,164 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | **③ 表格列对齐必须用同权重 `st.columns`** | 表头与数据行**必须用同一套列权重**（如 `W = [0.5, 3.4, 0.9, 1.4, 1.5, 0.8]`）——Streamlit 两侧按同一个 flex 公式算列宽（`1 1 calc(占比% - 16px)`），故**天然严格对齐**。**不要**用 HTML `<table>` 与 `st.columns` 混排（数据列与表头必然错位——v0.5.2 的已知缺陷） |
 | **④ 字体栈需两处同步** | 自绘内容走 `--font`；**Streamlit 原生组件**（聊天输入框、滚动条等）走 `theme.streamlit_theme()` 的 `font` 字段——两处须用**同一套字体栈**，否则原生组件与自绘内容字体不一致 |
 | **⑤ 主色深浅同值时的切换观感** | v0.7.0 P3 让深浅两主题**主色相同**（品牌统一）——切换主题时**视觉差异只体现在底色 / 面板色 / 文字色**，切换按钮本身靠图标（☀/🌙）表达当前态 |
+
+---
+
+## 8 前后端分离 API 规范（v1.1 演进）
+
+> 依据《前后端分离演进方案-architecture-evolution.md》。业务内核原样复用；JWT 承载演进为 `Authorization: Bearer`（双形态共用 `auth_jwt`，令牌互认）。全量接口离线可测（httpx TestClient + 离线 fixture）。
+
+### 8.1 REST 接口清单
+
+| 接口 | 方法 | 鉴权 | 请求 | 响应 | 对应功能 |
+|---|---|---|---|---|---|
+| `/api/auth/login` | POST | 无 | `{username, password}` | `{token, user:{id,username,role}}` | FR-027 |
+| `/api/auth/register` | POST | 无 | `{username, password}` | `{token, user}`（角色固定 employee） | FR-027 |
+| `/api/chat` | POST | Bearer | `{question, thread_id}` | **SSE 流式**（见 8.2） | FR-030/011 |
+| `/api/sessions` | GET | Bearer | — | `[{id, title, turns, updated_at}]`（user_id 过滤） | FR-033/014 |
+| `/api/sessions/{id}/history` | GET | Bearer | — | `[{question, answer, refused, citations}]` | FR-014/021 |
+| `/api/docs` | GET | Bearer | — | `[{source, chunks, mtime, visible}]`（按可见性） | FR-031/008 |
+| `/api/docs` | POST | Bearer+admin | multipart 文件 | `{added, updated, created}` | FR-031/006 |
+| `/api/docs/{source}` | DELETE | Bearer+admin | — | `{deleted}` | FR-031/007 |
+| `/api/admin/users` | GET | Bearer+admin | — | `[{id, username, role, visible_docs}]` | FR-028 |
+| `/api/admin/spaces` | GET | Bearer+admin | — | `[{name, docs, chunks, is_default}]` | FR-036 |
+| `/api/admin/logs` | GET | Bearer+admin | `?level=` | `[{time, level, module, message}]` | FR-037 |
+
+### 8.2 SSE 流式协议（`POST /api/chat`）
+
+```
+Content-Type: text/event-stream
+event: token
+data: {"delta": "试用期不超过六"}
+
+event: token
+data: {"delta": "个月"}
+
+event: final
+data: {"route": "kb", "answer": "…", "score": 0.9993,
+       "citations": [{"no": 1, "source": "…", "section": "…"}]}
+```
+
+- 逐块：`event: token`，`data: {delta}`（来自 `stream_answer` 的 messages 通道流式增量）；
+- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；拒答/工具/闲聊分支**无 token 事件**，仅发 final）；
+- 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录。
+
+### 8.3 鉴权与错误约定
+
+| 场景 | 状态码 | 说明 |
+|---|---|---|
+| 登录失败（不存在/密码错） | 401 | 统一文案「用户名不存在或密码错误」（防枚举） |
+| token 缺失 / 过期 / 篡改 | 401 | `get_current_user` 统一抛出，前端跳登录 |
+| 非 admin 访问管理接口 | 403 | `require_admin` 拦截 |
+| 业务异常（检索/落库） | 500 + `{detail}` | 沿用 FR-026 降级语义（WARN 留痕，不崩溃） |
+
+## 9 Web 表示层 v0.8.0 增量接口
+
+> 本节描述 v0.8.0「前端第三轮精修」（**组件风格统一 + 信息层级清晰 + 交互反馈完整 + 卡片化 + 文字可读性**）引入的**新增**与**变更**接口。**Python 函数级接口**（模块内部调用契约），非 HTTP 接口。
+>
+> ⚠️ **与 §8 的关系**：§8 是「前后端分离」演进（v1.1）的 HTTP 接口规范，**本轮 v0.8.0 不涉及**；本节描述的是 **Streamlit 表示层内部**的模块级接口。
+>
+> **v0.8.0 两条主线**：① **设计系统 v3**（`design.py` 新增一批组件类与两个 API）；② **JWT 无状态登录态**（新增 `web.auth_jwt` 模块 + `bootstrap.current_user` 双路径语义）。
+>
+> ⚠️ **本轮最关键的技术约束（写代码前必读，§9.5）**：`st.markdown` / `st.html` 里的 `<script>` **不会被浏览器执行**——故所有交互入口必须是**原生 widget**，视觉状态由 **server 端 class** 驱动。
+>
+> 签名级细节见详细设计说明书 **§1.10.5**。
+
+### 9.1 `web.design` —— v0.8.0 新增 API
+
+#### 9.1.1 `stat_card` —— 新增第 6 个参数 `tone`
+
+| 接口 | 签名 | 参数 | 返回值 | 异常 / 边界 | 调用方 |
+|---|---|---|---|---|---|
+| `stat_card` | `(label: str, value, unit: str = "", hint: str = "", icon: str = "", tone: str = "") -> str` | `label`：指标名；`value`：指标值；`unit`：单位（可空）；`hint`：脚注（可空）；`icon`：左侧图标字符（可空）；**`tone`（v0.8.0 新增，第 6 个参数）**：图标色系 | 统计概览卡 HTML | `tone` 取 `green` / `blue` / `orange` / `red` / `gray` → 渲染 `sc-icon sc-tone-<tone>`；**留空（`""`）则不渲染 tone 类**，由 `.sc-icon:nth-of-type(n)` **顺序兜底**规则配色（绿→蓝→橙→灰）——⚠️ **顺序兜底不随语义固定**（如「错误数」不会自动变红），需要语义固定时**必须显式传 `tone`**。`tone` 传非法值 → 不命中任何 `sc-tone-*` 规则，落回**基础绿**样式；`unit` / `hint` / `icon` 为空时对应节点**不渲染**；`icon` **原样插入**（不转义） | 管理端文档页 / 空间页 / 日志页概览卡 |
+
+> **向后兼容**：`tone` 是**末尾追加**的第 6 个参数且带默认值 `""`——v0.6.0 的 4 参调用与 v0.7.0 的 5 参调用**均无需改动**。
+>
+> **v0.8.0 落地状态**：**API 与五套色系类已就绪，但当前页面调用未显式传 `tone`**，走的是**顺序兜底**配色（详见功能规格说明书 §7.5.1）。
+
+#### 9.1.2 `file_tag` —— v0.8.0 新增 API
+
+| 接口 | 签名 | 参数 | 返回值 | 异常 / 边界 | 调用方 |
+|---|---|---|---|---|---|
+| `file_tag` | `(ext: str) -> str` | `ext`：文件扩展名（**带点或不带点均可**、**大小写不敏感**） | `<span class="ftag ftag-xxx">EXT</span>` HTML | 扩展名**自动补点**（`"txt"` → `".txt"`）；标签文字为**大写扩展名，最多 4 字符**（`.docx` → `DOCX`）；**未知类型回落 `ftag-other`**（灰底），不抛异常；空串 → 标签文字 `?` + `ftag-other` | 文档管理页「类型」列 |
+
+> **扩展名 → 色系映射表（`design._FTAG_CLASS`）**：
+>
+> | 扩展名 | 类名 | 视觉 |
+> |---|---|---|
+> | `.md` | `ftag-md` | 蓝字 + 淡蓝底 |
+> | `.txt` / `.csv` / `.json` | `ftag-txt` | 灰字 + 淡灰底 |
+> | `.pdf` | `ftag-pdf` | 红字 + 淡红底 |
+> | `.docx` | `ftag-docx` | 蓝字 + 淡蓝底 |
+> | `.doc` | `ftag-doc` | 蓝字 + 淡蓝底 |
+> | `.html` / `.htm` | `ftag-web` | 绿字 + 淡绿底 |
+> | 其它 | `ftag-other` | 灰字 + 淡灰底 |
+
+### 9.2 `web.design` —— v0.8.0 新增 CSS 类清单
+
+> 以下类名在 `design.COMPONENT_CSS` 中定义，是 v0.8.0 各页面的样式挂钩点。
+
+| CSS 类 | 用途 | 落地情况 |
+|---|---|---|
+| `.seg` / `.seg-item` / `.seg-item.on` | **分段控件**（胶囊式）基础形态 | ✅ 已实现（`pages/admin/logs.py` 的级别筛选） |
+| `.seg-item.on.seg-green` / `.seg-blue` / `.seg-orange` / `.seg-red` / `.seg-gray` | 选中段的**实心色底白字**（ALL 绿 / INFO 蓝 / WARN 橙 / ERROR 红） | ✅ 已实现 |
+| `[class*="st-key-seg_"]` / `[class*="st-key-seg_all_on"]` / `[class*="st-key-seg_info_on"]` / `[class*="st-key-seg_warn_on"]` / `[class*="st-key-seg_error_on"]` | **server 端 class 驱动的选中态**（`st.container(key=f"seg_{name}_on|off")` → `.st-key-seg_xxx_on`） | ✅ 已实现 |
+| `.st-key-segbar` | **分段控件外壳**（一个胶囊壳 + 若干药丸项） | ✅ 已实现 |
+| `.act-link` / `.act-link.danger` | **绿色文字按钮**（`.danger` 为红字） | ✅ 已实现（HTML 形态） |
+| `.col-actions .stButton button` / `.list-actions .stButton button` / `[class*="st-key-"][class*="act_"] .stButton button` | 原生 `st.button` **操作列覆写**为绿色文字链 | ✅ 已实现（`pages/admin/docs.py` 的 `key=f"docact_{i}"`） |
+| `.t-l1` / `.t-l2` / `.t-l3` / `.t-l4` | **四级文字体系**（16/500 `--text`、14/500 `--text`、14/400 `--text2`、12/400 `--text2`；行高 24/22/20/18） | ✅ 已实现 |
+| `.t-link` | **可点击文字**（品牌色 + 下划线 + `text-underline-offset: 2px`） | ✅ 已实现（登录页「忘记密码？」与「《用户协议》」） |
+| `.ftag` + `.ftag-md/.txt/.pdf/.docx/.doc/.web/.other` | **文件类型标签**（不同底色的圆角标签） | ✅ 已实现 |
+| `.sc-tone-green/.blue/.orange/.red/.gray` | **统计卡图标色系**（显式 tone，浅底色块） | ✅ 已实现（API 已就绪；页面**尚未显式传 `tone`**） |
+| `.stat-card .sc-icon:not([class*="sc-tone-"]):nth-of-type(1..4)` | 统计卡图标**顺序兜底**配色（绿→蓝→橙→灰） | ✅ 已实现 |
+| `.sp-flag` | **空间卡右上角「当前」角标**（绿底白字小标） | ✅ 已实现（`pages/admin/spaces.py`，与左上 `.sp-check` 对勾并存） |
+| `[class*="_danger"] .stButton button` / `[class*="_danger"] .stDownloadButton button` | **危险红按钮通用态**（容器 key 带 `_danger` 后缀 → 按钮红字，hover 淡红底） | ✅ 已实现 |
+| `[data-testid="stTextInputRootElement"]` | **输入框外壳浅色化**（原自带**黑底 `rgb(22,24,27)`**——密码框「眼睛」周围是黑块）；改用 `var(--panel)` | ✅ 已实现 |
+| `[data-testid="stCheckbox"] label > div` | **自定义复选框**（品牌绿填充 + 白勾，`aria-checked="true"` 态） | ✅ 已实现 |
+| `[class*="st-key-sessitem_cur"]` / `[class*="st-key-sessitem_"]:hover` | **会话条目状态**（选中：左侧 3px 绿边 + 浅绿底；hover：浅灰底） | ✅ 已实现（`nav._session_list` 的 `key=f"sessitem_{'cur' if is_cur else sid}"`） |
+| `.tbl-th` | **表头样式**（浅灰底 `var(--panel2)` + `font-weight: 600`） | ✅ 已实现 |
+| `.suggest-grid` / `.suggest-item` | **引导问题卡**（2×2 网格 + 浅灰圆角卡，hover 变浅绿底） | ✅ 已实现 |
+| `.st-key-flip_card_front` / `.st-key-flip_card_back` / `.st-key-flip_front` / `.st-key-flip_back` | **3D 翻转卡片**（`perspective: 1200px` / `rotateY(180deg)` / `backface-visibility: hidden` / 绝对定位叠放） | ✅ 已实现（`pages/login.py`） |
+| `.flip-switch` | 卡片底部**切换入口**容器 | ✅ 已实现 |
+| `.login-side` | 登录页**左侧品牌区**（v0.8.0 宽 `45%`） | ✅ 已实现 |
+| `.st-key-login_card` | 登录页**右侧主区**（`margin-left: 45%` + `padding: 80px 24px`） | ✅ 已实现 |
+| `.pg-aux` | **辅助文案**（12px `--text2`）——承载信息的辅助文案**不得用 `--text3`** | ✅ 已实现 |
+| `.stat-card .sc-label` / `.stat-card .sc-hint` / `.upload-zone .uz-sub` / `.sc-foot` / `.login-compliance` / `.cell-aux` | 辅助文案**统一收敛到 `--text2`**（可读性回归的守护点） | ✅ 已实现 |
+
+### 9.3 `web.auth_jwt` —— JWT 令牌认证（**v0.8.0 新增模块**）
+
+> **职责**：把登录态**无状态化**——登录成功签发 **HS256**（对称加密签名算法，签名密钥与服务端一致即可验签）JWT（JSON Web Token，一种「把用户信息签成一段可校验的字符串」的令牌格式），令牌存 `st.session_state["jwt_token"]`；每次页面运行由 `bootstrap.current_user` 经 `verify_token` 校验还原登录态——**过期 / 篡改自动登出**。
+>
+> **依赖**：`pyjwt`（已进 `requirements.txt`，已装 **2.15.1**）。
+>
+> **密钥**：环境变量 `JWT_SECRET`（**生产必须配置，不入 Git**）；缺省用开发默认值，保证无 `.env` 的离线自检 / 本地体验可跑。
+
+| 接口 | 签名 | 参数 | 返回值 | 异常 / 边界 | 调用方 |
+|---|---|---|---|---|---|
+| `_secret` | `(secret: str \| None) -> str` | `secret`：显式密钥（可为 `None`） | 实际使用的签名密钥字符串 | **优先级**：显式传参 > 环境变量 `JWT_SECRET` > 开发默认值 `DEFAULT_SECRET = "zhiku-jwt-dev-secret-0123456789abcdef"`（32 字节）。**私有函数**（下划线前缀），对外只经 `create_token` / `verify_token` 使用 | `create_token` / `verify_token` |
+| `create_token` | `(user: dict, secret: str \| None = None) -> str` | `user`：登录用户 dict（**须含 `id` / `username` / `role`**，来自 `auth.login` / `auth.register`）；`secret`：签名密钥（缺省走 `_secret`） | 可 URL 安全的 **JWT 字符串** | payload = `{sub: str(user["id"]), username, role, iat, exp}`；**有效期 24 小时**（`TOKEN_TTL_HOURS = 24`）；`exp` 用 **UTC** 时间（`datetime.now(timezone.utc)`）；算法固定 `JWT_ALG = "HS256"`；⚠️ `user` 缺 `id` / `username` / `role` 任一 → **抛 `KeyError`**（不做静默兜底） | `pages/login.py` 的 `_do_login` / `_do_register`；测试 `tests/test_web.py::TestJwtAuth` |
+| `verify_token` | `(token: str, secret: str \| None = None) -> dict \| None` | `token`：待校验令牌；`secret`：校验密钥（缺省走 `_secret`） | 成功 → `{"id": int, "username": str, "role": str}`；失败 → **`None`** | 校验**签名 + 过期时间**（`options={"verify_exp": True}`）；**过期 / 篡改 / 格式错误 / 密钥不符**任一异常**统一返回 `None`**（`except Exception` 兜住，调用方视为未登录）——**不抛异常**；`id` 由 `sub` 还原为 `int`（`int(payload.get("sub"))`） | `bootstrap.current_user`；测试 `tests/test_web.py::TestJwtAuth` |
+
+> **模块常量**：`JWT_ALG = "HS256"` / `TOKEN_TTL_HOURS = 24` / `DEFAULT_SECRET = "zhiku-jwt-dev-secret-0123456789abcdef"`。
+
+### 9.4 `web.bootstrap.current_user` —— **双路径**语义（v0.8.0 变更）
+
+| 接口 | 签名 | 返回值 | 变更说明 |
+|---|---|---|---|
+| `current_user` | `() -> dict \| None` | 当前登录用户 dict（`{id, username, role}`）；未登录 → `None` | **v0.8.0 明确为双路径**：① **JWT 优先**——读 `st.session_state["jwt_token"]` → `web.auth_jwt.verify_token(token)` 还原 user；令牌**过期 / 篡改 / 签名不符** → **清登录态**（`pop("jwt_token")` + `pop("user")`）并返回 `None`（自动登出）；② **session 回退**——**无 `jwt_token`** 时读 `st.session_state["user"]` 并直接返回（兼容**旧登录路径**与**单元测试直接注入 user dict** 的场景），此时**不做签名校验** |
+
+> **为什么保留回退路径**：`tests/test_web_v080.py` 等用例普遍用 `at.session_state["user"] = {...}` 注入登录态（如 `TestChatV080`），若无回退则这些用例全部失效。**回退只在「没有 JWT 令牌」时生效**——一旦存在令牌，**JWT 是唯一权威**（令牌无效即视为未登录，不回退到可能过期的 `user` dict）。
+>
+> **调用方**：`bootstrap.require_login`（登录守卫）/ `bootstrap.require_admin`（权限守卫）。
+
+### 9.5 技术约束（v0.8.0 实战，**写代码前必读**）
+
+| # | 约束 | 说明 |
+|---|---|---|
+| **①** | **`st.markdown` / `st.html` 里的 `<script>` 不会被浏览器执行** | Streamlit 用 **`innerHTML`** 插入 markdown 内容，而 **`innerHTML` 插入的 `<script>` 不执行**——DOM 里**能看到**脚本文本，但 `window.__x` 是 **`undefined`**。**实测后果**：v0.8.0 的 3D 翻转最初用 `<script>` 绑定点击事件 → **点了没反应**（且不报错，极难定位）。**正解**：① **交互入口必须是原生 `st.button`**（能触发 rerun）；② **视觉状态由 server 端 class 驱动**——`st.container(key=f"xxx_{'on' if cond else 'off'}")` 拿到 `.st-key-xxx_on` 钩子，再由 CSS 命中 |
+| **②** | **组件不可被 HTML 包裹**（§3.1 纪律 3 的延伸） | HTML 标签**不能包裹** Streamlit 组件——标签被丢弃、内容错位。**v0.8.0 的 3D 翻转因此不能用「一个 `<div>` 里放正反两面」实现**：正反两面是 `st.container(key=...)` 渲染出的**兄弟节点**，只能**用 CSS 定位叠放**（`position: absolute; inset: 0`），再各自转正 / 反转 |
+| **③** | **`st.container(key=)` 与 `st.button(key=)` 共用 key 命名空间** | 二者的 `key` **落在同一个命名空间**——同一页面内 **key 不得重复**（重复会抛 `StreamlitAPIException`）。**后果**：分段控件的「容器 key」与「按钮 key」必须**错开命名**（如容器 `seg_all_on` / 按钮 `log_seg_ALL`），否则会撞名 |
+| **④** | **隐藏面必须同时 `pointer-events: none`** | CSS 把两个元素**绝对定位叠放**时，隐藏的那个虽 `visibility: hidden`，但它的**父容器仍占满整卡**，会**拦截点击**——表现为「另一面的按钮点不动」。**解法**：隐藏面同时设 `pointer-events: none`，并用 `:has()` 选中对应 wrapper 一并禁用 |
+| **⑤** | **历史遗留的 `<script>` 需逐处核实——它们可能一直失效** | 约束 ① 不是 v0.8.0 才有的现象：**v0.6.0 / v0.7.0 期间写的 `<script>` 同样不可信**。**v0.8.0 浏览器实测发现 3 处全是死代码**（`window.__zhiku_cite` / `__zhiku_shortcuts` 均为 `undefined`）：① `pages/chat.py` `_shortcuts()`（Ctrl+N / Ctrl+F 快捷键）② `pages/chat.py` `_cite_jump()`（「查看原文」跳转）③ `shell.open_layout` 的侧边栏 `data-collapsed`（折叠）——**用户以为能用，实际点了没反应，且不报错**。**修法**：能用**原生 widget / 原生 `<a>`** 就用（「查看原文」改真实 `<a href="?src=...">`、侧栏折叠改**服务端输出 `<style>`**）；**不能用的明确标注暂缓，不装成可用功能**（快捷键改空实现 + 标注，待 v1.1 SPA 改造）。**v0.8.0 已加三条回归防护**：`tests/test_web_v080.py::test_no_script_tags`（登录页）/ `::test_chat_has_no_dead_scripts`（问答页）/ `::test_shell_has_no_dead_scripts`（`shell.py` 源码） |
+
+> **v0.8.0 收口状态**：三处历史遗留 `<script>` **已全部处置完毕**——「查看原文」✅ 改原生 `<a>`；侧栏折叠 ✅ 改服务端 `<style>`；快捷键 ⏸️ 明确暂缓（空实现 + 标注，待 v1.1 前端 SPA 提供）。**当前 `src/web/` 下不再有真实 `<script>` 标签**（由上述三条回归用例守护）。

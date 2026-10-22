@@ -1,7 +1,7 @@
 # 系统架构说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.0
+> 版本：v1.1（v1.0 + 前后端分离演进入框）
 > 状态：撰写中（待评审）
 > 前置：功能规格说明书-functional-spec.md
 > 后置：概要设计说明书-hld.md
@@ -12,21 +12,26 @@
 
 ### 1.1 分层架构
 
-系统采用四层架构，自上而下：
+系统采用**前后端分离**双端形态（v1.1 演进，见《前后端分离演进方案-architecture-evolution.md》），自上而下：
 
 ```
 ┌─────────────────────────────────────────────┐
-│  表示层（用户界面）                            │  Web 问答界面 / 文档管理界面
+│  前端展示层（React SPA）                       │  登录 / 问答 / 会话 / 管理端视图（HTTP/JSON + SSE）
+├─────────────────────────────────────────────┤
+│  API 服务层（FastAPI 网关）                    │  路由 / 鉴权（JWT Authorization 头）/ SSE 流式 / CORS
 ├─────────────────────────────────────────────┤
 │  编排层（Agent 编排）                          │  LangGraph 意图路由 / 多轮记忆 / 工具调用
 ├─────────────────────────────────────────────┤
 │  检索层（检索增强）                            │  语义检索 / 拒答判定 / 引用溯源
 ├─────────────────────────────────────────────┤
-│  存储层（数据）                                │  Chroma 向量库 / 元数据 / 文档文件
+│  存储层（数据）                                │  Chroma 向量库 / 元数据 / SQLite / 文档文件
 └─────────────────────────────────────────────┘
 ```
 
-- **表示层**：用户交互入口（Streamlit），接收问题、上传文档、展示带引用的回答；认证与权限在此层把关
+> **双形态说明**：演进前为 Streamlit 服务端渲染（SSR）单进程形态（v0.8.0，页面直调业务模块）；演进后为前后端分离形态——**业务内核（编排/检索/存储层）完全复用**，仅表示层替换为「React SPA + FastAPI 网关」。SSR 形态保留为兼容 / 管理 CLI 形态（详见 §3.6）。
+
+- **前端展示层**：React SPA，承载登录/问答/会话/管理端视图，通过 HTTP/JSON + SSE 与 API 服务交互，JWT 令牌经 `Authorization` 头携带（演进后）
+- **API 服务层**：FastAPI 网关——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
 - **编排层**：LangGraph 组织流程——意图分类 → 路由 → 生成/拒答，多轮记忆与工具调用
 - **检索层**：向量化、相似度检索、拒答阈值判定、引用编号
 - **存储层**：向量库（Chroma）+ 关系库（SQLite：用户/会话/审计/LangGraph 检查点）+ 原始文档
@@ -35,15 +40,18 @@
 
 | 层次 | 技术 | 选型理由 |
 |---|---|---|
+| 前端框架（演进后） | React 18 + Vite + Ant Design | 企业级组件库契合现「智能绿」设计语言；流式渲染成熟（演进方案 §4） |
+| 后端网关（演进后） | FastAPI | 异步原生 + SSE 流式（`StreamingResponse`）+ 自动 OpenAPI 文档 + 复用现有 Python 业务模块 |
 | 对话模型 | DeepSeek（deepseek-chat） | OpenAI 兼容接口，性价比高 |
 | 向量模型 | 硅基流动 BAAI/bge-m3 | 中文语义效果好，1024 维，成本低 |
 | 重排模型 | 硅基流动 BAAI/bge-reranker-v2-m3（`/v1/rerank`） | Cross-Encoder 交叉编码，域内/域外区分度远超向量相似度（v0.4.0 实测分隔带宽 0.9986） |
 | 关键词检索 | rank-bm25 + jieba | BM25 关键词通道，补向量通道措辞敏感短板（FR-016） |
 | 向量库 | Chroma | 嵌入式、零运维、适合中小规模 |
 | 关系库 | SQLite | 嵌入式、零运维，承载用户/会话/审计/检查点持久化 |
-| 表示层框架 | Streamlit | Python 原生、单人开发效率最高（FR-030 选型落地） |
+| 表示层框架（兼容形态） | Streamlit | Python 原生、单人开发效率最高（SSR 形态保留） |
 | 编排框架 | LangChain + LangGraph | 组件统一 + 有状态多步 Agent 图 |
 | 工具协议 | MCP | 工具标准化，一次实现处处接入 |
+| 认证 | JWT（pyjwt，HS256） | 无状态令牌认证（v0.5.1）；演进后经 HTTP `Authorization` 头承载 |
 | 开发语言 | Python 3.11+ | 大模型生态最成熟 |
 
 ---
@@ -60,7 +68,9 @@
 | guard | 阈值拒答 / 引用 / 出处 | FR-018~021 | retrieval |
 | agent | LangGraph 编排 / 工具 / MCP | FR-022~026 | qa、guard、retrieval |
 | auth | 用户认证 / 角色权限 / 文档可见性 | FR-027~029 | SQLite（user / doc_visibility 表） |
-| web | Streamlit 表示层：问答 / 文档管理 / 会话列表 | FR-030~033 | auth、agent、document、db |
+| web | Streamlit 表示层（**SSR 兼容形态**）：问答 / 文档管理 / 会话列表 | FR-030~033 | auth、agent、document、db |
+| api | **FastAPI 网关（演进后）**：REST + SSE 路由 / JWT 鉴权中间件 / CORS / 静态托管 | FR-030~033 演进 | auth、agent、document、db、auth_jwt |
+| frontend | **React SPA（演进后）**：登录 / 问答 / 会话 / 管理端视图 | FR-030~033 演进 | api（HTTP/JSON + SSE） |
 | eval | 评测集 / 指标 / 调优 | FR-038~042 | retrieval、qa |
 | db | SQLite 持久化：会话 / 审计 / LangGraph 检查点 | FR-014/021/023 | — |
 | utils | 配置 / 日志 / 外部调用容错 | FR-026/034/035/037 | — |
@@ -75,9 +85,12 @@ document ──► retrieval ──► guard（拒答判定）
                            └──► agent（LangGraph 编排入口）
                                     │
                                     ├──► main（CLI 入口）
-                                    └──► web（Streamlit 表示层）──► auth（认证/可见性过滤）
+                                    ├──► web（Streamlit 表示层·SSR 兼容形态）
+                                    └──► api（FastAPI 网关·演进后）──► frontend（React SPA）
+                                           │
+                                           └──► auth（认证/可见性过滤）
 eval ──► retrieval / qa（评测复用检索与生成能力）
-db ──► agent（SqliteSaver 检查点）/ web（会话/审计读写）/ auth（用户表）
+db ──► agent（SqliteSaver 检查点）/ web（会话/审计读写）/ api / auth（用户表）
 utils ──► 全局（配置 / 日志 / 外部调用容错）
 ```
 
@@ -140,39 +153,79 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
 > 共享同一套 graph / eval / main 入口，仅注入不同的 embedder / chat_model / 检索口径——
 > 离线模式自动切换独立向量库、独立检查点库、独立拒答阈值（0.10），与真实数据互不污染。
 
+### 3.5 登录认证链路（JWT，v0.5.1 / v1.1 演进，FR-027）
+
+**SSR 形态（v0.5.1，Streamlit）**：
+
+```
+登录：用户名 + 密码 → auth.login（bcrypt.checkpw 校验）
+  ├─ 校验失败 → 提示「用户名不存在或密码错误」（不区分，防枚举）
+  └─ 校验通过 → web.auth_jwt.create_token（HS256，payload：id/username/role/iat/exp=24h）
+                 → 存 st.session_state["jwt_token"] → st.rerun()（app.py 按登录态重建页面表）
+
+页面访问（无状态校验）：bootstrap.current_user → verify_token（验签名 + 验过期）
+  ├─ 有效 → 还原 {id, username, role} → 按角色注册页面 / 鉴权
+  └─ 缺失 / 过期 / 篡改 → 未登录 → 仅注册登录页 / 守卫跳登录页
+```
+
+**前后端分离形态（v1.1 演进，API + SPA）**：
+
+```
+登录：POST /api/auth/login {username, password}
+  → auth.login 校验 → create_token → 响应 {token, user} → 前端存 localStorage
+后续请求：Authorization: Bearer <token> → FastAPI Depends(get_current_user) 校验
+  ├─ 有效 → 注入 {id, username, role} → 按 RBAC 放行
+  └─ 401 → 前端路由跳登录页（过期 / 篡改统一处理）
+```
+
+> 无状态特性：服务端不保存登录会话记录，登录态完全由 JWT 自证（签名 + 过期）；
+> 双形态共用同一 `auth_jwt` 签发 / 校验函数与 `JWT_SECRET`——**令牌跨形态互认**，
+> 共存期 Streamlit 与 API 登录态等价。密钥 `JWT_SECRET` 与 API 密钥同源管理
+> （环境变量注入，不入 Git）。
+
+### 3.6 前后端分离 API 链路（v1.1 演进，演进方案 §5 阶段 1）
+
+```
+React SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
+  ├─ /api/auth/*   登录签发 JWT / 注册（Bearer 无）
+  ├─ /api/chat     POST → SSE 流式：复用 stream_answer 双通道
+  │                  逐块 event: token（delta）→ 终态 event: final（route/citations/score）
+  ├─ /api/sessions GET 会话列表 / 单会话历史（Bearer，user_id 过滤）
+  ├─ /api/docs     GET/POST/DELETE 文档上传/删除/列表（Bearer + admin）
+  └─ /api/admin/*  用户 / 空间 / 日志（Bearer + admin）
+        │
+        └──► 业务内核原样复用：agent / retrieval / qa / document / auth / db
+```
+
+> SSR 兼容：演进阶段 1 起 API 与 Streamlit **双轨并存**（各自独立端口，JWT 互认）；
+> 前端 SPA 完成后（阶段 2/3），Streamlit 保留为管理 CLI 形态或下线。
+
 ---
 
 ## 4 运行时架构
 
 ### 4.1 进程与部署形态
 
-单机单进程部署（嵌入式存储，零运维）：
+**演进后（v1.1，前后端分离）**：单机双入口部署（嵌入式存储，零运维）：
 
 ```
 ┌────────────────────────────────────────────────────────┐
-│  单一 Python 进程（CLI 或 Streamlit 承载）                  │
-│  ┌──────────┐   ┌──────────┐   ┌────────────────────┐   │
-│  │ 表示层入口 │   │ agent 编排 │   │  eval / experiment  │   │
-│  └────┬─────┘   └────┬─────┘   └─────────┬──────────┘   │
-│       └──────────────┼─────────────────────┘            │
-│              ┌───────▼────────┐                          │
-│              │ 检索层（hybrid） │                          │
-│              └───────┬────────┘                          │
-│       ┌──────────────┼───────────────┐                   │
-│  ┌────▼─────┐   ┌────▼─────┐    ┌────▼─────┐             │
-│  │ Chroma   │   │ SQLite   │    │ 本地文件   │             │
-│  │（向量库） │   │（业务表） │    │（原始文档） │             │
-│  └──────────┘   └──────────┘    └──────────┘             │
+│  FastAPI API 服务（uvicorn，:8000）                        │
+│  ├─ /api/* REST + SSE 路由（鉴权中间件）                    │
+│  ├─ 静态托管：frontend/dist（React SPA 构建产物）           │
+│  └─ 业务内核：agent / retrieval / qa / document / auth / db │
 └────────────────────────────────────────────────────────┘
-         │  HTTPS                    │ OpenAI 兼容 HTTP
-   ┌─────▼──────┐             ┌──────▼──────┐
-   │ Streamlit  │             │ DeepSeek /  │
-   │ 浏览器客户端 │             │ 硅基流动 API  │
-   └────────────┘             └─────────────┘
+        │  HTTPS（HTTP/JSON + SSE + Bearer）        │ OpenAI 兼容 HTTP
+  ┌─────▼────────┐                            ┌──────▼──────┐
+  │ React SPA    │                            │ DeepSeek /  │
+  │ 浏览器客户端   │                            │ 硅基流动 API  │
+  └──────────────┘                            └─────────────┘
+
+兼容形态：Streamlit（SSR，独立端口）在演进阶段 1 保留，与 API 双轨并存（JWT 互认）
 ```
 
-- 所有组件同机部署，适合单用户/小团队知识库场景（答辩可讲「嵌入式存储 vs 微服务」的取舍）
 - 外部依赖仅两个：DeepSeek 对话 API、硅基流动 embedding/rerank API（密钥经环境变量注入）
+- 前端静态由 API 服务托管（同机单服务），延续「嵌入式存储 + 零运维」哲学
 
 ### 4.2 并发与扩展边界
 
@@ -186,7 +239,9 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
 | 关注点 | 设计 | 对应功能 |
 |---|---|---|
 | 密钥管理 | API 密钥仅从环境变量 / .env 读取，不落库、不进 Git（.env 已 ignore，.env.example 模板入库） | FR-034 |
-| 越权防护 | 用户认证 + 角色权限（管理员/员工）+ 文档可见性过滤（RBAC：基于角色的访问控制），检索前按权限过滤 doc_visibility | FR-027~029 |
+| 认证机制 | **JWT 令牌认证（v0.5.1 / v1.1 演进）**：登录成功由 `auth_jwt.create_token` 签发 HS256 签名令牌（payload 含用户 id/username/role + 签发/过期时间，24h 有效）。**SSR 形态**存 `st.session_state["jwt_token"]`；**演进后**由前端持有、经 HTTP `Authorization: Bearer` 头携带，FastAPI `Depends(get_current_user)` 鉴权中间件每次请求无状态校验——过期/篡改统一 401 处理；双形态共用签发/校验函数与密钥，令牌跨形态互认。密钥取环境变量 `JWT_SECRET`（缺省开发默认值，生产必须配置） | FR-027 |
+| 口令存储 | 用户密码 bcrypt 哈希入库（`user` 表存哈希，不存明文），登录时 `bcrypt.checkpw` 校验 | FR-027 |
+| 越权防护 | 角色权限（管理员/员工，RBAC：基于角色的访问控制）+ 文档可见性过滤（检索前按权限过滤 doc_visibility） | FR-028/029 |
 | 幻觉治理 | 拒答闸（阈值双口径）+ 引用编号约束（仅依据资料回答）+ 溯源审计（引用明细落库） | FR-018~021 |
 | 数据完整性 | 幂等入库保护（collection.count() 检查，非空拒绝重复入库） | FR-005 |
 
@@ -198,7 +253,7 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
 |---|---|---|
 | 可测试性 | 离线自检双模式（假 embedding/假模型）→ pytest 13/13 + 评测 10/10；在线/离线双链路验证 | 已实现 |
 | 可维护性 | 文档驱动开发：SRS → 功能规格 → 架构 → HLD → LLD → 代码，功能编号全程贯穿；模块边界清晰（10 模块） | 已实现 |
-| 可扩展性 | 检索层管道化（向量→混合→重排→可再插 BM25 权重调优）；MCP 工具标准化（FR-025）；模块新增不侵入已有链路 | 设计中 |
+| 可扩展性 | 检索层管道化（向量→混合→重排→可再插 BM25 权重调优）；MCP 工具标准化（FR-025）；模块新增不侵入已有链路；**前后端分离演进（v1.1）**——业务内核与表示层解耦，UI 迭代不触内核，API 独立扩展 | 已实现 |
 | 可靠性 | 检索/生成失败降级：rerank 失败回退纯向量（口径联动切换）、检索失败降级拒答（FR-026） | 已实现 |
-| 安全性 | 见 §5 安全架构 | 部分实现（密钥已完成，认证待第四阶段） |
+| 安全性 | 见 §5 安全架构 | 已实现（bcrypt 口令 + RBAC 权限 + JWT 令牌认证 v0.5.1） |
 | 可观测性 | 日志双输出（控制台 + 文件）+ eval/experiment 定量报告 | 已实现 |

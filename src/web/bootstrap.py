@@ -574,7 +574,26 @@ def ensure_app():
 
 
 def current_user():
-    """当前登录用户（None = 未登录）。"""
+    """当前登录用户（None = 未登录）。
+
+    **JWT 无状态校验**（v0.5.1，LLD §1.10）：优先读
+    `st.session_state["jwt_token"]` → `verify_token` 还原 user dict；
+    令牌缺失 / 过期 / 篡改 → 清登录态返回 None。
+
+    **兼容回退**：若没有 `jwt_token` 但有 `session_state["user"]`
+    （旧登录路径 / 单元测试直接注入 user dict 的场景），
+    则直接返回该 user——保证两套登录机制都能工作。
+    """
+    token = st.session_state.get("jwt_token")
+    if token:
+        from web.auth_jwt import verify_token
+        user = verify_token(token)
+        if user is None:
+            st.session_state.pop("jwt_token", None)
+            st.session_state.pop("user", None)
+            return None
+        return user
+    # 无 JWT 令牌 → 回退到直接注入的 user dict（兼容旧路径与测试）
     return st.session_state.get("user")
 
 

@@ -27,6 +27,12 @@
     - **字号四级**：一级标题 16px/500、二级 14px/500、正文 14px/400、辅助 12px/400（行高 24/22/20/18）；
     - **动效**：过渡 **150–200ms**，缓动 `cubic-bezier(0.16,1,0.3,1)`（ease-out 变体）。
     - **落地位置**：结构令牌登记在 `theme.py` 的 `_STRUCT` 表（圆角 / 阴影 / 字体 / 尺寸），颜色令牌在 `theme.THEMES`；`palette_css()` 同时渲染两者。页面侧一律引用 `var(--xxx)` 变量。
+11. **【视觉口径】v0.8.0 组件规范**（v0.8.0 新增铁律）：改前端组件时**必须走 `design.py` 的组件类**，不得各页面各写各的。规范固定如下——
+    - **五态交互**：每个可交互组件必须齐备 **默认 / hover / 选中 / 聚焦 / 禁用** 五态（**禁用态必须显式覆写**——Streamlit 原生按钮自带深色底，浅色主题下会渲染成黑方块）；键盘焦点态用 `:focus-visible` **2px 主色描边**；
+    - **四级文字体系**：一级标题 **16px/500**（`--text`）/ 二级 **14px/500**（`--text`）/ 正文 **14px/400**（`--text2`）/ 辅助 **12px/400**（`--text2`），对应 `.t-l1` ~ `.t-l4`；**字号与行高成对使用**（24/22/20/18）；
+    - **【可读性】承载信息的辅助文案不得用第三级灰 `--text3`**（浅色主题下 `#94A3B8` 过浅，长文本读不清）——一律收敛到次级灰 `--text2`（`#64748B`）；**装饰性**元素（占位符、图标、装饰点）才可用 `--text3`；
+    - **组件色系走 tone 类**：统计卡图标等**按语义分色**的组件走 `.sc-tone-green/.blue/.orange/.red/.gray`（`stat_card(..., tone=...)`）——**不要**依赖 `:nth-of-type` 的顺序兜底（色系不随语义固定）；文件类型标签走 `.ftag-*`；状态色（WARN 橙 / ERROR 红 / INFO 绿）**严格只用于状态提示**；
+    - **卡片化**：内容块用**白卡 + 柔和阴影 + 8px 栅格**（`--radius-card: 8px` + `--shadow-1/2`）；**操作列用绿色文字按钮**（`.act-link` 形态），**危险操作必须红字**（`[class*="_danger"]` 通用态）。
 
 ## 2. 环境事实（踩过的坑，直接照做）
 
@@ -82,6 +88,27 @@
    表头与数据行**必须用同一套列权重**（如 `W = [0.5, 3.4, 0.9, 1.4, 1.5, 0.8]`）——Streamlit 两侧按同一个 flex 公式算列宽（`1 1 calc(占比% - 16px)`），故**天然严格对齐**。
    **不得**用 HTML `<table>` 与 `st.columns` 混排（数据列与表头必然错位——v0.5.2 的已知缺陷）。
 
+## 3.3 Streamlit 交互与状态驱动三条纪律（v0.8.0 实测，违反必出「点了没反应」）
+
+> v0.8.0 做「登录页单卡片 3D 翻转」与「日志级别分段控件」时踩出来的三条。**写任何交互前先读这三条**。
+
+1. **`<script>` 不会被浏览器执行 → 交互入口必须原生 widget，状态由 server 端 class 驱动**
+   `st.markdown` / `st.html` 里的 `<script>` **不会执行**——Streamlit 用 **`innerHTML`** 插入内容，而 **`innerHTML` 插入的 `<script>` 不执行**。
+   **实测现象**：DOM 里**能看到**脚本文本，但 `window.__x` 是 **`undefined`**；页面**点了没反应**（且**不报错**，极难定位）。
+   **正解（两条同时满足）**：
+   - **交互入口必须是原生 `st.button`**（能触发 Streamlit rerun）——HTML 按钮同样无法触发 rerun；
+   - **视觉状态由 server 端 class 驱动**——用 `st.container(key=f"xxx_{'on' if cond else 'off'}")` 拿到 `.st-key-xxx_on` 钩子，再由 CSS 命中（如分段控件的 `.st-key-seg_all_on`、翻转卡的 `.st-key-flip_card_back`）。
+   **回归防护**：`tests/test_web_v080.py::test_no_script_tags`（登录页不得出现成对 `<script>` 标签）+ `::test_chat_has_no_dead_scripts`（问答页）+ `::test_shell_has_no_dead_scripts`（`shell.py` 源码剔除注释后检查）。
+   **⚠️ 历史遗留的 `<script>` 要逐处核实——它们可能一直失效**：本条**不是 v0.8.0 才有的现象**——**v0.6.0 / v0.7.0 期间写的 `<script>` 同样不可信**。**v0.8.0 浏览器实测发现 3 处全是死代码**（`window.__zhiku_cite` / `__zhiku_shortcuts` 均为 `undefined`）：快捷键（Ctrl+N / Ctrl+F）、「查看原文」跳转、侧栏折叠——**用户以为能用、实际点了没反应，且不报错**。**处置口径**：能用**原生 widget / 原生 `<a>`** 就用；**不能用的明确标注暂缓，不装成可用功能**。
+2. **组件不可被 HTML 包裹（原 §3.1 纪律 3 的延伸）→ 3D 翻转用 CSS 定位兄弟节点**
+   HTML 标签**不能包裹** Streamlit 组件——正反两面**不是**同一 `<div>` 的子节点，而是 `st.container(key=...)` 渲染出的**兄弟节点**。
+   **解法**：用 **CSS 定位叠放**（`position: absolute; inset: 0`）把两个 wrapper 叠在一起，再各自转正 / 反转（`transform: rotateY(180deg)` + `backface-visibility: hidden`）。
+   **DOM 实测**：正反两面**各自在一个 `stLayoutWrapper` 里**——`flip_card` 的两个子节点都是 `stLayoutWrapper`，各自包一个 `stVerticalBlock.st-key-flip_front` / `_back`。
+3. **隐藏面拦截点击 → `visibility: hidden` 必须配 `pointer-events: none`**
+   CSS 把两个元素**绝对定位叠放**时，隐藏的那个虽 `visibility: hidden`，但它的**父容器仍占满整卡**，会**拦截点击**——表现为「另一面的按钮点不动」。
+   **解法**：隐藏面**同时**设 `pointer-events: none`，并用 `:has()` 选中对应 wrapper 一并禁用。
+   **附带**：`st.container(key=)` 与 `st.button(key=)` **共用同一个 key 命名空间**——同页内 key **不得重复**（重复会抛 `StreamlitAPIException`）；分段控件的「容器 key」与「按钮 key」必须错开命名（如容器 `seg_all_on` / 按钮 `log_seg_ALL`）。
+
 ## 4. 目录结构速览
 
 ```
@@ -93,24 +120,25 @@
 │   └── 论文-thesis/                  # 提纲 / 开题（正文等模板）
 ├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / web(Streamlit 前端：问答端 + 管理端) / utils
 ├── data/                             # 知识库素材 + 评测集
-└── tests/                            # pytest 160 项全离线
+└── tests/                            # pytest 187 项全离线
 ```
 
-### 4.1 `src/web/` 展示层模块职责（v0.7.0）
+### 4.1 `src/web/` 展示层模块职责（v0.8.0）
 
 | 模块 | 职责 | 状态 |
 |---|---|---|
 | `src/web/app.py` | 主入口：`st.navigation` 按登录态注册页面（未登录仅 login；登录后 chat + sessions；admin 额外注册管理端四页） | 现行 |
 | `src/web/bootstrap.py` | 共享基础设施：配置加载（缺密钥自动降级离线）/ `ensure_app` / 主题注入 / **设计系统注入** / 登录态与权限守卫 / 图缓存 / 流式问答 / 引用渲染 | 现行 |
-| `src/web/design.py` | **企业级设计系统**：**排版与尺寸常量**（`FONT_H1`/`FONT_H2`/`FONT_BODY`/`FONT_AUX` 四级字号 + `LINE_*` 四级行高 / `TOPBAR_H`/`SIDEBAR_W`/`CONTENT_W`/`CONTENT_W_CHAT` / `DUR`/`EASE`）+ 语义色 `LEVEL_COLORS` + 组件 CSS + 通用 HTML 片段（`file_type_meta` / `file_icon` / `pill` / `tag` / `alert` / **`stat_card`（含 `icon` 参数）** / **`toast`** / **`empty_art`** / `file_permission_tag` / `esc` / `inject_design`）。颜色一律引用 `theme.py` 的 CSS 变量 | **v0.6.0 新增，v0.7.0 重写** |
-| `src/web/nav.py` | **统一侧边栏导航 + 全局顶部栏**：`NAV_ITEMS` / `ADMIN_KEYS` / `sidebar` / `_nav_link` / `_session_list` / **`topbar`（48px 顶部栏）** / `CONTENT_W` / `CONTENT_W_CHAT`。问答端与管理端**共用同一套侧边栏**（问答区 / 管理区分组） | **v0.6.0 新增，v0.7.0 扩展** |
+| `src/web/design.py` | **企业级设计系统**：**排版与尺寸常量**（`FONT_H1`/`FONT_H2`/`FONT_BODY`/`FONT_AUX` 四级字号 + `LINE_*` 四级行高 / `TOPBAR_H`/`SIDEBAR_W`/`CONTENT_W`/`CONTENT_W_CHAT` / `DUR`/`EASE`）+ 语义色 `LEVEL_COLORS` + 组件 CSS + 通用 HTML 片段（`file_type_meta` / `file_icon` / `pill` / `tag` / `alert` / **`stat_card`（含 `icon` 与 `tone` 参数）** / **`toast`** / **`empty_art`** / **`file_tag`（v0.8.0 新增）** / `file_permission_tag` / `esc` / `inject_design`）。颜色一律引用 `theme.py` 的 CSS 变量 | **v0.6.0 新增，v0.7.0 重写，v0.8.0 扩为设计系统 v3**（分段控件 / 绿色文字按钮 / 四级文字体系 / 文件类型标签 / 统计卡 tone / 空间卡角标 / 3D 翻转卡 / 危险红按钮通用态 / 输入框外壳浅色化 / 自定义复选框 / 会话条目状态） |
+| `src/web/nav.py` | **统一侧边栏导航 + 全局顶部栏**：`NAV_ITEMS` / `ADMIN_KEYS` / `sidebar` / `_nav_link` / `_session_list` / **`topbar`（48px 顶部栏）** / `CONTENT_W` / `CONTENT_W_CHAT`。问答端与管理端**共用同一套侧边栏**（问答区 / 管理区分组） | **v0.6.0 新增，v0.7.0 扩展**（v0.8.0 追加会话条目选中态 / hover 态与搜索框放大镜图标） |
 | `src/web/theme.py` | 深/浅两套调色板 + **结构令牌表 `_STRUCT`（圆角 8/6/4px / 三级阴影 / 字体栈 / 顶栏 48px / 侧栏 240px）** + 主题状态（session 级）+ 调色板 CSS 生成（**颜色令牌 + 结构令牌同时渲染**）+ Streamlit 原生主题同步。**`DEFAULT_THEME = "light"`** | 现行（v0.7.0 扩展结构令牌） |
 | `src/web/feedback.py` | **操作反馈与确认**（v0.7.0 新增模块）：`notify`（登记 Toast）/ `render_toasts`（渲染并清空队列）/ `request_confirm` / `confirm_dialog`（`st.dialog` 二次确认）/ `consume_confirm` / `maybe_dialog` | **v0.7.0 新增** |
+| `src/web/auth_jwt.py` | **JWT 令牌认证**（v0.8.0 新增模块，FR-027 Web 化）：`create_token(user, secret=None)`（签发 HS256，24h 过期）/ `verify_token(token, secret=None)`（校验签名+过期，失败统一返回 `None`）/ `_secret(secret=None)`（显式传参 > 环境变量 `JWT_SECRET` > 开发默认值）。依赖 `pyjwt` | **v0.8.0 新增** |
 | `src/web/shell.py` | 页面外壳：`open_layout(active, user, cfg, side_kind)` 上下文管理器。**v0.7.0 起在两栏基础上增加四项职责**：渲染顶部栏 / Toast / 危险操作确认框 / 按页覆写 `--content-w`（问答 900px / 管理 1200px） | 现行（职责已扩展） |
 | `src/web/rail.py` | ~~活动栏（52px 竖条）~~ | **v0.6.0 已删除**——双导航并存是规格所指「导航分组混乱」的根因，导航统一到 `nav.py` |
 | `src/web/pages/` | 问答端三页（login / chat / sessions）+ 管理端四页（admin/docs / admin/users / admin/spaces / admin/logs） | 现行 |
 
 ## 5. 当前版本与下一步（详见交接文档 §6）
 
-- 当前 **v0.7.0**：42 项功能已实现 40 项，pytest **160/160**，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **前端第二轮精修**：**设计令牌统一**（`theme._STRUCT` + `design.py`）+ **48px 全局顶部栏** + **240px 侧边栏 / 流体内容区** + **左右分栏登录页** + **Toast 与二次确认**（`feedback.py`）+ **空状态插画** + **暗黑模式适配**；v0.6.0 的统一设计系统 / 统一侧边栏 / 浅色默认主题 / 注册安全修复 / 会话管理 / RBAC 三级页全部保留）
+- 当前 **v0.8.0**：42 项功能已实现 40 项，pytest **187/187**，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **前端第三轮精修**：**登录页单卡片 3D 翻转**（45:55 分栏 + ≥80px 安全边距）+ **组件风格统一**（设计系统 v3：分段控件 / 绿色文字按钮 / 四级文字体系 / 文件类型标签 / 统计卡 tone / 空间卡角标 / 危险红按钮通用态 / 输入框外壳浅色化 / 自定义复选框）+ **信息层级分层**（问答页顶部分层 / 引导卡 2×2 / 输入框 48px / 会话条目状态）+ **卡片化** + **文字可读性治理**（承载信息的辅助文案统一收敛到次级灰）+ **JWT 无状态登录态**（`auth_jwt.py`）+ **历史遗留 `<script>` 死代码清理**（「查看原文」改原生 `<a>` / 侧栏折叠改服务端 `<style>` / 快捷键明确暂缓）；v0.7.0 的设计令牌统一 / 48px 顶栏 / 240px 侧栏 / Toast 与二次确认 / 空状态插画与 v0.6.0 的统一设计系统 / 统一侧边栏 / 浅色默认主题 / 注册安全修复 / 会话管理 / RBAC 三级页全部保留）
 - 下一步顺序：**论文（等学校模板，素材已备齐）**；可选补 FR-013 追问澄清（LLM 提示词层独立小功能）

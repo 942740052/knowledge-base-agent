@@ -1,5 +1,21 @@
 """管理端 · 用户与权限（FR-028 角色权限 / FR-029 文档可见性，v0.7.0）。
 
+**v0.8.0 改版要点**（第三轮精修：模块区块化 / 列宽 / 角色卡 / 权限树层级）：
+- **模块区块化**：三张独立白卡（`st.container(key="mod_users"/"mod_roles"/"mod_perm")`，
+  卡片外观由 design.py 的 `[class*="st-key-mod_"]` 统一提供）；**去掉数字序号**
+  （`.mh-idx` 不再渲染，只留标题 + 右侧辅助信息）；卡片之间用留白分隔；
+- **用户列表表格**：**加宽用户名列**（权重 2.4 → 3.2）；角色标签 admin 绿 /
+  employee 蓝（`design.tag(role, "success"/"info")`）；「改角色」按钮统一为
+  **全局次按钮样式**（仍走 `st.popover`，key 保持 `rolebtn_{uid}` 不变——
+  测试依赖它）；
+- **角色列表卡片**：两张卡尺寸统一（`.role-card` 同 padding / 同高度）、
+  内边距充足；**管理员卡片默认选中**（绿色边框 + 浅绿背景 `.role-card.on`）；
+  角色名加粗、人数突出（20px/600）、权限说明次级灰色；
+- **权限分配区**：「全选」「反选」统一次按钮样式；**权限树增加层级缩进与
+  展开/折叠图标**（父 = expander 摘要条 + 文件夹层级图标 + `.tree-group`
+  标题行；子 = `.tree-leaf` 左缩进 26px + 导引竖线 + 连接短线）；右侧授权
+  统计文字统一到规范次级灰（text2）。
+
 **v0.7.0 改版要点**（规格 §二 4）：
 - **三个模块物理分区**：用户列表 / 角色列表 / 权限分配各用一张白色卡片
   （`.card` + `.card-head`），视觉上不再堆在一起；
@@ -81,65 +97,113 @@ ROLE_VALUES = ("employee", "admin")
 # （`[class*="st-key-mod_"]` 通用规则），本页只保留细粒度差异。
 _PAGE_CSS = """
 <style>
-/* ---- 本页专有：角色标签 / 权限树 ---- */
+/* ---- 本页专有：模块标题（v0.8.0 去掉数字序号，只留标题） ---- */
 .mod-head .mh-title { font-size: 14px; font-weight: 500; color: var(--text); }
-.mod-head .mh-idx {
-  width: 20px; height: 20px; border-radius: var(--radius-tag);
-  background: var(--green-dim); color: var(--green);
-  display: flex; align-items: center; justify-content: center;
-  font-size: 11px; font-weight: 600; flex-shrink: 0;
-}
-.mod-head .mh-aux { font-size: 12px; color: var(--text3); margin-left: auto; }
+.mod-head .mh-aux { font-size: 12px; color: var(--text2); margin-left: auto; }
 
-/* ---- 角色切换按钮（行尾小钮） ---- */
-[class*="st-key-rolebox_"] button {
-  width: auto !important; min-width: 0 !important; height: 26px !important;
-  min-height: 26px !important; padding: 0 10px !important;
-  border-radius: var(--radius-tag) !important;
-  border: 1px solid var(--border2) !important; background: transparent !important;
-  color: var(--text3) !important; font-size: 12px !important; font-weight: 400 !important;
+/* ---- 角色切换按钮（行尾「改角色」）：全局次按钮形态 ----
+   注：Streamlit 的 popover 触发钮默认渲染成**深色底**按钮（浅色主题下是
+   黑方块），design.py 已统一覆写为普通次级按钮；这里只把尺寸收到「次级
+   小钮」规格，并保留品牌绿 hover。 */
+[class*="st-key-rolebox_"] button,
+[class*="st-key-rolebtn_"] button {
+  width: auto !important; min-width: 0 !important; height: 30px !important;
+  min-height: 30px !important; padding: 0 12px !important;
+  border-radius: var(--radius-comp) !important;
+  border: 1px solid var(--border2) !important; background: var(--panel) !important;
+  color: var(--text2) !important; font-size: 13px !important; font-weight: 500 !important;
   transition: all var(--dur) var(--ease) !important;
 }
-[class*="st-key-rolebox_"] button:hover {
-  color: var(--green) !important; border-color: var(--green-b) !important;
+[class*="st-key-rolebox_"] button:hover,
+[class*="st-key-rolebtn_"] button:hover {
+  color: var(--green) !important; border-color: var(--green) !important;
   background: var(--green-dim) !important;
 }
 [class*="st-key-rolebox_"] button:disabled,
-[class*="st-key-rolebox_"] button[disabled] {
-  opacity: 1 !important; color: var(--text3) !important;
-  background: transparent !important; border-color: var(--border) !important;
-  cursor: not-allowed !important;
-}
-/* popover 触发钮同样走小钮样式 */
-[class*="st-key-rolebtn_"] button {
-  width: auto !important; min-width: 0 !important; height: 26px !important;
-  min-height: 26px !important; padding: 0 10px !important;
-  border-radius: var(--radius-tag) !important;
-  border: 1px solid var(--border2) !important; background: transparent !important;
-  color: var(--text3) !important; font-size: 12px !important; font-weight: 400 !important;
-  transition: all var(--dur) var(--ease) !important;
-}
-[class*="st-key-rolebtn_"] button:hover {
-  color: var(--green) !important; border-color: var(--green-b) !important;
-  background: var(--green-dim) !important;
-}
 [class*="st-key-rolebtn_"] button:disabled,
+[class*="st-key-rolebox_"] button[disabled],
 [class*="st-key-rolebtn_"] button[disabled] {
   opacity: 1 !important; color: var(--text3) !important;
-  background: transparent !important; border-color: var(--border) !important;
+  background: var(--panel2) !important; border-color: var(--border) !important;
   cursor: not-allowed !important;
 }
 
-/* ---- 权限树：分组标题 ---- */
+/* ---- 角色卡（两张卡同尺寸，管理员卡默认选中） ----
+   规格：管理员卡片默认选中 = 绿色边框 + 浅绿背景。 */
+.role-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius-card); padding: 18px 20px;
+  box-shadow: var(--shadow-1); height: 100%;
+  transition: all var(--dur) var(--ease);
+}
+.role-card.on {
+  border-color: var(--green) !important;
+  background: var(--green-dim) !important;
+  box-shadow: var(--shadow-1) !important;
+}
+.role-card .rc-name {
+  font-size: 14px; font-weight: 600; color: var(--text); line-height: 22px;
+}
+.role-card .rc-count {
+  font-size: 20px; font-weight: 600; color: var(--text); line-height: 28px;
+}
+.role-card .rc-count small {
+  font-size: 12px; font-weight: 400; color: var(--text2); margin-left: 4px;
+}
+.role-card .rc-desc {
+  font-size: 12px; color: var(--text2); line-height: 18px; margin-top: 6px;
+}
+
+/* ---- 权限树：层级缩进 + 父子节点视觉区分 ----
+   组（父）标题带层级图标 + 加粗；组内文档（子）整体左缩进一格，
+   并用左侧竖线（树形导引线）标出从属关系。 */
 .tree-group {
   display: flex; align-items: center; gap: 8px;
-  font-size: 13px; font-weight: 500; color: var(--text2);
+  font-size: 13px; font-weight: 600; color: var(--text);
   padding: 2px 0;
 }
+.tree-group .tg-ico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: var(--radius-tag);
+  background: var(--green-dim); color: var(--green);
+  font-size: 10px; font-weight: 600; flex-shrink: 0;
+}
 .tree-group .tg-count {
-  font-size: 12px; color: var(--text3); font-weight: 400;
+  font-size: 12px; color: var(--text2); font-weight: 400;
   padding: 1px 7px; border-radius: var(--radius-tag);
   background: var(--panel2);
+}
+/* 子节点（组内文档）：缩进 + 左侧导引竖线 */
+.tree-leaf {
+  display: flex; align-items: center; gap: 8px;
+  padding-left: 26px; position: relative;
+}
+/* 导引竖线：父子层级从属关系 */
+.tree-leaf::before {
+  content: ""; position: absolute; left: 12px; top: 0; bottom: 0;
+  width: 1px; background: var(--border);
+}
+/* 子节点连接符（横向短线） */
+.tree-leaf::after {
+  content: ""; position: absolute; left: 12px; top: 50%;
+  width: 8px; height: 1px; background: var(--border);
+}
+
+/* ---- 权限树里的折叠区块（父节点）：层级感增强 ----
+   展开/折叠箭头由 Streamlit 自带（`stExpanderIcon`），这里只做：
+   ① 摘要条左内边距让出层级图标位置；② 文件夹图标与箭头同色系。 */
+.st-key-mod_perm .stExpander {
+  margin-bottom: 8px !important;
+}
+.st-key-mod_perm .stExpander summary,
+.st-key-mod_perm .stExpander [data-testid="stExpanderHeader"] {
+  padding-left: 12px !important;
+}
+.st-key-mod_perm .stExpander [data-testid="stExpanderIcon"] {
+  color: var(--text2) !important;
+}
+.st-key-mod_perm .stExpander [data-testid="stExpanderDetails"] {
+  padding-left: 4px !important;
 }
 
 /* ---- 折叠区块（st.expander）的浅色样式已在 design.py 统一 ----
@@ -270,9 +334,9 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
         # ① 用户列表（白色卡片 + 标题栏）
         # =====================================================================
         with st.container(key="mod_users"):
+            # v0.8.0：去掉数字序号（`.mh-idx`），只留标题 + 右侧辅助信息
             st.markdown(
                 '<div class="mod-head">'
-                '<span class="mh-idx">1</span>'
                 '<span class="mh-title">用户列表</span>'
                 f'<span class="mh-aux">共 {len(users)} 个账号</span>'
                 "</div>",
@@ -281,7 +345,8 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
 
             if users:
                 # 表头与数据行共用同一套列权重 → 像素级对齐
-                W = [2.4, 1.2, 1.2, 1.6, 1.1]
+                # v0.8.0：**加宽用户名列**（原 2.4 偏窄，长用户名被截断）
+                W = [3.2, 1.2, 1.2, 1.5, 1.3]
                 head = st.columns(W)
                 for c, label in zip(head, ("用户", "角色", "可见文档", "注册时间", "操作")):
                     c.markdown(
@@ -378,7 +443,6 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
         with st.container(key="mod_roles"):
             st.markdown(
                 '<div class="mod-head">'
-                '<span class="mh-idx">2</span>'
                 '<span class="mh-title">角色列表</span>'
                 '<span class="mh-aux">数据库 CHECK 约束仅允许 admin / employee</span>'
                 "</div>",
@@ -388,12 +452,18 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
             for col, (rkey, rname, rdesc, rkind) in zip((r1, r2), ROLES):
                 with col:
                     cnt = sum(1 for u in users if u["role"] == rkey)
+                    # v0.8.0：**管理员卡片默认选中**（绿色边框 + 浅绿背景）；
+                    # 角色名加粗、人数突出、权限说明次级灰。
+                    on = " on" if rkey == "admin" else ""
                     st.markdown(
-                        f'<div class="card card-tight" style="margin-bottom:12px">'
-                        f'<div class="sc-head">{design.tag(rname, rkind)}'
-                        f'<span class="pg-aux" style="margin-left:auto">{cnt} 人</span></div>'
-                        f'<div class="pg-aux" style="line-height:1.8">'
-                        f'{design.esc(rdesc)}</div>'
+                        f'<div class="role-card{on}">'
+                        f'<div class="sc-head" style="margin-bottom:10px">'
+                        f"{design.tag(rname, rkind)}"
+                        f'<span class="pg-aux" style="margin-left:auto">'
+                        f"角色键 {rkey}</span></div>"
+                        f'<div class="rc-name">{design.esc(rname)}'
+                        f'<span class="rc-count">{cnt}<small>人</small></span></div>'
+                        f'<div class="rc-desc">{design.esc(rdesc)}</div>'
                         f"</div>",
                         unsafe_allow_html=True,
                     )
@@ -405,7 +475,6 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
         with st.container(key="mod_perm"):
             st.markdown(
                 '<div class="mod-head">'
-                '<span class="mh-idx">3</span>'
                 '<span class="mh-title">权限分配</span>'
                 '<span class="mh-aux">admin 恒全可见（不过滤）· employee 按勾选授权</span>'
                 "</div>",
@@ -423,7 +492,7 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
 
                 n_granted = sum(1 for s in sources if s in employee_visible)
 
-                # ---- 顶部工具条：全选 / 反选 ----
+                # ---- 顶部工具条：全选 / 反选（全局次按钮样式） ----
                 t1, t2, t3 = st.columns([1.2, 1.2, 4])
                 with t1:
                     if st.button(
@@ -456,18 +525,35 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
                         unsafe_allow_html=True,
                     )
 
-                # ---- 树：每组一个可折叠区块 ----
+                # ---- 树：每组一个可折叠区块（父节点）----
+                # 层级方案（v0.8.0）：
+                #   父 = expander 摘要条（自带**展开/折叠箭头** + 文件夹层级图标）
+                #        + 内部 `.tree-group` 标题行（层级图标块 + 加粗组名 + 计数）；
+                #   子 = 组内文档行（`.tree-leaf`：左缩进 26px + 左侧导引竖线
+                #        + 横向连接短线），父子从属关系一眼可辨。
                 for gname, gsrcs in ordered:
                     granted_here = sum(1 for s in gsrcs if s in employee_visible)
                     with st.expander(
-                        f"{gname} · {len(gsrcs)} 份（已授权 {granted_here}）",
+                        f"{gname} · {len(gsrcs)} 份",
                         expanded=granted_here < len(gsrcs),
+                        icon=":material/folder:",
+                        key=f"permgrp_{gname}",
                     ):
-                        # 组级操作：整组授权 / 整组取消
-                        g1, g2, g3 = st.columns([1.2, 1.2, 5])
+                        # 父节点标题行：层级图标块 + 加粗组名 + 计数徽标
+                        st.markdown(
+                            f'<div class="tree-group">'
+                            f'<span class="tg-ico">▤</span>'
+                            f'<span>{design.esc(gname)}</span>'
+                            f'<span class="tg-count">已授权 {granted_here} / '
+                            f"{len(gsrcs)}</span></div>",
+                            unsafe_allow_html=True,
+                        )
+                        # 组级操作：整组授权 / 整组取消（全局次按钮样式）
+                        g1, g2, _g3 = st.columns([1.4, 1.4, 4])
                         with g1:
                             if st.button(
                                 "全选本组", key=f"grp_all_{gname}",
+                                icon=":material/check:",
                                 disabled=granted_here == len(gsrcs),
                             ):
                                 _set_group_auth(gname, gsrcs, True)
@@ -478,6 +564,7 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
                         with g2:
                             if st.button(
                                 "取消本组", key=f"grp_none_{gname}",
+                                icon=":material/close:",
                                 disabled=granted_here == 0,
                             ):
                                 _set_group_auth(gname, gsrcs, False)
@@ -485,19 +572,13 @@ with shell.open_layout("users", user, cfg, side_kind="admin") as main_col:
                                     f"已取消「{gname}」组授权", "success"
                                 )
                                 st.rerun()
-                        # 组内文档：文件名 + 勾选框
-                        with g3:
-                            st.markdown(
-                                f'<div class="pg-aux" style="text-align:right">'
-                                f"已授权 {granted_here} / {len(gsrcs)}</div>",
-                                unsafe_allow_html=True,
-                            )
+                        # 子节点：组内文档（缩进 + 导引线 = 树形层级）
                         for src in gsrcs:
                             name = Path(src).name or src
                             d1, d2 = st.columns([4, 1])
                             with d1:
                                 st.markdown(
-                                    f'<div class="cell-main">'
+                                    f'<div class="tree-leaf cell-main">'
                                     f'{design.file_icon(Path(src).suffix)}'
                                     f'<span class="cell-name" title="{design.esc(src)}">'
                                     f"{design.esc(name)}</span></div>",

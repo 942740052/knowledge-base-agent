@@ -29,6 +29,7 @@ python-dotenv                # .env 加载 API 密钥（FR-034）
 # --- 持久化（SQLite：用户/会话/审计/检查点，见数据库设计说明书 §3）---
 langgraph-checkpoint-sqlite  # SqliteSaver：LangGraph 会话记忆持久化（FR-023）
 bcrypt                       # 用户密码哈希（FR-027）
+pyjwt                        # Web 登录态 JWT 令牌（签发/校验，FR-027 Web 化）
 
 # --- 表示层（Streamlit，FR-030）---
 streamlit

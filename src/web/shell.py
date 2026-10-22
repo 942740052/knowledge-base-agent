@@ -43,14 +43,20 @@ def open_layout(active: str, user: dict, cfg, side_kind: str = "chat"):
     feedback.maybe_dialog()
 
     # ---- 侧边栏 ----
-    # 收起态用 data-collapsed 属性驱动（CSS 据此把宽度归零、内容区变宽）
-    collapsed = "true" if st.session_state.get("sidebar_collapsed") else "false"
-    st.markdown(
-        f'<script>document.querySelectorAll(\'[data-testid="stSidebar"]\')'
-        f'.forEach(function(el){{el.setAttribute("data-collapsed","{collapsed}");}});'
-        "</script>",
-        unsafe_allow_html=True,
-    )
+    # 收起态用 **class** 驱动（CSS 据此把宽度归零、内容区变宽）。
+    # ⚠️ v0.8.0 实测：`st.markdown` 里的 `<script>` **不会被浏览器执行**
+    # （Streamlit 用 innerHTML 插入，innerHTML 插入的 script 不执行）
+    # → 原先写 `data-collapsed` 属性的那段 JS **是死代码**（侧栏从未真正收起）。
+    #    现改为**服务端输出 class**（`.st-key-sidebar_collapsed`），
+    #    由 design.py 的 CSS 命中。
+    if st.session_state.get("sidebar_collapsed"):
+        st.markdown(
+            "<style>"
+            '[data-testid="stSidebar"] { width: 0 !important; min-width: 0 !important; }'
+            '[data-testid="stSidebar"] > div { display: none !important; }'
+            "</style>",
+            unsafe_allow_html=True,
+        )
     with st.sidebar:
         if side_kind == "admin":
             bootstrap.admin_sidebar(active, user, cfg)
