@@ -1,50 +1,185 @@
 <template>
-  <div class="sessions-page" style="max-width: 900px; margin: 0 auto">
-    <div class="page-title">会话列表</div>
-    <div v-if="!sessions.length" class="empty">暂无会话记录，请先在问答页提问。</div>
-    <div v-for="s in sessions" :key="s.id" class="sess-card">
-      <div class="sc-head">
-        <span class="sc-title"># {{ s.title || '（无标题）' }}</span>
-        <div class="sc-right">
-          <span class="sc-meta">{{ s.turns }} 轮 · {{ s.updated_at }}</span>
-          <el-button size="small" type="primary" text @click="continueChat(s)">续聊</el-button>
-        </div>
+  <!-- 会话列表 v1.5：与设计稿 page-sessions 同源（筛选段控 + 统计带 + 表卡） -->
+  <div class="page-inner">
+    <!-- 页头 -->
+    <div class="pg-header">
+      <div class="pg-header-text">
+        <h1 class="pg-title">会话列表</h1>
+        <p class="pg-sub">全部问答历史，可按时间筛选</p>
       </div>
+      <div class="pg-filters">
+        <div class="pg-seg" role="group" aria-label="时间筛选">
+          <button
+            v-for="f in filters" :key="f.key" type="button"
+            :class="['pg-seg-item', { 'is-active': filter === f.key }]"
+            @click="filter = f.key"
+          >{{ f.label }}</button>
+        </div>
+        <label class="pg-search">
+          <AppIcon name="search" :size="14" class="pg-search-ic" />
+          <input v-model="search" class="pg-search-input" type="text" placeholder="搜索会话…">
+        </label>
+      </div>
+    </div>
+
+    <!-- 统计数据带 -->
+    <div class="pg-stats">
+      <div class="pg-stat">
+        <span class="pg-stat-num">{{ statTotal }}</span>
+        <span class="pg-stat-label">总会话</span>
+      </div>
+      <div class="pg-stat">
+        <span class="pg-stat-num">{{ statTurns }}</span>
+        <span class="pg-stat-label">总轮次</span>
+      </div>
+      <div class="pg-stat">
+        <span class="pg-stat-num">{{ statWeek }}</span>
+        <span class="pg-stat-label">本周新增</span>
+      </div>
+    </div>
+
+    <!-- 会话表卡 -->
+    <div class="pg-table-card">
+      <div class="pg-row pg-row-head">
+        <span class="pg-col-title">会话</span>
+        <span class="pg-col-turns">轮次</span>
+        <span class="pg-col-time">最近活跃</span>
+        <span class="pg-col-action">操作</span>
+      </div>
+      <div v-for="s in filtered" :key="s.id" class="pg-row pg-row-data">
+        <span class="pg-col-title" :title="s.title">{{ s.title || '（无标题）' }}</span>
+        <span class="pg-col-turns">{{ s.turns }} 轮</span>
+        <span class="pg-col-time">{{ fmtTime(s.updated_at) }}</span>
+        <span class="pg-col-action">
+          <a href="javascript:void(0)" class="pg-link" @click="continueChat(s)">查看</a>
+        </span>
+      </div>
+      <div v-if="!filtered.length" class="pg-empty">暂无符合条件的会话</div>
+    </div>
+
+    <!-- 底部行 -->
+    <div class="pg-footer">
+      <span class="pg-note">如需清理历史数据，请联系管理员在数据库中操作</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../api/client'
+import AppIcon from '../components/AppIcon.vue'
 
-const sessions = ref<any[]>([])
 const router = useRouter()
+const sessions = ref<any[]>([])
+const filter = ref<'all' | 'week' | 'early'>('all')
+const search = ref('')
 
-async function load() {
-  const { data } = await api.get('/sessions')
-  sessions.value = data
+const filters = [
+  { key: 'all', label: '全部' },
+  { key: 'week', label: '本周' },
+  { key: 'early', label: '更早' },
+] as const
+
+// 解析后端时间（兼容空格分隔与 ISO）
+function parseTime(v?: string) {
+  if (!v) return null
+  const d = new Date(v.replace(' ', 'T'))
+  return isNaN(d.getTime()) ? null : d
 }
 
+// 会话表时间列：今天 → 今天 HH:MM / 昨天 → 昨天 HH:MM / 更早 → MM-DD
+function fmtTime(v?: string) {
+  const d = parseTime(v)
+  if (!d) return v || '—'
+  const now = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  const hm = `${p(d.getHours())}:${p(d.getMinutes())}`
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const t = d.getTime()
+  if (t >= dayStart) return `今天 ${hm}`
+  if (t >= dayStart - 86400000) return `昨天 ${hm}`
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+const filtered = computed(() => {
+  const weekAgo = Date.now() - 7 * 86400000
+  const kw = search.value.trim()
+  return sessions.value.filter((s) => {
+    if (kw && !(s.title || '').includes(kw)) return false
+    if (filter.value === 'week') {
+      const t = parseTime(s.updated_at)?.getTime() ?? 0
+      if (t < weekAgo) return false
+    } else if (filter.value === 'early') {
+      const t = parseTime(s.updated_at)?.getTime() ?? 0
+      if (t >= weekAgo) return false
+    }
+    return true
+  })
+})
+
+const statTotal = computed(() => sessions.value.length)
+const statTurns = computed(() => sessions.value.reduce((a, s) => a + (s.turns || 0), 0))
+const statWeek = computed(() => {
+  const weekAgo = Date.now() - 7 * 86400000
+  return sessions.value.filter((s) => (parseTime(s.updated_at)?.getTime() ?? 0) >= weekAgo).length
+})
+
+// 「查看」= 带回会话上下文进入问答页（ChatView onMounted 恢复）
 function continueChat(s: any) {
-  // 续聊：跳问答页并绑定 thread_id（借 localStorage 传递）
   localStorage.setItem('zhiku_thread', s.id)
   router.push('/')
 }
 
-onMounted(load)
+onMounted(async () => {
+  const { data } = await api.get('/sessions', { params: { limit: 500 } })
+  sessions.value = data
+})
 </script>
 
 <style scoped>
-.page-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
-.empty { color: var(--text2); padding: 40px; text-align: center; }
-.sess-card {
-  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-card);
-  padding: 14px 18px; margin-bottom: 12px;
-}
-.sc-head { display: flex; justify-content: space-between; align-items: center; }
-.sc-title { font-size: 14px; font-weight: 500; color: var(--text); }
-.sc-right { display: flex; align-items: center; gap: 12px; }
-.sc-meta { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+/* ---- 会话列表页 ---- */
+.page-inner { max-width: 1080px; margin: 0 auto; }
+
+/* 页头 */
+.pg-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.pg-title { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--zhiku-ink); }
+.pg-sub { margin: 4px 0 0; font-size: 13px; color: var(--zhiku-ink-2); }
+
+/* 筛选组 */
+.pg-filters { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.pg-seg { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); }
+.pg-seg-item { appearance: none; border: 0; background: transparent; height: 28px; padding: 0 12px; border-radius: 7px; font-family: inherit; font-size: 12.5px; line-height: 1; color: var(--zhiku-ink-2); cursor: pointer; }
+.pg-seg-item:hover { color: var(--zhiku-ink); }
+.pg-seg-item.is-active { background: var(--zhiku-surface-2); color: var(--zhiku-ink); font-weight: 500; }
+.pg-search { display: flex; align-items: center; gap: 8px; width: 224px; height: 36px; padding: 0 12px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); cursor: text; }
+.pg-search:focus-within { border-color: var(--zhiku-ring); }
+.pg-search-ic { flex-shrink: 0; color: var(--zhiku-ink-3); }
+.pg-search-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 13px; color: var(--zhiku-ink); }
+.pg-search-input::placeholder { color: var(--zhiku-ink-3); }
+
+/* 统计数据带 */
+.pg-stats { display: flex; align-items: stretch; margin-bottom: 16px; padding: 16px 20px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-lg); }
+.pg-stat { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.pg-stat + .pg-stat { border-left: 1px solid var(--zhiku-border); padding-left: 20px; }
+.pg-stat-num { font-size: 22px; font-weight: 600; line-height: 1.2; color: var(--zhiku-ink); font-variant-numeric: tabular-nums; }
+.pg-stat-label { font-size: 12px; color: var(--zhiku-ink-3); }
+
+/* 会话表卡 */
+.pg-table-card { background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-lg); overflow: hidden; }
+.pg-row { display: grid; grid-template-columns: 1fr 90px 110px 120px; align-items: center; padding: 0 16px; }
+.pg-row-head { padding-top: 10px; padding-bottom: 10px; background: var(--zhiku-surface-2); font-size: 12px; color: var(--zhiku-ink-2); }
+.pg-row-data { height: 48px; border-top: 1px solid var(--zhiku-border); font-size: 13px; }
+.pg-row-data:hover { background: var(--zhiku-surface-2); }
+.pg-col-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 16px; color: var(--zhiku-ink); }
+.pg-col-turns { font-family: var(--zhiku-font-mono); color: var(--zhiku-ink-2); font-variant-numeric: tabular-nums; }
+.pg-col-time { font-family: var(--zhiku-font-mono); font-size: 12px; color: var(--zhiku-ink-3); font-variant-numeric: tabular-nums; }
+.pg-col-action { font-size: 12px; }
+.pg-link { font-size: 12px; color: var(--zhiku-brand-mid); text-decoration: none; }
+.pg-link:hover { text-decoration: underline; }
+.pg-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--zhiku-ink-3); border-top: 1px solid var(--zhiku-border); }
+
+/* 底部行 */
+.pg-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
+.pg-note { font-size: 12px; color: var(--zhiku-ink-3); }
 </style>

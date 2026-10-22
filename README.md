@@ -3,9 +3,9 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：**v1.2**（**Streamlit 表示层彻底移除**：`src/web/` + `.streamlit/` 删除、auth_jwt/stream_answer 内聚归一至 `src/api/`、streamlit 依赖与 6 个 web 测试文件移除，pytest 86/86；主入口唯一为 FastAPI :8000）← 历史：v0.8.0（Web 前端**第三轮精修**：**登录页单卡片 3D 翻转** + **组件风格统一** + **信息层级清晰** + **交互反馈完整** + **卡片化布局** + **文字可读性治理** + **JWT 无状态登录态**；核心引擎 + 表示层全部就绪）+ **v1.1 前后端分离已落地**（FastAPI 网关 + Vue 3 SPA，业务内核原样复用，见《前后端分离演进方案-architecture-evolution.md》）+ **v1.1.1**（Vue 登录页企业级改版：左右分栏 + 视口锁定 + 第三方登录占位）
+> 当前版本：**v1.5**（**主界面全站重构**：9 页统一「暖白石灰 + 翡翠点缀」设计语言（与登录页同源 `--zhiku-*` 令牌）、新增管理总览/知识库概览/个人中心三页、SPA history 路由刷新回退，pytest 90/90）← 历史：v1.2（**Streamlit 表示层彻底移除**：`src/web/` + `.streamlit/` 删除、auth_jwt/stream_answer 内聚归一至 `src/api/`、streamlit 依赖与 6 个 web 测试文件移除，pytest 86/86；主入口唯一为 FastAPI :8000）← 更早：v0.8.0（Web 前端**第三轮精修**：**登录页单卡片 3D 翻转** + **组件风格统一** + **信息层级清晰** + **交互反馈完整** + **卡片化布局** + **文字可读性治理** + **JWT 无状态登录态**；核心引擎 + 表示层全部就绪）+ **v1.1 前后端分离已落地**（FastAPI 网关 + Vue 3 SPA，业务内核原样复用，见《前后端分离演进方案-architecture-evolution.md》）+ **v1.1.1**（Vue 登录页企业级改版：左右分栏 + 视口锁定 + 第三方登录占位）
 
-> 前后端分离演进（v1.1）进展：**阶段 1 API 化 ✅**（`src/api/` FastAPI 网关：REST + SSE + JWT `Authorization` 头鉴权，pytest 197/197）→ **阶段 2 Vue 3 SPA ✅**（`frontend/`：登录/问答/会话/管理端四视图 + SSE 流式 + 路由守卫）→ **阶段 3 收尾 ✅**（静态托管 `frontend/dist` + 前后端联调验证打通）→ **v1.1.1 收尾迭代 ✅**（Vue 登录页左右分栏改版 + EP 主色对齐翡翠绿 + Streamlit 弃用口径记录）→ **v1.2 Streamlit 移除 ✅**（`src/web/` 删除 + 依赖内聚归一 + pytest 86/86 回归）
+> 前后端分离演进（v1.1）进展：**阶段 1 API 化 ✅**（`src/api/` FastAPI 网关：REST + SSE + JWT `Authorization` 头鉴权，pytest 197/197）→ **阶段 2 Vue 3 SPA ✅**（`frontend/`：登录/问答/会话/管理端四视图 + SSE 流式 + 路由守卫）→ **阶段 3 收尾 ✅**（静态托管 `frontend/dist` + 前后端联调验证打通）→ **v1.1.1 收尾迭代 ✅**（Vue 登录页左右分栏改版 + EP 主色对齐翡翠绿 + Streamlit 弃用口径记录）→ **v1.2 Streamlit 移除 ✅**（`src/web/` 删除 + 依赖内聚归一 + pytest 86/86 回归）→ **v1.3/v1.4**（登录页极简重构 + 密码策略统一 / 知识库未命中兜底闲聊）→ **v1.5 主界面重构 ✅**（设计稿驱动：10 页高保真 → Vue 落地，9 页改版 + 3 新页 + SPA 回退，pytest 90/90）
 
 ---
 
@@ -50,6 +50,7 @@
 | **JWT 无状态登录态**（v0.8.0） | 登录/注册成功签发 **HS256 JWT**（24h 过期），令牌存 `session_state["jwt_token"]`；页面每次运行经 `verify_token` **无状态校验**还原登录态（过期/篡改自动登出）；无令牌时**回退**读 `session_state["user"]`（兼容旧路径与测试） | **新增模块 `src/web/auth_jwt.py`**（`create_token` / `verify_token` / `_secret`）+ `bootstrap.current_user()` |
 | **前后端分离演进**（v1.1 规划） | 业务内核原样复用，表示层演进为「FastAPI 网关 + Vue 3 SPA」：REST + SSE 流式问答 / JWT `Authorization` 头鉴权中间件 / 双形态令牌互认 | `src/api/`（FastAPI）+ `frontend/`（Vue 3）——**见《前后端分离演进方案-architecture-evolution.md》** |
 | **Vue 登录页企业级改版**（v1.1.1） | 左右分栏（左 44% 品牌区：深色渐变 + 知识图谱 SVG + slogan + 三条能力点 / 右表单区 360px 居中）；**整页 100dvh 视口锁定零滚动**；分段切换 + el-form rules 校验 + 注册密码强度条 + 记住用户名 + **第三方登录占位**（企业微信/钉钉/GitHub）+ 登录 401 错误反馈补齐；EP 主色全局对齐翡翠绿 | `frontend/src/views/LoginView.vue` + `styles/tokens.css` 的 `--el-color-primary` 色阶 |
+| **主界面全站重构**（v1.5） | 9 页统一「暖白石灰 stone 底 `#FAFAF9` + 翡翠点缀 `#10B981` + 深林绿主按钮」设计语言（与登录页同源 `--zhiku-*` 令牌，设计稿驱动）：应用壳（56px 顶栏 + 216px 侧栏分组导航）、问答双态（欢迎态建议 chips / 对话态引用角标 + 来源卡 + 流式骨架）、会话列表（筛选段控 + 统计带）；**新增** 管理总览 / 知识库概览 / 个人中心 三页；管理端四页按真实接口改版；SPA history 路由刷新回退 | `MainLayout.vue` + `styles/tokens.css` + 9 个视图 + `components/AppIcon.vue`（lucide 线稿内联图标）+ `app.py` 的 `SPAStaticFiles` |
 
 ## 三、技术栈
 
@@ -63,7 +64,7 @@
 - **工具协议**：MCP（Model Context Protocol）—— langchain-mcp-adapters + FastMCP（stdio）
 - **表示层（SSR 兼容形态）**：Streamlit（Web 前端，v0.8.0 前端第三轮精修：**登录页单卡片 3D 翻转** `flip_card_front/_back` + **组件风格统一**（输入框外壳浅色化 / 自定义复选框 / 绿色文字按钮 / 分段控件）+ **信息层级分层** + **文字可读性治理** + **JWT 无状态登录态** `auth_jwt.py`；沿用 v0.7.0 的 **设计令牌统一** `theme._STRUCT` + `design.py` + **48px 全局顶部栏** `nav.topbar()` + **240px 侧边栏 / 流体内容区** `nav.CONTENT_W` + **操作反馈** `feedback.py`；页面集合：问答端「登录 / 问答 / 会话列表」+ 管理端「文档管理 / 用户与权限 / 知识库空间 / 运行日志」，两端共用同一套侧边栏）
 - **后端网关（v1.1 演进）**：FastAPI（REST + SSE 流式问答 / JWT 鉴权中间件 `Authorization: Bearer` / CORS / 静态托管，见演进方案）
-- **前端 SPA（v1.1 演进，Vue 3 定稿）**：Vue 3 + Vite + TypeScript + Element Plus + Pinia（登录 / 问答 SSE 流式 / 会话 / 管理端视图，设计令牌沿用智能绿体系）
+- **前端 SPA（v1.1 演进，Vue 3 定稿）**：Vue 3 + Vite + TypeScript + Element Plus + Pinia（登录 / 问答 SSE 流式 / 会话 / 知识库概览 / 个人中心 / 管理端五视图；v1.5 起设计语言与登录页同源 `--zhiku-*` 暖白石灰 + 翡翠令牌）
 - **认证**：JWT（pyjwt，HS256 无状态令牌，24h 过期；SSR 形态存 `session_state`，演进后经 HTTP 头承载，双形态令牌互认）
 - **语言**：Python 3.11+
 
@@ -88,10 +89,10 @@
 │   ├── eval/                        # dataset / metrics / hallucination（幻觉实验）
 │   ├── api/                         # FastAPI 网关（v1.1 起：app.py 路由+静态托管 / auth.py 登录签发 JWT / auth_jwt.py JWT 权威实现（v1.2 归一） / chat.py SSE 流式（stream_answer 内聚） / docs.py / admin.py）
 │   └── utils/                       # logger / retry / offline（离线假实现）
-├── frontend/                        # Vue 3 SPA（v1.1 演进：Vite + Element Plus + Pinia，SSE 流式问答 / 引用卡 / 管理端视图）
+├── frontend/                        # Vue 3 SPA（v1.1 演进：Vite + Element Plus + Pinia；v1.5 主界面重构：9 页统一暖白石灰 + 翡翠设计语言 / 3 新页 / SPA 回退）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（离线 86 项，全绿；v1.2 移除 111 条 Streamlit 端用例）
+└── tests/                           # pytest（离线 90 项，全绿；v1.2 移除 111 条 Streamlit 端用例）
 ```
 
 ## 五、运行方式
@@ -172,10 +173,11 @@ cd frontend && npm run build                   # 生产：构建到 frontend/dis
 - **测试**：pytest **187/187**（离线全绿）+ TC-001~078 全 PASS；v0.8.0 新增 `tests/test_web_v080.py` **23 条**（设计系统 v3 / 文字可读性 / 登录页 3D 翻转 / **历史遗留 `<script>` 死代码回归** / 问答页分层 / 布局不变项）+ `tests/test_web.py` **+4 条**（JWT 签发·过期·篡改·错密钥）
 - **前后端分离（v1.1，阶段 1 + 2）**：`src/api/` FastAPI 网关 + `frontend/` **Vue 3 SPA** 落地——
   - **后端**：`/api/auth`（JWT 签发，双形态令牌互认）/ `/api/chat`（**SSE 流式** `event: token`/`final`）/ `/api/sessions` / `/api/docs` / `/api/admin/*`；`get_current_user`（Bearer 鉴权中间件）+ `require_admin`（RBAC 403）；
-  - **前端**：登录/注册、问答（SSE 流式 `ReadableStream` + 引用卡）、会话列表、管理端四页（文档上传/用户/空间/日志）；axios 拦截器 + 路由守卫；Vite 代理 /api→8000；
+  - **前端**：登录/注册、问答（SSE 流式 `ReadableStream` + 引用角标/来源卡）、会话列表、知识库概览、个人中心、管理端五页（总览/文档上传/用户/空间/日志；v1.5）；axios 拦截器 + 路由守卫；Vite 代理 /api→8000；
   - **验证**：pytest **197/197** 全绿（含 `tests/test_api.py` 10 条）+ Playwright 浏览器全链路（注册→SSE 问答→会话→admin 四页→文档上传入库→登出）
 - **Vue 登录页企业级改版（v1.1.1）**：左右分栏（左 44% 品牌区：渐变 + 知识图谱 SVG + slogan「让每一次提问都有出处」+ 三条能力点；右 360px 表单区 `margin:auto` 弹性居中）+ **视口锁定**（`100dvh` + `overflow:hidden`，零滚动条）+ 完整功能（声明式校验 / 密码强度三档 / 记住用户名 / 401 错误反馈 / focus-visible / <880px 响应式）+ 第三方登录占位（企业微信/钉钉/GitHub）+ Element Plus 主色阶对齐翡翠绿
 - **Streamlit 表示层移除（v1.2）**：删除 `src/web/` 全目录 + `.streamlit/` + streamlit 依赖 + 6 个 web 测试文件（111 条用例）；**依赖内聚归一**——JWT 权威实现自 `web/auth_jwt.py` 上移至 `src/api/auth_jwt.py`（HS256 签发/校验不变），`stream_answer` 双通道流式辅助自 `web/bootstrap.py` 内聚进 `src/api/chat.py`（纯 LangGraph 实现，零框架依赖）；回归 pytest **86/86** 全绿；**主入口唯一为 FastAPI :8000**
+- **主界面全站重构（v1.5）**：`docs/设计-design/主界面重构-design/` 10 页高保真驱动——`MainLayout.vue` 应用壳（56px 顶栏 + 216px 侧栏用户区 4 项/管理区 5 项）、`tokens.css` 升级 `--zhiku-*` 全语义令牌、问答页双态（欢迎 chips / 引用角标 + 来源卡 + 流式骨架，SSE 逻辑零改动）、会话列表筛选+统计带、管理端四页按真实接口改版；**新增** `/admin/dashboard` 管理总览、`/kb-overview` 知识库概览、`/profile` 个人中心三页；后端 `GET /api/sessions?limit=` + `SPAStaticFiles` history 回退（刷新不 404）；pytest **90/90** 全绿
 - **过程资产**：四轮检索调优留痕、双口径阈值定稿法、LangChain 1.x 迁移坑、LangGraph config 注入坑、MCP async-only 工具坑、PowerShell BOM 坑、langchain-chroma filter 参数坑、INSERT OR IGNORE 唯一索引坑、logging 模块级初始化不落文件坑、Streamlit AppTest 三坑（st.form 不可交互 / switch_page 未注册异常 / 相对路径解析）、Streamlit 前端双端布局与主题切换五坑（url_path 嵌套白屏 / page_link 签名与渲染结构 / CSS 位置选择器误伤嵌套 columns / 浅色主题原生组件残留 / 窄列图标撑破布局）、**Streamlit CSS 作用域三条纪律**（button 后代选择器 + 三态覆写 / 图标与文字 `* { color: inherit }` / 不得用 HTML 标签包裹组件）、**v0.7.0 新增三坑**（Streamlit 组件不可被 HTML 包裹 → 用 `st.container(key=...)` 拿 `.st-key-*` 钩子 / `stHeader` 遮挡自绘顶栏 → `pointer-events: none` + 压低 z-index / 表格列对齐必须表头与数据行同权重 `st.columns`）、**v0.8.0 新增四坑**（`st.markdown` 里的 `<script>` **不执行** → 交互必须原生 widget + 状态由 server 端 class 驱动 / 组件不可被 HTML 包裹 → 3D 翻转用 CSS 定位兄弟节点 / `st.container(key=)` 与 `st.button(key=)` 共用 key 命名空间 / 隐藏面 `visibility: hidden` 必须配 `pointer-events: none`）+ **v0.8.0 静默失效坑**（历史遗留的 `<script>` 可能一直失效——v0.6.0/v0.7.0 期间写的 3 处全是死代码，用户以为能用实际点了没反应且不报错）——均沉淀经验仓库
 
 ## 七、进度

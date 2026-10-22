@@ -617,11 +617,25 @@ frontend/
 │   ├── main.ts / App.vue / router/index.ts（路由守卫：无 token / 401 → 登录）
 │   ├── api/         # axios 实例（拦截器带 Authorization: Bearer）+ SSE 消费（fetch ReadableStream）
 │   ├── stores/      # Pinia：auth（token localStorage + user）+ chat（会话状态）
-│   ├── views/       # LoginView / ChatView（SSE 流式 + 引用卡 :target）/ SessionsView / admin/*（docs/users/spaces/logs）
-│   ├── components/  # 复用智能绿设计令牌（抽取自 web/design.py → CSS 变量）+ Element Plus 组件
-│   └── styles/      # 设计令牌 CSS 变量（Vue 3 单文件组件内引用）
+│   ├── views/       # LoginView / ChatView（SSE 流式 + 引用角标 :target）/ SessionsView / KbOverviewView / ProfileView / admin/*（dashboard/docs/users/spaces/logs）
+│   ├── components/  # AppIcon.vue（lucide 线稿内联图标组件）+ Element Plus 组件
+│   └── styles/      # 设计令牌 CSS 变量（--zhiku-* 暖白石灰 + 翡翠体系，登录页/主界面同源）
 └── dist/            # 构建产物，由 FastAPI 静态托管
 ```
+
+#### v1.5 主界面重构（2026-10-23，设计稿驱动）
+
+> **依据**：`docs/设计-design/主界面重构-design/`（10 页高保真 + project-shell 应用壳权威 partial + colors_and_type.css 令牌契约；solo-design 双门禁 0 错误 0 警告）。视觉语言与登录页 v2 完全同源：暖白石灰 stone 底 `#FAFAF9` + 翡翠点缀 `#10B981` + 深林绿主按钮 `#047857`（统一 `--zhiku-*` 令牌）。
+
+| 变更 | 内容 |
+|---|---|
+| 应用壳 | `MainLayout.vue` 重写为设计稿壳：56px 顶栏（Logo + admin 徽标 + 用户下拉）+ 216px 侧栏（用户区 4 项 / 管理区 5 项分组）+ page-main；导航高亮按 `route.name` 对齐 |
+| 令牌 | `styles/tokens.css` 升级为 `--zhiku-*` 全语义令牌（background/card/primary/muted/border/ring/radius/shadow/状态色/mono 字体 + 布局/动效变量），旧别名兼容层保留；EP 主色 `--el-color-primary` 对齐翡翠绿色阶 |
+| 问答页 | 双态合一：无消息 → 欢迎态（眉题 + 4 建议 chips + 引用溯源说明）；有消息/流式 → 对话态（用户气泡圆角 16/16/4/16、AI 白卡 + 引用角标 `[n]` 可点击锚点 + 来源卡左翡翠边 + 流式骨架条）；**SSE 消费逻辑（chatStream / 转义 / final 兜底）原样保留** |
+| 会话列表 | 筛选段控（全部/本周/更早）+ 关键词搜索 + 统计带（总会话/总轮次/本周新增）+ 表卡；「查看」经 `localStorage.zhiku_thread` 回问答页续聊（ChatView 挂载时恢复历史） |
+| 新增 3 页 | `/kb-overview` 知识库概览（4 格数据带 + 文档分布卡（占比条）+ 使用指引）、`/profile` 个人中心（账号卡 + 偏好卡（引用角标开关 `zhiku_pref_cite`）+ 关于卡）、`/admin/dashboard` 管理总览（KPI 带 + 最近会话 + 最近日志），路由注册（dashboard 带 `meta.admin` 守卫） |
+| 管理端改版 | docs（搜索/类型段控 + 已就绪徽标 + 深林绿主按钮上传）、users（统计行 + 角色徽标）、spaces（空间卡栅格 + 默认徽标）、logs（级别段控 + mono 日志表 150/80/1fr 网格）——均按真实接口取数，不造无后端支撑的控件 |
+| 后端 | `GET /api/sessions` 新增 `?limit=`（默认 20，钳制 1..500）；`app.py` 新增 `SPAStaticFiles` history 路由回退（非 `/api` 路径 404 → `index.html`，刷新 `/sessions` `/admin/*` 不再 404，API 404 语义保留） |
 
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 

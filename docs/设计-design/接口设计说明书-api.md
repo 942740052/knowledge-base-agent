@@ -525,7 +525,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/auth/login` | POST | 无 | `{username, password}` | `{token, user:{id,username,role}}` | FR-027 |
 | `/api/auth/register` | POST | 无 | `{username, password}` | `{token, user}`（角色固定 employee） | FR-027 |
 | `/api/chat` | POST | Bearer | `{question, thread_id}` | **SSE 流式**（见 8.2） | FR-030/011 |
-| `/api/sessions` | GET | Bearer | — | `[{id, title, turns, updated_at}]`（user_id 过滤） | FR-033/014 |
+| `/api/sessions` | GET | Bearer | `?limit=`（默认 20，钳制 1..500；v1.5） | `[{id, title, turns, updated_at}]`（user_id 过滤） | FR-033/014 |
 | `/api/sessions/{id}/history` | GET | Bearer | — | `[{question, answer, refused, citations}]` | FR-014/021 |
 | `/api/docs` | GET | Bearer | — | `[{source, chunks, mtime, visible}]`（按可见性） | FR-031/008 |
 | `/api/docs` | POST | Bearer+admin | multipart 文件 | `{added, updated, created}` | FR-031/006 |

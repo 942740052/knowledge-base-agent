@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户与权限</title>
+    <style id="theme-vars">
+/* 知库 · 主界面设计令牌 v2（与登录页 v2 完全同源：暖白中性主体 + 翡翠点缀）
+   前缀：zhiku。语义别名齐全：background/foreground/card/popover/primary/muted/border/input/ring/radius */
+
+:root {
+  /* ---- 中性基底（暖石灰 stone 系）---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
+
+  /* ---- 品牌单一色相（仅作点缀：Logo / 焦点 / 链接 / 主按钮）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
+
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
+
+  /* ---- 圆角（2 档 + 控件档）---- */
+  --zhiku-radius-sm: 4px;
+  --zhiku-radius-md: 10px;
+  --zhiku-radius-lg: 14px;
+
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+  --zhiku-line: #E7E5E4;
+  --zhiku-surface-2: #F5F5F4;
+
+  /* ---- 品牌深浅阶（同一翡翠色相）---- */
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
+
+  /* ---- 状态色（仅限状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 阴影（克制三档，暖灰基调）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--zhiku-background);
+    --color-foreground: var(--zhiku-foreground);
+    --color-card: var(--zhiku-card);
+    --color-card-foreground: var(--zhiku-card-foreground);
+    --color-popover: var(--zhiku-popover);
+    --color-popover-foreground: var(--zhiku-popover-foreground);
+    --color-primary: var(--zhiku-primary);
+    --color-primary-foreground: var(--zhiku-primary-foreground);
+    --color-muted: var(--zhiku-muted);
+    --color-muted-foreground: var(--zhiku-muted-foreground);
+    --color-border: var(--zhiku-border);
+    --color-input: var(--zhiku-input);
+    --color-ring: var(--zhiku-ring);
+    --radius-sm: var(--zhiku-radius-sm);
+    --radius-md: var(--zhiku-radius-md);
+    --radius-lg: var(--zhiku-radius-lg);
+  }
+  @layer base {
+    body { background: var(--zhiku-background); color: var(--zhiku-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--zhiku-background); }
+      .text-background { color: var(--zhiku-background); }
+      .border-background { border-color: var(--zhiku-background); }
+      .ring-background { --tw-ring-color: var(--zhiku-background); }
+      .bg-foreground { background-color: var(--zhiku-foreground); }
+      .text-foreground { color: var(--zhiku-foreground); }
+      .border-foreground { border-color: var(--zhiku-foreground); }
+      .ring-foreground { --tw-ring-color: var(--zhiku-foreground); }
+      .bg-card { background-color: var(--zhiku-card); }
+      .text-card { color: var(--zhiku-card); }
+      .border-card { border-color: var(--zhiku-card); }
+      .ring-card { --tw-ring-color: var(--zhiku-card); }
+      .bg-card-foreground { background-color: var(--zhiku-card-foreground); }
+      .text-card-foreground { color: var(--zhiku-card-foreground); }
+      .border-card-foreground { border-color: var(--zhiku-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--zhiku-card-foreground); }
+      .bg-popover { background-color: var(--zhiku-popover); }
+      .text-popover { color: var(--zhiku-popover); }
+      .border-popover { border-color: var(--zhiku-popover); }
+      .ring-popover { --tw-ring-color: var(--zhiku-popover); }
+      .bg-popover-foreground { background-color: var(--zhiku-popover-foreground); }
+      .text-popover-foreground { color: var(--zhiku-popover-foreground); }
+      .border-popover-foreground { border-color: var(--zhiku-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--zhiku-popover-foreground); }
+      .bg-primary { background-color: var(--zhiku-primary); }
+      .text-primary { color: var(--zhiku-primary); }
+      .border-primary { border-color: var(--zhiku-primary); }
+      .ring-primary { --tw-ring-color: var(--zhiku-primary); }
+      .bg-primary-foreground { background-color: var(--zhiku-primary-foreground); }
+      .text-primary-foreground { color: var(--zhiku-primary-foreground); }
+      .border-primary-foreground { border-color: var(--zhiku-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--zhiku-primary-foreground); }
+      .bg-muted { background-color: var(--zhiku-muted); }
+      .text-muted { color: var(--zhiku-muted); }
+      .border-muted { border-color: var(--zhiku-muted); }
+      .ring-muted { --tw-ring-color: var(--zhiku-muted); }
+      .bg-muted-foreground { background-color: var(--zhiku-muted-foreground); }
+      .text-muted-foreground { color: var(--zhiku-muted-foreground); }
+      .border-muted-foreground { border-color: var(--zhiku-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--zhiku-muted-foreground); }
+      .bg-border { background-color: var(--zhiku-border); }
+      .text-border { color: var(--zhiku-border); }
+      .border-border { border-color: var(--zhiku-border); }
+      .ring-border { --tw-ring-color: var(--zhiku-border); }
+      .bg-input { background-color: var(--zhiku-input); }
+      .text-input { color: var(--zhiku-input); }
+      .border-input { border-color: var(--zhiku-input); }
+      .ring-input { --tw-ring-color: var(--zhiku-input); }
+      .bg-ring { background-color: var(--zhiku-ring); }
+      .text-ring { color: var(--zhiku-ring); }
+      .border-ring { border-color: var(--zhiku-ring); }
+      .ring-ring { --tw-ring-color: var(--zhiku-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+<style id="app-shell-css">
+  .app-frame,
+  .app-frame *,
+  .app-frame *::before,
+  .app-frame *::after { box-sizing: border-box; }
+
+  .app-frame {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--zhiku-font-sans);
+    color: var(--zhiku-ink);
+    background: var(--zhiku-background);
+  }
+
+  /* ---- 顶栏 ---- */
+  .topbar {
+    height: 56px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border-bottom: 1px solid var(--zhiku-border);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tb-logo {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    background: var(--zhiku-primary);
+    border-radius: var(--zhiku-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-logo-ic { width: 16px; height: 16px; display: block; color: var(--zhiku-primary-foreground); }
+  .tb-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
+  .tb-sub {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--zhiku-ink-3);
+  }
+  .tb-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .tb-user:hover { background: var(--zhiku-surface-2); }
+  .tb-user-name { font-size: 13px; color: var(--zhiku-ink-2); }
+  .tb-avatar {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--zhiku-surface-2);
+    border: 1px solid var(--zhiku-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-avatar-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+  .tb-caret-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+
+  /* ---- 主体 ---- */
+  .app-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* ---- 侧边栏 ---- */
+  .sidebar {
+    width: 216px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border-right: 1px solid var(--zhiku-border);
+    padding: 12px 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--zhiku-radius-md);
+    color: var(--zhiku-ink-2);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .nav-item-ic { width: 18px; height: 18px; display: block; }
+  .nav-item:hover { background: var(--zhiku-surface-2); }
+  .nav-item.is-active {
+    background: var(--zhiku-brand-wash);
+    color: var(--zhiku-brand-mid);
+    font-weight: 600;
+  }
+
+  /* ---- 管理区分组 ---- */
+  .nav-admin-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-divider {
+    height: 1px;
+    background: var(--zhiku-border);
+    margin: 14px 4px 6px;
+  }
+  .nav-group-title {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--zhiku-ink-3);
+    padding: 8px 12px 4px;
+  }
+
+  /* ---- 主内容框 ---- */
+  .page-main {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    background: var(--zhiku-background);
+    padding: 24px 28px;
+  }
+</style>
+<div class="app-frame">
+  <header class="topbar">
+    <div class="tb-brand">
+      <div class="tb-logo"><i data-lucide="library" class="tb-logo-ic"></i></div>
+      <span class="tb-name">知库</span>
+      <span class="tb-sub">ZHIKU · AGENT</span>
+    </div>
+    <div class="tb-user" data-slot="topbarUserArea">
+      <span class="tb-badge-admin">admin</span>
+      <span class="tb-user-name">boss</span>
+      <span class="tb-avatar"><i data-lucide="user-round" class="tb-avatar-ic"></i></span>
+      <i data-lucide="chevron-down" class="tb-caret-ic"></i>
+    </div>
+  </header>
+  <div class="app-body">
+    <aside class="sidebar">
+      <nav class="nav-group" aria-label="用户导航">
+        <a href="#" class="nav-item" data-nav="chat" data-dom-id="nav-chat"><i data-lucide="message-square" class="nav-item-ic"></i><span>问答</span></a>
+        <a href="#" class="nav-item" data-nav="sessions" data-dom-id="nav-sessions"><i data-lucide="history" class="nav-item-ic"></i><span>会话列表</span></a>
+        <a href="#" class="nav-item" data-nav="kb-overview" data-dom-id="nav-kb-overview"><i data-lucide="library" class="nav-item-ic"></i><span>知识库概览</span></a>
+        <a href="#" class="nav-item" data-nav="profile" data-dom-id="nav-profile"><i data-lucide="user-round" class="nav-item-ic"></i><span>个人中心</span></a>
+      </nav>
+      <div class="nav-admin-group" data-slot="sidebarAdminSection">
+        <div class="nav-divider"></div>
+        <div class="nav-group-title">管理区</div>
+        <nav class="nav-group" aria-label="管理区导航">
+          <a href="#" class="nav-item" data-nav="admin-dashboard" data-dom-id="nav-admin-dashboard"><i data-lucide="layout-dashboard" class="nav-item-ic"></i><span>管理总览</span></a>
+          <a href="#" class="nav-item" data-nav="admin-docs" data-dom-id="nav-admin-docs"><i data-lucide="file-text" class="nav-item-ic"></i><span>文档管理</span></a>
+          <a href="#" class="nav-item is-active" data-nav="admin-users" data-dom-id="nav-admin-users"><i data-lucide="users" class="nav-item-ic"></i><span>用户与权限</span></a>
+          <a href="#" class="nav-item" data-nav="admin-spaces" data-dom-id="nav-admin-spaces"><i data-lucide="folder-open" class="nav-item-ic"></i><span>知识库空间</span></a>
+          <a href="#" class="nav-item" data-nav="admin-logs" data-dom-id="nav-admin-logs"><i data-lucide="scroll-text" class="nav-item-ic"></i><span>运行日志</span></a>
+        </nav>
+      </div>
+    </aside>
+    <main class="page-main">
+      <div class="pg" id="page-page-admin-users">
+        <div class="pg-head">
+          <div class="pg-head-left">
+            <div class="pg-crumb">管理区 / 用户</div>
+            <h1 class="pg-title">用户与权限</h1>
+            <p class="pg-sub">账号管理与角色控制</p>
+          </div>
+          <button type="button" class="pg-btn-primary"><i data-lucide="user-plus" class="pg-btn-ic"></i>新增用户</button>
+        </div>
+        <div class="pg-stats">
+          <span>共 5 账号</span>
+          <span>管理员 1</span>
+          <span>员工 3</span>
+          <span>停用 1</span>
+        </div>
+        <div class="pg-card">
+          <div class="pg-tr pg-thead">
+            <span>用户</span>
+            <span>角色</span>
+            <span>会话数</span>
+            <span>状态</span>
+            <span>创建时间</span>
+            <span>操作</span>
+          </div>
+          <div class="pg-tr pg-row">
+            <span class="pg-user"><i data-lucide="user-round" class="pg-user-ic"></i>boss</span>
+            <span><span class="pg-role pg-role-admin">admin</span></span>
+            <span class="pg-num">12</span>
+            <span class="pg-state pg-state-normal">正常</span>
+            <span class="pg-num">2026-09-01</span>
+            <span class="pg-acts"><a href="#" class="pg-act-link">重置密码</a></span>
+          </div>
+          <div class="pg-tr pg-row">
+            <span class="pg-user"><i data-lucide="user-round" class="pg-user-ic"></i>demo</span>
+            <span><span class="pg-role pg-role-employee">employee</span></span>
+            <span class="pg-num">38</span>
+            <span class="pg-state pg-state-normal">正常</span>
+            <span class="pg-num">2026-09-12</span>
+            <span class="pg-acts"><a href="#" class="pg-act-link">重置密码</a><a href="#" class="pg-act-dim">停用</a></span>
+          </div>
+          <div class="pg-tr pg-row">
+            <span class="pg-user"><i data-lucide="user-round" class="pg-user-ic"></i>zhangsan</span>
+            <span><span class="pg-role pg-role-employee">employee</span></span>
+            <span class="pg-num">9</span>
+            <span class="pg-state pg-state-normal">正常</span>
+            <span class="pg-num">2026-09-20</span>
+            <span class="pg-acts"><a href="#" class="pg-act-link">重置密码</a><a href="#" class="pg-act-dim">停用</a></span>
+          </div>
+          <div class="pg-tr pg-row">
+            <span class="pg-user"><i data-lucide="user-round" class="pg-user-ic"></i>liyang</span>
+            <span><span class="pg-role pg-role-employee">employee</span></span>
+            <span class="pg-num">4</span>
+            <span class="pg-state pg-state-normal">正常</span>
+            <span class="pg-num">2026-10-02</span>
+            <span class="pg-acts"><a href="#" class="pg-act-link">重置密码</a><a href="#" class="pg-act-dim">停用</a></span>
+          </div>
+          <div class="pg-tr pg-row pg-row-disabled">
+            <span class="pg-user"><i data-lucide="user-round" class="pg-user-ic"></i>guest</span>
+            <span><span class="pg-role pg-role-employee">employee</span></span>
+            <span class="pg-num">0</span>
+            <span class="pg-state pg-state-off">停用</span>
+            <span class="pg-num">2026-09-28</span>
+            <span class="pg-acts"><a href="#" class="pg-act-link">重置密码</a><a href="#" class="pg-act-dim">启用</a></span>
+          </div>
+        </div>
+        <div class="pg-note">admin：全部权限（文档/用户/空间/日志）；employee：问答、会话、个人中心。</div>
+      </div>
+    </main>
+  </div>
+</div>
+<style id="page-css">
+  /* ---- 页面：用户与权限 ---- */
+  .pg { max-width: 1120px; margin: 0 auto; }
+
+  /* 页头 */
+  .pg-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .pg-crumb {
+    font-family: var(--zhiku-font-mono);
+    font-size: 11px;
+    color: var(--zhiku-ink-3);
+  }
+  .pg-title {
+    margin: 6px 0 4px;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--zhiku-ink);
+  }
+  .pg-sub { font-size: 13px; color: var(--zhiku-ink-2); }
+  .pg-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--zhiku-brand-mid);
+    color: var(--zhiku-primary-foreground);
+    font-family: var(--zhiku-font-sans);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 18px;
+    border: none;
+    border-radius: var(--zhiku-radius-md);
+    cursor: pointer;
+  }
+  .pg-btn-primary:hover { background: var(--zhiku-brand-deep); }
+  .pg-btn-ic { width: 14px; height: 14px; display: block; }
+
+  /* 统计行 */
+  .pg-stats {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 14px;
+    font-family: var(--zhiku-font-mono);
+    font-size: 12px;
+    color: var(--zhiku-ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 表格卡 */
+  .pg-card {
+    background: var(--zhiku-card);
+    border: 1px solid var(--zhiku-border);
+    border-radius: var(--zhiku-radius-lg);
+    overflow: hidden;
+  }
+  .pg-tr {
+    display: grid;
+    grid-template-columns: 1fr 110px 90px 90px 120px 170px;
+    align-items: center;
+    padding: 0 16px;
+  }
+  .pg-thead {
+    background: var(--zhiku-surface-2);
+    padding: 10px 16px;
+    font-size: 12px;
+    color: var(--zhiku-ink-2);
+  }
+  .pg-row {
+    height: 48px;
+    border-top: 1px solid var(--zhiku-border);
+    font-size: 13px;
+    color: var(--zhiku-ink);
+  }
+  .pg-row:hover { background: var(--zhiku-surface-2); }
+  .pg-row-disabled { opacity: .55; }
+  .pg-row-disabled:hover { background: transparent; }
+
+  .pg-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pg-user-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+
+  .pg-role {
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    line-height: 1;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--zhiku-surface-2);
+    border: 1px solid var(--zhiku-border);
+  }
+  .pg-role-admin { color: var(--zhiku-ink); }
+  .pg-role-employee { color: var(--zhiku-ink-2); }
+
+  .pg-num {
+    font-family: var(--zhiku-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .pg-state { font-size: 13px; }
+  .pg-state-normal { color: var(--zhiku-ink); }
+  .pg-state-off { color: var(--zhiku-ink-3); }
+
+  .pg-acts {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+  }
+  .pg-act-link {
+    color: var(--zhiku-brand-mid);
+    text-decoration: none;
+  }
+  .pg-act-link:hover { text-decoration: underline; }
+  .pg-act-dim {
+    color: var(--zhiku-ink-2);
+    text-decoration: none;
+  }
+  .pg-act-dim:hover { text-decoration: underline; }
+
+  /* 权限说明卡 */
+  .pg-note {
+    margin-top: 14px;
+    background: var(--zhiku-surface-2);
+    border-radius: var(--zhiku-radius-lg);
+    padding: 14px 18px;
+    font-size: 12px;
+    color: var(--zhiku-ink-2);
+  }
+
+  /* ---- 顶栏 admin 徽标 ---- */
+  .tb-badge-admin {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    line-height: 1;
+    color: var(--zhiku-brand-mid);
+    border: 1px solid var(--zhiku-border);
+    border-radius: 999px;
+    padding: 2px 8px;
+  }
+</style>
+<script>lucide.createIcons();</script>
+</body>
+</html>

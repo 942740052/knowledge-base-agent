@@ -1,50 +1,72 @@
-/* 设计令牌（抽取自 web/design.py + theme.py，智能绿体系）
-   与 Streamlit 端视觉口径一致：翡翠绿 #10B981、灰阶五色、圆角/阴影/字号四级 */
+/* 设计令牌 v1.5 —— 与登录页 / 主界面设计稿完全同源：暖白石灰（stone）主体 + 翡翠点缀
+   权威定义为 --zhiku-* 前缀；文件末尾的无前缀变量为兼容旧组件（登录页等）保留的语义别名 */
 :root {
-  /* 主色 */
-  --brand: #10b981;
-  --brand-hover: #059669;
-  --brand-dim: #6ee7b7;
+  /* ---- 中性基底（暖石灰 stone 系）---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
 
-  /* 灰阶五色 */
-  --bg: #f8fafc;
-  --panel: #ffffff;
-  --panel2: #f1f5f9;
-  --border: #cbd5e1;
-  --text: #1e293b;
-  --text2: #64748b;
-  --text3: #94a3b8;
+  /* ---- 品牌单一色相（仅作点缀：Logo / 焦点 / 链接 / 主按钮）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
 
-  /* 功能色（严格只用于状态提示） */
-  --warn: #f59e0b;
-  --err: #ef4444;
-  --info: #10b981;
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
 
-  /* 圆角三级 */
-  --radius-card: 8px;
-  --radius-comp: 6px;
-  --radius-tag: 4px;
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
 
-  /* 阴影三级 */
-  --shadow-1: 0 1px 3px 0 rgba(0, 0, 0, 0.08);
-  --shadow-2: 0 4px 12px 0 rgba(0, 0, 0, 0.1);
-  --shadow-3: 0 20px 48px 0 rgba(0, 0, 0, 0.18);
+  /* ---- 圆角（2 档 + 控件档）---- */
+  --zhiku-radius-sm: 4px;
+  --zhiku-radius-md: 10px;
+  --zhiku-radius-lg: 14px;
 
-  /* 字体 */
-  --font: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  --mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+  --zhiku-line: #E7E5E4;
+  --zhiku-surface-2: #F5F5F4;
 
-  /* 布局 */
-  --topbar-h: 48px;
-  --sidebar-w: 240px;
-  --content-w: 1200px;
-  --content-w-chat: 900px;
+  /* ---- 品牌深浅阶（同一翡翠色相）---- */
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
 
-  /* 动效 */
+  /* ---- 状态色（仅限状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 阴影（克制三档，暖灰基调）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+
+  /* ---- 布局 ---- */
+  --topbar-h: 56px;
+  --sidebar-w: 216px;
+  --content-w: 1120px;
+  --content-w-chat: 960px;
+
+  /* ---- 动效 ---- */
   --dur: 180ms;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Element Plus 品牌主色对齐（翡翠绿，含 light/dark 官方色阶） */
+  /* ---- Element Plus 品牌主色对齐（翡翠绿，含 light/dark 官方色阶）---- */
   --el-color-primary: #10b981;
   --el-color-primary-light-3: #58cea7;
   --el-color-primary-light-5: #88dcc0;
@@ -52,6 +74,29 @@
   --el-color-primary-light-8: #d0f1e4;
   --el-color-primary-light-9: #e7f8f2;
   --el-color-primary-dark-2: #059669;
+
+  /* ===== 旧别名（兼容登录页等既有组件，全部指向 stone 口径）===== */
+  --brand: var(--zhiku-primary);
+  --brand-hover: var(--zhiku-brand-deep);
+  --brand-dim: var(--zhiku-brand-dim);
+  --bg: var(--zhiku-background);
+  --panel: var(--zhiku-card);
+  --panel2: var(--zhiku-surface-2);
+  --border: var(--zhiku-border);
+  --text: var(--zhiku-ink);
+  --text2: var(--zhiku-ink-2);
+  --text3: var(--zhiku-ink-3);
+  --warn: var(--zhiku-state-warning);
+  --err: var(--zhiku-state-error);
+  --info: var(--zhiku-state-info);
+  --radius-card: var(--zhiku-radius-lg);
+  --radius-comp: var(--zhiku-radius-md);
+  --radius-tag: var(--zhiku-radius-sm);
+  --shadow-1: var(--zhiku-shadow-1);
+  --shadow-2: var(--zhiku-shadow-2);
+  --shadow-3: var(--zhiku-shadow-2);
+  --font: var(--zhiku-font-sans);
+  --mono: var(--zhiku-font-mono);
 }
 
 * {
@@ -66,9 +111,10 @@ body,
 }
 
 body {
-  font-family: var(--font);
-  background: var(--bg);
-  color: var(--text);
+  font-family: var(--zhiku-font-sans);
+  background: var(--zhiku-background);
+  color: var(--zhiku-foreground);
   font-size: 14px;
   line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
 }

@@ -11,6 +11,22 @@ const router = createRouter({
         { path: '', name: 'chat', component: () => import('../views/ChatView.vue') },
         { path: 'sessions', name: 'sessions', component: () => import('../views/SessionsView.vue') },
         {
+          path: 'kb-overview',
+          name: 'kb-overview',
+          component: () => import('../views/KbOverviewView.vue'),
+        },
+        {
+          path: 'profile',
+          name: 'profile',
+          component: () => import('../views/ProfileView.vue'),
+        },
+        {
+          path: 'admin/dashboard',
+          name: 'admin-dashboard',
+          component: () => import('../views/admin/AdminDashboardView.vue'),
+          meta: { admin: true },
+        },
+        {
           path: 'admin/docs',
           name: 'admin-docs',
           component: () => import('../views/admin/DocsView.vue'),

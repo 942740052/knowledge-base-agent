@@ -16,8 +16,26 @@ if str(SRC) not in sys.path:
 from fastapi import Depends, FastAPI, HTTPException  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
+from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 
 from api.deps import get_cfg, get_current_user, require_admin  # noqa: E402
+
+
+class SPAStaticFiles(StaticFiles):
+    """history 路由回退：静态文件未命中时回退 index.html（/api 前缀除外，保持 API 404 语义）"""
+
+    async def get_response(self, path: str, scope):
+        try:
+            resp = await super().get_response(path, scope)
+        except StarletteHTTPException as e:
+            if e.status_code != 404:
+                raise
+            resp = None
+        if (resp is None or resp.status_code == 404) and not scope.get("path", "").startswith("/api"):
+            return await super().get_response("index.html", scope)
+        if resp is None:
+            raise StarletteHTTPException(404)
+        return resp
 
 
 def create_app() -> FastAPI:
@@ -47,10 +65,10 @@ def create_app() -> FastAPI:
     def health():
         return {"status": "ok", "offline": get_cfg().offline}
 
-    # 静态托管前端 SPA 构建产物（阶段 2 落地后启用）
+    # 静态托管前端 SPA 构建产物（阶段 2 落地后启用）；SPAStaticFiles 支持 history 路由刷新
     dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
     if dist.exists():
-        app.mount("/", StaticFiles(directory=str(dist), html=True), name="spa")
+        app.mount("/", SPAStaticFiles(directory=str(dist), html=True), name="spa")
 
     return app
 

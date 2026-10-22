@@ -13,10 +13,11 @@ router = APIRouter()
 
 
 @router.get("")
-def sessions(user: dict = Depends(get_current_user)):
+def sessions(limit: int = 20, user: dict = Depends(get_current_user)):
     cfg = get_cfg()
     user_id = user["id"] if user["role"] != "admin" else None
-    return list_sessions(cfg.db_path_abs, user_id=user_id)
+    # limit 供会话列表页一次拉全（如 limit=500），默认 20
+    return list_sessions(cfg.db_path_abs, user_id=user_id, limit=max(1, min(limit, 500)))
 
 
 @router.get("/{session_id}/history")

@@ -1,0 +1,178 @@
+<style id="app-shell-css">
+  .app-frame,
+  .app-frame *,
+  .app-frame *::before,
+  .app-frame *::after { box-sizing: border-box; }
+
+  .app-frame {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--zhiku-font-sans);
+    color: var(--zhiku-ink);
+    background: var(--zhiku-background);
+  }
+
+  /* ---- 顶栏 ---- */
+  .topbar {
+    height: 56px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border-bottom: 1px solid var(--zhiku-border);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tb-logo {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    background: var(--zhiku-primary);
+    border-radius: var(--zhiku-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-logo-ic { width: 16px; height: 16px; display: block; color: var(--zhiku-primary-foreground); }
+  .tb-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
+  .tb-sub {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--zhiku-ink-3);
+  }
+  .tb-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .tb-user:hover { background: var(--zhiku-surface-2); }
+  .tb-user-name { font-size: 13px; color: var(--zhiku-ink-2); }
+  .tb-avatar {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--zhiku-surface-2);
+    border: 1px solid var(--zhiku-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-avatar-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+  .tb-caret-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+
+  /* ---- 主体 ---- */
+  .app-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* ---- 侧边栏 ---- */
+  .sidebar {
+    width: 216px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border-right: 1px solid var(--zhiku-border);
+    padding: 12px 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--zhiku-radius-md);
+    color: var(--zhiku-ink-2);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .nav-item-ic { width: 18px; height: 18px; display: block; }
+  .nav-item:hover { background: var(--zhiku-surface-2); }
+  .nav-item.is-active {
+    background: var(--zhiku-brand-wash);
+    color: var(--zhiku-brand-mid);
+    font-weight: 600;
+  }
+
+  /* ---- 管理区分组 ---- */
+  .nav-admin-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-divider {
+    height: 1px;
+    background: var(--zhiku-border);
+    margin: 14px 4px 6px;
+  }
+  .nav-group-title {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--zhiku-ink-3);
+    padding: 8px 12px 4px;
+  }
+
+  /* ---- 主内容框 ---- */
+  .page-main {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    background: var(--zhiku-background);
+    padding: 24px 28px;
+  }
+</style>
+<div class="app-frame">
+  <header class="topbar">
+    <div class="tb-brand">
+      <div class="tb-logo"><i data-lucide="library" class="tb-logo-ic"></i></div>
+      <span class="tb-name">知库</span>
+      <span class="tb-sub">ZHIKU · AGENT</span>
+    </div>
+    <div class="tb-user" data-slot="topbarUserArea">
+      <span class="tb-user-name">demo</span>
+      <span class="tb-avatar"><i data-lucide="user-round" class="tb-avatar-ic"></i></span>
+      <i data-lucide="chevron-down" class="tb-caret-ic"></i>
+    </div>
+  </header>
+  <div class="app-body">
+    <aside class="sidebar">
+      <nav class="nav-group" aria-label="用户导航">
+        <a href="#" class="nav-item" data-nav="chat"><i data-lucide="message-square" class="nav-item-ic"></i><span>问答</span></a>
+        <a href="#" class="nav-item" data-nav="sessions"><i data-lucide="history" class="nav-item-ic"></i><span>会话列表</span></a>
+        <a href="#" class="nav-item" data-nav="kb-overview"><i data-lucide="library" class="nav-item-ic"></i><span>知识库概览</span></a>
+        <a href="#" class="nav-item" data-nav="profile"><i data-lucide="user-round" class="nav-item-ic"></i><span>个人中心</span></a>
+      </nav>
+      <div class="nav-admin-group" data-slot="sidebarAdminSection">
+        <div class="nav-divider"></div>
+        <div class="nav-group-title">管理区</div>
+        <nav class="nav-group" aria-label="管理区导航">
+          <a href="#" class="nav-item" data-nav="admin-dashboard"><i data-lucide="layout-dashboard" class="nav-item-ic"></i><span>管理总览</span></a>
+          <a href="#" class="nav-item" data-nav="admin-docs"><i data-lucide="file-text" class="nav-item-ic"></i><span>文档管理</span></a>
+          <a href="#" class="nav-item" data-nav="admin-users"><i data-lucide="users" class="nav-item-ic"></i><span>用户与权限</span></a>
+          <a href="#" class="nav-item" data-nav="admin-spaces"><i data-lucide="folder-open" class="nav-item-ic"></i><span>知识库空间</span></a>
+          <a href="#" class="nav-item" data-nav="admin-logs"><i data-lucide="scroll-text" class="nav-item-ic"></i><span>运行日志</span></a>
+        </nav>
+      </div>
+    </aside>
+    <main class="page-main">
+      <!-- SLOT:pageContent -->
+    </main>
+  </div>
+</div>

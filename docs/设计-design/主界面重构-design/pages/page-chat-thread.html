@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>问答 · 对话态</title>
+    <style id="theme-vars">
+/* 知库 · 主界面设计令牌 v2（与登录页 v2 完全同源：暖白中性主体 + 翡翠点缀）
+   前缀：zhiku。语义别名齐全：background/foreground/card/popover/primary/muted/border/input/ring/radius */
+
+:root {
+  /* ---- 中性基底（暖石灰 stone 系）---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
+
+  /* ---- 品牌单一色相（仅作点缀：Logo / 焦点 / 链接 / 主按钮）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
+
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
+
+  /* ---- 圆角（2 档 + 控件档）---- */
+  --zhiku-radius-sm: 4px;
+  --zhiku-radius-md: 10px;
+  --zhiku-radius-lg: 14px;
+
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+  --zhiku-line: #E7E5E4;
+  --zhiku-surface-2: #F5F5F4;
+
+  /* ---- 品牌深浅阶（同一翡翠色相）---- */
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
+
+  /* ---- 状态色（仅限状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 阴影（克制三档，暖灰基调）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--zhiku-background);
+    --color-foreground: var(--zhiku-foreground);
+    --color-card: var(--zhiku-card);
+    --color-card-foreground: var(--zhiku-card-foreground);
+    --color-popover: var(--zhiku-popover);
+    --color-popover-foreground: var(--zhiku-popover-foreground);
+    --color-primary: var(--zhiku-primary);
+    --color-primary-foreground: var(--zhiku-primary-foreground);
+    --color-muted: var(--zhiku-muted);
+    --color-muted-foreground: var(--zhiku-muted-foreground);
+    --color-border: var(--zhiku-border);
+    --color-input: var(--zhiku-input);
+    --color-ring: var(--zhiku-ring);
+    --radius-sm: var(--zhiku-radius-sm);
+    --radius-md: var(--zhiku-radius-md);
+    --radius-lg: var(--zhiku-radius-lg);
+  }
+  @layer base {
+    body { background: var(--zhiku-background); color: var(--zhiku-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--zhiku-background); }
+      .text-background { color: var(--zhiku-background); }
+      .border-background { border-color: var(--zhiku-background); }
+      .ring-background { --tw-ring-color: var(--zhiku-background); }
+      .bg-foreground { background-color: var(--zhiku-foreground); }
+      .text-foreground { color: var(--zhiku-foreground); }
+      .border-foreground { border-color: var(--zhiku-foreground); }
+      .ring-foreground { --tw-ring-color: var(--zhiku-foreground); }
+      .bg-card { background-color: var(--zhiku-card); }
+      .text-card { color: var(--zhiku-card); }
+      .border-card { border-color: var(--zhiku-card); }
+      .ring-card { --tw-ring-color: var(--zhiku-card); }
+      .bg-card-foreground { background-color: var(--zhiku-card-foreground); }
+      .text-card-foreground { color: var(--zhiku-card-foreground); }
+      .border-card-foreground { border-color: var(--zhiku-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--zhiku-card-foreground); }
+      .bg-popover { background-color: var(--zhiku-popover); }
+      .text-popover { color: var(--zhiku-popover); }
+      .border-popover { border-color: var(--zhiku-popover); }
+      .ring-popover { --tw-ring-color: var(--zhiku-popover); }
+      .bg-popover-foreground { background-color: var(--zhiku-popover-foreground); }
+      .text-popover-foreground { color: var(--zhiku-popover-foreground); }
+      .border-popover-foreground { border-color: var(--zhiku-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--zhiku-popover-foreground); }
+      .bg-primary { background-color: var(--zhiku-primary); }
+      .text-primary { color: var(--zhiku-primary); }
+      .border-primary { border-color: var(--zhiku-primary); }
+      .ring-primary { --tw-ring-color: var(--zhiku-primary); }
+      .bg-primary-foreground { background-color: var(--zhiku-primary-foreground); }
+      .text-primary-foreground { color: var(--zhiku-primary-foreground); }
+      .border-primary-foreground { border-color: var(--zhiku-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--zhiku-primary-foreground); }
+      .bg-muted { background-color: var(--zhiku-muted); }
+      .text-muted { color: var(--zhiku-muted); }
+      .border-muted { border-color: var(--zhiku-muted); }
+      .ring-muted { --tw-ring-color: var(--zhiku-muted); }
+      .bg-muted-foreground { background-color: var(--zhiku-muted-foreground); }
+      .text-muted-foreground { color: var(--zhiku-muted-foreground); }
+      .border-muted-foreground { border-color: var(--zhiku-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--zhiku-muted-foreground); }
+      .bg-border { background-color: var(--zhiku-border); }
+      .text-border { color: var(--zhiku-border); }
+      .border-border { border-color: var(--zhiku-border); }
+      .ring-border { --tw-ring-color: var(--zhiku-border); }
+      .bg-input { background-color: var(--zhiku-input); }
+      .text-input { color: var(--zhiku-input); }
+      .border-input { border-color: var(--zhiku-input); }
+      .ring-input { --tw-ring-color: var(--zhiku-input); }
+      .bg-ring { background-color: var(--zhiku-ring); }
+      .text-ring { color: var(--zhiku-ring); }
+      .border-ring { border-color: var(--zhiku-ring); }
+      .ring-ring { --tw-ring-color: var(--zhiku-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <style id="app-shell-css">
+  .app-frame,
+  .app-frame *,
+  .app-frame *::before,
+  .app-frame *::after { box-sizing: border-box; }
+
+  .app-frame {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--zhiku-font-sans);
+    color: var(--zhiku-ink);
+    background: var(--zhiku-background);
+  }
+
+  /* ---- 顶栏 ---- */
+  .topbar {
+    height: 56px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border-bottom: 1px solid var(--zhiku-border);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .tb-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .tb-logo {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+    background: var(--zhiku-primary);
+    border-radius: var(--zhiku-radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-logo-ic { width: 16px; height: 16px; display: block; color: var(--zhiku-primary-foreground); }
+  .tb-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
+  .tb-sub {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--zhiku-ink-3);
+  }
+  .tb-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px 5px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .tb-user:hover { background: var(--zhiku-surface-2); }
+  .tb-user-name { font-size: 13px; color: var(--zhiku-ink-2); }
+  .tb-avatar {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: var(--zhiku-surface-2);
+    border: 1px solid var(--zhiku-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-avatar-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+  .tb-caret-ic { width: 14px; height: 14px; display: block; color: var(--zhiku-ink-3); }
+
+  /* ---- 主体 ---- */
+  .app-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* ---- 侧边栏 ---- */
+  .sidebar {
+    width: 216px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border-right: 1px solid var(--zhiku-border);
+    padding: 12px 8px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--zhiku-radius-md);
+    color: var(--zhiku-ink-2);
+    font-size: 13.5px;
+    text-decoration: none;
+  }
+  .nav-item-ic { width: 18px; height: 18px; display: block; }
+  .nav-item:hover { background: var(--zhiku-surface-2); }
+  .nav-item.is-active {
+    background: var(--zhiku-brand-wash);
+    color: var(--zhiku-brand-mid);
+    font-weight: 600;
+  }
+
+  /* ---- 管理区分组 ---- */
+  .nav-admin-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .nav-divider {
+    height: 1px;
+    background: var(--zhiku-border);
+    margin: 14px 4px 6px;
+  }
+  .nav-group-title {
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--zhiku-ink-3);
+    padding: 8px 12px 4px;
+  }
+
+  /* ---- 主内容框 ---- */
+  .page-main {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    background: var(--zhiku-background);
+    padding: 24px 28px;
+  }
+    </style>
+    <div class="app-frame">
+      <header class="topbar">
+        <div class="tb-brand">
+          <div class="tb-logo"><i data-lucide="library" class="tb-logo-ic"></i></div>
+          <span class="tb-name">知库</span>
+          <span class="tb-sub">ZHIKU · AGENT</span>
+        </div>
+        <div class="tb-user" data-slot="topbarUserArea">
+          <span class="tb-user-name">demo</span>
+          <span class="tb-avatar"><i data-lucide="user-round" class="tb-avatar-ic"></i></span>
+          <i data-lucide="chevron-down" class="tb-caret-ic"></i>
+        </div>
+      </header>
+      <div class="app-body">
+        <aside class="sidebar">
+          <nav class="nav-group" aria-label="用户导航">
+            <a href="#" class="nav-item is-active" data-nav="chat" data-dom-id="nav-chat"><i data-lucide="message-square" class="nav-item-ic"></i><span>问答</span></a>
+            <a href="#" class="nav-item" data-nav="sessions" data-dom-id="nav-sessions"><i data-lucide="history" class="nav-item-ic"></i><span>会话列表</span></a>
+            <a href="#" class="nav-item" data-nav="kb-overview" data-dom-id="nav-kb-overview"><i data-lucide="library" class="nav-item-ic"></i><span>知识库概览</span></a>
+            <a href="#" class="nav-item" data-nav="profile" data-dom-id="nav-profile"><i data-lucide="user-round" class="nav-item-ic"></i><span>个人中心</span></a>
+          </nav>
+        </aside>
+        <main class="page-main">
+          <div class="chat-shell">
+            <aside class="chat-sessions" data-dom-id="panel-sessions">
+              <div class="cs-head">
+                <span class="cs-title">会话</span>
+                <button type="button" class="cs-new" data-dom-id="btn-new-session">＋ 新建</button>
+              </div>
+              <div class="cs-list">
+                <button type="button" class="cs-item is-active" data-dom-id="session-item-1">
+                  <span class="cs-item-title">检索阈值是怎么设的</span>
+                  <span class="cs-item-meta">4 轮 · 10:24</span>
+                </button>
+                <button type="button" class="cs-item" data-dom-id="session-item-2">
+                  <span class="cs-item-title">如何上传新文档</span>
+                  <span class="cs-item-meta">2 轮 · 昨天</span>
+                </button>
+                <button type="button" class="cs-item" data-dom-id="session-item-3">
+                  <span class="cs-item-title">员工权限有哪些区别</span>
+                  <span class="cs-item-meta">6 轮 · 10-20</span>
+                </button>
+                <button type="button" class="cs-item" data-dom-id="session-item-4">
+                  <span class="cs-item-title">向量化用的是什么模型</span>
+                  <span class="cs-item-meta">3 轮 · 10-18</span>
+                </button>
+                <button type="button" class="cs-item" data-dom-id="session-item-5">
+                  <span class="cs-item-title">新员工入职指引</span>
+                  <span class="cs-item-meta">5 轮 · 10-16</span>
+                </button>
+              </div>
+            </aside>
+            <section class="chat-main">
+              <div class="chat-thread-zone">
+                <div class="msg-user" data-dom-id="msg-user-1">检索阈值是怎么设的？</div>
+                <div class="msg-ai" data-dom-id="msg-ai-1">
+                  <div class="ma-ans">
+                    <p>阈值目前设为 <code class="ma-code">0.75</code>，即混合检索得分低于该值的切块不会进入上下文。</p>
+                    <p>召回不足时分两步调：先把该空间阈值降到 <code class="ma-code">0.70</code> 观察命中率，再考虑扩大切块重叠。阈值按空间在「知识库空间」中调整<sup class="ma-cite"><a href="#ref-1">[1]</a></sup>，检索策略说明见架构文档<sup class="ma-cite"><a href="#ref-2">[2]</a></sup>。</p>
+                  </div>
+                  <div class="ma-refs">
+                    <div class="ma-ref" id="ref-1"><span class="mar-no">1</span><span class="mar-src">企业FAQ_v3.pdf</span><span class="mar-loc"># 检索参数</span></div>
+                    <div class="ma-ref" id="ref-2"><span class="mar-no">2</span><span class="mar-src">架构设计说明.md</span><span class="mar-loc"># 混合检索</span></div>
+                  </div>
+                </div>
+                <div class="msg-user" data-dom-id="msg-user-2">召回不够的时候要怎么调？</div>
+                <div class="msg-ai msg-streaming" data-dom-id="msg-streaming">
+                  <div class="ma-skeleton">
+                    <span class="sk-bar" style="width:92%"></span>
+                    <span class="sk-bar" style="width:74%"></span>
+                    <span class="sk-bar" style="width:56%"></span>
+                  </div>
+                  <div class="ma-stream-foot">生成中…</div>
+                </div>
+              </div>
+              <div class="chat-input-zone">
+                <div class="chat-input-card">
+                  <input type="text" class="ci-field" placeholder="向知识库提问…" data-dom-id="input-question">
+                  <button type="button" class="ci-send" data-dom-id="btn-send"><i data-lucide="send" class="ci-send-ic"></i><span>停止</span></button>
+                </div>
+                <div class="ci-hint">Enter 发送 · Shift+Enter 换行</div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+    <style id="page-css">
+  /* ---- 问答 · 对话态（与欢迎态同壳，仅消息流区不同） ---- */
+  .chat-shell {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    gap: 20px;
+  }
+
+  /* ---- 左：会话栏 ---- */
+  .chat-sessions {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--zhiku-card);
+    border: 1px solid var(--zhiku-border);
+    border-radius: var(--zhiku-radius-lg);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .cs-head {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 14px 10px;
+  }
+  .cs-title { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+  .cs-new {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--zhiku-brand-mid);
+    padding: 4px 8px;
+    border-radius: var(--zhiku-radius-md);
+    cursor: pointer;
+  }
+  .cs-new:hover { background: var(--zhiku-surface-2); }
+  .cs-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 2px 8px 10px;
+  }
+  .cs-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    padding: 10px 12px;
+    border-radius: var(--zhiku-radius-md);
+    cursor: pointer;
+  }
+  .cs-item:hover { background: var(--zhiku-surface-2); }
+  .cs-item.is-active { background: var(--zhiku-brand-wash); }
+  .cs-item-title {
+    display: block;
+    font-size: 13px;
+    color: var(--zhiku-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cs-item-meta {
+    display: block;
+    margin-top: 3px;
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+    color: var(--zhiku-ink-3);
+  }
+
+  /* ---- 右：主区（消息流） ---- */
+  .chat-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-thread-zone {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 4px 4px 16px 0;
+  }
+  .msg-user {
+    align-self: flex-end;
+    max-width: 70%;
+    background: var(--zhiku-brand-mid);
+    color: var(--zhiku-primary-foreground);
+    font-size: 14px;
+    line-height: 1.6;
+    padding: 10px 16px;
+    border-radius: 16px 16px 4px 16px;
+  }
+  .msg-ai {
+    align-self: flex-start;
+    max-width: 92%;
+    background: var(--zhiku-card);
+    border: 1px solid var(--zhiku-border);
+    border-radius: var(--zhiku-radius-lg);
+    padding: 16px 18px;
+  }
+  .ma-ans p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--zhiku-ink);
+  }
+  .ma-ans p:last-child { margin-bottom: 0; }
+  .ma-code {
+    font-family: var(--zhiku-font-mono);
+    font-size: 12.5px;
+    background: var(--zhiku-surface-2);
+    border: 1px solid var(--zhiku-border);
+    border-radius: var(--zhiku-radius-sm);
+    padding: 1px 5px;
+    color: var(--zhiku-ink);
+  }
+  .ma-cite {
+    font-family: var(--zhiku-font-mono);
+    font-size: 11px;
+    margin: 0 1px;
+  }
+  .ma-cite a {
+    color: var(--zhiku-brand-mid);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--zhiku-brand-mid);
+  }
+  .ma-refs {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--zhiku-border);
+    display: grid;
+    gap: 8px;
+  }
+  .ma-ref {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--zhiku-border);
+    border-left: 3px solid var(--zhiku-primary);
+    border-radius: var(--zhiku-radius-md);
+    padding: 7px 12px;
+    font-size: 12px;
+    color: var(--zhiku-ink-2);
+  }
+  .mar-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    background: var(--zhiku-primary);
+    color: var(--zhiku-primary-foreground);
+    border-radius: var(--zhiku-radius-sm);
+    font-family: var(--zhiku-font-mono);
+    font-size: 10px;
+  }
+  .mar-src { font-weight: 600; color: var(--zhiku-ink); }
+  .mar-loc { font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3); }
+
+  /* ---- 流式占位（克制：骨架条，无发光） ---- */
+  .ma-skeleton { display: grid; gap: 8px; }
+  .sk-bar {
+    display: block;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--zhiku-surface-2);
+  }
+  .ma-stream-foot {
+    margin-top: 10px;
+    font-family: var(--zhiku-font-mono);
+    font-size: 11px;
+    color: var(--zhiku-ink-3);
+  }
+
+  /* ---- 底部输入卡 ---- */
+  .chat-input-zone { flex-shrink: 0; }
+  .chat-input-card {
+    background: var(--zhiku-card);
+    border: 1px solid var(--zhiku-border);
+    border-radius: var(--zhiku-radius-lg);
+    box-shadow: var(--zhiku-shadow-1);
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ci-field {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--zhiku-ink);
+  }
+  .ci-field::placeholder { color: var(--zhiku-ink-3); }
+  .ci-send {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: var(--zhiku-brand-mid);
+    color: var(--zhiku-primary-foreground);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: var(--zhiku-radius-md);
+    cursor: pointer;
+  }
+  .ci-send:hover { background: var(--zhiku-brand-deep); }
+  .ci-send-ic { width: 14px; height: 14px; display: block; }
+  .ci-hint {
+    margin-top: 8px;
+    font-family: var(--zhiku-font-mono);
+    font-size: 11px;
+    color: var(--zhiku-ink-3);
+  }
+    </style>
+    <script>lucide.createIcons();</script>
+</body>
+</html>
