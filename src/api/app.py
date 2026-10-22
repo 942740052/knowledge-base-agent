@@ -1,0 +1,58 @@
+"""FastAPI 网关入口（v1.1 演进，阶段 1，LLD §1.10.4）。
+
+组装：CORS 中间件 + 路由注册（auth/chat/sessions/docs/admin）+ 健康检查 +
+静态托管 `frontend/dist`（存在时）。JWT 鉴权中间件（get_current_user /
+require_admin）在此定义，业务内核（agent/auth/db/document 等）原样复用。
+启动：`uvicorn src.api.app:app --port 8000`。
+"""
+
+import sys
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parent.parent  # api/ 的父目录 = src/
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from fastapi import Depends, FastAPI, HTTPException  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+
+from api.deps import get_cfg, get_current_user, require_admin  # noqa: E402
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(
+        title="知库 · 企业知识库 Agent API",
+        version="1.1.0",
+        description="前后端分离演进（v1.1）——REST + SSE 网关，业务内核复用",
+    )
+
+    # CORS：开发默认全放行；生产收紧为白名单（见接口设计说明书 §8.3）
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    from api import admin, auth, chat, docs, sessions
+    app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+    app.include_router(chat.router, prefix="/api", tags=["chat"])
+    app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"])
+    app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
+    app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok", "offline": get_cfg().offline}
+
+    # 静态托管前端 SPA 构建产物（阶段 2 落地后启用）
+    dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+    if dist.exists():
+        app.mount("/", StaticFiles(directory=str(dist), html=True), name="spa")
+
+    return app
+
+
+app = create_app()

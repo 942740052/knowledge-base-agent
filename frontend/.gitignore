@@ -1,0 +1,5 @@
+# 知库 · 企业知识库 Agent（Vue 3 SPA，v1.1 前后端分离阶段 2）
+node_modules/
+dist/
+*.local
+.DS_Store

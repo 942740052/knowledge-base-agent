@@ -34,5 +34,11 @@ pyjwt                        # Web 登录态 JWT 令牌（签发/校验，FR-027
 # --- 表示层（Streamlit，FR-030）---
 streamlit
 
+# --- 后端网关（v1.1 演进，前后端分离阶段 1）---
+fastapi
+uvicorn
+python-multipart               # FastAPI 文件上传（/api/docs）
+httpx                          # 测试：FastAPI TestClient + API 离线用例
+
 # --- 测试（测试计划说明书指定 pytest）---
 pytest

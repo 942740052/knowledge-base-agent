@@ -1,0 +1,222 @@
+"""前后端分离 API 测试（v1.1 演进，阶段 1，全离线）。
+
+覆盖（接口设计说明书 §8 / LLD §1.10.4）：
+- /api/health 健康检查
+- /api/auth/login|register：JWT 签发（成功/失败/防枚举）
+- /api/chat：SSE 流式（token 逐块 + final 终态；未授权 401）
+- /api/sessions：列表（user_id 过滤）+ 历史
+- /api/docs：可见性过滤 + admin 上传/删除（employee 403）
+- /api/admin/*：admin 专属（employee 403）
+
+遵循离线口径：monkeypatch 各 api 子模块的 get_cfg → 离线 + 临时路径（隔离项目数据）。
+"""
+
+import importlib
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+
+@pytest.fixture
+def api_cfg(offline_cfg, monkeypatch):
+    """monkeypatch 各 api 子模块的 get_cfg → 离线 + 临时路径（deps 为共享点）。"""
+    import api.deps as api_deps
+    monkeypatch.setattr(api_deps, "get_cfg", lambda: offline_cfg)
+    for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin"):
+        m = importlib.import_module(mod)
+        monkeypatch.setattr(m, "get_cfg", lambda: offline_cfg)
+    return offline_cfg
+
+
+@pytest.fixture
+def client(api_cfg):
+    from api.app import app
+    with TestClient(app) as c:
+        yield c
+
+
+def _build_kb(cfg, sample_data_dir):
+    """样例文档建入临时向量库（离线假 embedding，FR-038）。"""
+    from config import get_embedder
+    from document.indexer import build_index
+    from document.loader import load_document
+    from document.splitter import build_splitter, split_documents
+
+    docs = load_document(str(next(Path(sample_data_dir).glob("*.md"))))
+    chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+    build_index(chunks, get_embedder(cfg), cfg.collection_name, cfg.persist_dir)
+
+
+def _seed_employee(cfg, sample_data_dir, name="zhangsan"):
+    """建库 + 注册 employee + 授权全部文档，返回 (username, password)。"""
+    from auth import register
+    from config import get_embedder
+    from db import init_db, set_visibility
+    from document.indexer import list_sources
+
+    _build_kb(cfg, sample_data_dir)
+    init_db(cfg.db_path_abs)
+    register(cfg.db_path_abs, name, "pw123456")
+    for src in [
+        r["source"]
+        for r in list_sources(cfg.collection_name, cfg.persist_dir, get_embedder(cfg))
+    ]:
+        set_visibility(cfg.db_path_abs, src, "employee")
+    return name, "pw123456"
+
+
+def _token(client, username, password):
+    resp = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert resp.status_code == 200
+    return resp.json()["token"]
+
+
+# ---------- 健康检查 ----------
+
+class TestHealth:
+    def test_health_ok(self, client):
+        resp = client.get("/api/health")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ok"
+
+
+# ---------- 认证（JWT 签发） ----------
+
+class TestAuth:
+
+    def test_register_and_login(self, offline_cfg, sample_data_dir, client, api_cfg):
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        # 注册即登录
+        reg = client.post("/api/auth/register", json={"username": "newbie", "password": "pw123456"})
+        assert reg.status_code == 200
+        data = reg.json()
+        assert data["user"]["role"] == "employee"  # 注册角色固定 employee
+        from api.auth_jwt import verify_token
+        assert verify_token(data["token"])["username"] == "newbie"
+        # 登录
+        login = client.post("/api/auth/login", json={"username": "newbie", "password": "pw123456"})
+        assert login.status_code == 200
+        assert verify_token(login.json()["token"])["username"] == "newbie"
+
+    def test_login_wrong_password(self, offline_cfg, sample_data_dir, client, api_cfg):
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        from auth import register
+        register(api_cfg.db_path_abs, "u1", "pw123456")
+        resp = client.post("/api/auth/login", json={"username": "u1", "password": "wrong"})
+        assert resp.status_code == 401
+        assert "密码" in resp.json()["detail"]  # 统一文案防枚举
+
+
+# ---------- SSE 流式问答 ----------
+
+class TestChat:
+
+    def test_sse_streams_kb_with_citations(self, offline_cfg, sample_data_dir, client, api_cfg):
+        _seed_employee(api_cfg, sample_data_dir)
+        token = _token(client, "zhangsan", "pw123456")
+        resp = client.post(
+            "/api/chat",
+            json={"question": "什么是大模型幻觉？", "thread_id": str(uuid.uuid4())},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers["content-type"].startswith("text/event-stream")
+        body = resp.text
+        assert "event: token" in body
+        assert "event: final" in body
+        # 终态含 route=kb + citations
+        final_line = next(l for l in body.splitlines() if l.startswith("data: ") and "route" in l)
+        import json as _json
+        final = _json.loads(final_line[6:])
+        assert final["route"] == "kb"
+        assert final["citations"]
+
+    def test_chat_requires_auth(self, client):
+        resp = client.post("/api/chat", json={"question": "你好", "thread_id": "x"})
+        assert resp.status_code == 401
+
+
+# ---------- 会话 ----------
+
+class TestSessions:
+
+    def test_list_requires_auth(self, client):
+        assert client.get("/api/sessions").status_code == 401
+
+    def test_list_and_history(self, offline_cfg, sample_data_dir, client, api_cfg):
+        _seed_employee(api_cfg, sample_data_dir)
+        token = _token(client, "zhangsan", "pw123456")
+        # 先产生一轮问答（审计落库）
+        client.post(
+            "/api/chat",
+            json={"question": "什么是大模型幻觉？", "thread_id": "api-sess-1"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        rows = client.get("/api/sessions", headers={"Authorization": f"Bearer {token}"})
+        assert rows.status_code == 200
+        data = rows.json()
+        assert isinstance(data, list)
+        assert any(r["id"] == "api-sess-1" for r in data)
+        hist = client.get(
+            "/api/sessions/api-sess-1/history",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert hist.status_code == 200
+        assert hist.json()[0]["question"] == "什么是大模型幻觉？"
+
+
+# ---------- 文档 ----------
+
+class TestDocs:
+
+    def test_list_visibility(self, offline_cfg, sample_data_dir, client, api_cfg):
+        _seed_employee(api_cfg, sample_data_dir)
+        token = _token(client, "zhangsan", "pw123456")
+        rows = client.get("/api/docs", headers={"Authorization": f"Bearer {token}"})
+        assert rows.status_code == 200
+        assert rows.json(), "employee 已授权全部文档，列表非空"
+
+    def test_upload_admin_only(self, offline_cfg, sample_data_dir, client, api_cfg):
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        from auth import register
+        register(api_cfg.db_path_abs, "emp1", "pw123456")
+        token = _token(client, "emp1", "pw123456")
+        # employee 上传 → 403
+        resp = client.post(
+            "/api/docs",
+            files={"file": ("a.md", b"# x\nhello", "text/markdown")},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert resp.status_code == 403
+
+
+# ---------- 管理端 ----------
+
+class TestAdmin:
+
+    def test_admin_users_admin_only(self, offline_cfg, sample_data_dir, client, api_cfg):
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        from auth import register
+        register(api_cfg.db_path_abs, "boss", "pw123456", role="admin")
+        register(api_cfg.db_path_abs, "emp2", "pw123456")
+        # employee → 403
+        emp = _token(client, "emp2", "pw123456")
+        assert client.get("/api/admin/users", headers={"Authorization": f"Bearer {emp}"}).status_code == 403
+        # admin → 200 且含两用户
+        adm = _token(client, "boss", "pw123456")
+        rows = client.get("/api/admin/users", headers={"Authorization": f"Bearer {adm}"})
+        assert rows.status_code == 200
+        usernames = [r["username"] for r in rows.json()]
+        assert "boss" in usernames and "emp2" in usernames

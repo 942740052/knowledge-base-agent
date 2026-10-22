@@ -570,7 +570,7 @@
 
 ### 1.10.4 v1.1 前后端分离演进（api 网关 + frontend SPA）
 
-> **依据**：《前后端分离演进方案-architecture-evolution.md》。演进**不重写业务内核**（agent/retrieval/qa/document/auth/db 原样复用），仅新增 `src/api/`（FastAPI 网关）与 `frontend/`（React SPA）两层，Streamlit 降为 SSR 兼容形态。JWT 令牌承载从 `session_state` 演进为 `Authorization: Bearer` 头（双形态共用 `auth_jwt` 签发/校验，令牌互认）。
+> **依据**：《前后端分离演进方案-architecture-evolution.md》。演进**不重写业务内核**（agent/retrieval/qa/document/auth/db 原样复用），仅新增 `src/api/`（FastAPI 网关）与 `frontend/`（Vue 3 SPA）两层，Streamlit 降为 SSR 兼容形态。JWT 令牌承载从 `session_state` 演进为 `Authorization: Bearer` 头（双形态共用 `auth_jwt` 签发/校验，令牌互认）。
 
 #### src/api/app.py（FastAPI 入口）
 
@@ -606,17 +606,18 @@
 
 > 与 `web/auth_jwt.py` **同一实现**（双端共用 `JWT_SECRET`，令牌跨形态互认）。演进落地时二选一：① 迁移至 `src/api/` 并让 `web/` import 之；② 保留 `web/auth_jwt.py` 为权威实现，`api/` import。签名见 §1.10 auth_jwt 小节（create_token / verify_token 不变）。
 
-#### frontend/（React SPA，演进后）
+#### frontend/（Vue 3 SPA，演进后，用户拍板 Vue 3 + Vite + Element Plus）
 
 ```
 frontend/
 ├── index.html / vite.config.ts / package.json
 ├── src/
-│   ├── main.tsx / App.tsx（路由守卫：无 token / 401 → 登录）
-│   ├── api/         # axios 实例（拦截器带 Authorization: Bearer）+ SSE 消费（ReadableStream）
-│   ├── pages/       # Login / Chat（SSE 流式 + 引用卡 :target）/ Sessions / Admin（docs/users/spaces/logs）
-│   ├── components/  # 复用智能绿设计令牌（抽取自 web/design.py → CSS 变量）
-│   └── store/       # token（localStorage）+ 会话状态
+│   ├── main.ts / App.vue / router/index.ts（路由守卫：无 token / 401 → 登录）
+│   ├── api/         # axios 实例（拦截器带 Authorization: Bearer）+ SSE 消费（fetch ReadableStream）
+│   ├── stores/      # Pinia：auth（token localStorage + user）+ chat（会话状态）
+│   ├── views/       # LoginView / ChatView（SSE 流式 + 引用卡 :target）/ SessionsView / admin/*（docs/users/spaces/logs）
+│   ├── components/  # 复用智能绿设计令牌（抽取自 web/design.py → CSS 变量）+ Element Plus 组件
+│   └── styles/      # 设计令牌 CSS 变量（Vue 3 单文件组件内引用）
 └── dist/            # 构建产物，由 FastAPI 静态托管
 ```
 

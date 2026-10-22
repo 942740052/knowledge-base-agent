@@ -46,7 +46,7 @@
 
 ```
 ┌─────────────────────────────┐          ┌────────────────────────────────────┐
-│  前端 SPA（React + Vite）     │          │  后端 API 服务（FastAPI）              │
+│  前端 SPA（Vue 3 + Vite）     │          │  后端 API 服务（FastAPI）              │
 │  ├─ 登录 / 问答 / 会话        │──HTTP──►│  ├─ /api/auth   （登录签发 JWT）        │
 │  ├─ 管理端（文档/用户/空间/日志）│  JSON   │  ├─ /api/chat   （SSE 流式问答）       │
 │  └─ JWT 存 localStorage，     │  +SSE   │  ├─ /api/sessions（会话历史）          │
@@ -73,12 +73,12 @@
 | 角色 | 推荐 | 推荐理由 | 备选 |
 |---|---|---|---|
 | 后端框架 | **FastAPI** | 异步原生、SSE/流式响应成熟（`StreamingResponse`）、自动 OpenAPI 文档、与现有 Python 业务模块零障碍复用 | Flask（同步，SSE 需额外处理） |
-| 前端框架 | **React 18 + Vite + Ant Design** | 企业级组件库与现「智能绿」设计语言契合；流式渲染与状态管理成熟（TanStack Query） | Vue 3 + Element Plus |
-| 请求 / 状态 | axios + TanStack Query | 缓存 / 重试 / 流式解析 | 原生 fetch |
+| 前端框架 | **Vue 3 + Vite + Element Plus（v1.1 定稿）** | 中文生态成熟、模板语法接近 HTML 上手快、Element Plus 企业级组件契合智能绿设计语言；SSE 流式渲染与状态管理成熟（Pinia） | React 18 + Vite + Ant Design |
+| 请求 / 状态 | axios + Pinia | 拦截器统一带 `Authorization: Bearer` + 401 处理；状态集中管理 | 原生 fetch |
 | JWT 承载 | `Authorization` 头 + localStorage | 无状态标准用法；**HttpOnly Cookie 为安全备选**（防 XSS 窃取） | — |
 | 部署 | 后端托管前端静态目录（同机单服务） | 零运维，延续嵌入式部署哲学 | Nginx 反代 + 双进程 |
 
-> 选型原则：延续「单人毕设体量下开发效率优先」；后端必须能复用现有 Python 业务模块（排除 Node/Go）。
+> 选型原则：延续「单人毕设体量下开发效率优先」；后端必须能复用现有 Python 业务模块（排除 Node/Go）。**前端选型用户拍板：Vue 3 + Vite + Element Plus**（2026-10-22）。
 
 ---
 
@@ -108,7 +108,7 @@
 
 ### 阶段 2：前端 SPA 化
 
-**目标**：React 重构四个视图，对接阶段 1 API。
+**目标**：Vue 3 重构四个视图，对接阶段 1 API。
 
 | 视图 | 对接 API | 关键交互 |
 |---|---|---|
@@ -118,7 +118,7 @@
 | 管理端 | `/api/docs` `/api/admin/*` | 上传 / 授权 / 空间 / 日志 |
 
 **改动清单**：
-- 新增 `frontend/`（Vite + React + Ant Design），设计令牌从 `web/design.py` 抽取为前端 CSS 变量（沿用智能绿体系）；
+- 新增 `frontend/`（Vite + Vue 3 + Element Plus + Pinia），设计令牌从 `web/design.py` 抽取为前端 CSS 变量（沿用智能绿体系）；
 - 流式问答组件：SSE 增量 → 状态更新（复用现有 IDE 块式消息流视觉）；
 - 路由守卫：无 token / token 过期 → 跳登录（401 统一处理）。
 
@@ -195,7 +195,7 @@ Response: text/event-stream
 
 | 风险 | 影响 | 缓解 |
 |---|---|---|
-| 前端工程量 | 阶段 2 最大投入 | 复用 Ant Design 组件 + 现设计令牌；四视图逐一推进 |
+| 前端工程量 | 阶段 2 最大投入 | 复用 Element Plus 组件 + 现设计令牌；四视图逐一推进 |
 | SSE 兼容性 | 浏览器 / 代理差异 | 后端 `text/event-stream` 标准实现 + 前端 ReadableStream 兜底轮询 |
 | 测试覆盖 | API 层新增用例 | 全离线 TestClient（复用 `tests/conftest.py` 离线 fixture） |
 | 双轨期一致性 | 两端 UI 差异 | 阶段 3 才切换，共存期以 API 为准 |
@@ -207,5 +207,5 @@ Response: text/event-stream
 ## 10 待拍板决策点
 
 1. **是否实施**：作为论文展望章节素材（仅出方案）还是实际落地（建议至少到阶段 1，答辩可现场演示 API + JWT 头鉴权）；
-2. **前端选型**：React + Ant Design（推荐）或 Vue 3 + Element Plus；
+2. **前端选型**：~~React + Ant Design（推荐）或 Vue 3 + Element Plus~~ → **已拍板 Vue 3 + Vite + Element Plus**（2026-10-22）；
 3. **阶段节奏**：是否与论文写作并行（方案文档先入库，论文引用「演进设计」）。

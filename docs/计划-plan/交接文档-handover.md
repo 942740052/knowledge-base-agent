@@ -88,7 +88,7 @@
 ## 6. 下一步开发路线（按序执行）
 
 1. **论文（等学校模板，用户会提供）**：正文等模板到位后再写；素材已备齐（测试用例说明书 §14 执行记录（v0.8.0）/ §13（v0.7.0）/ §12（v0.6.0）+ 幻觉实验 §5.3 + 调优留痕 §4.3）。
-2. **前后端分离演进（v1.1，用户已拍板）**：框架文档已全部入框（架构说明书 v1.1 双端形态 / HLD §1.11~1.12 / LLD §1.10.4 / 接口说明书 §8 / README），蓝本见《前后端分离演进方案-architecture-evolution.md》。按阶段推进：**阶段 1 后端 API 化**（`src/api/` FastAPI 网关：auth/chat SSE/sessions/docs/admin + JWT `Authorization` 头鉴权中间件，Streamlit 双轨并存、令牌互认）→ **阶段 2 前端 SPA**（`frontend/` React + Vite + Ant Design 四视图）→ **阶段 3 收尾切换**（CORS/部署/静态托管）。铁律：签名先行（LLD §1.10.4 已备）→ 代码 → 测试（httpx TestClient 离线）→ 文档联动。
+2. **前后端分离演进（v1.1，用户已拍板）**：框架文档已全部入框（架构说明书 v1.1 双端形态 / HLD §1.11~1.12 / LLD §1.10.4 / 接口说明书 §8 / README），蓝本见《前后端分离演进方案-architecture-evolution.md》。按阶段推进：**阶段 1 后端 API 化 ✅ 已完成**（`src/api/` FastAPI 网关：auth/chat SSE/sessions/docs/admin + JWT `Authorization` 头鉴权中间件，Streamlit 双轨并存、令牌互认；pytest 197/197 含 `tests/test_api.py` 10 条）→ **阶段 2 前端 SPA ✅ 已完成**（`frontend/` **Vue 3 + Vite + Element Plus**（用户拍板）：登录注册 / SSE 流式问答 + 引用卡 / 会话列表 / 管理端四页；axios 拦截器 + 路由守卫；`npm run build` 产出 dist 由 FastAPI 静态托管；Playwright 浏览器全链路验证通过）→ **阶段 3 收尾 ✅ 已完成**（CORS：dev 经 Vite 代理同源、生产静态托管无需 CORS；**静态托管** `frontend/dist` 实测 `:8000/` 返回 SPA；**Playwright 前后端联调**：SPA 登录 → SSE 流式问答 + 引用卡 → 会话列表全链路打通；Streamlit 保留 SSR 兼容形态，JWT 令牌互认）。铁律：签名先行 → 代码 → 测试 → 文档联动。
 3. **v0.8.0 遗留补齐**（按性价比排序，详见 §12.5）：**核实并统一遗留的 `<script>` 用法**（`chat.py` 的快捷键 / 查看原文跳转 / `shell.py` 的 `data-collapsed`——按实测这些 JS **可能根本没生效**）→ 统计卡补传 `tone` → 检索耗时埋点（概览卡唯一功能缺口）→ 消息操作条接实际逻辑 → 顶栏全局搜索 → 输入框附件上传。
 4. **可选补齐 FR-013 追问与澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
 

@@ -89,10 +89,10 @@
 - **依赖**：agent、retrieval、qa、document、auth、db（业务内核**原样复用**）
 - **接口规范**：见接口设计说明书 §8（前后端分离 API 规范）
 
-### 1.12 frontend 模块（React SPA，v1.1 演进）
+### 1.12 frontend 模块（Vue 3 SPA，v1.1 演进）
 
 - **职责**：登录 / 问答 / 会话 / 管理端视图（FR-030~033 演进）
-- **主要组件**：`frontend/`（Vite + React + Ant Design）：登录页、问答页（SSE 流式渲染 + 引用卡）、会话列表、管理端（文档/用户/空间/日志）；设计令牌抽取自 `web/design.py`（智能绿体系）
+- **主要组件**：`frontend/`（Vite + Vue 3 + TypeScript + Element Plus + Pinia + vue-router + axios）：登录页、问答页（SSE 流式渲染 + 引用卡）、会话列表、管理端（文档/用户/空间/日志）；设计令牌抽取自 `web/design.py`（智能绿体系 → CSS 变量）
 - **输入**：用户交互；**输出**：HTTP 请求（Bearer 头）+ SSE 消费
 - **依赖**：api（HTTP/JSON + SSE）；JWT 存 localStorage（安全备选 HttpOnly Cookie）
 

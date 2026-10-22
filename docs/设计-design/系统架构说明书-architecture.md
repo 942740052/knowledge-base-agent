@@ -16,7 +16,7 @@
 
 ```
 ┌─────────────────────────────────────────────┐
-│  前端展示层（React SPA）                       │  登录 / 问答 / 会话 / 管理端视图（HTTP/JSON + SSE）
+│  前端展示层（Vue 3 SPA）                       │  登录 / 问答 / 会话 / 管理端视图（HTTP/JSON + SSE）
 ├─────────────────────────────────────────────┤
 │  API 服务层（FastAPI 网关）                    │  路由 / 鉴权（JWT Authorization 头）/ SSE 流式 / CORS
 ├─────────────────────────────────────────────┤
@@ -28,9 +28,9 @@
 └─────────────────────────────────────────────┘
 ```
 
-> **双形态说明**：演进前为 Streamlit 服务端渲染（SSR）单进程形态（v0.8.0，页面直调业务模块）；演进后为前后端分离形态——**业务内核（编排/检索/存储层）完全复用**，仅表示层替换为「React SPA + FastAPI 网关」。SSR 形态保留为兼容 / 管理 CLI 形态（详见 §3.6）。
+> **双形态说明**：演进前为 Streamlit 服务端渲染（SSR）单进程形态（v0.8.0，页面直调业务模块）；演进后为前后端分离形态——**业务内核（编排/检索/存储层）完全复用**，仅表示层替换为「Vue 3 SPA + FastAPI 网关」。SSR 形态保留为兼容 / 管理 CLI 形态（详见 §3.6）。
 
-- **前端展示层**：React SPA，承载登录/问答/会话/管理端视图，通过 HTTP/JSON + SSE 与 API 服务交互，JWT 令牌经 `Authorization` 头携带（演进后）
+- **前端展示层**：Vue 3 SPA（Vite + Element Plus），承载登录/问答/会话/管理端视图，通过 HTTP/JSON + SSE 与 API 服务交互，JWT 令牌经 `Authorization` 头携带（演进后）
 - **API 服务层**：FastAPI 网关——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
 - **编排层**：LangGraph 组织流程——意图分类 → 路由 → 生成/拒答，多轮记忆与工具调用
 - **检索层**：向量化、相似度检索、拒答阈值判定、引用编号
@@ -40,7 +40,7 @@
 
 | 层次 | 技术 | 选型理由 |
 |---|---|---|
-| 前端框架（演进后） | React 18 + Vite + Ant Design | 企业级组件库契合现「智能绿」设计语言；流式渲染成熟（演进方案 §4） |
+| 前端框架（演进后） | Vue 3 + Vite + Element Plus + Pinia | 中文生态成熟、模板语法接近 HTML 上手快、Element Plus 企业级组件契合智能绿设计语言（2026-10-22 用户拍板） |
 | 后端网关（演进后） | FastAPI | 异步原生 + SSE 流式（`StreamingResponse`）+ 自动 OpenAPI 文档 + 复用现有 Python 业务模块 |
 | 对话模型 | DeepSeek（deepseek-chat） | OpenAI 兼容接口，性价比高 |
 | 向量模型 | 硅基流动 BAAI/bge-m3 | 中文语义效果好，1024 维，成本低 |
@@ -70,7 +70,7 @@
 | auth | 用户认证 / 角色权限 / 文档可见性 | FR-027~029 | SQLite（user / doc_visibility 表） |
 | web | Streamlit 表示层（**SSR 兼容形态**）：问答 / 文档管理 / 会话列表 | FR-030~033 | auth、agent、document、db |
 | api | **FastAPI 网关（演进后）**：REST + SSE 路由 / JWT 鉴权中间件 / CORS / 静态托管 | FR-030~033 演进 | auth、agent、document、db、auth_jwt |
-| frontend | **React SPA（演进后）**：登录 / 问答 / 会话 / 管理端视图 | FR-030~033 演进 | api（HTTP/JSON + SSE） |
+| frontend | **Vue 3 SPA（演进后）**：登录 / 问答 / 会话 / 管理端视图 | FR-030~033 演进 | api（HTTP/JSON + SSE） |
 | eval | 评测集 / 指标 / 调优 | FR-038~042 | retrieval、qa |
 | db | SQLite 持久化：会话 / 审计 / LangGraph 检查点 | FR-014/021/023 | — |
 | utils | 配置 / 日志 / 外部调用容错 | FR-026/034/035/037 | — |
@@ -86,7 +86,7 @@ document ──► retrieval ──► guard（拒答判定）
                                     │
                                     ├──► main（CLI 入口）
                                     ├──► web（Streamlit 表示层·SSR 兼容形态）
-                                    └──► api（FastAPI 网关·演进后）──► frontend（React SPA）
+                                    └──► api（FastAPI 网关·演进后）──► frontend（Vue 3 SPA）
                                            │
                                            └──► auth（认证/可见性过滤）
 eval ──► retrieval / qa（评测复用检索与生成能力）
@@ -186,7 +186,7 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
 ### 3.6 前后端分离 API 链路（v1.1 演进，演进方案 §5 阶段 1）
 
 ```
-React SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
+Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
   ├─ /api/auth/*   登录签发 JWT / 注册（Bearer 无）
   ├─ /api/chat     POST → SSE 流式：复用 stream_answer 双通道
   │                  逐块 event: token（delta）→ 终态 event: final（route/citations/score）
@@ -212,12 +212,12 @@ React SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
 ┌────────────────────────────────────────────────────────┐
 │  FastAPI API 服务（uvicorn，:8000）                        │
 │  ├─ /api/* REST + SSE 路由（鉴权中间件）                    │
-│  ├─ 静态托管：frontend/dist（React SPA 构建产物）           │
+│  ├─ 静态托管：frontend/dist（Vue 3 SPA 构建产物）           │
 │  └─ 业务内核：agent / retrieval / qa / document / auth / db │
 └────────────────────────────────────────────────────────┘
         │  HTTPS（HTTP/JSON + SSE + Bearer）        │ OpenAI 兼容 HTTP
   ┌─────▼────────┐                            ┌──────▼──────┐
-  │ React SPA    │                            │ DeepSeek /  │
+  │ Vue 3 SPA    │                            │ DeepSeek /  │
   │ 浏览器客户端   │                            │ 硅基流动 API  │
   └──────────────┘                            └─────────────┘
 
