@@ -43,10 +43,21 @@
           <div v-else class="msg-ai">
             <div class="ma-ans" v-html="m.html"></div>
             <div v-if="showCites && m.citations?.length" class="ma-refs">
-              <div v-for="c in m.citations" :key="c.no" class="ma-ref" :id="`ref-${c.no}`">
-                <span class="mar-no">{{ c.no }}</span>
-                <span class="mar-src">{{ c.source }}</span>
-                <span class="mar-loc"># {{ c.section }}</span>
+              <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
+              <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
+                <div class="mar-doc-row">
+                  <span class="mar-file">{{ g.file }}</span>
+                  <span v-if="g.items.length > 1" class="mar-count">{{ g.items.length }} 处</span>
+                </div>
+                <div class="mar-secs">
+                  <span
+                    v-for="c in g.items"
+                    :key="c.no"
+                    :id="`ref-${c.no}`"
+                    class="mar-sec"
+                    :title="c.section"
+                  ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section }}</span></span>
+                </div>
               </div>
             </div>
           </div>
@@ -118,15 +129,37 @@ function citeify(text: string): string {
   return text.replace(/\[(\d+)\]/g, (_, n) => `<sup class="ma-cite"><a href="#ref-${n}">[${n}]</a></sup>`)
 }
 
+// 来源卡聚合：同一文件多片段合并为一张卡，仅显示文件名（完整路径冗长且重复暴露盘符）
+function groupCites(citations: Array<{ no: number; source: string; section: string }>) {
+  const order: string[] = []
+  const map = new Map<string, { file: string; items: Array<{ no: number; section: string }> }>()
+  for (const c of citations) {
+    const file = c.source.replace(/^.*[\\/]/, '')
+    let g = map.get(file)
+    if (!g) {
+      g = { file, items: [] }
+      map.set(file, g)
+      order.push(file)
+    }
+    g.items.push({ no: c.no, section: c.section })
+  }
+  return order.map((f) => map.get(f)!)
+}
+
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-// 渲染答案：转义 → 空行分段（对齐设计稿 .ma-ans p 排版）→ 引用角标
+// 极简 markdown 加粗：**text** → <strong>（在 esc 之后执行，** 原样保留，无注入风险）
+function bold(s: string): string {
+  return s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+}
+
+// 渲染答案：转义 → 加粗 → 空行分段（对齐设计稿 .ma-ans p 排版）→ 引用角标
 function renderAnswer(text: string): string {
   return text
     .split(/\n{2,}/)
-    .map((p) => `<p>${citeify(esc(p)).replace(/\n/g, '<br>')}</p>`)
+    .map((p) => `<p>${citeify(bold(esc(p))).replace(/\n/g, '<br>')}</p>`)
     .join('')
 }
 
@@ -421,23 +454,53 @@ onMounted(async () => {
 }
 .ma-refs {
   margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--zhiku-border);
   display: grid;
   gap: 8px;
 }
+.mar-head {
+  font-family: var(--zhiku-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--zhiku-ink-3);
+}
 .ma-ref {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   border: 1px solid var(--zhiku-border);
   border-left: 3px solid var(--zhiku-primary);
   border-radius: var(--zhiku-radius-md);
-  padding: 7px 12px;
-  font-size: 12px;
-  color: var(--zhiku-ink-2);
+  padding: 8px 12px;
+  display: grid;
+  gap: 6px;
 }
-.ma-ref:target { box-shadow: 0 0 0 3px var(--zhiku-brand-wash); }
+.mar-doc-row { display: flex; align-items: center; gap: 8px; }
+.mar-file {
+  font-family: var(--zhiku-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--zhiku-ink);
+}
+.mar-count {
+  font-family: var(--zhiku-font-mono);
+  font-size: 10px;
+  color: var(--zhiku-primary);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.mar-secs { display: flex; flex-wrap: wrap; gap: 6px; }
+.mar-sec {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  background: var(--zhiku-surface-2);
+  border-radius: 999px;
+  padding: 3px 10px 3px 3px;
+  font-size: 11px;
+  color: var(--zhiku-ink-2);
+  overflow: hidden;
+}
+.mar-sec-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mar-sec:target { box-shadow: 0 0 0 2px var(--zhiku-brand-mid); }
 .mar-no {
   display: inline-flex;
   align-items: center;
@@ -451,8 +514,6 @@ onMounted(async () => {
   font-family: var(--zhiku-font-mono);
   font-size: 10px;
 }
-.mar-src { font-weight: 600; color: var(--zhiku-ink); }
-.mar-loc { font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3); }
 
 /* ---- 流式占位（克制：骨架条，无发光） ---- */
 .ma-skeleton { display: grid; gap: 8px; }
