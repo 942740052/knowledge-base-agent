@@ -1,0 +1,74 @@
+/* 设计令牌（抽取自 web/design.py + theme.py，智能绿体系）
+   与 Streamlit 端视觉口径一致：翡翠绿 #10B981、灰阶五色、圆角/阴影/字号四级 */
+:root {
+  /* 主色 */
+  --brand: #10b981;
+  --brand-hover: #059669;
+  --brand-dim: #6ee7b7;
+
+  /* 灰阶五色 */
+  --bg: #f8fafc;
+  --panel: #ffffff;
+  --panel2: #f1f5f9;
+  --border: #cbd5e1;
+  --text: #1e293b;
+  --text2: #64748b;
+  --text3: #94a3b8;
+
+  /* 功能色（严格只用于状态提示） */
+  --warn: #f59e0b;
+  --err: #ef4444;
+  --info: #10b981;
+
+  /* 圆角三级 */
+  --radius-card: 8px;
+  --radius-comp: 6px;
+  --radius-tag: 4px;
+
+  /* 阴影三级 */
+  --shadow-1: 0 1px 3px 0 rgba(0, 0, 0, 0.08);
+  --shadow-2: 0 4px 12px 0 rgba(0, 0, 0, 0.1);
+  --shadow-3: 0 20px 48px 0 rgba(0, 0, 0, 0.18);
+
+  /* 字体 */
+  --font: Inter, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+
+  /* 布局 */
+  --topbar-h: 48px;
+  --sidebar-w: 240px;
+  --content-w: 1200px;
+  --content-w-chat: 900px;
+
+  /* 动效 */
+  --dur: 180ms;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Element Plus 品牌主色对齐（翡翠绿，含 light/dark 官方色阶） */
+  --el-color-primary: #10b981;
+  --el-color-primary-light-3: #58cea7;
+  --el-color-primary-light-5: #88dcc0;
+  --el-color-primary-light-7: #b7ead9;
+  --el-color-primary-light-8: #d0f1e4;
+  --el-color-primary-light-9: #e7f8f2;
+  --el-color-primary-dark-2: #059669;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
