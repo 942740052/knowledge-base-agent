@@ -739,6 +739,15 @@ frontend/
 | 前端 | `chat.ts`：`ChatExtras.attachments` 定型 `Array<{id, name}>`，新增 `ChatAttachment` 接口 + `uploadChatAttachment(file)`（FormData POST，错误透传 detail）；`ChatView.vue`：两态回形针按钮（pw-attach/pgt-attach）由占位改为唤起共用隐藏 `<input type="file" accept=".md,.txt,.pdf,.docx" multiple>`（attach-input display:none）；`onAttachChange` 逐个上传成功后 push `attachFiles`（ElMessage 提示解析字数，失败透传 400 detail）、chips 渲染输入卡上方（is-attach 暖橙配色区分 @ 文档 chip，可单删）；`streamQuestion` 发送前快照 `usedAttach` → extras 带 `attachments` → 立即清空（单发生效，与 @ 限定同模式） |
 | 测试 | `test_api.py` 新增 `TestAttachments`：`test_upload_requires_auth`（未登录 401）、`test_upload_unsupported_format`（.exe 400 detail 含「不支持」）、`test_upload_parse_and_chat_from_attachment`（上传返回四字段 → 不建知识库带 attachments 提问 → route=kb + 回答含附件关键词 Phoenix + citations source 标注附件名；注意附件首行须为关键事实——OfflineChatModel 摘录按行取）、`test_chat_invalid_attachment_id`（未知 id 400）；pytest **113/113** 全绿 + vue-tsc 0 错误 + 构建通过 |
 
+#### v1.8 收口实测修复（浏览器实测发现，2026-10-24）
+
+> **背景**：v1.8 四能力（模型管理/智能体/@知识库/附件）浏览器实测全链路通过，过程中发现并修复两类问题——均为「测试环境覆盖不到、只有真实浏览器才能暴露」的运行时问题。
+
+| 问题 | 根因与修复 |
+|---|---|
+| 线上老库 500：`sqlite3.OperationalError: no such table: model_config` | **根因**：v1.8 新增的 `model_config`/`agent` 表原本只在 `build_graph` 时建表，而 chat 端点在构建图**之前**就要读这两张表（取模型/智能体配置）；测试环境每次用例前跑 init_db 所以覆盖不到，线上 `data/app.db` 是老库直接 OperationalError。**修复**：chat / agents / model_configs / models 全部 handler 入口幂等 `init_db(cfg.db_path_abs)`（`CREATE TABLE IF NOT EXISTS` 幂等，开销极小），老库首次访问自动补建新表 |
+| 弹层间歇性打不开：`TypeError: Cannot read properties of null (reading 'getBoundingClientRect')` | **根因**：浏览器规范——异步事件处理函数中 `await` 之后 `e.currentTarget` 被置 null；三个弹层（@ 文档 / 智能体 / 模型）都是「先 await 拉数据、再取按钮 rect」的写法，首次点击（列表为空触发懒加载）必炸，第二次点击（已有缓存）正常——所以呈间歇性。**修复**：三处统一改为 `getBoundingClientRect()` 提到所有 `await` 之前（先取位置再拉数据），弹层打开不再依赖列表是否已缓存。**经验**：Vue3 原生 DOM 事件中，凡「异步加载 + 定位弹层」组合，rect 提取必须在首个 await 之前 |
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

@@ -416,13 +416,14 @@ const modelLabel = computed(() => {
 
 async function toggleModelPop(e: MouseEvent) {
   if (modelPop.value) { modelPop.value = null; return }
+  // await 之后浏览器会把 e.currentTarget 置 null——必须先取按钮位置再拉配置
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   if (!modelConfigs.value.length) {
     try {
       const { data } = await api.get('/models')
       modelConfigs.value = data.configs || []
     } catch { /* 拉取失败仍可使用内置默认 */ }
   }
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   const W = 280
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
   modelPop.value = { x, y: r.bottom + 8 }
@@ -463,8 +464,9 @@ async function loadAgents() {
 
 async function toggleAgentPop(e: MouseEvent) {
   if (agentPop.value) { agentPop.value = null; return }
-  if (!agents.value.length) await loadAgents()
+  // await 之后浏览器会把 e.currentTarget 置 null——必须先取按钮位置再加载
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  if (!agents.value.length) await loadAgents()
   const W = 280
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
   agentPop.value = { x, y: r.bottom + 8 }
@@ -515,9 +517,11 @@ async function loadMentionDocs() {
 
 async function toggleMentionPop(e: MouseEvent) {
   if (mentionPop.value) { mentionPop.value = null; return }
+  // 注意：await 之后浏览器会把 e.currentTarget 置 null——必须在异步间隙
+  // 之前先取按钮位置，否则 getBoundingClientRect 抛 TypeError 弹层打不开
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   await loadMentionDocs()
   mentionQuery.value = ''
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   const W = 300
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
   // 垂直翻转：底部输入区向上弹，顶部空间不足时回落向下

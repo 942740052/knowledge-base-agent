@@ -7,7 +7,7 @@
 from fastapi import APIRouter, Depends
 
 from api.deps import get_cfg, get_current_user
-from db import list_model_configs
+from db import init_db, list_model_configs
 
 router = APIRouter()
 
@@ -16,6 +16,7 @@ router = APIRouter()
 def model_catalog(user: dict = Depends(get_current_user)):
     """模型目录（只读）：密钥仅回 bool（key_configured），不泄露明文。"""
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：model_config 表可能尚未建（幂等）
     return {
         "offline": cfg.offline,
         "chat": {

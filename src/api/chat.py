@@ -166,6 +166,11 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     if not question:
         raise HTTPException(400, "问题不能为空")
     cfg = get_cfg()
+    # 老库兼容（v1.8 收口实测发现）：chat 端点在 build_graph 之前就要读
+    # model_config / agent 表，而建表原本只在图构建时执行——老库直接
+    # OperationalError。此处幂等 init_db（CREATE TABLE IF NOT EXISTS）兜底
+    from db import init_db
+    init_db(cfg.db_path_abs)
     # v1.8 StageA 模型选择：显式 model_id 优先（非法 400），其次默认行，
     # 都没有则回落 .env 全局配置（build_graph 内部构建）
     chat_model = None

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user, require_admin
-from db import (create_agent, delete_agent, get_agent, list_agents,
+from db import (create_agent, delete_agent, get_agent, init_db, list_agents,
                 seed_builtin_agents, update_agent)
 
 router = APIRouter()
@@ -30,6 +30,7 @@ class AgentBody(BaseModel):
 def list_all(user: dict = Depends(get_current_user)):
     """智能体列表（内置在前）：智能体页与对话内选择器共用数据源。"""
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：agent 表可能尚未建（幂等）
     seed_builtin_agents(cfg.db_path_abs)  # 幂等：保证空库/升级后也有内置行
     return list_agents(cfg.db_path_abs)
 
@@ -37,6 +38,7 @@ def list_all(user: dict = Depends(get_current_user)):
 @router.post("")
 def create(body: AgentBody, user: dict = Depends(require_admin)):
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)
     if not body.name.strip():
         raise HTTPException(400, "name 不能为空")
     return create_agent(
@@ -50,6 +52,7 @@ def create(body: AgentBody, user: dict = Depends(require_admin)):
 def patch(agent_id: int, body: AgentBody, user: dict = Depends(require_admin)):
     """更新智能体：内置行允许改（对齐 WeKnora「内置可编辑不可删」）。"""
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)
     if get_agent(cfg.db_path_abs, agent_id) is None:
         raise HTTPException(404, "智能体不存在")
     update_agent(
@@ -63,6 +66,7 @@ def patch(agent_id: int, body: AgentBody, user: dict = Depends(require_admin)):
 @router.delete("/{agent_id}")
 def remove(agent_id: int, user: dict = Depends(require_admin)):
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)
     row = get_agent(cfg.db_path_abs, agent_id)
     if row is None:
         raise HTTPException(404, "智能体不存在")

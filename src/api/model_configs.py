@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user, require_admin
-from db import (create_model_config, delete_model_config,
+from db import (create_model_config, delete_model_config, init_db,
                 list_model_configs, update_model_config)
 
 router = APIRouter()
@@ -30,12 +30,14 @@ class ModelConfigBody(BaseModel):
 def list_configs(user: dict = Depends(get_current_user)):
     """模型配置列表（脱敏）：对话内选择器与模型管理页共用数据源。"""
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：model_config 表可能尚未建（幂等）
     return list_model_configs(cfg.db_path_abs)
 
 
 @router.post("")
 def create_config(body: ModelConfigBody, user: dict = Depends(require_admin)):
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)
     if not body.name.strip() or not body.base_url.strip() or not body.model_name.strip():
         raise HTTPException(400, "name / base_url / model_name 均不能为空")
     return create_model_config(
@@ -50,6 +52,7 @@ def create_config(body: ModelConfigBody, user: dict = Depends(require_admin)):
 def patch_config(config_id: int, body: ModelConfigBody,
                  user: dict = Depends(require_admin)):
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)
     ok = update_model_config(
         cfg.db_path_abs, config_id, name=body.name.strip() or None,
         base_url=body.base_url.strip() or None,
@@ -65,6 +68,7 @@ def patch_config(config_id: int, body: ModelConfigBody,
 @router.delete("/{config_id}")
 def remove_config(config_id: int, user: dict = Depends(require_admin)):
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)
     if not delete_model_config(cfg.db_path_abs, config_id):
         raise HTTPException(404, "模型配置不存在")
     return {"deleted": True}
