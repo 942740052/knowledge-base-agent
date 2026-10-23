@@ -22,10 +22,14 @@
   --zhiku-input: #E7E5E4;
   --zhiku-ring: #10B981;
 
-  /* ---- 圆角（2 档 + 控件档）---- */
+  /* ---- 圆角（4/8/14 保守三档，v1.6 与设计稿同源）---- */
   --zhiku-radius-sm: 4px;
-  --zhiku-radius-md: 10px;
+  --zhiku-radius-md: 8px;
   --zhiku-radius-lg: 14px;
+  /* 设计稿命名别名（small/medium/large 与 sm/md/lg 同值） */
+  --zhiku-radius-small: 4px;
+  --zhiku-radius-medium: 8px;
+  --zhiku-radius-large: 14px;
 
   /* ---- 文字层级 ---- */
   --zhiku-ink: #1C1917;
@@ -58,7 +62,8 @@
 
   /* ---- 布局 ---- */
   --topbar-h: 56px;
-  --sidebar-w: 216px;
+  --sidebar-w: 260px;
+  --zhiku-shell-sidebar: 260px;
   --content-w: 1120px;
   --content-w-chat: 960px;
 

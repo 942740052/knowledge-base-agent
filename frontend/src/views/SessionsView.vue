@@ -1,26 +1,24 @@
 <template>
   <!-- 会话列表 v1.5：与设计稿 page-sessions 同源（筛选段控 + 统计带 + 表卡） -->
   <div class="page-inner">
-    <!-- 页头 -->
-    <div class="pg-header">
-      <div class="pg-header-text">
-        <h1 class="pg-title">会话列表</h1>
-        <p class="pg-sub">全部问答历史，可按时间筛选</p>
-      </div>
-      <div class="pg-filters">
-        <div class="pg-seg" role="group" aria-label="时间筛选">
-          <button
-            v-for="f in filters" :key="f.key" type="button"
-            :class="['pg-seg-item', { 'is-active': filter === f.key }]"
-            @click="filter = f.key"
-          >{{ f.label }}</button>
+    <!-- 页头（v1.6 统一页头组件） -->
+    <PageHeader icon="history" title="会话列表" sub="全部问答历史，可按时间筛选">
+      <template #actions>
+        <div class="pg-filters">
+          <div class="pg-seg" role="group" aria-label="时间筛选">
+            <button
+              v-for="f in filters" :key="f.key" type="button"
+              :class="['pg-seg-item', { 'is-active': filter === f.key }]"
+              @click="filter = f.key"
+            >{{ f.label }}</button>
+          </div>
+          <label class="pg-search">
+            <AppIcon name="search" :size="14" class="pg-search-ic" />
+            <input v-model="search" class="pg-search-input" type="text" placeholder="搜索会话…">
+          </label>
         </div>
-        <label class="pg-search">
-          <AppIcon name="search" :size="14" class="pg-search-ic" />
-          <input v-model="search" class="pg-search-input" type="text" placeholder="搜索会话…">
-        </label>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- 统计数据带 -->
     <div class="pg-stats">
@@ -69,6 +67,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
+import PageHeader from '../components/PageHeader.vue'
 
 const router = useRouter()
 const sessions = ref<any[]>([])
@@ -139,7 +138,7 @@ onMounted(async () => {
 
 <style scoped>
 /* ---- 会话列表页 ---- */
-.page-inner { max-width: 1080px; margin: 0 auto; }
+.page-inner { max-width: 1080px; margin: 0 auto; width: 100%; padding: 0 28px 28px; }
 
 /* 页头 */
 .pg-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }

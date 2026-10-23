@@ -1,22 +1,19 @@
 <template>
   <!-- 运行日志 v1.5：与设计稿 page-admin-logs 同源（级别段控 + mono 日志表卡） -->
   <div class="logs-page">
-    <header class="logs-head">
-      <div class="logs-head-left">
-        <div class="logs-crumb">管理区 / 日志</div>
-        <h1 class="logs-title">运行日志</h1>
-        <p class="logs-sub">系统运行事件流水</p>
-      </div>
-      <div class="logs-filters">
-        <div class="seg" role="group" aria-label="日志级别筛选">
-          <button
-            v-for="lv in levels" :key="lv" type="button"
-            :class="['seg-btn', { 'is-active': level === lv }]"
-            @click="level = lv"
-          >{{ lv }}</button>
+    <PageHeader icon="scroll-text" title="运行日志" sub="系统运行事件流水">
+      <template #actions>
+        <div class="logs-filters">
+          <div class="seg" role="group" aria-label="日志级别筛选">
+            <button
+              v-for="lv in levels" :key="lv" type="button"
+              :class="['seg-btn', { 'is-active': level === lv }]"
+              @click="level = lv"
+            >{{ lv }}</button>
+          </div>
         </div>
-      </div>
-    </header>
+      </template>
+    </PageHeader>
 
     <section class="logs-card">
       <div class="log-grid log-head">
@@ -40,6 +37,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import api from '../../api/client'
+import PageHeader from '../../components/PageHeader.vue'
 
 const logs = ref<any[]>([])
 const level = ref('全部')
@@ -59,7 +57,7 @@ onMounted(async () => {
 
 <style scoped>
 /* ---- 运行日志页 ---- */
-.logs-page { max-width: 1120px; margin: 0 auto; }
+.logs-page { max-width: 1120px; margin: 0 auto; width: 100%; padding: 0 28px 28px; }
 
 /* 页头 */
 .logs-head {

@@ -1,0 +1,72 @@
+{
+  "config": {
+    "autoLayout": true,
+    "deviceType": "desktop",
+    "projectName": "知库 v1.6 · WeKnora 对齐"
+  },
+  "data": [
+    {
+      "id": "page-page-login",
+      "title": "登录页 · 分栏轮播",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 0 },
+      "devMetadata": { "htmlSrc": "pages/page-login.html", "interactions": [] }
+    },
+    {
+      "id": "page-page-chat-welcome",
+      "title": "问答 · 欢迎态",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 1 },
+      "devMetadata": { "htmlSrc": "pages/page-chat-welcome.html", "interactions": [] }
+    },
+    {
+      "id": "page-page-chat-thread",
+      "title": "问答 · 对话态",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 1 },
+      "devMetadata": { "htmlSrc": "pages/page-chat-thread.html", "interactions": [] }
+    },
+    {
+      "id": "page-page-agents",
+      "title": "智能体",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 1 },
+      "devMetadata": { "htmlSrc": "pages/page-agents.html", "interactions": [] }
+    },
+    {
+      "id": "page-page-artifacts",
+      "title": "产物",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 1 },
+      "devMetadata": { "htmlSrc": "pages/page-artifacts.html", "interactions": [] }
+    },
+    {
+      "id": "page-page-toolbox",
+      "title": "工具箱",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 1 },
+      "devMetadata": { "htmlSrc": "pages/page-toolbox.html", "interactions": [] }
+    },
+    {
+      "id": "page-page-kb",
+      "title": "知识库",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792725000000,
+      "canvasData": { "x": 0, "y": 0, "group": 1 },
+      "devMetadata": { "htmlSrc": "pages/page-kb.html", "interactions": [] }
+    }
+  ]
+}

@@ -1,66 +1,104 @@
 <template>
-  <!-- 应用壳 v1.5：与设计稿 project-shell 完全同源（topbar 56px + sidebar 216px + page-main） -->
-  <div class="app-frame">
-    <!-- 顶栏 -->
-    <header class="topbar">
-      <div class="tb-brand" @click="$router.push('/')">
-        <div class="tb-logo"><AppIcon name="library" :size="16" /></div>
-        <span class="tb-name">知库</span>
-        <span class="tb-sub">ZHIKU · AGENT</span>
-      </div>
-      <el-dropdown trigger="click" @command="onCommand">
-        <div class="tb-user">
-          <span v-if="isAdmin" class="tb-badge">admin</span>
-          <span class="tb-user-name">{{ user?.username }}</span>
-          <span class="tb-avatar"><AppIcon name="user-round" :size="14" /></span>
-          <AppIcon name="chevron-down" :size="14" class="tb-caret" />
+  <!-- 应用壳 v1.6：与设计稿 partials/project-shell 同源——无顶栏纯侧栏（260px，<960px 收窄 72px 图标栏） -->
+  <div class="app-shell">
+    <aside class="zk-sidebar" :class="{ 'is-collapsed': collapsed }">
+      <!-- 品牌行 -->
+      <div class="zk-brand-row">
+        <div class="zk-logo" aria-hidden="true"><AppIcon name="library" :size="16" /></div>
+        <span class="zk-brand-name">知库</span>
+        <span class="zk-brand-badge">Lite</span>
+        <div class="zk-brand-actions">
+          <button type="button" class="zk-icon-btn" title="通知" @click="onBell">
+            <AppIcon name="bell" :size="16" />
+          </button>
+          <button type="button" class="zk-icon-btn" title="搜索会话" @click="$router.push('/sessions')">
+            <AppIcon name="search" :size="16" />
+          </button>
+          <button type="button" class="zk-icon-btn" :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed">
+            <AppIcon name="panel-left" :size="16" />
+          </button>
         </div>
+      </div>
+
+      <!-- 主导航（5 项） -->
+      <nav class="zk-navgroup" aria-label="主导航">
+        <router-link
+          v-for="n in mainNav" :key="n.name" :to="n.to"
+          class="zk-nav" :data-active="route.name === n.name"
+        >
+          <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
+          <span class="zk-nav-label">{{ n.label }}</span>
+        </router-link>
+      </nav>
+
+      <!-- 管理区导航（仅 admin 可见，沿用主导航样式） -->
+      <template v-if="isAdmin">
+        <div class="zk-nav-title">管理</div>
+        <nav class="zk-navgroup zk-navgroup-admin" aria-label="管理区导航">
+          <router-link
+            v-for="n in adminNav" :key="n.name" :to="n.to"
+            class="zk-nav" :data-active="route.name === n.name"
+          >
+            <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
+            <span class="zk-nav-label">{{ n.label }}</span>
+          </router-link>
+        </nav>
+      </template>
+
+      <!-- 会话列表区（flex:1 内部滚动） -->
+      <div class="zk-sess-area">
+        <div class="zk-sess-head">
+          <span class="zk-sess-label">会话</span>
+          <button type="button" class="zk-icon-btn zk-sess-add" title="新建会话" @click="newChat">
+            <AppIcon name="plus" :size="16" />
+          </button>
+        </div>
+        <button
+          v-for="s in sessions" :key="s.id"
+          type="button" class="zk-sess" :data-active="route.query.thread === s.id"
+          @click="openSession(s)"
+        >
+          <span class="zk-sess-title">{{ s.title || '（无标题）' }}</span>
+          <span class="zk-sess-meta">{{ s.turns }} 轮 · {{ fmtTime(s.updated_at) }}</span>
+        </button>
+        <div v-if="!sessions.length" class="zk-sess-empty">暂无会话</div>
+      </div>
+
+      <!-- 底部用户卡 -->
+      <el-dropdown trigger="click" class="zk-user-drop" @command="onCommand">
+        <button type="button" class="zk-user">
+          <span class="zk-avatar" aria-hidden="true"><AppIcon name="user-round" :size="14" /></span>
+          <span class="zk-user-col">
+            <span class="zk-user-row">
+              <span class="zk-user-name">{{ user?.username }}</span>
+              <span class="zk-user-badge">{{ isAdmin ? 'admin' : '成员' }}</span>
+            </span>
+            <span class="zk-user-mail">{{ isAdmin ? '管理员账号' : '员工账号' }}</span>
+          </span>
+        </button>
         <template #dropdown>
           <el-dropdown-menu>
+            <el-dropdown-item command="sessions">会话列表</el-dropdown-item>
             <el-dropdown-item command="profile">个人中心</el-dropdown-item>
             <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-    </header>
+    </aside>
 
-    <div class="app-body">
-      <!-- 侧栏 -->
-      <aside class="sidebar">
-        <nav class="nav-group" aria-label="用户导航">
-          <router-link
-            v-for="n in userNav" :key="n.name" :to="n.to"
-            class="nav-item" :class="{ 'is-active': route.name === n.name }"
-          >
-            <AppIcon :name="n.icon" :size="18" class="nav-item-ic" /><span>{{ n.label }}</span>
-          </router-link>
-        </nav>
-
-        <template v-if="isAdmin">
-          <div class="nav-divider"></div>
-          <div class="nav-group-title">管理区</div>
-          <nav class="nav-group" aria-label="管理区导航">
-            <router-link
-              v-for="n in adminNav" :key="n.name" :to="n.to"
-              class="nav-item" :class="{ 'is-active': route.name === n.name }"
-            >
-              <AppIcon :name="n.icon" :size="18" class="nav-item-ic" /><span>{{ n.label }}</span>
-            </router-link>
-          </nav>
-        </template>
-      </aside>
-
-      <!-- 主内容 -->
-      <main class="page-main">
-        <router-view />
-      </main>
-    </div>
+    <!-- 主内容区（唯一主滚动区） -->
+    <main class="zk-page-main">
+      <router-view />
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import AppIcon from '../components/AppIcon.vue'
+import api from '../api/client'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -69,14 +107,18 @@ const route = useRoute()
 const user = auth.user
 const isAdmin = auth.isAdmin
 
-// 用户区 4 项导航
-const userNav = [
-  { name: 'chat', to: '/', icon: 'message-square', label: '问答' },
-  { name: 'sessions', to: '/sessions', icon: 'history', label: '会话列表' },
-  { name: 'kb-overview', to: '/kb-overview', icon: 'library', label: '知识库概览' },
-  { name: 'profile', to: '/profile', icon: 'user-round', label: '个人中心' },
+const collapsed = ref(false)
+const sessions = ref<any[]>([])
+
+// 主导航 5 项（对齐设计稿 zk-navgroup）
+const mainNav = [
+  { name: 'chat', to: { name: 'chat' }, icon: 'message-square-plus', label: '新对话' },
+  { name: 'kb-overview', to: '/kb-overview', icon: 'library', label: '知识库' },
+  { name: 'agents', to: '/agents', icon: 'bot', label: '智能体' },
+  { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
+  { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
 ]
-// 管理区 5 项导航（仅 admin 可见）
+// 管理区 5 项（仅 admin 可见；设计稿未含，为保留既有管理功能补充）
 const adminNav = [
   { name: 'admin-dashboard', to: '/admin/dashboard', icon: 'layout-dashboard', label: '管理总览' },
   { name: 'admin-docs', to: '/admin/docs', icon: 'file-text', label: '文档管理' },
@@ -85,128 +127,241 @@ const adminNav = [
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
 ]
 
+// 依据后端 updated_at 生成短时间：今天 → HH:MM，否则 MM-DD
+function fmtTime(v?: string) {
+  if (!v) return ''
+  const d = new Date(v.replace(' ', 'T'))
+  if (isNaN(d.getTime())) return v
+  const now = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  if (d.toDateString() === now.toDateString()) return `${p(d.getHours())}:${p(d.getMinutes())}`
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+async function loadSessions() {
+  try {
+    const { data } = await api.get('/sessions', { params: { limit: 50 } })
+    sessions.value = data
+  } catch {
+    /* 静默：侧栏会话加载失败不阻断壳渲染 */
+  }
+}
+
+function newChat() {
+  router.push({ name: 'chat' })
+}
+
+function openSession(s: any) {
+  router.push({ name: 'chat', query: { thread: s.id } })
+}
+
+function onBell() {
+  ElMessage.info('暂无新通知')
+}
+
 function onCommand(cmd: string) {
   if (cmd === 'profile') router.push('/profile')
+  else if (cmd === 'sessions') router.push('/sessions')
   else if (cmd === 'logout') {
     auth.logout()
     router.push('/login')
   }
 }
+
+// ChatView 问答落库后广播事件，侧栏会话列表随之刷新
+function onSessionsUpdated() {
+  loadSessions()
+}
+
+onMounted(() => {
+  loadSessions()
+  window.addEventListener('zhiku:sessions-updated', onSessionsUpdated)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('zhiku:sessions-updated', onSessionsUpdated)
+})
 </script>
 
 <style scoped>
-.app-frame {
+.app-shell {
+  display: flex;
   height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--zhiku-background);
+  color: var(--zhiku-ink);
+}
+
+/* ---- 左侧纯侧栏（260px） ---- */
+.zk-sidebar {
+  width: var(--zhiku-shell-sidebar);
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  color: var(--zhiku-ink);
-  background: var(--zhiku-background);
-}
-
-/* ---- 顶栏 ---- */
-.topbar {
-  height: var(--topbar-h);
-  flex-shrink: 0;
-  background: var(--zhiku-card);
-  border-bottom: 1px solid var(--zhiku-border);
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.tb-brand { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.tb-logo {
-  width: 28px; height: 28px; flex-shrink: 0;
-  background: var(--zhiku-primary);
-  border-radius: var(--zhiku-radius-sm);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--zhiku-primary-foreground);
-}
-.tb-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
-.tb-sub {
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px; letter-spacing: 2px;
-  color: var(--zhiku-ink-3);
-}
-.tb-user {
-  display: flex; align-items: center; gap: 8px;
-  padding: 5px 10px 5px 12px;
-  border-radius: 999px;
-  cursor: pointer;
-  outline: none;
-}
-.tb-user:hover { background: var(--zhiku-surface-2); }
-.tb-badge {
-  font-family: var(--zhiku-font-mono);
-  font-size: 9px; letter-spacing: 1px;
-  color: var(--zhiku-brand-mid);
-  background: var(--zhiku-brand-wash);
-  border: 1px solid var(--zhiku-brand-dim);
-  border-radius: var(--zhiku-radius-sm);
-  padding: 1px 6px;
-}
-.tb-user-name { font-size: 13px; color: var(--zhiku-ink-2); }
-.tb-avatar {
-  width: 26px; height: 26px; flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--zhiku-surface-2);
-  border: 1px solid var(--zhiku-border);
-  display: flex; align-items: center; justify-content: center;
-  color: var(--zhiku-ink-3);
-}
-.tb-caret { color: var(--zhiku-ink-3); }
-
-/* ---- 主体 ---- */
-.app-body { flex: 1; display: flex; min-height: 0; }
-
-/* ---- 侧边栏 ---- */
-.sidebar {
-  width: var(--sidebar-w);
-  flex-shrink: 0;
+  overflow: hidden;
   background: var(--zhiku-card);
   border-right: 1px solid var(--zhiku-border);
-  padding: 12px 8px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
 }
-.nav-group { display: flex; flex-direction: column; gap: 2px; }
-.nav-item {
+
+/* 品牌行 */
+.zk-brand-row { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.zk-logo {
+  width: 28px; height: 28px; flex-shrink: 0;
+  border-radius: var(--zhiku-radius-md);
+  background: var(--zhiku-primary);
+  color: var(--zhiku-primary-foreground);
+  display: flex; align-items: center; justify-content: center;
+}
+.zk-brand-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; }
+.zk-brand-badge {
+  font-family: var(--zhiku-font-mono);
+  font-size: 10px; line-height: 1.4; letter-spacing: .04em;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.zk-brand-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+
+/* 小图标按钮（28px 命中区） */
+.zk-icon-btn {
+  width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; padding: 0; background: transparent;
+  border-radius: 6px;
+  color: var(--zhiku-ink-3);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.zk-icon-btn:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+
+/* 管理分组小标题 */
+.zk-nav-title {
+  font-family: var(--zhiku-font-mono);
+  font-size: 10px; letter-spacing: 1.5px;
+  color: var(--zhiku-ink-3);
+  padding: 8px 20px 2px;
+}
+
+/* 导航区 */
+.zk-navgroup { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.zk-nav {
   display: flex; align-items: center; gap: 10px;
   padding: 9px 12px;
   border-radius: var(--zhiku-radius-md);
+  font-size: 13.5px; line-height: 1.4;
   color: var(--zhiku-ink-2);
-  font-size: 13.5px;
   text-decoration: none;
+  transition: background-color .15s ease, color .15s ease;
 }
-.nav-item-ic { color: var(--zhiku-ink-3); }
-.nav-item:hover { background: var(--zhiku-surface-2); }
-.nav-item.is-active {
+.zk-nav-ic { color: var(--zhiku-ink-3); transition: color .15s ease; }
+.zk-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-nav:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.zk-nav:hover .zk-nav-ic { color: var(--zhiku-ink-2); }
+.zk-nav[data-active="true"],
+.zk-nav[data-active="true"]:hover {
   background: var(--zhiku-brand-wash);
   color: var(--zhiku-brand-mid);
   font-weight: 600;
 }
-.nav-item.is-active .nav-item-ic { color: var(--zhiku-brand-mid); }
+.zk-nav[data-active="true"] .zk-nav-ic,
+.zk-nav[data-active="true"]:hover .zk-nav-ic { color: var(--zhiku-brand-mid); }
 
-/* ---- 管理区分组 ---- */
-.nav-divider {
-  height: 1px;
-  background: var(--zhiku-border);
-  margin: 14px 4px 6px;
+/* 会话列表区（flex:1 内部滚动） */
+.zk-sess-area {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  border-top: 1px solid var(--zhiku-border);
+  display: flex; flex-direction: column; gap: 2px;
 }
-.nav-group-title {
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px; letter-spacing: 1.5px;
+.zk-sess-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 6px; }
+.zk-sess-label { font-size: 12px; color: var(--zhiku-ink-3); }
+.zk-sess-add { width: 22px; height: 22px; }
+.zk-sess {
+  display: flex; flex-direction: column; gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none; background: transparent;
+  border-radius: var(--zhiku-radius-md);
+  font-family: inherit; text-align: left;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.zk-sess:hover,
+.zk-sess[data-active="true"],
+.zk-sess[data-active="true"]:hover { background: var(--zhiku-surface-2); }
+.zk-sess-title { font-size: 13px; line-height: 1.45; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-sess-meta { font-size: 11px; line-height: 1.4; color: var(--zhiku-ink-3); }
+.zk-sess-empty { font-size: 12px; color: var(--zhiku-ink-3); padding: 10px 12px; }
+
+/* 底部用户卡 */
+.zk-user-drop { margin-top: auto; width: 100%; outline: none; }
+.zk-user {
+  margin-top: auto;
+  width: 100%;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px;
+  border: none;
+  border-top: 1px solid var(--zhiku-border);
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.zk-user:hover { background: var(--zhiku-surface-2); }
+.zk-avatar {
+  width: 26px; height: 26px; flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--zhiku-surface-2);
   color: var(--zhiku-ink-3);
-  padding: 8px 12px 4px;
+  display: flex; align-items: center; justify-content: center;
 }
+.zk-user-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zk-user-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zk-user-name { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+.zk-user-badge {
+  font-family: var(--zhiku-font-mono);
+  font-size: 9px; line-height: 1.4; letter-spacing: .04em;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.zk-user-mail { font-size: 11px; line-height: 1.4; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---- 主内容框 ---- */
-.page-main {
+/* 主内容区（唯一主滚动区） */
+.zk-page-main {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
   background: var(--zhiku-background);
-  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+}
+.zk-page-main > :deep(*) { flex: 1; min-height: 0; }
+
+/* 手动收起（panel-left 按钮）与窄视口：72px 图标栏 */
+@media (max-width: 959.98px) {
+  .zk-sidebar { width: 72px; }
+}
+.zk-sidebar.is-collapsed { width: 72px; }
+.zk-sidebar.is-collapsed .zk-brand-name,
+.zk-sidebar.is-collapsed .zk-brand-badge,
+.zk-sidebar.is-collapsed .zk-brand-actions,
+.zk-sidebar.is-collapsed .zk-nav-label,
+.zk-sidebar.is-collapsed .zk-nav-title,
+.zk-sidebar.is-collapsed .zk-sess-area,
+.zk-sidebar.is-collapsed .zk-user-col { display: none; }
+.zk-sidebar.is-collapsed .zk-brand-row { justify-content: center; padding: 14px 12px 10px; }
+.zk-sidebar.is-collapsed .zk-navgroup { padding: 8px 12px; }
+.zk-sidebar.is-collapsed .zk-nav { justify-content: center; padding: 10px 0; }
+.zk-sidebar.is-collapsed .zk-user { justify-content: center; padding: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zk-nav, .zk-nav-ic, .zk-icon-btn, .zk-sess { transition: none; }
 }
 </style>

@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · 知库</title>
+    <style id="theme-vars">
+/* ============================================================
+   知库 v1.6 · WeKnora 对齐 — 品牌令牌（与 frontend/src/styles/tokens.css 同源口径）
+   暖白石灰（stone）主体 + 翡翠绿（emerald）单一品牌色相点缀
+   ============================================================ */
+:root,
+html.light {
+  /* ---- 中性基底 ---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
+
+  /* ---- 品牌单一色相（翡翠绿）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
+
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
+  --zhiku-surface-2: #F5F5F4;
+
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
+
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+
+  /* ---- 状态色（仅状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 圆角（2/4/8/14 保守档）---- */
+  --zhiku-radius-small: 4px;
+  --zhiku-radius-medium: 8px;
+  --zhiku-radius-large: 14px;
+
+  /* ---- 阴影（静态卡 alpha ≤ .05；深阴影只给浮层）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 布局 ---- */
+  --zhiku-shell-sidebar: 260px;
+  --zhiku-shell-header: 0px;
+}
+
+html.dark {
+  --zhiku-background: #14141A;
+  --zhiku-foreground: #F5F5F4;
+  --zhiku-card: #1C1C23;
+  --zhiku-card-foreground: #F5F5F4;
+  --zhiku-popover: #1C1C23;
+  --zhiku-popover-foreground: #F5F5F4;
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-muted: #23232B;
+  --zhiku-muted-foreground: #A8A29E;
+  --zhiku-border: #2E2E37;
+  --zhiku-input: #2E2E37;
+  --zhiku-ring: #10B981;
+  --zhiku-ink: #F5F5F4;
+  --zhiku-ink-2: #C7C2BD;
+  --zhiku-ink-3: #8A857F;
+}
+
+/* ---- 语义别名（Tailwind 语义类映射）---- */
+:root {
+  --color-background: var(--zhiku-background);
+  --color-foreground: var(--zhiku-foreground);
+  --color-card: var(--zhiku-card);
+  --color-card-foreground: var(--zhiku-card-foreground);
+  --color-popover: var(--zhiku-popover);
+  --color-popover-foreground: var(--zhiku-popover-foreground);
+  --color-primary: var(--zhiku-primary);
+  --color-primary-foreground: var(--zhiku-primary-foreground);
+  --color-muted: var(--zhiku-muted);
+  --color-muted-foreground: var(--zhiku-muted-foreground);
+  --color-border: var(--zhiku-border);
+  --color-input: var(--zhiku-input);
+  --color-ring: var(--zhiku-ring);
+  --radius-sm: var(--zhiku-radius-small);
+  --radius-md: var(--zhiku-radius-medium);
+  --radius-lg: var(--zhiku-radius-large);
+}
+
+/* ---- 排版基类 ---- */
+body {
+  font-family: var(--zhiku-font-sans);
+  background: var(--zhiku-background);
+  color: var(--zhiku-foreground);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.t-display { font-size: clamp(30px, 3vw, 40px); line-height: 1.18; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.t-h1 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.t-h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+.t-h3 { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.t-body { font-size: 14px; line-height: 1.65; }
+.t-caption { font-size: 12.5px; line-height: 1.5; color: var(--zhiku-muted-foreground); }
+.t-mono { font-family: var(--zhiku-font-mono); font-size: 12px; letter-spacing: 0.04em; }
+.t-num { font-variant-numeric: tabular-nums; }
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--zhiku-background);
+    --color-foreground: var(--zhiku-foreground);
+    --color-card: var(--zhiku-card);
+    --color-card-foreground: var(--zhiku-card-foreground);
+    --color-popover: var(--zhiku-popover);
+    --color-popover-foreground: var(--zhiku-popover-foreground);
+    --color-primary: var(--zhiku-primary);
+    --color-primary-foreground: var(--zhiku-primary-foreground);
+    --color-muted: var(--zhiku-muted);
+    --color-muted-foreground: var(--zhiku-muted-foreground);
+    --color-border: var(--zhiku-border);
+    --color-input: var(--zhiku-input);
+    --color-ring: var(--zhiku-ring);
+    --radius-sm: var(--zhiku-radius-small);
+    --radius-md: var(--zhiku-radius-medium);
+    --radius-lg: var(--zhiku-radius-large);
+  }
+  @layer base {
+    body { background: var(--color-background); color: var(--color-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--zhiku-background); }
+      .text-background { color: var(--zhiku-background); }
+      .border-background { border-color: var(--zhiku-background); }
+      .ring-background { --tw-ring-color: var(--zhiku-background); }
+      .bg-foreground { background-color: var(--zhiku-foreground); }
+      .text-foreground { color: var(--zhiku-foreground); }
+      .border-foreground { border-color: var(--zhiku-foreground); }
+      .ring-foreground { --tw-ring-color: var(--zhiku-foreground); }
+      .bg-card { background-color: var(--zhiku-card); }
+      .text-card { color: var(--zhiku-card); }
+      .border-card { border-color: var(--zhiku-card); }
+      .ring-card { --tw-ring-color: var(--zhiku-card); }
+      .bg-card-foreground { background-color: var(--zhiku-card-foreground); }
+      .text-card-foreground { color: var(--zhiku-card-foreground); }
+      .border-card-foreground { border-color: var(--zhiku-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--zhiku-card-foreground); }
+      .bg-popover { background-color: var(--zhiku-popover); }
+      .text-popover { color: var(--zhiku-popover); }
+      .border-popover { border-color: var(--zhiku-popover); }
+      .ring-popover { --tw-ring-color: var(--zhiku-popover); }
+      .bg-popover-foreground { background-color: var(--zhiku-popover-foreground); }
+      .text-popover-foreground { color: var(--zhiku-popover-foreground); }
+      .border-popover-foreground { border-color: var(--zhiku-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--zhiku-popover-foreground); }
+      .bg-primary { background-color: var(--zhiku-primary); }
+      .text-primary { color: var(--zhiku-primary); }
+      .border-primary { border-color: var(--zhiku-primary); }
+      .ring-primary { --tw-ring-color: var(--zhiku-primary); }
+      .bg-primary-foreground { background-color: var(--zhiku-primary-foreground); }
+      .text-primary-foreground { color: var(--zhiku-primary-foreground); }
+      .border-primary-foreground { border-color: var(--zhiku-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--zhiku-primary-foreground); }
+      .bg-muted { background-color: var(--zhiku-muted); }
+      .text-muted { color: var(--zhiku-muted); }
+      .border-muted { border-color: var(--zhiku-muted); }
+      .ring-muted { --tw-ring-color: var(--zhiku-muted); }
+      .bg-muted-foreground { background-color: var(--zhiku-muted-foreground); }
+      .text-muted-foreground { color: var(--zhiku-muted-foreground); }
+      .border-muted-foreground { border-color: var(--zhiku-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--zhiku-muted-foreground); }
+      .bg-border { background-color: var(--zhiku-border); }
+      .text-border { color: var(--zhiku-border); }
+      .border-border { border-color: var(--zhiku-border); }
+      .ring-border { --tw-ring-color: var(--zhiku-border); }
+      .bg-input { background-color: var(--zhiku-input); }
+      .text-input { color: var(--zhiku-input); }
+      .border-input { border-color: var(--zhiku-input); }
+      .ring-input { --tw-ring-color: var(--zhiku-input); }
+      .bg-ring { background-color: var(--zhiku-ring); }
+      .text-ring { color: var(--zhiku-ring); }
+      .border-ring { border-color: var(--zhiku-ring); }
+      .ring-ring { --tw-ring-color: var(--zhiku-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main class="login-shell">
+        <style id="critical-layout">
+            /* ===== 关键布局：静态 CSS 实现，不依赖 Tailwind 运行时编译 ===== */
+            .login-shell,
+            .login-shell *,
+            .login-shell *::before,
+            .login-shell *::after { box-sizing: border-box; }
+            .login-shell h1,
+            .login-shell h2,
+            .login-shell p,
+            .login-shell form { margin: 0; }
+            .login-shell { display: flex; flex-direction: row; height: 100vh; min-height: 640px; background: var(--zhiku-background); }
+
+            /* 左品牌区 55% */
+            .brand-pane {
+                flex: 0 1 55%;
+                min-width: 560px;
+                display: flex;
+                flex-direction: column;
+                padding: 48px 56px;
+                background: linear-gradient(135deg, var(--zhiku-brand-panel) 0%, var(--zhiku-brand-panel-2) 100%);
+            }
+            .brand-narrative {
+                margin-top: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 20px;
+                max-width: 480px;
+            }
+            .brand-carousel { margin-top: auto; width: 100%; max-width: 460px; }
+            .car-stage { position: relative; height: 260px; overflow: hidden; }
+            .car-card {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                padding: 20px;
+                border-radius: 14px;
+            }
+
+            /* 右表单区 45% */
+            .form-pane {
+                flex: 1 1 45%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: var(--zhiku-card);
+                padding: 40px 48px;
+                overflow-y: auto;
+            }
+            .form-block { width: 380px; max-width: 100%; display: flex; flex-direction: column; }
+
+            /* 窄屏回退：上下堆叠 */
+            @media (max-width: 1023px) {
+                .login-shell { flex-direction: column; height: auto; min-height: 100vh; }
+                .brand-pane { min-width: 0; flex: none; padding: 40px 28px; }
+                .brand-narrative { margin-top: 40px; }
+                .brand-carousel { margin-top: 40px; }
+                .form-pane { padding: 48px 20px; }
+            }
+        </style>
+        <style>
+            /* ===== 品牌区组件样式 ===== */
+            .brand-logo { display: flex; align-items: center; gap: 10px; }
+            .logo-mark {
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+                background: var(--zhiku-primary);
+                color: #FFFFFF;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: none;
+            }
+            .logo-mark svg { width: 16px; height: 16px; }
+            .logo-name { font-size: 16px; font-weight: 600; color: #FFFFFF; }
+            .logo-sub {
+                font-family: var(--zhiku-font-mono);
+                font-size: 10px;
+                letter-spacing: 2px;
+                color: rgba(255, 255, 255, .55);
+                margin-left: 6px;
+                white-space: nowrap;
+            }
+            .brand-title {
+                font-size: 32px;
+                line-height: 1.25;
+                font-weight: 600;
+                color: #FFFFFF;
+                text-wrap: balance;
+                word-break: keep-all;
+                overflow-wrap: break-word;
+            }
+            .brand-sub { font-size: 14px; line-height: 1.7; color: rgba(255, 255, 255, .72); }
+            .brand-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+            .brand-pill {
+                padding: 5px 12px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, .08);
+                border: 1px solid rgba(255, 255, 255, .14);
+                font-size: 12px;
+                line-height: 1.4;
+                color: #D1FAE5;
+                white-space: nowrap;
+            }
+
+            /* ===== 轮播卡与动效（纯 CSS，16s 循环，每卡 4s）===== */
+            .car-card-head { display: flex; align-items: center; gap: 8px; }
+            .car-card-head svg { width: 16px; height: 16px; color: var(--zhiku-brand-dim); flex: none; }
+            .car-card-title { font-size: 13px; font-weight: 600; color: #FFFFFF; }
+            .car-card-desc { font-size: 12px; line-height: 1.7; color: rgba(255, 255, 255, .66); }
+            .car-card {
+                background: rgba(255, 255, 255, .07);
+                border: 1px solid rgba(255, 255, 255, .12);
+                opacity: 0;
+                transform: translateY(10px);
+                animation: zk-card-cycle 16s infinite;
+            }
+            .car-stage .car-card:nth-child(1) { opacity: 1; transform: none; }
+            .car-stage .car-card:nth-child(2) { animation-delay: 4s; }
+            .car-stage .car-card:nth-child(3) { animation-delay: 8s; }
+            .car-stage .car-card:nth-child(4) { animation-delay: 12s; }
+            @keyframes zk-card-cycle {
+                0% { opacity: 0; transform: translateY(10px); }
+                4% { opacity: 1; transform: translateY(0); }
+                25% { opacity: 1; transform: translateY(0); }
+                30% { opacity: 0; transform: translateY(-8px); }
+                100% { opacity: 0; transform: translateY(-8px); }
+            }
+            .car-dots { display: flex; gap: 8px; margin-top: 16px; }
+            .car-dot { width: 6px; height: 6px; border-radius: 50%; background: #FFFFFF; opacity: .3; }
+            .car-dots .car-dot:nth-child(1) { opacity: 1; animation: zk-dot-cycle 16s infinite; }
+            .car-dots .car-dot:nth-child(2) { animation: zk-dot-cycle 16s infinite; animation-delay: 4s; }
+            .car-dots .car-dot:nth-child(3) { animation: zk-dot-cycle 16s infinite; animation-delay: 8s; }
+            .car-dots .car-dot:nth-child(4) { animation: zk-dot-cycle 16s infinite; animation-delay: 12s; }
+            @keyframes zk-dot-cycle {
+                0% { opacity: 1; }
+                25% { opacity: 1; }
+                26% { opacity: .3; }
+                100% { opacity: .3; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .car-card,
+                .car-dot { animation: none; }
+                .car-card { opacity: 0; transform: none; }
+                .car-stage .car-card:nth-child(1) { opacity: 1; }
+                .car-dots .car-dot { opacity: .3; }
+                .car-dots .car-dot:nth-child(1) { opacity: 1; }
+            }
+
+            /* ===== 卡内迷你 UI 示意（纯 CSS 元素，无位图）===== */
+            .mock { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+            .mk-line { height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .14); }
+            .mk-line.grow { flex: 1; }
+            .mk-line.w58 { width: 58%; }
+            .mk-input {
+                height: 34px;
+                border-radius: 8px;
+                background: rgba(255, 255, 255, .08);
+                border: 1px solid rgba(255, 255, 255, .14);
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 10px;
+            }
+            .mk-input-dot { width: 10px; height: 10px; border-radius: 50%; background: rgba(52, 211, 153, .8); flex: none; }
+            .mk-send { margin-left: auto; width: 18px; height: 18px; border-radius: 5px; background: rgba(52, 211, 153, .3); flex: none; }
+            .mk-result {
+                height: 26px;
+                border-radius: 6px;
+                background: rgba(255, 255, 255, .06);
+                border: 1px solid rgba(255, 255, 255, .1);
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 10px;
+            }
+            .mk-rdot { width: 6px; height: 6px; border-radius: 50%; background: rgba(52, 211, 153, .55); flex: none; }
+            .mk-parallel { display: flex; gap: 8px; }
+            .mk-chip {
+                flex: 1;
+                height: 32px;
+                border-radius: 8px;
+                background: rgba(255, 255, 255, .1);
+                border: 1px solid rgba(255, 255, 255, .14);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 10px;
+                color: rgba(255, 255, 255, .6);
+            }
+            .mk-arrow-row { display: flex; justify-content: space-evenly; padding: 0 14%; height: 10px; }
+            .mk-arrow { width: 2px; height: 10px; background: linear-gradient(to bottom, rgba(255, 255, 255, .06), rgba(52, 211, 153, .5)); }
+            .mk-fusion {
+                height: 24px;
+                border-radius: 6px;
+                background: rgba(52, 211, 153, .16);
+                border: 1px solid rgba(52, 211, 153, .28);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 10px;
+                letter-spacing: .04em;
+                color: #D1FAE5;
+            }
+            .mk-cite {
+                height: 32px;
+                border-radius: 6px;
+                background: rgba(255, 255, 255, .08);
+                border: 1px solid rgba(255, 255, 255, .14);
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 0 10px;
+            }
+            .mk-ref {
+                width: 16px;
+                height: 14px;
+                border-radius: 4px;
+                background: rgba(52, 211, 153, .32);
+                color: #D1FAE5;
+                font-family: var(--zhiku-font-mono);
+                font-size: 9px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: none;
+            }
+            .mk-source {
+                height: 26px;
+                border-radius: 6px;
+                background: rgba(255, 255, 255, .05);
+                border: 1px solid rgba(255, 255, 255, .12);
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 10px;
+                font-size: 10px;
+                color: rgba(255, 255, 255, .55);
+                white-space: nowrap;
+                overflow: hidden;
+            }
+            .mk-src-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--zhiku-brand-dim); flex: none; }
+            .mk-tool {
+                height: 26px;
+                border-radius: 6px;
+                background: rgba(255, 255, 255, .06);
+                border: 1px solid rgba(255, 255, 255, .1);
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 0 10px;
+            }
+            .mk-tool-ico { width: 12px; height: 12px; border-radius: 3px; background: rgba(52, 211, 153, .3); flex: none; }
+            .mk-tool-name { font-size: 11px; color: rgba(255, 255, 255, .72); white-space: nowrap; }
+            .mk-status { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--zhiku-brand-dim); flex: none; }
+
+            /* ===== 表单区组件样式 ===== */
+            .welcome { display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px; }
+            .welcome-title { font-size: 22px; line-height: 1.3; font-weight: 600; color: var(--zhiku-ink); }
+            .welcome-sub { font-size: 13px; color: var(--zhiku-ink-3); }
+            .seg-tabs {
+                display: flex;
+                background: var(--zhiku-surface-2);
+                border-radius: 8px;
+                padding: 3px;
+                gap: 2px;
+                margin-bottom: 20px;
+            }
+            .seg-tab {
+                flex: 1;
+                height: 36px;
+                border: none;
+                border-radius: 6px;
+                background: transparent;
+                font-family: inherit;
+                font-size: 13px;
+                font-weight: 500;
+                color: var(--zhiku-ink-2);
+                cursor: pointer;
+                transition: background-color .12s ease, color .12s ease;
+            }
+            .seg-tab:hover { color: var(--zhiku-ink); }
+            .seg-tab:focus-visible { outline: none; box-shadow: 0 0 0 2px rgba(16, 185, 129, .18); }
+            .seg-tab.is-active {
+                background: var(--zhiku-card);
+                color: var(--zhiku-ink);
+                font-weight: 600;
+                box-shadow: var(--zhiku-shadow-1);
+            }
+            .seg-tab.is-active:focus-visible { box-shadow: var(--zhiku-shadow-1), 0 0 0 2px rgba(16, 185, 129, .18); }
+            .login-form { display: flex; flex-direction: column; gap: 14px; }
+            .field { display: flex; flex-direction: column; gap: 6px; }
+            .field-label { font-size: 13px; color: var(--zhiku-ink-2); }
+            .field-input {
+                width: 100%;
+                height: 44px;
+                border: 1px solid var(--zhiku-border);
+                border-radius: 8px;
+                padding: 0 12px;
+                font-size: 14px;
+                font-family: inherit;
+                color: var(--zhiku-ink);
+                background: var(--zhiku-card);
+                transition: border-color .12s ease, box-shadow .12s ease;
+            }
+            .field-input::placeholder { color: var(--zhiku-ink-3); }
+            .field-input:hover { border-color: var(--zhiku-ink-3); }
+            .field-input:focus {
+                outline: none;
+                border-color: var(--zhiku-primary);
+                box-shadow: 0 0 0 2px rgba(16, 185, 129, .18);
+            }
+            .form-aux { display: flex; align-items: center; justify-content: space-between; }
+            .remember { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--zhiku-ink-2); cursor: pointer; }
+            .remember-check { width: 14px; height: 14px; margin: 0; accent-color: var(--zhiku-primary); cursor: pointer; }
+            .remember-check:focus-visible { outline: 2px solid rgba(16, 185, 129, .4); outline-offset: 2px; }
+            .forgot-link { font-size: 13px; color: var(--zhiku-brand-mid); text-decoration: none; }
+            .forgot-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+            .btn-login {
+                width: 100%;
+                height: 44px;
+                border: none;
+                border-radius: 8px;
+                background: var(--zhiku-primary);
+                color: var(--zhiku-primary-foreground);
+                font-family: inherit;
+                font-size: 14px;
+                font-weight: 600;
+                letter-spacing: .08em;
+                cursor: pointer;
+                transition: background-color .12s ease;
+            }
+            .btn-login:hover { background: var(--zhiku-state-success); }
+            .btn-login:active { background: var(--zhiku-brand-mid); }
+            .btn-login:focus-visible {
+                outline: none;
+                box-shadow: 0 0 0 2px var(--zhiku-card), 0 0 0 4px var(--zhiku-primary);
+            }
+            .trust-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 14px; }
+            .trust-item { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--zhiku-ink-3); white-space: nowrap; }
+            .trust-item svg { width: 12px; height: 12px; color: var(--zhiku-primary); flex: none; }
+        </style>
+
+        <section class="brand-pane" aria-label="知库品牌介绍">
+            <div class="brand-logo">
+                <span class="logo-mark"><i data-lucide="library"></i></span>
+                <span class="logo-name">知库</span>
+                <span class="logo-sub">ZHIKU · AGENT</span>
+            </div>
+
+            <div class="brand-narrative">
+                <h1 class="brand-title">大模型驱动的企业级知识框架</h1>
+                <p class="brand-sub">基于 Agentic RAG 的检索问答 · 全链路引用溯源 · MCP 工具调用</p>
+                <div class="brand-pills">
+                    <span class="brand-pill">Agentic RAG 问答</span>
+                    <span class="brand-pill">混合检索</span>
+                    <span class="brand-pill">引用溯源</span>
+                    <span class="brand-pill">MCP 工具</span>
+                </div>
+            </div>
+
+            <div class="brand-carousel">
+                <div class="car-stage">
+                    <div class="car-card">
+                        <div class="car-card-head">
+                            <i data-lucide="bot"></i>
+                            <span class="car-card-title">Agentic RAG 检索问答</span>
+                        </div>
+                        <p class="car-card-desc">意图路由 → 混合检索 → 生成回答，全程自动编排。</p>
+                        <div class="mock" aria-hidden="true">
+                            <div class="mk-input">
+                                <span class="mk-input-dot"></span>
+                                <span class="mk-line w58"></span>
+                                <span class="mk-send"></span>
+                            </div>
+                            <div class="mk-result">
+                                <span class="mk-rdot"></span>
+                                <span class="mk-line grow"></span>
+                            </div>
+                            <div class="mk-result">
+                                <span class="mk-rdot"></span>
+                                <span class="mk-line grow"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="car-card">
+                        <div class="car-card-head">
+                            <i data-lucide="layers"></i>
+                            <span class="car-card-title">混合检索策略</span>
+                        </div>
+                        <p class="car-card-desc">BM25 关键词 + 向量语义并行召回，RRF 融合排序。</p>
+                        <div class="mock" aria-hidden="true">
+                            <div class="mk-parallel">
+                                <div class="mk-chip">BM25 关键词</div>
+                                <div class="mk-chip">向量语义</div>
+                            </div>
+                            <div class="mk-arrow-row">
+                                <span class="mk-arrow"></span>
+                                <span class="mk-arrow"></span>
+                            </div>
+                            <div class="mk-fusion">RRF 融合排序</div>
+                        </div>
+                    </div>
+
+                    <div class="car-card">
+                        <div class="car-card-head">
+                            <i data-lucide="quote"></i>
+                            <span class="car-card-title">全链路引用溯源</span>
+                        </div>
+                        <p class="car-card-desc">回答句段标注 [n] 角标，一键定位原文片段。</p>
+                        <div class="mock" aria-hidden="true">
+                            <div class="mk-cite">
+                                <span class="mk-line grow"></span>
+                                <span class="mk-ref">1</span>
+                                <span class="mk-ref">2</span>
+                            </div>
+                            <div class="mk-source">
+                                <span class="mk-src-dot"></span>
+                                <span>来源 · 产品白皮书 第 3 节</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="car-card">
+                        <div class="car-card-head">
+                            <i data-lucide="wrench"></i>
+                            <span class="car-card-title">MCP 工具调用</span>
+                        </div>
+                        <p class="car-card-desc">文件系统 / 网络检索 / SQL 查询按需编排调用。</p>
+                        <div class="mock" aria-hidden="true">
+                            <div class="mk-tool">
+                                <span class="mk-tool-ico"></span>
+                                <span class="mk-tool-name">文件系统</span>
+                                <span class="mk-status"></span>
+                            </div>
+                            <div class="mk-tool">
+                                <span class="mk-tool-ico"></span>
+                                <span class="mk-tool-name">网络检索</span>
+                                <span class="mk-status"></span>
+                            </div>
+                            <div class="mk-tool">
+                                <span class="mk-tool-ico"></span>
+                                <span class="mk-tool-name">SQL 查询</span>
+                                <span class="mk-status"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="car-dots" aria-hidden="true">
+                    <span class="car-dot"></span>
+                    <span class="car-dot"></span>
+                    <span class="car-dot"></span>
+                    <span class="car-dot"></span>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-pane" aria-label="登录表单">
+            <div class="form-block">
+                <div class="welcome">
+                    <h2 class="welcome-title">欢迎回来</h2>
+                    <p class="welcome-sub">登录以继续使用知识库问答</p>
+                </div>
+
+                <div class="seg-tabs" role="tablist" aria-label="登录或注册切换">
+                    <button type="button" class="seg-tab is-active" data-dom-id="tab-login" role="tab" aria-selected="true">登录</button>
+                    <button type="button" class="seg-tab" data-dom-id="tab-register" role="tab" aria-selected="false">注册</button>
+                </div>
+
+                <form class="login-form">
+                    <div class="field">
+                        <label class="field-label" for="login-username">用户名</label>
+                        <input class="field-input" id="login-username" name="username" type="text" placeholder="请输入用户名" autocomplete="username">
+                    </div>
+                    <div class="field">
+                        <label class="field-label" for="login-password">密码</label>
+                        <input class="field-input" id="login-password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password">
+                    </div>
+                    <div class="form-aux">
+                        <label class="remember" for="login-remember">
+                            <input class="remember-check" id="login-remember" name="remember" type="checkbox">
+                            <span>记住我</span>
+                        </label>
+                        <a class="forgot-link" href="#">忘记密码？</a>
+                    </div>
+                    <button type="button" class="btn-login" data-dom-id="btn-login">登 录</button>
+                </form>
+
+                <div class="trust-row">
+                    <span class="trust-item"><i data-lucide="check"></i><span>企业级检索</span></span>
+                    <span class="trust-item"><i data-lucide="check"></i><span>引用溯源</span></span>
+                    <span class="trust-item"><i data-lucide="check"></i><span>权限管控</span></span>
+                </div>
+            </div>
+        </section>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

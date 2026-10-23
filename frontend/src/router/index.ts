@@ -9,6 +9,9 @@ const router = createRouter({
       component: () => import('../layouts/MainLayout.vue'),
       children: [
         { path: '', name: 'chat', component: () => import('../views/ChatView.vue') },
+        { path: 'agents', name: 'agents', component: () => import('../views/AgentsView.vue') },
+        { path: 'artifacts', name: 'artifacts', component: () => import('../views/ArtifactsView.vue') },
+        { path: 'toolbox', name: 'toolbox', component: () => import('../views/ToolboxView.vue') },
         { path: 'sessions', name: 'sessions', component: () => import('../views/SessionsView.vue') },
         {
           path: 'kb-overview',

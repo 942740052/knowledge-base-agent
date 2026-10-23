@@ -1,13 +1,7 @@
 <template>
   <!-- 用户与权限 v1.5：与设计稿 page-admin-users 同源（统计行 + 表格卡 + 权限说明） -->
   <div class="pg">
-    <div class="pg-head">
-      <div class="pg-head-left">
-        <div class="pg-crumb">管理区 / 用户</div>
-        <h1 class="pg-title">用户与权限</h1>
-        <p class="pg-sub">账号管理与角色控制</p>
-      </div>
-    </div>
+    <PageHeader icon="users" title="用户与权限" sub="账号管理与角色控制" />
 
     <!-- 统计行 -->
     <div class="pg-stats">
@@ -46,6 +40,7 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../../api/client'
 import AppIcon from '../../components/AppIcon.vue'
+import PageHeader from '../../components/PageHeader.vue'
 
 const users = ref<any[]>([])
 
@@ -66,7 +61,7 @@ onMounted(async () => {
 
 <style scoped>
 /* ---- 页面：用户与权限 ---- */
-.pg { max-width: 1120px; margin: 0 auto; }
+.pg { max-width: 1120px; margin: 0 auto; width: 100%; padding: 0 28px 28px; }
 
 /* 页头 */
 .pg-head {

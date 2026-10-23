@@ -1,100 +1,128 @@
 <template>
-  <!-- 问答 v1.5：与设计稿 page-chat-welcome / page-chat-thread 双态同源 -->
-  <div class="chat-shell">
-    <!-- 左：会话栏 -->
-    <aside class="chat-sessions">
-      <div class="cs-head">
-        <span class="cs-title">会话</span>
-        <button type="button" class="cs-new" @click="newChat">＋ 新建</button>
-      </div>
-      <div class="cs-list">
-        <button
-          v-for="s in sessions" :key="s.id"
-          type="button" :class="['cs-item', { 'is-active': s.id === threadId }]"
-          @click="switchSession(s)"
-        >
-          <span class="cs-item-title">{{ s.title || '（无标题）' }}</span>
-          <span class="cs-item-meta">{{ s.turns }} 轮 · {{ fmtTime(s.updated_at) }}</span>
-        </button>
-        <div v-if="!sessions.length" class="cs-empty">暂无会话</div>
-      </div>
-    </aside>
+  <!-- 问答 v1.6：与设计稿 page-chat-welcome / page-chat-thread 双态同源
+       会话列表已上移至应用壳侧栏，本页为全宽单栏；欢迎态居中 720px 大输入卡，对话态 860px 消息流 -->
+  <div class="pgt-root">
+    <!-- ============ 欢迎态：无消息且未流式 ============ -->
+    <div v-if="!messages.length && !streaming" class="pgt-welcome-zone">
+      <div class="pgt-welcome">
+        <div class="pw-badge" aria-hidden="true"><AppIcon name="library" :size="18" /></div>
+        <h1 class="pw-title">Hi，我是知库，让你的知识触手可及</h1>
+        <p class="pw-sub">基于企业知识库的检索问答，回答附 <span class="pw-cite">[n]</span> 引用，全程可溯源</p>
 
-    <!-- 右：主区 -->
-    <section class="chat-main">
-      <!-- 欢迎态：无消息且未流式 -->
-      <div v-if="!messages.length && !streaming" class="chat-welcome-zone">
-        <div class="chat-welcome">
-          <div class="cw-eyebrow">kb / 问答</div>
-          <h1 class="cw-title">向知识库提问</h1>
-          <p class="cw-sub">回答基于知识库检索生成，并附 <span class="cw-cite">[n]</span> 引用溯源</p>
-          <div class="cw-chips">
-            <button v-for="q in suggestions" :key="q" type="button" class="cw-chip" @click="ask(q)">
-              {{ q }}
+        <div class="pw-input-card">
+          <textarea
+            v-model="input" rows="2" class="pw-field"
+            placeholder="向知识库提问…" :disabled="streaming"
+            @keydown.enter.exact.prevent="send"
+          ></textarea>
+          <div class="pw-toolbar">
+            <button type="button" class="pw-model" title="当前对话模型">
+              <AppIcon name="zap" :size="12" />
+              <span>{{ modelLabel }}</span>
+            </button>
+            <button type="button" class="pw-attach" title="附件解析即将上线" @click="onAttach">
+              <AppIcon name="paperclip" :size="14" />
+            </button>
+            <button
+              type="button" class="pw-send" :class="{ 'is-stop': streaming }"
+              :disabled="!input.trim() && !streaming"
+              @click="streaming ? stop() : send()"
+            >
+              <AppIcon :name="streaming ? 'square' : 'arrow-up'" :size="14" />
             </button>
           </div>
         </div>
-      </div>
 
-      <!-- 对话态：消息流 -->
-      <div v-else ref="flowEl" class="chat-thread-zone">
-        <template v-for="(m, i) in messages" :key="i">
-          <div v-if="m.role === 'user'" class="msg-user">{{ m.content }}</div>
-          <div v-else class="msg-ai">
-            <div class="ma-ans" v-html="m.html"></div>
-            <div v-if="showCites && m.citations?.length" class="ma-refs">
-              <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
-              <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
-                <div class="mar-doc-row">
-                  <span class="mar-file">{{ g.file }}</span>
-                  <span v-if="g.items.length > 1" class="mar-count">{{ g.items.length }} 处</span>
-                </div>
-                <div class="mar-secs">
-                  <span
-                    v-for="c in g.items"
-                    :key="c.no"
-                    :id="`ref-${c.no}`"
-                    class="mar-sec"
-                    :title="c.section"
-                  ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section }}</span></span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </template>
-
-        <div v-if="streaming" class="msg-ai">
-          <div v-if="streamHtml" class="ma-ans" v-html="streamHtml"></div>
-          <div v-else class="ma-skeleton">
-            <span class="sk-bar" style="width: 82%"></span>
-            <span class="sk-bar" style="width: 95%"></span>
-            <span class="sk-bar" style="width: 60%"></span>
-          </div>
-          <div class="ma-stream-foot">生成中…</div>
-        </div>
-      </div>
-
-      <!-- 底部输入卡 -->
-      <div class="chat-input-zone">
-        <div class="chat-input-card">
-          <input
-            v-model="input" type="text" class="ci-field" placeholder="向知识库提问…"
-            :disabled="streaming"
-            @keydown.enter.exact.prevent="send"
-          >
-          <button type="button" class="ci-send" @click="streaming ? stop() : send()">
-            <AppIcon name="send" :size="14" class="ci-send-ic" />
-            <span>{{ streaming ? '停止' : '发送' }}</span>
+        <div class="pw-chips">
+          <button v-for="q in suggestions" :key="q" type="button" class="pw-chip" @click="ask(q)">
+            {{ q }}
           </button>
         </div>
-        <div class="ci-hint">Enter 发送 · Shift+Enter 换行</div>
       </div>
-    </section>
+    </div>
+
+    <!-- ============ 对话态：消息流 ============ -->
+    <template v-else>
+      <div ref="flowEl" class="pgt-thread-zone">
+        <div class="pgt-flow">
+          <template v-for="(m, i) in messages" :key="i">
+            <div v-if="m.role === 'user'" class="msg-user">{{ m.content }}</div>
+            <div v-else class="msg-ai">
+              <div class="ma-ans" v-html="m.html"></div>
+              <div v-if="showCites && m.citations?.length" class="ma-refs">
+                <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
+                <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
+                  <div class="mar-doc-row">
+                    <AppIcon name="file-text" :size="14" class="mar-ic" />
+                    <span class="mar-file">{{ g.file }}</span>
+                    <span v-if="g.items.length > 1" class="mar-count">{{ g.items.length }} 处</span>
+                  </div>
+                  <div class="mar-secs">
+                    <span
+                      v-for="c in g.items"
+                      :key="c.no"
+                      :id="`ref-${c.no}`"
+                      class="mar-sec"
+                      :title="c.section"
+                    ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section }}</span></span>
+                  </div>
+                </div>
+              </div>
+              <div v-if="m.citations?.length" class="ma-artifact">
+                <router-link to="/artifacts" class="ma-artifact-link">
+                  查看产物 <AppIcon name="arrow-right" :size="12" />
+                </router-link>
+              </div>
+            </div>
+          </template>
+
+          <div v-if="streaming" class="msg-ai">
+            <div v-if="streamHtml" class="ma-ans" v-html="streamHtml"></div>
+            <div v-else class="ma-skeleton">
+              <span class="sk-bar" style="width: 82%"></span>
+              <span class="sk-bar" style="width: 95%"></span>
+              <span class="sk-bar" style="width: 60%"></span>
+            </div>
+            <div class="ma-stream-foot">生成中…</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 对话态底部输入区（吸底） -->
+      <div class="pgt-input-zone">
+        <div class="pgt-input-card">
+          <textarea
+            v-model="input" rows="1" class="pgt-field"
+            placeholder="向知识库提问…" :disabled="streaming"
+            @keydown.enter.exact.prevent="send"
+          ></textarea>
+          <div class="pgt-toolbar">
+            <button type="button" class="pgt-model" title="当前对话模型">
+              <AppIcon name="zap" :size="12" />
+              <span>{{ modelLabel }}</span>
+            </button>
+            <button type="button" class="pgt-attach" title="附件解析即将上线" @click="onAttach">
+              <AppIcon name="paperclip" :size="14" />
+            </button>
+            <button
+              type="button" class="pgt-send" :class="{ 'is-stop': streaming }"
+              :disabled="!input.trim() && !streaming"
+              @click="streaming ? stop() : send()"
+            >
+              <AppIcon :name="streaming ? 'square' : 'arrow-up'" :size="14" />
+            </button>
+          </div>
+        </div>
+        <div class="pgt-hint">Enter 发送 · Shift+Enter 换行</div>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import { chatStream, type Citation, type FinalEvent } from '../api/chat'
@@ -107,7 +135,7 @@ interface Msg {
   route?: string
 }
 
-const sessions = ref<any[]>([])
+const route = useRoute()
 const messages = ref<Msg[]>([])
 const threadId = ref('')
 const input = ref('')
@@ -117,12 +145,27 @@ const flowEl = ref<HTMLElement | null>(null)
 const showCites = ref(localStorage.getItem('zhiku_pref_cite') !== 'off')
 let abort: AbortController | null = null
 
+// 模型角标（welcome-card 顶部右侧）：直接读当前配置的对话模型名
+const modelLabel = computed(() => localStorage.getItem('zhiku_model') || 'kb-agent')
+
 const suggestions = [
   '这个知识库覆盖了哪些内容？',
   '文档是如何切分和向量化的？',
   '检索用的什么策略？阈值是多少？',
   '怎么上传新文档？',
 ]
+
+// 智能体页入口：预设开场白（frontend 常量，不落库）
+const AGENT_STARTERS: Record<string, string> = {
+  quick: '',
+  deep: '请分步骤推理：',
+  kb: '知识库里关于什么内容比较全？',
+  data: '帮我查一下员工花名册里都有谁？',
+}
+
+function onAttach() {
+  ElMessage.info('附件解析即将上线')
+}
 
 // 把 [n] 转成可点击引用角标（对齐 web.bootstrap.citeify 语义）
 function citeify(text: string): string {
@@ -163,27 +206,6 @@ function renderAnswer(text: string): string {
     .join('')
 }
 
-async function loadSessions() {
-  const { data } = await api.get('/sessions')
-  sessions.value = data
-}
-
-// 依据后端 updated_at 生成短时间：今天 → HH:MM，否则 MM-DD
-function fmtTime(v?: string) {
-  if (!v) return ''
-  const d = new Date(v.replace(' ', 'T'))
-  if (isNaN(d.getTime())) return v
-  const now = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  if (d.toDateString() === now.toDateString()) return `${p(d.getHours())}:${p(d.getMinutes())}`
-  return `${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
-async function newChat() {
-  threadId.value = crypto.randomUUID()
-  messages.value = []
-}
-
 // 拉取指定会话历史并按问答交错重建消息流
 async function loadHistory(id: string) {
   const { data } = await api.get(`/sessions/${id}/history`)
@@ -197,11 +219,6 @@ async function loadHistory(id: string) {
     })
   })
   messages.value = merged
-}
-
-async function switchSession(s: any) {
-  threadId.value = s.id
-  await loadHistory(s.id)
 }
 
 async function ask(q: string) {
@@ -237,7 +254,8 @@ async function send() {
       })
       streaming.value = false
       streamHtml.value = ''
-      loadSessions()
+      // 通知应用壳侧栏刷新会话列表
+      window.dispatchEvent(new Event('zhiku:sessions-updated'))
     },
   )
 }
@@ -258,322 +276,254 @@ watch(
 )
 
 onMounted(async () => {
-  loadSessions()
-  // 续聊入口：会话列表「查看」写入 zhiku_thread，这里恢复该会话上下文
+  // 续聊入口 1：会话列表「查看」写入 zhiku_thread
   const pending = localStorage.getItem('zhiku_thread')
   if (pending) {
     localStorage.removeItem('zhiku_thread')
     threadId.value = pending
     await loadHistory(pending)
   }
+  // 续聊入口 2：侧栏会话点击 → /?thread=<id>
+  const tid = route.query.thread as string | undefined
+  if (tid && tid !== threadId.value) {
+    threadId.value = tid
+    await loadHistory(tid)
+  }
+  // 智能体入口：/?agent=<key> → 预填开场白
+  const agent = route.query.agent as string | undefined
+  if (agent && AGENT_STARTERS[agent]) {
+    input.value = AGENT_STARTERS[agent]
+  }
 })
+
+// 侧栏切换会话：/ 的 thread query 变化时重载
+watch(
+  () => route.query.thread,
+  async (tid) => {
+    if (route.name !== 'chat') return
+    if (tid && typeof tid === 'string' && tid !== threadId.value) {
+      threadId.value = tid
+      await loadHistory(tid)
+    }
+  },
+)
 </script>
 
 <style scoped>
-/* ---- 问答壳：左会话栏 + 右主区（设计稿 chat-shell） ---- */
-.chat-shell {
+.pgt-root {
   height: 100%;
   min-height: 0;
   display: flex;
-  gap: 20px;
+  flex-direction: column;
 }
 
-/* ---- 左：会话栏 ---- */
-.chat-sessions {
-  width: 240px;
-  flex-shrink: 0;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.cs-head {
-  flex-shrink: 0;
+/* ============ 欢迎态 ============ */
+.pgt-welcome-zone {
+  flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 14px 10px;
-}
-.cs-title { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
-.cs-new {
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--zhiku-brand-mid);
-  padding: 4px 8px;
-  border-radius: var(--zhiku-radius-md);
-  cursor: pointer;
-}
-.cs-new:hover { background: var(--zhiku-surface-2); }
-.cs-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px 8px 10px;
-}
-.cs-item {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: none;
-  background: transparent;
-  font-family: inherit;
-  padding: 10px 12px;
-  border-radius: var(--zhiku-radius-md);
-  cursor: pointer;
-}
-.cs-item:hover { background: var(--zhiku-surface-2); }
-.cs-item.is-active { background: var(--zhiku-brand-wash); }
-.cs-item-title {
-  display: block;
-  font-size: 13px;
-  color: var(--zhiku-ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.cs-item-meta {
-  display: block;
-  margin-top: 3px;
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px;
-  color: var(--zhiku-ink-3);
-}
-.cs-empty { color: var(--zhiku-ink-3); font-size: 12px; padding: 10px 12px; }
-
-/* ---- 右：主区 ---- */
-.chat-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.chat-welcome-zone {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
   justify-content: center;
-  padding-bottom: 56px;
-}
-.chat-welcome { max-width: 560px; }
-.cw-eyebrow {
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: var(--zhiku-ink-3);
-}
-.cw-title {
-  margin: 10px 0 0;
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--zhiku-ink);
-}
-.cw-sub {
-  margin: 10px 0 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--zhiku-ink-2);
-}
-.cw-cite {
-  font-family: var(--zhiku-font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--zhiku-brand-mid);
-}
-.cw-chips {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.cw-chip {
-  border: 1px solid var(--zhiku-border);
-  background: var(--zhiku-card);
-  border-radius: var(--zhiku-radius-md);
-  padding: 8px 14px;
-  font-family: inherit;
-  font-size: 13px;
-  color: var(--zhiku-ink-2);
-  cursor: pointer;
-}
-.cw-chip:hover { border-color: var(--zhiku-primary); }
-
-/* ---- 对话态：消息流 ---- */
-.chat-thread-zone {
-  flex: 1;
-  min-height: 0;
+  padding: 32px 24px;
   overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 4px 4px 16px 0;
 }
-.msg-user {
-  align-self: flex-end;
-  max-width: 70%;
-  background: var(--zhiku-brand-mid);
-  color: var(--zhiku-primary-foreground);
-  font-size: 14px;
-  line-height: 1.6;
-  padding: 10px 16px;
-  border-radius: 16px 16px 4px 16px;
-}
-.msg-ai {
-  align-self: flex-start;
-  max-width: 92%;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  padding: 16px 18px;
-}
-.ma-ans :deep(p) {
-  margin: 0 0 10px;
-  font-size: 14px;
-  line-height: 1.75;
-  color: var(--zhiku-ink);
-}
-.ma-ans :deep(p:last-child) { margin-bottom: 0; }
-.ma-cite {
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  margin: 0 1px;
-}
-.ma-cite :deep(a),
-:deep(.ma-cite a) {
-  color: var(--zhiku-brand-mid);
-  text-decoration: none;
-  border-bottom: 1px dotted var(--zhiku-brand-mid);
-}
-.ma-refs {
-  margin-top: 12px;
-  display: grid;
-  gap: 8px;
-}
-.mar-head {
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--zhiku-ink-3);
-}
-.ma-ref {
-  border: 1px solid var(--zhiku-border);
-  border-left: 3px solid var(--zhiku-primary);
+.pgt-welcome { width: 720px; max-width: 100%; display: flex; flex-direction: column; align-items: center; }
+.pw-badge {
+  width: 44px; height: 44px;
   border-radius: var(--zhiku-radius-md);
-  padding: 8px 12px;
-  display: grid;
-  gap: 6px;
-}
-.mar-doc-row { display: flex; align-items: center; gap: 8px; }
-.mar-file {
-  font-family: var(--zhiku-font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--zhiku-ink);
-}
-.mar-count {
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px;
-  color: var(--zhiku-primary);
   background: var(--zhiku-brand-wash);
-  border-radius: 999px;
-  padding: 1px 7px;
+  color: var(--zhiku-brand-mid);
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 16px;
 }
-.mar-secs { display: flex; flex-wrap: wrap; gap: 6px; }
-.mar-sec {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 100%;
-  background: var(--zhiku-surface-2);
-  border-radius: 999px;
-  padding: 3px 10px 3px 3px;
-  font-size: 11px;
-  color: var(--zhiku-ink-2);
-  overflow: hidden;
+.pw-title { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; text-align: center; }
+.pw-sub { margin: 0 0 28px; font-size: 14px; color: var(--zhiku-muted-foreground); text-align: center; }
+.pw-cite {
+  font-family: var(--zhiku-font-mono); font-size: 11px;
+  color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash);
+  border-radius: 999px; padding: 1px 5px;
 }
-.mar-sec-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mar-sec:target { box-shadow: 0 0 0 2px var(--zhiku-brand-mid); }
-.mar-no {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
-  background: var(--zhiku-primary);
-  color: var(--zhiku-primary-foreground);
-  border-radius: var(--zhiku-radius-sm);
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px;
-}
-
-/* ---- 流式占位（克制：骨架条，无发光） ---- */
-.ma-skeleton { display: grid; gap: 8px; }
-.sk-bar {
-  display: block;
-  height: 12px;
-  border-radius: 999px;
-  background: var(--zhiku-surface-2);
-}
-.ma-stream-foot {
-  margin-top: 10px;
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  color: var(--zhiku-ink-3);
-}
-
-/* ---- 底部输入卡 ---- */
-.chat-input-zone { flex-shrink: 0; }
-.chat-input-card {
+.pw-input-card {
+  width: 100%;
   background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border);
   border-radius: var(--zhiku-radius-lg);
   box-shadow: var(--zhiku-shadow-1);
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  padding: 12px 12px 8px;
+  display: flex; flex-direction: column; gap: 6px;
+  transition: box-shadow .15s ease;
 }
-.ci-field {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
+.pw-input-card:focus-within { box-shadow: var(--zhiku-shadow-2); }
+.pw-field {
+  width: 100%;
+  border: none; outline: none; resize: none;
   background: transparent;
-  font-family: inherit;
-  font-size: 15px;
+  font-family: inherit; font-size: 14px; line-height: 1.6;
   color: var(--zhiku-ink);
 }
-.ci-field::placeholder { color: var(--zhiku-ink-3); }
-.ci-send {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border: none;
-  background: var(--zhiku-brand-mid);
-  color: var(--zhiku-primary-foreground);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 10px 20px;
-  border-radius: var(--zhiku-radius-md);
-  cursor: pointer;
+.pw-field::placeholder { color: var(--zhiku-ink-3); }
+.pw-toolbar { display: flex; align-items: center; gap: 8px; }
+.pw-model {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--zhiku-border); background: transparent;
+  border-radius: 999px; padding: 4px 10px;
+  font-family: var(--zhiku-font-mono); font-size: 11px;
+  color: var(--zhiku-ink-2); cursor: default;
 }
-.ci-send:hover { background: var(--zhiku-brand-deep); }
-.ci-send-ic { width: 14px; height: 14px; display: block; }
-.ci-hint {
-  margin-top: 8px;
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  color: var(--zhiku-ink-3);
+.pw-attach, .pgt-attach {
+  width: 28px; height: 28px; margin-left: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent;
+  border-radius: 6px; color: var(--zhiku-ink-3); cursor: pointer;
+}
+.pw-attach:hover, .pgt-attach:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+.pw-send, .pgt-send {
+  width: 30px; height: 30px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: var(--zhiku-radius-md);
+  background: var(--zhiku-primary); color: var(--zhiku-primary-foreground);
+  cursor: pointer; transition: opacity .15s ease, background-color .15s ease;
+}
+.pw-send:disabled, .pgt-send:disabled { opacity: .45; cursor: not-allowed; }
+.pw-send.is-stop, .pgt-send.is-stop { background: var(--zhiku-state-error); }
+.pw-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.pw-chip {
+  border: 1px solid var(--zhiku-border); background: var(--zhiku-card);
+  border-radius: 999px; padding: 7px 14px;
+  font-family: inherit; font-size: 13px; color: var(--zhiku-ink-2);
+  cursor: pointer; transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.pw-chip:hover { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); border-color: transparent; }
+
+/* ============ 对话态 ============ */
+.pgt-thread-zone {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px 24px 12px;
+}
+.pgt-flow { width: 860px; max-width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+.msg-user {
+  align-self: flex-end;
+  max-width: 76%;
+  background: var(--zhiku-brand-wash);
+  color: var(--zhiku-ink);
+  border-radius: 14px 14px 4px 14px;
+  padding: 10px 14px;
+  font-size: 14px; line-height: 1.65;
+  white-space: pre-wrap; word-break: break-word;
+}
+.msg-ai {
+  align-self: stretch;
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: 4px 14px 14px 14px;
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.ma-ans { font-size: 14px; line-height: 1.7; color: var(--zhiku-ink); }
+.ma-ans :deep(p) { margin: 0 0 10px; }
+.ma-ans :deep(p:last-child) { margin-bottom: 0; }
+.ma-cite :deep(a) {
+  font-family: var(--zhiku-font-mono); font-size: 10px;
+  color: var(--zhiku-brand-mid); text-decoration: none;
+  background: var(--zhiku-brand-wash);
+  border-radius: 4px; padding: 0 4px; margin: 0 1px;
+}
+.ma-cite :deep(a:hover) { background: var(--zhiku-brand-mid); color: #fff; }
+
+/* 引用来源聚合卡（v1.5.2 口径保留） */
+.ma-refs {
+  border-top: 1px dashed var(--zhiku-border);
+  padding-top: 10px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.mar-head { font-family: var(--zhiku-font-mono); font-size: 11px; letter-spacing: .06em; color: var(--zhiku-ink-3); }
+.ma-ref {
+  display: flex; flex-direction: column; gap: 6px;
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+  padding: 8px 10px;
+}
+.mar-doc-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.mar-ic { color: var(--zhiku-brand-mid); }
+.mar-file { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mar-count {
+  flex-shrink: 0;
+  font-family: var(--zhiku-font-mono); font-size: 10px;
+  color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash);
+  border-radius: 999px; padding: 1px 7px;
+}
+.mar-secs { display: flex; flex-wrap: wrap; gap: 6px; }
+.mar-sec {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--zhiku-border);
+  border-radius: 999px; padding: 2px 8px 2px 3px;
+  max-width: 100%;
+}
+.mar-no {
+  font-family: var(--zhiku-font-mono); font-size: 9px;
+  color: var(--zhiku-primary-foreground); background: var(--zhiku-primary);
+  border-radius: 999px; padding: 1px 5px;
+}
+.mar-sec-t { font-size: 11px; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.ma-artifact { display: flex; justify-content: flex-end; }
+.ma-artifact-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 12px; color: var(--zhiku-brand-mid); text-decoration: none;
+  padding: 3px 8px; border-radius: var(--zhiku-radius-md);
+}
+.ma-artifact-link:hover { background: var(--zhiku-brand-wash); }
+
+/* 流式骨架 */
+.ma-skeleton { display: flex; flex-direction: column; gap: 8px; }
+.sk-bar {
+  height: 12px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--zhiku-surface-2) 25%, var(--zhiku-muted) 50%, var(--zhiku-surface-2) 75%);
+  background-size: 200% 100%;
+  animation: sk 1.2s ease infinite;
+}
+@keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.ma-stream-foot { font-size: 12px; color: var(--zhiku-ink-3); }
+
+/* 对话态底部输入区 */
+.pgt-input-zone {
+  flex-shrink: 0;
+  padding: 8px 24px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.pgt-input-card {
+  width: 860px; max-width: 100%;
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-lg);
+  box-shadow: var(--zhiku-shadow-1);
+  padding: 10px 10px 6px;
+  display: flex; flex-direction: column; gap: 4px;
+  transition: box-shadow .15s ease;
+}
+.pgt-input-card:focus-within { box-shadow: var(--zhiku-shadow-2); }
+.pgt-field {
+  width: 100%;
+  border: none; outline: none; resize: none;
+  background: transparent;
+  font-family: inherit; font-size: 14px; line-height: 1.6;
+  color: var(--zhiku-ink);
+}
+.pgt-field::placeholder { color: var(--zhiku-ink-3); }
+.pgt-toolbar { display: flex; align-items: center; gap: 8px; }
+.pgt-model {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--zhiku-border); background: transparent;
+  border-radius: 999px; padding: 3px 10px;
+  font-family: var(--zhiku-font-mono); font-size: 11px;
+  color: var(--zhiku-ink-2); cursor: default;
+}
+.pgt-hint { font-size: 11px; color: var(--zhiku-ink-3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-bar { animation: none; }
+  .pw-input-card, .pgt-input-card { transition: none; }
 }
 </style>

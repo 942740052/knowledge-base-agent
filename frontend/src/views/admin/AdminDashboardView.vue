@@ -1,11 +1,7 @@
 <template>
   <!-- 管理总览 v1.5：与设计稿 page-admin-dashboard 同源（KPI 带 + 最近会话 + 最近日志） -->
   <div class="pg">
-    <header class="pg-header">
-      <div class="pg-crumb">管理区 / 总览</div>
-      <h1 class="pg-title">管理总览</h1>
-      <p class="pg-subtitle">知识库运行状态与近期动态一览</p>
-    </header>
+    <PageHeader icon="layout-dashboard" title="管理总览" sub="知识库运行状态与近期动态一览" />
 
     <!-- KPI 数据带 -->
     <section class="pg-kpi" aria-label="核心指标">
@@ -66,6 +62,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import api from '../../api/client'
+import PageHeader from '../../components/PageHeader.vue'
 
 const docs = ref<any[]>([])
 const sessions = ref<any[]>([])
@@ -130,6 +127,8 @@ onMounted(async () => {
 .pg {
   max-width: 1120px;
   margin: 0 auto;
+  width: 100%;
+  padding: 0 28px 28px;
   display: flex;
   flex-direction: column;
   gap: 20px;

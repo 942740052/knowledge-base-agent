@@ -1,12 +1,8 @@
 <template>
   <!-- 知识库概览 v1.5：与设计稿 page-kb-overview 同源（数据带 + 文档卡列表 + 使用指引） -->
   <div class="kb-page">
-    <!-- 页头 -->
-    <div class="kb-head">
-      <div class="kb-crumb">kb / 概览</div>
-      <h1 class="kb-title">知识库概览</h1>
-      <p class="kb-sub">{{ isAdmin ? '当前空间的文档规模与内容分布' : '你可见范围内的文档规模与内容分布' }}</p>
-    </div>
+    <!-- 页头（v1.6 统一页头组件） -->
+    <PageHeader icon="library" title="知识库概览" :sub="isAdmin ? '当前空间的文档规模与内容分布' : '你可见范围内的文档规模与内容分布'" />
 
     <!-- 数据带 -->
     <section class="kb-stats" aria-label="知识库规模">
@@ -97,6 +93,7 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
+import PageHeader from '../components/PageHeader.vue'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -133,6 +130,8 @@ onMounted(async () => {
 .kb-page {
   max-width: 1080px;
   margin: 0 auto;
+  width: 100%;
+  padding: 0 28px 28px;
   display: flex;
   flex-direction: column;
   gap: 24px;

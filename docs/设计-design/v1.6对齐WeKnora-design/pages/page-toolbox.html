@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>工具箱 · 知库</title>
+    <style id="theme-vars">
+/* ============================================================
+   知库 v1.6 · WeKnora 对齐 — 品牌令牌（与 frontend/src/styles/tokens.css 同源口径）
+   暖白石灰（stone）主体 + 翡翠绿（emerald）单一品牌色相点缀
+   ============================================================ */
+:root,
+html.light {
+  /* ---- 中性基底 ---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
+
+  /* ---- 品牌单一色相（翡翠绿）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
+
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
+  --zhiku-surface-2: #F5F5F4;
+
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
+
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+
+  /* ---- 状态色（仅状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 圆角（2/4/8/14 保守档）---- */
+  --zhiku-radius-small: 4px;
+  --zhiku-radius-medium: 8px;
+  --zhiku-radius-large: 14px;
+
+  /* ---- 阴影（静态卡 alpha ≤ .05；深阴影只给浮层）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 布局 ---- */
+  --zhiku-shell-sidebar: 260px;
+  --zhiku-shell-header: 0px;
+}
+
+html.dark {
+  --zhiku-background: #14141A;
+  --zhiku-foreground: #F5F5F4;
+  --zhiku-card: #1C1C23;
+  --zhiku-card-foreground: #F5F5F4;
+  --zhiku-popover: #1C1C23;
+  --zhiku-popover-foreground: #F5F5F4;
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-muted: #23232B;
+  --zhiku-muted-foreground: #A8A29E;
+  --zhiku-border: #2E2E37;
+  --zhiku-input: #2E2E37;
+  --zhiku-ring: #10B981;
+  --zhiku-ink: #F5F5F4;
+  --zhiku-ink-2: #C7C2BD;
+  --zhiku-ink-3: #8A857F;
+}
+
+/* ---- 语义别名（Tailwind 语义类映射）---- */
+:root {
+  --color-background: var(--zhiku-background);
+  --color-foreground: var(--zhiku-foreground);
+  --color-card: var(--zhiku-card);
+  --color-card-foreground: var(--zhiku-card-foreground);
+  --color-popover: var(--zhiku-popover);
+  --color-popover-foreground: var(--zhiku-popover-foreground);
+  --color-primary: var(--zhiku-primary);
+  --color-primary-foreground: var(--zhiku-primary-foreground);
+  --color-muted: var(--zhiku-muted);
+  --color-muted-foreground: var(--zhiku-muted-foreground);
+  --color-border: var(--zhiku-border);
+  --color-input: var(--zhiku-input);
+  --color-ring: var(--zhiku-ring);
+  --radius-sm: var(--zhiku-radius-small);
+  --radius-md: var(--zhiku-radius-medium);
+  --radius-lg: var(--zhiku-radius-large);
+}
+
+/* ---- 排版基类 ---- */
+body {
+  font-family: var(--zhiku-font-sans);
+  background: var(--zhiku-background);
+  color: var(--zhiku-foreground);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.t-display { font-size: clamp(30px, 3vw, 40px); line-height: 1.18; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.t-h1 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.t-h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+.t-h3 { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.t-body { font-size: 14px; line-height: 1.65; }
+.t-caption { font-size: 12.5px; line-height: 1.5; color: var(--zhiku-muted-foreground); }
+.t-mono { font-family: var(--zhiku-font-mono); font-size: 12px; letter-spacing: 0.04em; }
+.t-num { font-variant-numeric: tabular-nums; }
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--zhiku-background);
+    --color-foreground: var(--zhiku-foreground);
+    --color-card: var(--zhiku-card);
+    --color-card-foreground: var(--zhiku-card-foreground);
+    --color-popover: var(--zhiku-popover);
+    --color-popover-foreground: var(--zhiku-popover-foreground);
+    --color-primary: var(--zhiku-primary);
+    --color-primary-foreground: var(--zhiku-primary-foreground);
+    --color-muted: var(--zhiku-muted);
+    --color-muted-foreground: var(--zhiku-muted-foreground);
+    --color-border: var(--zhiku-border);
+    --color-input: var(--zhiku-input);
+    --color-ring: var(--zhiku-ring);
+    --radius-sm: var(--zhiku-radius-small);
+    --radius-md: var(--zhiku-radius-medium);
+    --radius-lg: var(--zhiku-radius-large);
+  }
+  @layer base {
+    body { background: var(--color-background); color: var(--color-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--zhiku-background); }
+      .text-background { color: var(--zhiku-background); }
+      .border-background { border-color: var(--zhiku-background); }
+      .ring-background { --tw-ring-color: var(--zhiku-background); }
+      .bg-foreground { background-color: var(--zhiku-foreground); }
+      .text-foreground { color: var(--zhiku-foreground); }
+      .border-foreground { border-color: var(--zhiku-foreground); }
+      .ring-foreground { --tw-ring-color: var(--zhiku-foreground); }
+      .bg-card { background-color: var(--zhiku-card); }
+      .text-card { color: var(--zhiku-card); }
+      .border-card { border-color: var(--zhiku-card); }
+      .ring-card { --tw-ring-color: var(--zhiku-card); }
+      .bg-card-foreground { background-color: var(--zhiku-card-foreground); }
+      .text-card-foreground { color: var(--zhiku-card-foreground); }
+      .border-card-foreground { border-color: var(--zhiku-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--zhiku-card-foreground); }
+      .bg-popover { background-color: var(--zhiku-popover); }
+      .text-popover { color: var(--zhiku-popover); }
+      .border-popover { border-color: var(--zhiku-popover); }
+      .ring-popover { --tw-ring-color: var(--zhiku-popover); }
+      .bg-popover-foreground { background-color: var(--zhiku-popover-foreground); }
+      .text-popover-foreground { color: var(--zhiku-popover-foreground); }
+      .border-popover-foreground { border-color: var(--zhiku-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--zhiku-popover-foreground); }
+      .bg-primary { background-color: var(--zhiku-primary); }
+      .text-primary { color: var(--zhiku-primary); }
+      .border-primary { border-color: var(--zhiku-primary); }
+      .ring-primary { --tw-ring-color: var(--zhiku-primary); }
+      .bg-primary-foreground { background-color: var(--zhiku-primary-foreground); }
+      .text-primary-foreground { color: var(--zhiku-primary-foreground); }
+      .border-primary-foreground { border-color: var(--zhiku-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--zhiku-primary-foreground); }
+      .bg-muted { background-color: var(--zhiku-muted); }
+      .text-muted { color: var(--zhiku-muted); }
+      .border-muted { border-color: var(--zhiku-muted); }
+      .ring-muted { --tw-ring-color: var(--zhiku-muted); }
+      .bg-muted-foreground { background-color: var(--zhiku-muted-foreground); }
+      .text-muted-foreground { color: var(--zhiku-muted-foreground); }
+      .border-muted-foreground { border-color: var(--zhiku-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--zhiku-muted-foreground); }
+      .bg-border { background-color: var(--zhiku-border); }
+      .text-border { color: var(--zhiku-border); }
+      .border-border { border-color: var(--zhiku-border); }
+      .ring-border { --tw-ring-color: var(--zhiku-border); }
+      .bg-input { background-color: var(--zhiku-input); }
+      .text-input { color: var(--zhiku-input); }
+      .border-input { border-color: var(--zhiku-input); }
+      .ring-input { --tw-ring-color: var(--zhiku-input); }
+      .bg-ring { background-color: var(--zhiku-ring); }
+      .text-ring { color: var(--zhiku-ring); }
+      .border-ring { border-color: var(--zhiku-ring); }
+      .ring-ring { --tw-ring-color: var(--zhiku-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+    <main>
+<style id="critical-layout">
+/* ============================================================
+   知库 v1.6 · WeKnora 对齐 — 共享应用壳片段（gen-project-shell）
+   片段不含 head/body；叶页组装时嵌入自身 body。
+   令牌来源：colors_and_type.css（var(--zhiku-*)），片段内不硬编码颜色。
+   ============================================================ */
+.app-shell {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--zhiku-background);
+  color: var(--zhiku-ink);
+  font-family: var(--zhiku-font-sans);
+}
+
+/* ---- 左侧纯侧栏（260px） ---- */
+.zk-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--zhiku-card);
+  border-right: 1px solid var(--zhiku-border);
+}
+
+/* 品牌行 */
+.zk-brand-row { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.zk-logo {
+  width: 28px; height: 28px; flex-shrink: 0;
+  border-radius: var(--zhiku-radius-medium);
+  background: var(--zhiku-primary);
+  color: var(--zhiku-primary-foreground);
+  display: flex; align-items: center; justify-content: center;
+}
+.zk-logo-ic { width: 16px; height: 16px; }
+.zk-brand-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; }
+.zk-brand-badge {
+  font-family: var(--zhiku-font-mono);
+  font-size: 10px; line-height: 1.4; letter-spacing: .04em;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.zk-brand-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+
+/* 小图标按钮（28px 命中区，hover surface-2） */
+.zk-icon-btn {
+  width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; padding: 0; background: transparent;
+  border-radius: 6px;
+  color: var(--zhiku-ink-3);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.zk-icon-btn:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+
+/* 导航区（5 项） */
+.zk-navgroup { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.zk-nav {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--zhiku-radius-medium);
+  font-size: 13.5px; line-height: 1.4;
+  color: var(--zhiku-ink-2);
+  text-decoration: none;
+  transition: background-color .15s ease, color .15s ease;
+}
+.zk-nav-ic { width: 18px; height: 18px; color: var(--zhiku-ink-3); transition: color .15s ease; }
+.zk-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-nav:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.zk-nav:hover .zk-nav-ic { color: var(--zhiku-ink-2); }
+.zk-nav[data-active="true"],
+.zk-nav[data-active="true"]:hover {
+  background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+  font-weight: 600;
+}
+.zk-nav[data-active="true"] .zk-nav-ic,
+.zk-nav[data-active="true"]:hover .zk-nav-ic { color: var(--zhiku-brand-mid); }
+
+/* 会话列表区（flex:1 内部滚动） */
+.zk-sess-area {
+  flex: 1; min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  border-top: 1px solid var(--zhiku-border);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.zk-sess-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 6px; }
+.zk-sess-label { font-size: 12px; color: var(--zhiku-ink-3); }
+.zk-sess-add { width: 22px; height: 22px; }
+.zk-sess {
+  display: flex; flex-direction: column; gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none; background: transparent;
+  border-radius: var(--zhiku-radius-medium);
+  font-family: inherit; text-align: left;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.zk-sess:hover,
+.zk-sess[data-active="true"],
+.zk-sess[data-active="true"]:hover { background: var(--zhiku-surface-2); }
+.zk-sess-title { font-size: 13px; line-height: 1.45; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-sess-meta { font-size: 11px; line-height: 1.4; color: var(--zhiku-ink-3); }
+
+/* 底部用户卡 */
+.zk-user {
+  margin-top: auto;
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--zhiku-border);
+}
+.zk-avatar {
+  width: 26px; height: 26px; flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-ink-3);
+  display: flex; align-items: center; justify-content: center;
+}
+.zk-avatar-ic { width: 14px; height: 14px; }
+.zk-user-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zk-user-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zk-user-name { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+.zk-user-badge {
+  font-family: var(--zhiku-font-mono);
+  font-size: 9px; line-height: 1.4; letter-spacing: .04em;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.zk-user-mail { font-size: 11px; line-height: 1.4; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 图标通用尺寸 */
+.zk-ic { display: inline-block; flex-shrink: 0; }
+.zk-ic-16 { width: 16px; height: 16px; }
+
+/* 键盘焦点 */
+.zk-nav:focus-visible,
+.zk-icon-btn:focus-visible,
+.zk-sess:focus-visible { outline: 2px solid var(--zhiku-ring); outline-offset: 1px; }
+
+/* 主内容区（唯一主滚动区） */
+.zk-page-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--zhiku-background);
+}
+
+/* 窄视口（<960px）：侧栏收窄为 72px 图标栏，隐藏文字与角标 */
+@media (max-width: 959.98px) {
+  .zk-sidebar { width: 72px; }
+  .zk-brand-row { justify-content: center; padding: 14px 12px 10px; }
+  .zk-brand-name, .zk-brand-badge, .zk-brand-actions { display: none; }
+  .zk-navgroup { padding: 8px 12px; }
+  .zk-nav { justify-content: center; padding: 10px 0; }
+  .zk-nav-label { display: none; }
+  .zk-sess-area { display: none; }
+  .zk-user { justify-content: center; padding: 12px; }
+  .zk-user-col { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zk-nav, .zk-nav-ic, .zk-icon-btn, .zk-sess { transition: none; }
+}
+</style>
+<div class="app-shell" data-viewport-mode="app-shell">
+  <aside class="zk-sidebar">
+    <div class="zk-brand-row">
+      <div class="zk-logo" aria-hidden="true"><i data-lucide="library" class="zk-ic zk-logo-ic"></i></div>
+      <span class="zk-brand-name">知库</span>
+      <span class="zk-brand-badge">Lite</span>
+      <div class="zk-brand-actions">
+        <button type="button" class="zk-icon-btn" aria-label="通知"><i data-lucide="bell" class="zk-ic zk-ic-16"></i></button>
+        <button type="button" class="zk-icon-btn" aria-label="搜索"><i data-lucide="search" class="zk-ic zk-ic-16"></i></button>
+        <button type="button" class="zk-icon-btn" aria-label="收起侧栏"><i data-lucide="panel-left" class="zk-ic zk-ic-16"></i></button>
+      </div>
+    </div>
+    <nav class="zk-navgroup" aria-label="主导航">
+      <a class="zk-nav" data-nav-key="chat" href="#">
+        <i data-lucide="message-square-plus" class="zk-ic zk-nav-ic"></i>
+        <span class="zk-nav-label">新对话</span>
+      </a>
+      <a class="zk-nav" data-nav-key="kb" href="#">
+        <i data-lucide="library" class="zk-ic zk-nav-ic"></i>
+        <span class="zk-nav-label">知识库</span>
+      </a>
+      <a class="zk-nav" data-nav-key="agents" href="#">
+        <i data-lucide="bot" class="zk-ic zk-nav-ic"></i>
+        <span class="zk-nav-label">智能体</span>
+      </a>
+      <a class="zk-nav" data-nav-key="artifacts" href="#">
+        <i data-lucide="package" class="zk-ic zk-nav-ic"></i>
+        <span class="zk-nav-label">产物</span>
+      </a>
+      <a class="zk-nav" data-nav-key="toolbox" data-active="true" href="#">
+        <i data-lucide="wrench" class="zk-ic zk-nav-ic"></i>
+        <span class="zk-nav-label">工具箱</span>
+      </a>
+    </nav>
+    <div class="zk-sess-area">
+      <div class="zk-sess-head">
+        <span class="zk-sess-label">会话</span>
+        <button type="button" class="zk-icon-btn zk-sess-add" aria-label="新建会话"><i data-lucide="plus" class="zk-ic zk-ic-16"></i></button>
+      </div>
+      <button type="button" class="zk-sess" data-active="true">
+        <span class="zk-sess-title">企业知识库 Agent 毕设答疑</span>
+        <span class="zk-sess-meta">18 轮 · 10-23</span>
+      </button>
+      <button type="button" class="zk-sess">
+        <span class="zk-sess-title">检索阈值怎么调优</span>
+        <span class="zk-sess-meta">6 轮 · 10-22</span>
+      </button>
+      <button type="button" class="zk-sess">
+        <span class="zk-sess-title">v1.5 版本回归测试清单</span>
+        <span class="zk-sess-meta">3 轮 · 10-21</span>
+      </button>
+    </div>
+    <div class="zk-user">
+      <div class="zk-avatar" aria-hidden="true"><i data-lucide="user-round" class="zk-ic zk-avatar-ic"></i></div>
+      <div class="zk-user-col">
+        <div class="zk-user-row">
+          <span class="zk-user-name">boss</span>
+          <span class="zk-user-badge">admin</span>
+        </div>
+        <span class="zk-user-mail">boss@zhiku.local</span>
+      </div>
+    </div>
+  </aside>
+  <main class="zk-page-main">
+    <header class="pgx-head">
+      <div class="pgx-head-ic" aria-hidden="true"><i data-lucide="wrench" class="zk-ic pgx-head-ic-i"></i></div>
+      <div class="pgx-head-col">
+        <h1 class="pgx-head-title">工具箱</h1>
+        <p class="pgx-head-sub">MCP 服务与技能的注册状态一览</p>
+      </div>
+    </header>
+    <div class="pgx-tabs" role="tablist" aria-label="工具箱视图切换">
+      <button type="button" class="pgx-tab" data-dom-id="tab-mcp" role="tab" aria-selected="true" data-active="true">MCP 服务</button>
+      <button type="button" class="pgx-tab" data-dom-id="tab-skills" role="tab" aria-selected="false">技能管理</button>
+    </div>
+    <section class="pgx-list" aria-label="MCP 服务列表">
+      <article class="pgx-card" data-dom-id="tool-card-1">
+        <div class="pgx-card-ic" aria-hidden="true"><i data-lucide="folder-tree" class="zk-ic pgx-card-ic-i"></i></div>
+        <div class="pgx-card-col">
+          <h2 class="pgx-card-name">文件系统</h2>
+          <p class="pgx-card-desc">本地文档目录的读取、检索与索引写入</p>
+        </div>
+        <div class="pgx-card-side">
+          <span class="pgx-card-count">12 个工具</span>
+          <span class="pgx-badge pgx-badge-on"><span class="pgx-badge-dot" aria-hidden="true"></span>已启用</span>
+        </div>
+      </article>
+      <article class="pgx-card" data-dom-id="tool-card-2">
+        <div class="pgx-card-ic" aria-hidden="true"><i data-lucide="globe" class="zk-ic pgx-card-ic-i"></i></div>
+        <div class="pgx-card-col">
+          <h2 class="pgx-card-name">网络检索</h2>
+          <p class="pgx-card-desc">联网搜索与网页摘要抓取</p>
+        </div>
+        <div class="pgx-card-side">
+          <span class="pgx-card-count">5 个工具</span>
+          <span class="pgx-badge pgx-badge-on"><span class="pgx-badge-dot" aria-hidden="true"></span>已启用</span>
+        </div>
+      </article>
+      <article class="pgx-card" data-dom-id="tool-card-3">
+        <div class="pgx-card-ic" aria-hidden="true"><i data-lucide="database" class="zk-ic pgx-card-ic-i"></i></div>
+        <div class="pgx-card-col">
+          <h2 class="pgx-card-name">SQL 查询</h2>
+          <p class="pgx-card-desc">结构化数据的查询与聚合分析</p>
+        </div>
+        <div class="pgx-card-side">
+          <span class="pgx-card-count">8 个工具</span>
+          <span class="pgx-badge pgx-badge-on"><span class="pgx-badge-dot" aria-hidden="true"></span>已启用</span>
+        </div>
+      </article>
+      <article class="pgx-card" data-dom-id="tool-card-4">
+        <div class="pgx-card-ic" aria-hidden="true"><i data-lucide="file-input" class="zk-ic pgx-card-ic-i"></i></div>
+        <div class="pgx-card-col">
+          <h2 class="pgx-card-name">文档解析</h2>
+          <p class="pgx-card-desc">PDF / Office 文档的解析与分块（未启用）</p>
+        </div>
+        <div class="pgx-card-side">
+          <span class="pgx-card-count">6 个工具</span>
+          <span class="pgx-badge pgx-badge-off"><span class="pgx-badge-dot" aria-hidden="true"></span>未启用</span>
+        </div>
+      </article>
+    </section>
+  </main>
+</div>
+<style id="pgx-toolbox-style">
+/* ============================================================
+   工具箱页私有样式（gen-page-toolbox · composition = header-tabs-list）
+   令牌来源：colors_and_type.css（var(--zhiku-*)），不硬编码颜色。
+   ============================================================ */
+.pgx-head, .pgx-head-ic, .pgx-head-col, .pgx-tabs, .pgx-tab,
+.pgx-list, .pgx-card, .pgx-card-ic, .pgx-card-col, .pgx-card-side, .pgx-badge { box-sizing: border-box; }
+
+/* ---- 页头（全站统一模式）---- */
+.pgx-head { display: flex; align-items: center; gap: 14px; padding: 32px 32px 0; }
+.pgx-head-ic {
+  width: 44px; height: 44px; flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+  display: flex; align-items: center; justify-content: center;
+}
+.pgx-head-ic-i { width: 22px; height: 22px; }
+.pgx-head-col { min-width: 0; display: flex; flex-direction: column; }
+.pgx-head-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; color: var(--zhiku-ink); }
+.pgx-head-sub { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--zhiku-ink-3); }
+
+/* ---- Tab 行 ---- */
+.pgx-tabs { display: flex; align-items: center; gap: 4px; margin-top: 20px; padding: 0 32px; }
+.pgx-tab {
+  border: none; background: transparent;
+  padding: 7px 14px;
+  border-radius: var(--zhiku-radius-medium);
+  font-family: inherit; font-size: 13px; line-height: 1.4; font-weight: 500;
+  color: var(--zhiku-ink-2);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease;
+}
+.pgx-tab:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.pgx-tab[data-active="true"],
+.pgx-tab[data-active="true"]:hover { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); font-weight: 600; }
+.pgx-tab:focus-visible { outline: 2px solid var(--zhiku-ring); outline-offset: 1px; }
+
+/* ---- 工具列表 ---- */
+.pgx-list { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding: 0 32px 32px; max-width: 900px; }
+.pgx-card {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-large);
+  padding: 16px 18px;
+}
+.pgx-card-ic {
+  width: 36px; height: 36px; flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-ink-2);
+  display: flex; align-items: center; justify-content: center;
+  transition: background-color .15s ease, color .15s ease;
+}
+.pgx-card:hover .pgx-card-ic { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.pgx-card-ic-i { width: 18px; height: 18px; }
+.pgx-card-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pgx-card-name { margin: 0; font-size: 14.5px; line-height: 1.4; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pgx-card-desc { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pgx-card-side { flex-shrink: 0; display: flex; align-items: center; gap: 10px; }
+.pgx-card-count { font-family: var(--zhiku-font-mono); font-size: 12px; line-height: 1.4; color: var(--zhiku-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- 状态徽标 ---- */
+.pgx-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px; line-height: 1.4; font-weight: 500;
+  white-space: nowrap;
+}
+.pgx-badge-dot { width: 6px; height: 6px; flex-shrink: 0; border-radius: 999px; }
+.pgx-badge-on { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.pgx-badge-on .pgx-badge-dot { background: var(--zhiku-state-success); }
+.pgx-badge-off { background: var(--zhiku-surface-2); color: var(--zhiku-ink-3); }
+.pgx-badge-off .pgx-badge-dot { background: var(--zhiku-ink-3); }
+
+/* ---- 响应式收窄 ---- */
+@media (max-width: 639.98px) {
+  .pgx-head { padding: 24px 20px 0; }
+  .pgx-tabs { padding: 0 20px; }
+  .pgx-list { padding: 0 20px 24px; }
+}
+@media (max-width: 519.98px) {
+  .pgx-card-count { display: none; }
+}
+
+/* ---- 动效降级 ---- */
+@media (prefers-reduced-motion: reduce) {
+  .pgx-tab, .pgx-card, .pgx-card-ic { transition: none; }
+}
+</style>
+    </main>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

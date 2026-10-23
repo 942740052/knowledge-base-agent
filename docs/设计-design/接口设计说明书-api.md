@@ -533,6 +533,8 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/admin/users` | GET | Bearer+admin | — | `[{id, username, role, visible_docs}]` | FR-028 |
 | `/api/admin/spaces` | GET | Bearer+admin | — | `[{name, docs, chunks, is_default}]` | FR-036 |
 | `/api/admin/logs` | GET | Bearer+admin | `?level=` | `[{time, level, module, message}]` | FR-037 |
+| `/api/artifacts` | GET | Bearer（v1.6） | — | `[{source, name, type, count, sections, last_time, from_sessions, session_ids}]`（按 qa_record.citations 聚合派生，不建新表；admin 全量 / 员工仅本人 user_id） | 产物沉淀 |
+| `/api/tools` | GET | Bearer（v1.6） | — | `{groups: [{key, name, desc, enabled, tools: [{name, desc}]}]}`（local = agent/tools.py 注册表；mcp = config.mcp_command 状态，只读） | 工具清单 |
 
 ### 8.2 SSE 流式协议（`POST /api/chat`）
 

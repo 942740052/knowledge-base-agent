@@ -1,0 +1,1579 @@
+{
+  "skillProvenance": {
+    "name": "solo-design",
+    "skillVersion": "2026.10.13.09.48.16",
+    "routingPath": "SKILL.md → intent-project-complex-build/INTENT_WORKFLOW.md",
+    "recordedAt": "2026-10-23"
+  },
+  "designSource": {
+    "sourceType": "user_brief_plus_reference_product",
+    "referenceProduct": "WeKnora 桌面版（腾讯开源企业级知识框架，运行于 http://127.0.0.1:8080，已实测注册进入内页）",
+    "summary": "v1.6 全量对齐 WeKnora：应用壳改无顶栏纯侧栏、问答页居中欢迎态+大输入卡、新增智能体/产物/工具箱三页、登录页改左右分栏轮播。配色保持本项目 stone 暖白 + 翡翠绿单一品牌色相（WeKnora 为纯白+翡翠绿，结构对齐、底色沿用本项目 token 口径）。"
+  },
+  "pages": [
+    {
+      "pageId": "page-page-login",
+      "nodeId": "page-page-login",
+      "htmlSrc": "pages/page-login.html",
+      "htmlFilePath": "pages/page-login.html",
+      "title": "登录页 · 分栏轮播",
+      "visualNorthStar": "WeKnora 登录页：左 55% 渐变翡翠绿品牌区（Logo + slogan + 能力胶囊 + 功能轮播卡），右 45% 纯白表单区",
+      "compositionPattern": "split-brand-form：左品牌叙事区 + 右居中表单卡，无导航壳",
+      "continuityAnchors": [
+        "翡翠绿品牌色相 #10B981（渐变深色底 #06231E→#0A382F）",
+        "Inter + Noto Sans SC 字体体系",
+        "stone 暖白表单区与全站底色同源"
+      ],
+      "componentPlan": [
+        "品牌左栏：Logo 行 + 大标题 slogan + 4 能力胶囊行 + 4 张功能轮播卡（CSS 动画自动切换）+ 指示点",
+        "表单右栏：登录/注册 tab 切换 + 用户名/密码输入 + 记住我 + 主按钮 + 底部能力点行"
+      ],
+      "qualityRisks": [
+        "轮播卡叠放层级与定位溢出",
+        "左栏深底上文字对比度不足"
+      ],
+      "imagePlan": "无需位图：轮播卡为 CSS 构建的迷你 UI 示意图（产品功能示意），全部图标用 Lucide",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-chat-welcome",
+      "nodeId": "page-page-chat-welcome",
+      "htmlSrc": "pages/page-chat-welcome.html",
+      "htmlFilePath": "pages/page-chat-welcome.html",
+      "title": "问答 · 欢迎态",
+      "visualNorthStar": "WeKnora 问答欢迎页：壳内居中大标题「Hi，我是 WeKnora」+ 居中大输入卡（内嵌工具行）",
+      "compositionPattern": "centered-hero-input：垂直居中欢迎区 + 底部无独立输入卡（输入卡即 hero 主体）",
+      "continuityAnchors": [
+        "stone 暖白底 #FAFAF9 + 白卡",
+        "翡翠绿仅用于发送主按钮与焦点",
+        "侧栏 260px 纯白"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=新对话，会话列表 3 条）",
+        "居中 Logo 徽标 + 大标题 + 一句副标",
+        "大输入卡：多行输入区 + 工具行（模型选择下拉样式/附件/发送）",
+        "建议 chips 4 个单行"
+      ],
+      "qualityRisks": [
+        "居中区垂直定位在不同视口的稳定性"
+      ],
+      "imagePlan": "无需位图，全 Lucide 图标",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-chat-thread",
+      "nodeId": "page-page-chat-thread",
+      "htmlSrc": "pages/page-chat-thread.html",
+      "htmlFilePath": "pages/page-chat-thread.html",
+      "title": "问答 · 对话态",
+      "visualNorthStar": "WeKnora 对话态：消息流 + 底部输入卡，AI 回答带引用角标",
+      "compositionPattern": "thread-flow：顶部留白 + 用户右气泡 / AI 左卡 + 底部粘性输入卡",
+      "continuityAnchors": [
+        "与欢迎态同壳同输入卡样式",
+        "引用角标 [n] 翡翠绿",
+        "来源卡聚合单卡样式沿 v1.5.2"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=新对话，会话列表 4 条含 active）",
+        "消息流：1 轮问答（用户气泡 + AI 回答卡含 [1][2] 角标 + 聚合来源卡）",
+        "底部输入卡同欢迎态"
+      ],
+      "qualityRisks": [
+        "消息流与输入卡的滚动边界"
+      ],
+      "imagePlan": "无需位图",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-agents",
+      "nodeId": "page-page-agents",
+      "htmlSrc": "pages/page-agents.html",
+      "htmlFilePath": "pages/page-agents.html",
+      "title": "智能体",
+      "visualNorthStar": "WeKnora 智能体页：页头（图标+大标题+灰描述）+ 卡片网格（图标+名+描述+底部能力小图标行）",
+      "compositionPattern": "header-cards-grid：WeKnora 式页头 + 4 列卡网格",
+      "continuityAnchors": [
+        "页头模式与全站统一（图标+大标题+一句灰描述）",
+        "卡片 14px 圆角白卡细边框",
+        "能力图标行用 muted 弱化色"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=智能体）",
+        "页头",
+        "4 内置智能体卡：快速问答 / 深度推理 / 知识库问答 / 数据分析师（各含底部能力小图标行）",
+        "卡片 hover 提升暗示（静态阴影档位）"
+      ],
+      "qualityRisks": [
+        "卡网格在窄视口的换行"
+      ],
+      "imagePlan": "无需位图，卡图标 Lucide",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-artifacts",
+      "nodeId": "page-page-artifacts",
+      "htmlSrc": "pages/page-artifacts.html",
+      "htmlFilePath": "pages/page-artifacts.html",
+      "title": "产物",
+      "visualNorthStar": "WeKnora 产物页：页头 + Tab 类型筛选 + 搜索 + 产物卡网格",
+      "compositionPattern": "header-tabs-grid：页头 + 筛选 Tab 行 + 3 列产物卡",
+      "continuityAnchors": [
+        "页头模式统一",
+        "Tab 选中态翡翠绿下划线",
+        "类型徽标用状态色弱化底"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=产物）",
+        "页头",
+        "Tab 行：全部/文档/表格/演示文稿/图片/网页/数据（全部 active）+ 右侧搜索框",
+        "6 张产物卡：类型徽标 + 名称 + 来源会话 + 时间"
+      ],
+      "qualityRisks": [
+        "Tab 行与搜索框同行的对齐"
+      ],
+      "imagePlan": "无需位图，类型徽标 Lucide + 色块",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-toolbox",
+      "nodeId": "page-page-toolbox",
+      "htmlSrc": "pages/page-toolbox.html",
+      "htmlFilePath": "pages/page-toolbox.html",
+      "title": "工具箱",
+      "visualNorthStar": "WeKnora 工具箱页：页头 + Tab（技能管理/MCP 服务）+ 工具卡列表",
+      "compositionPattern": "header-tabs-list：页头 + Tab + 列表式工具卡（横向整行）",
+      "continuityAnchors": [
+        "页头模式统一",
+        "状态徽标 success/warning 语义色",
+        "工具卡沿用白卡细边框"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=工具箱）",
+        "页头",
+        "Tab：MCP 服务（active）/ 技能管理",
+        "4 张 MCP 工具卡：文件系统/网络检索/SQL 查询/文档解析（名称 + enabled/disabled 徽标 + 工具数 + 描述）"
+      ],
+      "qualityRisks": [
+        "长描述折行高度不一致"
+      ],
+      "imagePlan": "无需位图",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-kb",
+      "nodeId": "page-page-kb",
+      "htmlSrc": "pages/page-kb.html",
+      "htmlFilePath": "pages/page-kb.html",
+      "title": "知识库",
+      "visualNorthStar": "WeKnora 知识库页：页头（图标+大标题+描述+右侧搜索+绿主按钮）+ 卡片网格 + 虚线新建卡",
+      "compositionPattern": "header-cards-grid-cta：页头带右侧操作区 + 知识库卡网格 + 虚线新建卡",
+      "continuityAnchors": [
+        "页头模式统一（含右操作区：搜索框 + 主按钮）",
+        "虚线新建卡空态模式",
+        "统计数字 tabular-nums"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=知识库）",
+        "页头 + 右侧搜索框 + 「新建知识库」绿主按钮",
+        "3 张知识库卡：名称 + 文档数/片段数/大小 统计行 + 更新时间",
+        "1 张虚线新建卡"
+      ],
+      "qualityRisks": [
+        "卡内统计行三列对齐"
+      ],
+      "imagePlan": "无需位图",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    }
+  ],
+  "project": {
+    "intentProfile": {
+      "caseFamily": "complex_html_page",
+      "sourceType": "user_brief_plus_reference_product",
+      "routingReason": "v1.6 全量对齐 WeKnora：7 个页面（登录 + 壳内 6 页）多页面+共享壳新建设计项目，无 Library 绑定、非还原、非变体，按 P8 complex_html_page 通道新建。"
+    },
+    "resolvedLane": "complex_html_page",
+    "deviceType": "desktop",
+    "operation": "create",
+    "selectedIntentWorkflowRead": true,
+    "contextReadScope": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md; intent-workflows/intent-project-complex-build/00-requirement-and-style-intake.md; intent-workflows/intent-project-complex-build/start-complex-project-build.md; intent-workflows/intent-project-complex-build/02-page-composition.md; intent-workflows/intent-project-complex-build/complex-page-runtime.md; intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md; intent-workflows/intent-project-complex-build/orchestration-summary-fields.md; shared-runtime/design-artifact-formats/design-project-file-format.md; shared-runtime/runtime-boundaries/lane-runtime-contracts.md; shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md; shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md; delivery-quality/page-rendering-quality-gate.md; delivery-quality/design-artifact-validation.md; delivery-quality/delivery-evidence-contract.md; visual-experience/visual-experience-guidelines.md; visual-experience/visual-checkpoint-protocol.md",
+    "contextRequirementsLoaded": [
+      {
+        "path": "intent-workflows/intent-project-complex-build/00-requirement-and-style-intake.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "intent-workflows/intent-project-complex-build/start-complex-project-build.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "intent-workflows/intent-project-complex-build/02-page-composition.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "intent-workflows/intent-project-complex-build/orchestration-summary-fields.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/design-artifact-formats/design-project-file-format.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/page-rendering-quality-gate.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/design-artifact-validation.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "delivery-quality/delivery-evidence-contract.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "visual-experience/visual-experience-guidelines.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      },
+      {
+        "path": "visual-experience/visual-checkpoint-protocol.md",
+        "readStatus": "loaded",
+        "bodyRead": true
+      }
+    ],
+    "supplementaryReads": [],
+    "validationRunDiscipline": {
+      "maxFullValidationRuns": 2,
+      "softWarningsTriggerRepair": false,
+      "blockingRepairMode": "targeted-once",
+      "forbiddenRepairTriggers": [
+        "soft-warning-only",
+        "provenance-warning-only",
+        "style-warning-only"
+      ]
+    },
+    "lowValueCallWatchdog": {
+      "applies": true,
+      "noProgressNextAction": "enter_readiness_or_blocked_summary"
+    },
+    "cssPreflightEvidence": {
+      "cssPath": "colors_and_type.css",
+      "preflightHtmlPath": ".preflight/preflight.html",
+      "status": "passed",
+      "brandPrefix": "zhiku",
+      "prefixMode": "standard",
+      "output": "skeleton generated, semantic aliases resolved"
+    },
+    "mobileNavigation": {
+      "applies": false
+    },
+    "sharedProjectShellContract": {
+      "branchId": "gen-project-shell",
+      "htmlSrc": "partials/project-shell.html",
+      "nodeType": "shared_shell",
+      "slots": [
+        "activeNavItem",
+        "pageContent"
+      ],
+      "description": "WeKnora 式应用壳：无顶栏，左侧纯侧栏 260px（Logo 知库 + Lite 角标 + 通知/搜索/收起三小图标；主导航 新对话/知识库/智能体/产物/工具箱；中段会话列表区标题「会话」+ 3 条会话项；底部用户卡 头像+boss+admin 徽标）。主内容区为 pageContent 插槽。",
+      "consumedBy": [
+        "page-page-chat-welcome",
+        "page-page-chat-thread",
+        "page-page-agents",
+        "page-page-artifacts",
+        "page-page-toolbox",
+        "page-page-kb"
+      ]
+    },
+    "fillHtmlHeadCommand": "node \"{SKILL_DIR}/shared-runtime/deterministic-tooling/apply-html-head-contract.mjs\" \"<css-path>\" \"<html-path>\" --title=\"<page-title>\" --lang=\"zh-CN\" --prefix=\"zhiku\"",
+    "styleDefinitionBrief": {
+      "brandHue": "#10B981 翡翠绿为唯一品牌色相，仅用于 Logo/主按钮/选中态/链接/焦点；登录页左栏可用品牌深底渐变 #06231E→#0A382F",
+      "surfaceModel": "页面底 #FAFAF9 暖白，卡片 #FFFFFF 细边框 #E7E5E4，圆角 4/8/14，阴影仅两档克制",
+      "typography": "Inter + Noto Sans SC，14px 基准，标题 600 字重，数字 tabular-nums，辅助文字 #78716C/#A8A29E",
+      "referenceAlignment": "结构对齐 WeKnora（纯侧栏/页头模式/居中欢迎态/卡网格），但配色沿用本项目 stone 口径，不做纯白底",
+      "iconPolicy": "全部图标 Lucide 内联 SVG（data-lucide），无 emoji、无位图",
+      "motionPolicy": "静态设计稿；仅登录页轮播卡用 CSS keyframes 自动切换（可无 JS）"
+    },
+    "designRead": {
+      "designFile": "v1.6对齐WeKnora.design",
+      "pagesRegistered": 7,
+      "status": "read"
+    },
+    "designDials": {
+      "density": "medium-comfortable（WeKnora 同款宽松卡距 20px）",
+      "radiusScale": "4/8/14 三档",
+      "borderModel": "1px 细边框为主，深色底区无边框",
+      "shadowModel": "静态卡 shadow-1 极浅，浮层/轮播卡 shadow-2"
+    },
+    "styleContinuityAnchors": {
+      "brandHue": "#10B981（唯一品牌色相翡翠绿）",
+      "typography": "Inter + Noto Sans SC，14px 基准，标题 600，数字 tabular-nums",
+      "existingVocabulary": "知库 ZHIKU / 新对话 / 知识库 / 智能体 / 产物 / 工具箱 / 会话 / 管理区",
+      "theme": "暖白石灰主体（stone）+ 翡翠绿点缀，与 v1.5 全站 token 完全同源；壳由顶栏+侧栏改为 WeKnora 式无顶栏纯侧栏"
+    },
+    "generationTree": {
+      "root": {
+        "nodeId": "root",
+        "kind": "project-shell",
+        "pageIds": [],
+        "output": "",
+        "sharedRegions": [],
+        "privateRegions": [],
+        "mutableSlots": [],
+        "status": "planned",
+        "children": [
+          {
+            "nodeId": "gen-page-login",
+            "kind": "page-leaf",
+            "pageIds": [
+              "page-page-login"
+            ],
+            "output": "pages/page-login.html",
+            "sharedRegions": [],
+            "privateRegions": [
+              "整页：左渐变品牌区（Logo+slogan+4 能力胶囊+轮播卡+指示点）+ 右表单区（登录/注册切换+表单+能力点）"
+            ],
+            "mutableSlots": [],
+            "status": "generated",
+            "children": []
+          },
+          {
+            "nodeId": "gen-project-shell",
+            "kind": "project-shell",
+            "pageIds": [
+              "page-page-chat-welcome",
+              "page-page-chat-thread",
+              "page-page-agents",
+              "page-page-artifacts",
+              "page-page-toolbox",
+              "page-page-kb"
+            ],
+            "output": "partials/project-shell.html",
+            "sharedRegions": [
+              "app 根框（100vh flex）",
+              "左侧纯侧栏 260px 全结构（品牌行+图标行；导航 5 项；会话列表区；底部用户卡）",
+              "主内容区容器"
+            ],
+            "privateRegions": [],
+            "mutableSlots": [
+              "SLOT:activeNavItem",
+              "SLOT:pageContent"
+            ],
+            "status": "generated",
+            "children": [
+              {
+                "nodeId": "gen-page-chat-welcome",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-chat-welcome"
+                ],
+                "output": "pages/page-chat-welcome.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "居中欢迎区（徽标+大标题+副标）",
+                  "大输入卡+建议 chips"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=chat",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-chat-thread",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-chat-thread"
+                ],
+                "output": "pages/page-chat-thread.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "消息流（1 轮问答+引用角标+来源卡）",
+                  "底部输入卡"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=chat",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-agents",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-agents"
+                ],
+                "output": "pages/page-agents.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "页头",
+                  "4 智能体卡网格"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=agents",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-artifacts",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-artifacts"
+                ],
+                "output": "pages/page-artifacts.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "页头",
+                  "Tab 行+搜索",
+                  "6 产物卡网格"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=artifacts",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-toolbox",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-toolbox"
+                ],
+                "output": "pages/page-toolbox.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "页头",
+                  "Tab",
+                  "4 MCP 工具卡列表"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=toolbox",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-kb",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-kb"
+                ],
+                "output": "pages/page-kb.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "页头+右操作区",
+                  "3 知识库卡+虚线新建卡"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=kb",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "dispatchPreflightManifest": [
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-login",
+        "htmlSrc": "pages/page-login.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-login.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-login.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-login\" --html-src=\"pages/page-login.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-login.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-login.html\" --title=\"登录页 · 分栏轮播\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-chat-welcome",
+        "htmlSrc": "pages/page-chat-welcome.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-chat-welcome.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-chat-welcome.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-chat-welcome\" --html-src=\"pages/page-chat-welcome.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-welcome.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-welcome.html\" --title=\"问答 · 欢迎态\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-chat-thread",
+        "htmlSrc": "pages/page-chat-thread.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-chat-thread.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-chat-thread.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-chat-thread\" --html-src=\"pages/page-chat-thread.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-thread.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-thread.html\" --title=\"问答 · 对话态\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-agents",
+        "htmlSrc": "pages/page-agents.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-agents.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-agents.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-agents\" --html-src=\"pages/page-agents.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-agents.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-agents.html\" --title=\"智能体\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-artifacts",
+        "htmlSrc": "pages/page-artifacts.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-artifacts.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-artifacts.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-artifacts\" --html-src=\"pages/page-artifacts.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-artifacts.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-artifacts.html\" --title=\"产物\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-toolbox",
+        "htmlSrc": "pages/page-toolbox.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-toolbox.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-toolbox.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-toolbox\" --html-src=\"pages/page-toolbox.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-toolbox.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-toolbox.html\" --title=\"工具箱\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-23T03:47:48.412Z",
+        "generatedBy": "build-page-dispatch-manifest.mjs",
+        "packetType": "ComplexPagePacket",
+        "laneContract": {
+          "resolvedLane": "complex_html_page",
+          "packetType": "ComplexPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "nodeId": "page-page-kb",
+        "htmlSrc": "pages/page-kb.html",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-kb.html",
+          "assets/"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json",
+          "restore-contract-report.json",
+          "page-generation-summary.json"
+        ],
+        "toolPolicy": {
+          "todoWriteAllowed": false,
+          "validationScriptsAllowed": false,
+          "previewAllowed": false,
+          "helperScriptsAllowed": false,
+          "designFileWriteAllowed": false,
+          "allowedWritePaths": [
+            "pages/page-kb.html",
+            "assets/"
+          ]
+        },
+        "skillRuntime": {
+          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
+          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
+          "toolPaths": {
+            "applyHtmlHeadContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs",
+            "recordDispatchCompletion": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs",
+            "buildPageDispatchManifest": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\build-page-dispatch-manifest.mjs",
+            "validateDesignWorkspace": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-design-workspace.mjs",
+            "validateFinishReadiness": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-finish-readiness.mjs",
+            "validateRestoreContract": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\validate-restore-contract.mjs"
+          },
+          "requiredForPageSubAgent": [
+            "applyHtmlHeadContract",
+            "recordDispatchCompletion"
+          ],
+          "pathInjection": "absolute",
+          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
+          "commandTemplates": {
+            "recordDispatchCompletion": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\record-dispatch-completion.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\" --node-id=\"page-page-kb\" --html-src=\"pages/page-kb.html\" --status=completed --changed-files=<comma-separated-project-relative-files> --trace-digest=<main-agent-runtime-trace-digest> --tool-ledger-json=<tool-ledger-json-or-file>"
+          }
+        },
+        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
+        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-kb.html",
+        "brandPrefix": "zhiku",
+        "aestheticsMode": "free-explore",
+        "toolDisciplineBlockPresent": true,
+        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-kb.html\" --title=\"知识库\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
+        "headFillMode": "replace-head-after-body",
+        "viewportMode": null,
+        "completionSchemaExpected": "full",
+        "restoreFields": null,
+        "restoreContractStatus": null,
+        "restoreCompactPacket": null,
+        "deterministicCommands": null,
+        "sourceAuthorityLock": null,
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79"
+        },
+        "contextPreflight": {
+          "workflowPath": "intent-workflows/intent-project-complex-build/INTENT_WORKFLOW.md",
+          "requiredContextFiles": [
+            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
+            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
+            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
+            "delivery-quality/page-rendering-quality-gate.md",
+            "delivery-quality/design-artifact-validation.md",
+            "delivery-quality/delivery-evidence-contract.md",
+            "visual-experience/visual-experience-guidelines.md",
+            "visual-experience/visual-checkpoint-protocol.md"
+          ],
+          "optionalContextFiles": [],
+          "passed": true
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      }
+    ],
+    "visibleWiringTopology": [
+      {
+        "from": "page-page-login",
+        "to": "page-page-chat-welcome",
+        "control": "主按钮「登录」",
+        "dataDomId": "btn-login"
+      },
+      {
+        "from": "page-page-chat-welcome",
+        "to": "page-page-chat-thread",
+        "control": "输入卡发送按钮",
+        "dataDomId": "btn-send-welcome"
+      },
+      {
+        "from": "page-page-chat-thread",
+        "to": "page-page-artifacts",
+        "control": "AI 回答卡底部「查看产物」链接按钮",
+        "dataDomId": "btn-view-artifacts"
+      },
+      {
+        "from": "page-page-artifacts",
+        "to": "page-page-kb",
+        "control": "侧栏导航「知识库」（可见出口沿侧栏）",
+        "dataDomId": "nav-kb-artifacts"
+      }
+    ],
+    "hiddenInteractions": [
+      {
+        "page": "page-page-chat-welcome",
+        "items": [
+          "nav-agents→智能体页",
+          "nav-artifacts→产物页",
+          "nav-toolbox→工具箱页",
+          "nav-kb→知识库页",
+          "chip-*→填充提问"
+        ]
+      },
+      {
+        "page": "page-page-chat-thread",
+        "items": [
+          "nav-agents→智能体页",
+          "nav-artifacts→产物页",
+          "nav-toolbox→工具箱页",
+          "nav-kb→知识库页",
+          "btn-stop→停止生成（样式态）"
+        ]
+      },
+      {
+        "page": "page-page-agents",
+        "items": [
+          "nav-chat→问答页",
+          "nav-artifacts→产物页",
+          "nav-toolbox→工具箱页",
+          "nav-kb→知识库页",
+          "agent-card-*→发起对话"
+        ]
+      },
+      {
+        "page": "page-page-artifacts",
+        "items": [
+          "nav-chat→问答页",
+          "nav-agents→智能体页",
+          "nav-toolbox→工具箱页",
+          "tab-*→类型筛选切换"
+        ]
+      },
+      {
+        "page": "page-page-toolbox",
+        "items": [
+          "nav-chat→问答页",
+          "nav-agents→智能体页",
+          "nav-artifacts→产物页",
+          "nav-kb→知识库页",
+          "tab-skills→技能管理切换"
+        ]
+      },
+      {
+        "page": "page-page-kb",
+        "items": [
+          "nav-chat→问答页",
+          "nav-agents→智能体页",
+          "nav-artifacts→产物页",
+          "nav-toolbox→工具箱页",
+          "btn-new-kb→新建知识库向导（范围外提示）"
+        ]
+      }
+    ],
+    "visualQualityCheckpoints": [
+      {
+        "page": "page-page-login",
+        "checkpoint": "左栏深底（#06231E）上正文对比度 ≥ 4.5:1（正文用 #D1FAE5/#ECFDF5 级浅色）；轮播卡绝对定位容器 overflow hidden；右栏表单卡宽 ≤ 400px 居中"
+      },
+      {
+        "page": "page-page-chat-welcome",
+        "checkpoint": "欢迎区垂直居中（flex column center，min-height 占满主区）；输入卡 max-width 720px；chips 单行不换行"
+      },
+      {
+        "page": "page-page-chat-thread",
+        "checkpoint": "消息流可滚动（overflow-y auto），输入卡粘底不随滚动；AI 卡内引用角标 sup 不撑高行距"
+      },
+      {
+        "page": "page-page-agents",
+        "checkpoint": "4 卡 grid minmax(240px,1fr)，窄视口自动降为 2 列；卡高一致（flex column + 底部能力行 margin-top auto）"
+      },
+      {
+        "page": "page-page-artifacts",
+        "checkpoint": "Tab 行与搜索框 flex space-between 对齐；产物卡网格 minmax(260px,1fr)"
+      },
+      {
+        "page": "page-page-toolbox",
+        "checkpoint": "工具卡列表单列整行；状态徽标右对齐；描述折行不影响徽标位置（徽标绝对定位或 flex 收尾）"
+      },
+      {
+        "page": "page-page-kb",
+        "checkpoint": "页头右操作区（搜索+主按钮）垂直居中；虚线新建卡与实体卡同高"
+      }
+    ],
+    "readScopeLedger": [
+      {
+        "actor": "page-sub-agent",
+        "lane": "complex_html_page",
+        "path": "intent-workflows/intent-project-complex-build/complex-page-runtime.md",
+        "reason": "page runtime guide",
+        "scopeClass": "page-runtime",
+        "declaredBeforeRead": true,
+        "recordedAt": "2026-10-23T03:02:17.215Z",
+        "nodeId": "page-page-login",
+        "htmlSrc": "pages/page-login.html"
+      },
+      {
+        "actor": "page-sub-agent",
+        "lane": "complex_html_page",
+        "path": "intent-workflows/intent-project-complex-build/complex-page-dispatch-contract.md",
+        "reason": "dispatch contract",
+        "scopeClass": "dispatch-contract",
+        "declaredBeforeRead": true,
+        "recordedAt": "2026-10-23T03:02:17.215Z",
+        "nodeId": "page-page-login",
+        "htmlSrc": "pages/page-login.html"
+      }
+    ],
+    "mainAgentPostDispatchMutations": [],
+    "expectedDispatches": [
+      {
+        "nodeId": "page-page-login",
+        "pageId": "page-page-login",
+        "targetPageId": "page-page-login",
+        "htmlSrc": "pages/page-login.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-login.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-login-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:08.667Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-page-chat-welcome",
+        "pageId": "page-page-chat-welcome",
+        "targetPageId": "page-page-chat-welcome",
+        "htmlSrc": "pages/page-chat-welcome.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-chat-welcome.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-chat-welcome-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:08.772Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-page-chat-thread",
+        "pageId": "page-page-chat-thread",
+        "targetPageId": "page-page-chat-thread",
+        "htmlSrc": "pages/page-chat-thread.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-chat-thread.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-chat-thread-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:08.873Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-page-agents",
+        "pageId": "page-page-agents",
+        "targetPageId": "page-page-agents",
+        "htmlSrc": "pages/page-agents.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-agents.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-agents-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:08.981Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-page-artifacts",
+        "pageId": "page-page-artifacts",
+        "targetPageId": "page-page-artifacts",
+        "htmlSrc": "pages/page-artifacts.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-artifacts.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-artifacts-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:09.085Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-page-toolbox",
+        "pageId": "page-page-toolbox",
+        "targetPageId": "page-page-toolbox",
+        "htmlSrc": "pages/page-toolbox.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-toolbox.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-toolbox-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:09.188Z",
+        "source": "record-dispatch-completion.mjs"
+      },
+      {
+        "nodeId": "page-page-kb",
+        "pageId": "page-page-kb",
+        "targetPageId": "page-page-kb",
+        "htmlSrc": "pages/page-kb.html",
+        "packetType": "ComplexPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-kb.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v16-dispatch-kb-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-23T03:48:09.294Z",
+        "source": "record-dispatch-completion.mjs"
+      }
+    ]
+  }
+}

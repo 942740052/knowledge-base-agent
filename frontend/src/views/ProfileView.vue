@@ -1,10 +1,7 @@
 <template>
   <!-- 个人中心 v1.5：与设计稿 page-profile 同源（账号卡 + 偏好卡 + 关于卡） -->
   <div class="profile-page">
-    <header class="profile-header">
-      <h1 class="profile-title">个人中心</h1>
-      <p class="profile-subtitle">账号信息与偏好设置</p>
-    </header>
+    <PageHeader icon="user-round" title="个人中心" sub="账号信息与偏好设置" />
     <div class="profile-grid">
       <!-- 账号信息 -->
       <section class="profile-card" aria-label="账号信息">
@@ -70,6 +67,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
+import PageHeader from '../components/PageHeader.vue'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
@@ -99,6 +97,8 @@ function logout() {
 .profile-page {
   max-width: 900px;
   margin: 0 auto;
+  width: 100%;
+  padding: 0 28px 28px;
   font-variant-numeric: tabular-nums;
 }
 

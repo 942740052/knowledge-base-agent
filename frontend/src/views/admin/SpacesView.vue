@@ -1,13 +1,7 @@
 <template>
   <!-- 知识库空间 v1.5：与设计稿 page-admin-spaces 同源（空间卡栅格） -->
   <div class="sp-page">
-    <header class="sp-header">
-      <div class="sp-header-left">
-        <p class="sp-crumb">管理区 / 空间</p>
-        <h1 class="sp-title">知识库空间</h1>
-        <p class="sp-subtitle">按业务域隔离文档与检索范围</p>
-      </div>
-    </header>
+    <PageHeader icon="folder-open" title="知识库空间" sub="按业务域隔离文档与检索范围" />
 
     <div class="sp-grid">
       <article v-for="sp in spaces" :key="sp.name" class="sp-card">
@@ -35,6 +29,7 @@
 import { onMounted, ref } from 'vue'
 import api from '../../api/client'
 import AppIcon from '../../components/AppIcon.vue'
+import PageHeader from '../../components/PageHeader.vue'
 
 const spaces = ref<any[]>([])
 onMounted(async () => {
@@ -48,6 +43,8 @@ onMounted(async () => {
 .sp-page {
   max-width: 1120px;
   margin: 0 auto;
+  width: 100%;
+  padding: 0 28px 28px;
   font-variant-numeric: tabular-nums;
 }
 .sp-header {

@@ -655,6 +655,20 @@ frontend/
 | 来源卡聚合 | `ChatView.vue` 新增 `groupCites`：同一文件多片段合并为一张卡（眉题「引用来源 · N」+ 文件名（仅取 basename，不显示完整路径）+ 「N 处」翡翠徽标 + 节标题胶囊 chips），正文角标 `[n]` 锚点改挂 chips（`:target` 高亮保留），溯源能力不变 |
 | 正文加粗 | `renderAnswer` 渲染链升级为 `esc → bold → citeify`：极简 `**text**` → `<strong>`（在转义后执行，无注入风险） |
 
+#### v1.6 对齐 WeKnora：应用壳 / 登录页 / 三新页（2026-10-23，设计稿驱动）
+
+> **依据**：`docs/设计-design/v1.6对齐WeKnora-design/`（7 页高保真 + project-shell 应用壳权威 partial；用户对标腾讯 WeKnora 企业级知识库框架的 UI 与功能形态拍板）。圆角令牌升级三档（sm 4 / md 8 / lg 14），`--sidebar-w` 260px。
+
+| 变更 | 内容 |
+|---|---|
+| 应用壳（无顶栏纯侧栏） | `MainLayout.vue` 重写：删除 56px 顶栏，改 **260px 纯侧栏**——品牌行（Logo + 知库 + Lite 徽标 + bell/search/panel-left 收起钮 `collapsed` ref）+ 主导航 5 项（新对话/知识库/智能体/产物/工具箱）+ admin「管理」分组 5 项 + **会话区**（`GET /api/sessions?limit=50`，点击 `?thread=s.id` 续聊，监听 `zhiku:sessions-updated` 自定义事件刷新）+ 底部用户卡 el-dropdown（会话列表/个人中心/退出）；`.is-collapsed` 与 `<960px` 媒体查询均收窄 72px 图标栏 |
+| 登录页（左右分栏轮播） | `LoginView.vue` 重写：左侧深绿品牌区（brand-panel 渐变 `#06231E→#0A382F` + logo 行 + slogan「让企业知识触手可及」+ 4 能力 pills + **纯 CSS 4 帧轮播 16s** + 圆点指示）；右侧表单区（seg-tabs 登录/注册 + **原生 input + 手动校验** `validateLogin/validateRegister` 替代 el-form + 密码强度条按档位统一颜色 + 信任行 3 徽标）；业务逻辑保留（doLogin/doRegister / REMEMBER_KEY / 混合硬门槛强度口径与后端一致） |
+| 问答页 | `ChatView.vue` 重写：本地会话栏移除（上移壳层）；欢迎态 720px hero（badge + 标题「Hi，我是知库，让你的知识触手可及」+ 输入卡（model chip + paperclip + send + 4 建议 chips））；对话态 860px 消息流（用户气泡 brand-wash / AI 卡 + **引用聚合卡（v1.5.2 口径原样保留）** + 新增「查看产物」链接 → /artifacts + 流式骨架）；吸底输入区；`watch(route.query.thread)` 响应壳层会话切换；`AGENT_STARTERS` 经 `?agent=` 预填输入框 |
+| 新增 3 页 | `/agents` 智能体（**前端常量 4 预设卡** quick/deep/kb/data：icon + desc + caps chips + starter，`start()` → `/chat?agent=key`，不建后端表）；`/artifacts` 产物（`GET /api/artifacts` 渲染卡片栅格，类型 tabs 由数据动态生成 `[...new Set(...)]`，搜索，`openSource()` → 打开最近引用会话）；`/toolbox` 工具箱（`GET /api/tools` 渲染分组卡：enabled 徽标 + 工具名 chips，MCP 服务/技能管理双 tab，技能管理为空态占位） |
+| 统一页头 | 新建 `components/PageHeader.vue`：图标徽标（38px brand-wash 底）+ 标题 + 灰描述 + `#actions` 插槽；**垂直内边距 24px 0 18px、无水平内边距**（水平缩进由各页根容器统一 `padding: 0 28px 28px` 负责，避免双重缩进）；8 个存量页（sessions/kb-overview/profile/admin×5）全部接入 |
+| 后端 | **新增 `GET /api/artifacts`**（`src/api/artifacts.py` + `db.list_artifacts`：JOIN qa_record×session（refused=0 AND citations 非空）按 source 聚合 count（同回答内同文件去重）/sections/last_time/from_sessions/session_ids + **`_artifact_type` 扩展名类型推断**（md/docx/pdf→文档、xls/xlsx→表格、ppt→演示文稿、图片/网页/数据），last_time 倒序；admin 全量 / 员工仅本人；**不建新表，纯 citations 派生**）；**新增 `GET /api/tools`**（`src/api/tools.py`：local = `get_local_tools()` 注册表 name+desc（截断「（」前）+ `enabled=bool(cfg.tools_enabled)`；mcp = `enabled=bool(cfg.tools_enabled and cfg.mcp_command)`，desc 含启动命令或未配置说明） |
+| 实测 | 构建通过（vue-tsc 0 错误）；Puppeteer 实测登录/欢迎态/智能体/产物（类型徽标 + 空 tab 消失 + 「来自」ellipsis 修复）/工具箱/知识库概览/管理总览/问答链路（拒答分支 + 历史会话引用渲染）全通过；pytest 90/90 |
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

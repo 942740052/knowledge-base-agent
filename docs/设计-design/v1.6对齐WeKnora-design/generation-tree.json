@@ -1,0 +1,43 @@
+{
+  "root": {
+    "nodeId": "root",
+    "kind": "project-shell",
+    "pageIds": [],
+    "output": "",
+    "sharedRegions": [],
+    "privateRegions": [],
+    "mutableSlots": [],
+    "status": "planned",
+    "children": [
+      {
+        "nodeId": "gen-page-login",
+        "kind": "page-leaf",
+        "pageIds": ["page-login"],
+        "output": "pages/page-login.html",
+        "sharedRegions": [],
+        "privateRegions": ["整页：左渐变品牌区（Logo+slogan+4 能力胶囊+轮播卡+指示点）+ 右表单区（登录/注册切换+表单+能力点）"],
+        "mutableSlots": [],
+        "status": "generated",
+        "children": []
+      },
+      {
+        "nodeId": "gen-project-shell",
+        "kind": "project-shell",
+        "pageIds": ["page-chat-welcome", "page-chat-thread", "page-agents", "page-artifacts", "page-toolbox", "page-kb"],
+        "output": "partials/project-shell.html",
+        "sharedRegions": ["app 根框（100vh flex）", "左侧纯侧栏 260px 全结构（品牌行+图标行；导航 5 项；会话列表区；底部用户卡）", "主内容区容器"],
+        "privateRegions": [],
+        "mutableSlots": ["SLOT:activeNavItem", "SLOT:pageContent"],
+        "status": "generated",
+        "children": [
+          { "nodeId": "gen-page-chat-welcome", "kind": "page-leaf", "pageIds": ["page-chat-welcome"], "output": "pages/page-chat-welcome.html", "sharedRegions": ["项目壳"], "privateRegions": ["居中欢迎区（徽标+大标题+副标）", "大输入卡+建议 chips"], "mutableSlots": ["activeNavItem=chat", "pageContent"], "status": "generated", "children": [] },
+          { "nodeId": "gen-page-chat-thread", "kind": "page-leaf", "pageIds": ["page-chat-thread"], "output": "pages/page-chat-thread.html", "sharedRegions": ["项目壳"], "privateRegions": ["消息流（1 轮问答+引用角标+来源卡）", "底部输入卡"], "mutableSlots": ["activeNavItem=chat", "pageContent"], "status": "generated", "children": [] },
+          { "nodeId": "gen-page-agents", "kind": "page-leaf", "pageIds": ["page-agents"], "output": "pages/page-agents.html", "sharedRegions": ["项目壳"], "privateRegions": ["页头", "4 智能体卡网格"], "mutableSlots": ["activeNavItem=agents", "pageContent"], "status": "generated", "children": [] },
+          { "nodeId": "gen-page-artifacts", "kind": "page-leaf", "pageIds": ["page-artifacts"], "output": "pages/page-artifacts.html", "sharedRegions": ["项目壳"], "privateRegions": ["页头", "Tab 行+搜索", "6 产物卡网格"], "mutableSlots": ["activeNavItem=artifacts", "pageContent"], "status": "generated", "children": [] },
+          { "nodeId": "gen-page-toolbox", "kind": "page-leaf", "pageIds": ["page-toolbox"], "output": "pages/page-toolbox.html", "sharedRegions": ["项目壳"], "privateRegions": ["页头", "Tab", "4 MCP 工具卡列表"], "mutableSlots": ["activeNavItem=toolbox", "pageContent"], "status": "generated", "children": [] },
+          { "nodeId": "gen-page-kb", "kind": "page-leaf", "pageIds": ["page-kb"], "output": "pages/page-kb.html", "sharedRegions": ["项目壳"], "privateRegions": ["页头+右操作区", "3 知识库卡+虚线新建卡"], "mutableSlots": ["activeNavItem=kb", "pageContent"], "status": "generated", "children": [] }
+        ]
+      }
+    ]
+  }
+}

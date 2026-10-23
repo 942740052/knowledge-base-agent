@@ -285,6 +285,87 @@ def get_history(db_path: str, session_id: str) -> list[dict]:
         conn.close()
 
 
+_ARTIFACT_TYPE_BY_EXT = {
+    ".md": "文档", ".txt": "文档", ".doc": "文档", ".docx": "文档", ".pdf": "文档",
+    ".xls": "表格", ".xlsx": "表格",
+    ".csv": "数据",
+    ".ppt": "演示文稿", ".pptx": "演示文稿",
+    ".png": "图片", ".jpg": "图片", ".jpeg": "图片", ".gif": "图片", ".svg": "图片", ".webp": "图片",
+    ".html": "网页", ".htm": "网页",
+}
+
+
+def _artifact_type(source: str) -> str:
+    """按文件扩展名推断产物类型（无法识别时归为「文档」）。"""
+    ext = source.rsplit(".", 1)[-1].lower() if "." in source else ""
+    return _ARTIFACT_TYPE_BY_EXT.get(f".{ext}", "文档")
+
+
+def list_artifacts(db_path: str, user_id: int | None = None) -> list[dict]:
+    """产物聚合（v1.6 新增）：按 qa_record.citations 聚合知识产物，不建新表。
+
+    以引用的 source（文档路径）为聚合键，统计引用次数 / 片段数 /
+    最近引用时间 / 来源会话标题。user_id 为 None 时不过滤（admin 全量）。
+    """
+    conn = get_conn(db_path)
+    try:
+        sql = """SELECT q.citations, q.created_at, s.id AS sid, s.title
+                 FROM qa_record q JOIN session s ON q.session_id = s.id
+                 WHERE q.refused = 0 AND q.citations IS NOT NULL {where}
+                 ORDER BY q.created_at"""
+        where = "AND s.user_id = ?" if user_id is not None else ""
+        params = (user_id,) if user_id is not None else ()
+        rows = conn.execute(sql.format(where=where), params).fetchall()
+
+        order: list[str] = []
+        agg: dict[str, dict] = {}
+        for r in rows:
+            row = dict(r)
+            try:
+                cites = json.loads(row["citations"]) if row["citations"] else []
+            except (json.JSONDecodeError, TypeError):
+                cites = []
+            seen: set[str] = set()  # 同一条回答内同一文件只计 1 次引用次数
+            for c in cites:
+                source = c.get("source") or ""
+                if not source:
+                    continue
+                a = agg.get(source)
+                if a is None:
+                    a = {
+                        "source": source,
+                        "name": source.replace("\\", "/").rsplit("/", 1)[-1],
+                        "type": _artifact_type(source),
+                        "count": 0,
+                        "sections": set(),
+                        "last_time": row["created_at"],
+                        "from_sessions": [],
+                        "session_ids": [],
+                    }
+                    agg[source] = a
+                    order.append(source)
+                if source not in seen:
+                    a["count"] += 1
+                    seen.add(source)
+                a["sections"].add(c.get("section") or "")
+                # 最新时间覆盖（created_at 升序遍历，最后写入即最近）
+                a["last_time"] = row["created_at"]
+                if row["sid"] not in a["session_ids"]:
+                    a["session_ids"].append(row["sid"])
+                    a["from_sessions"].append(row["title"] or "（无标题）")
+
+        result = []
+        for src in order:
+            a = agg[src]
+            a["sections"] = len(a["sections"])
+            result.append(a)
+        # 最近引用的排前
+        result.sort(key=lambda x: x["last_time"], reverse=True)
+        return result
+    finally:
+        conn.close()
+
+
 def get_user_by_username(db_path: str, username: str) -> dict | None:
     """按用户名查用户（FR-027，v0.4.6）：无则 None（login 供 bcrypt 校验用）。"""
     conn = get_conn(db_path)

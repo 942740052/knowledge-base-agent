@@ -1,25 +1,22 @@
 <template>
   <!-- 文档管理 v1.5：与设计稿 page-admin-docs 同源（工具行 + 表格卡 + 主按钮） -->
   <div class="docs-page">
-    <div class="docs-head">
-      <div class="docs-head-main">
-        <div class="docs-crumb">管理区 / 文档</div>
-        <h1 class="docs-title">文档管理</h1>
-        <div class="docs-sub">上传、切分与向量化入库</div>
-      </div>
-      <el-upload
-        multiple
-        accept=".md,.txt,.pdf,.docx"
-        :auto-upload="false"
-        :show-file-list="false"
-        :on-change="onFiles"
-      >
+    <PageHeader icon="file-text" title="文档管理" sub="上传、切分与向量化入库">
+      <template #actions>
+        <el-upload
+          multiple
+          accept=".md,.txt,.pdf,.docx"
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="onFiles"
+        >
         <button type="button" class="docs-upload-btn">
           <AppIcon name="upload" :size="14" class="docs-upload-ic" />
           <span>上传文档</span>
         </button>
       </el-upload>
-    </div>
+      </template>
+    </PageHeader>
 
     <!-- 工具行 -->
     <div class="docs-toolbar">
@@ -69,6 +66,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../../api/client'
 import AppIcon from '../../components/AppIcon.vue'
+import PageHeader from '../../components/PageHeader.vue'
 
 const rows = ref<any[]>([])
 const search = ref('')
@@ -127,6 +125,8 @@ onMounted(load)
 .docs-page {
   max-width: 1120px;
   margin: 0 auto;
+  width: 100%;
+  padding: 0 28px 28px;
 }
 .docs-head {
   display: flex;
