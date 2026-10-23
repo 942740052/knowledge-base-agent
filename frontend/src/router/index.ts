@@ -48,6 +48,11 @@ const router = createRouter({
           meta: { admin: true },
         },
         {
+          path: 'wiki',
+          name: 'wiki',
+          component: () => import('../views/WikiView.vue'),
+        },
+        {
           path: 'admin/users',
           name: 'admin-users',
           component: () => import('../views/admin/UsersView.vue'),

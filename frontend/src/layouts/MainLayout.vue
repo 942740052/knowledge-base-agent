@@ -115,10 +115,11 @@ const collapsed = ref(false)
 const sessions = ref<any[]>([])
 const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
 
-// 主导航 5 项（对齐设计稿 zk-navgroup）
+// 主导航 6 项（v1.7 新增 Wiki）
 const mainNav = [
   { name: 'chat', to: { name: 'chat' }, icon: 'message-square-plus', label: '新对话' },
   { name: 'kb-overview', to: '/kb-overview', icon: 'library', label: '知识库' },
+  { name: 'wiki', to: '/wiki', icon: 'book-open', label: 'Wiki' },
   { name: 'agents', to: '/agents', icon: 'bot', label: '智能体' },
   { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
   { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },

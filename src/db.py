@@ -107,6 +107,25 @@ CREATE TABLE IF NOT EXISTS memory (
     created_at        TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_memory_user ON memory(user_id, status);
+-- ===== v1.7 Stage4：Wiki 页面与关联边（对齐 WeKnora 知识库 Wiki + 图谱）=====
+CREATE TABLE IF NOT EXISTS wiki_page (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    title      TEXT NOT NULL,
+    slug       TEXT NOT NULL UNIQUE,
+    content_md TEXT,
+    status     TEXT NOT NULL DEFAULT 'generating' CHECK(status IN ('generating','ready','failed')),
+    sources    TEXT,
+    error      TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wiki_edge (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    src_page_id INTEGER NOT NULL REFERENCES wiki_page(id),
+    dst_page_id INTEGER NOT NULL REFERENCES wiki_page(id),
+    label       TEXT,
+    UNIQUE(src_page_id, dst_page_id)
+);
+CREATE INDEX IF NOT EXISTS idx_edge_src ON wiki_edge(src_page_id);
 """
 
 
@@ -878,5 +897,137 @@ def delete_memory(db_path: str, memory_id: int, user_id: int) -> bool:
                 "DELETE FROM memory WHERE id = ? AND user_id = ?", (memory_id, user_id)
             )
         return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# ===== v1.7 Wiki 页面（wiki_page / wiki_edge）=====
+
+
+def create_wiki_page(db_path: str, title: str, sources: list[str]) -> dict:
+    """登记 Wiki 页（v1.7）：status=generating，slug 取 wiki-{id}（建行后回填）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO wiki_page (title, slug, status, sources, created_at) "
+                "VALUES (?, '', 'generating', ?, ?)",
+                (title, json.dumps(sources, ensure_ascii=False), now),
+            )
+            pid = cur.lastrowid
+            conn.execute("UPDATE wiki_page SET slug = ? WHERE id = ?", (f"wiki-{pid}", pid))
+        return {"id": pid, "title": title, "slug": f"wiki-{pid}",
+                "status": "generating", "sources": sources, "created_at": now}
+    finally:
+        conn.close()
+
+
+def list_wiki_pages(db_path: str) -> list[dict]:
+    """Wiki 页列表（v1.7）：新→旧，sources 反序列化，附出链数。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT p.id, p.title, p.slug, p.status, p.sources, p.error, p.created_at,
+                      (SELECT COUNT(*) FROM wiki_edge e WHERE e.src_page_id = p.id) AS links
+               FROM wiki_page p ORDER BY p.id DESC"""
+        ).fetchall()
+        items = []
+        for r in rows:
+            item = dict(r)
+            try:
+                item["sources"] = json.loads(item["sources"]) if item["sources"] else []
+            except (json.JSONDecodeError, TypeError):
+                item["sources"] = []
+            items.append(item)
+        return items
+    finally:
+        conn.close()
+
+
+def get_wiki_page(db_path: str, page_id: int) -> dict | None:
+    """Wiki 页详情（v1.7）：含 content_md 全文与 sources 列表。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute("SELECT * FROM wiki_page WHERE id = ?", (page_id,)).fetchone()
+        if row is None:
+            return None
+        item = dict(row)
+        try:
+            item["sources"] = json.loads(item["sources"]) if item["sources"] else []
+        except (json.JSONDecodeError, TypeError):
+            item["sources"] = []
+        return item
+    finally:
+        conn.close()
+
+
+def update_wiki_page(db_path: str, page_id: int, status: str,
+                     content_md: str | None = None, error: str | None = None) -> bool:
+    """Wiki 页状态流转（v1.7）：generating → ready / failed（generator 收口用）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE wiki_page SET status = ?, "
+                "content_md = COALESCE(?, content_md), error = ? WHERE id = ?",
+                (status, content_md, error, page_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_wiki_page(db_path: str, page_id: int) -> bool:
+    """删除 Wiki 页（v1.7）：手动级联清理双向关联边。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                "DELETE FROM wiki_edge WHERE src_page_id = ? OR dst_page_id = ?",
+                (page_id, page_id),
+            )
+            cur = conn.execute("DELETE FROM wiki_page WHERE id = ?", (page_id,))
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def replace_wiki_edges(db_path: str, src_page_id: int,
+                       edges: list[tuple[int, str | None]]) -> int:
+    """重建页面出链（v1.7）：先删后插（与切片整文档替换口径一致）。
+
+    edges: [(dst_page_id, label)]；自环与不存在的目标由调用方过滤，
+    此处 UNIQUE 冲突用 OR IGNORE 兜底。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute("DELETE FROM wiki_edge WHERE src_page_id = ?", (src_page_id,))
+            conn.executemany(
+                "INSERT OR IGNORE INTO wiki_edge (src_page_id, dst_page_id, label) "
+                "VALUES (?, ?, ?)",
+                [(src_page_id, dst, label) for dst, label in edges],
+            )
+        return conn.execute(
+            "SELECT COUNT(*) FROM wiki_edge WHERE src_page_id = ?", (src_page_id,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def list_wiki_edges(db_path: str) -> list[dict]:
+    """全部关联边（v1.7）：图谱端点用，附两端标题。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT e.id, e.src_page_id, e.dst_page_id, e.label,
+                      sp.title AS src_title, dp.title AS dst_title
+               FROM wiki_edge e
+               JOIN wiki_page sp ON sp.id = e.src_page_id
+               JOIN wiki_page dp ON dp.id = e.dst_page_id
+               ORDER BY e.id"""
+        ).fetchall()
+        return [dict(r) for r in rows]
     finally:
         conn.close()

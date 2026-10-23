@@ -31,7 +31,7 @@ def api_cfg(offline_cfg, monkeypatch):
     import api.deps as api_deps
     monkeypatch.setattr(api_deps, "get_cfg", lambda: offline_cfg)
     for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin",
-                "api.memories", "api.models"):
+                "api.memories", "api.models", "api.wiki"):
         m = importlib.import_module(mod)
         monkeypatch.setattr(m, "get_cfg", lambda: offline_cfg)
     return offline_cfg
@@ -433,3 +433,50 @@ class TestPlatform:
             assert "api_key" not in str(data[sec]).lower().replace("key_configured", "")
         assert data["chat"]["model"] == offline_cfg.chat_model
         assert client.get("/api/models").status_code == 401
+
+
+class TestWiki:
+    """v1.7 Stage4：Wiki 生成 / 详情 / 删除 / 图谱数据。"""
+
+    def test_generate_detail_graph_and_gates(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """离线生成：generating → ready（TestClient 同步跑后台任务）；
+        详情可读；图谱 nodes/edges 结构；employee 生成 403；未登录 401。"""
+        from db import get_wiki_page, replace_wiki_edges
+
+        headers, src = TestKBManage._admin_headers(client, api_cfg, sample_data_dir)
+        made = client.post(
+            "/api/wiki/generate",
+            json={"title": "知识库问答指南", "sources": [src]}, headers=headers,
+        )
+        assert made.status_code == 200
+        pid = made.json()["id"]
+        # TestClient 同步执行 BackgroundTasks：页面已收口（离线模型产出固定文本）
+        detail = client.get(f"/api/wiki/pages/{pid}", headers=headers).json()
+        assert detail["status"] == "ready" and detail["content_md"]
+        # 建边：手动补一条 A→B 后图谱结构完整
+        other = client.post(
+            "/api/wiki/generate",
+            json={"title": "检索策略说明", "sources": [src]}, headers=headers,
+        ).json()["id"]
+        replace_wiki_edges(api_cfg.db_path_abs, pid, [(other, None)])
+        g = client.get("/api/wiki/graph", headers=headers).json()
+        assert {n["title"] for n in g["nodes"]} >= {"知识库问答指南", "检索策略说明"}
+        assert any(e["src_page_id"] == pid and e["dst_page_id"] == other for e in g["edges"])
+        # 失败页重试：直接造 failed 页 → retry → ready
+        from db import create_wiki_page, update_wiki_page
+
+        bad = create_wiki_page(api_cfg.db_path_abs, "失败页", [src])["id"]
+        update_wiki_page(api_cfg.db_path_abs, bad, "failed", error="boom")
+        assert client.post(f"/api/wiki/pages/{bad}/retry", headers=headers).status_code == 200
+        assert get_wiki_page(api_cfg.db_path_abs, bad)["status"] == "ready"
+        # 删除（级联边清理）；权限闸
+        assert client.delete(f"/api/wiki/pages/{other}", headers=headers).status_code == 200
+        et = _token(client, "zhangsan", "pw123456")
+        assert client.post(
+            "/api/wiki/generate", json={"title": "x", "sources": [src]},
+            headers={"Authorization": f"Bearer {et}"},
+        ).status_code == 403
+        assert client.delete(f"/api/wiki/pages/{pid}", headers={"Authorization": f"Bearer {et}"}).status_code == 403
+        assert client.get("/api/wiki/pages").status_code == 401
+        # employee 可读列表（口径同知识库概览）
+        assert client.get("/api/wiki/pages", headers={"Authorization": f"Bearer {et}"}).status_code == 200

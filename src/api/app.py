@@ -76,6 +76,7 @@ def create_app() -> FastAPI:
         models,
         sessions,
         tools as toolsreg,
+        wiki,
     )
     app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
     app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
     app.include_router(memories.router, prefix="/api/memories", tags=["memories"])
     app.include_router(models.router, prefix="/api/models", tags=["models"])
+    app.include_router(wiki.router, prefix="/api/wiki", tags=["wiki"])
     app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
     app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"])
     app.include_router(toolsreg.router, prefix="/api/tools", tags=["tools"])
