@@ -235,7 +235,9 @@ async function testConn() {
       form.value.base_url = data.base_url
     }
   } catch (e: any) {
-    const detail = e?.response?.data?.detail || e?.message || '未知错误'
+    // 后端 detail 可能已带「连接失败：」前缀，前端统一展示时去重避免重复
+    const raw = String(e?.response?.data?.detail || e?.message || '未知错误')
+    const detail = raw.replace(/^连接失败：/, '')
     testResult.value = { ok: false, text: `连接失败：${detail}` }
   } finally {
     testing.value = false

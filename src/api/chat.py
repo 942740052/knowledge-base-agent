@@ -39,11 +39,13 @@ _NODE_STAGES = {
     "casual_node": ("generate", None),
     "fallback_node": ("generate", None),
     "tools_node": ("generate", None),
+    "web_node": ("generate", None),
+    "direct_node": ("generate", None),
     "refuse_node": ("generate", None),
 }
 
 
-def stream_answer(graph, question, thread_id):
+def stream_answer(graph, question, thread_id, skip_rewrite=False):
     """三通道流式（v1.7 扩展）：messages 取流式增量、updates 取阶段进度、
     values 取终态。
 
@@ -57,7 +59,9 @@ def stream_answer(graph, question, thread_id):
 
     def gen():
         from langchain_core.messages import AIMessageChunk
-        yield ("stage", "rewrite", "running")
+        # v1.8.2 快速问答模式无改写节点：直接从检索阶段开始报进度
+        if not skip_rewrite:
+            yield ("stage", "rewrite", "running")
         for mode_key, payload in graph.stream(
             {"question": question}, invoke_cfg,
             stream_mode=["messages", "values", "updates"],
@@ -171,28 +175,53 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     # OperationalError。此处幂等 init_db（CREATE TABLE IF NOT EXISTS）兜底
     from db import init_db
     init_db(cfg.db_path_abs)
-    # v1.8 StageA 模型选择：显式 model_id 优先（非法 400），其次默认行，
-    # 都没有则回落 .env 全局配置（build_graph 内部构建）
+    # v1.8.2 智能体先行解析：模型优先级 / 附件开关 / 停用状态都依赖它
+    agent = _resolve_agent(cfg, body.agent_id)
+    if agent is not None and not agent.get("enabled", True):
+        raise HTTPException(400, "该智能体已停用")
+    attachments = _resolve_attachments(body.attachments)
+    if attachments and agent is not None and not agent.get(
+            "attachment_enabled", True):
+        raise HTTPException(400, "该智能体未开启附件上传")
+    # 模型优先级（v1.8.2）：显式 model_id → 智能体专属 model_config_id →
+    # 全局默认行 → .env 全局配置；智能体采样参数（temperature/top_p/
+    # max_tokens）覆盖模型行与全局默认
+    # 仅保留真实设置的值：None 会覆盖模型行/全局默认的采样参数
+    overrides = {
+        k: agent[k] for k in ("temperature", "top_p", "max_tokens")
+        if agent.get(k) is not None
+    } if agent else {}
+    model_id = body.model_id
+    if model_id is None and agent is not None:
+        model_id = agent.get("model_config_id")
     chat_model = None
-    if body.model_id is not None:
+    if model_id is not None:
         from db import get_model_config
-        row = get_model_config(cfg.db_path_abs, body.model_id)
+        row = get_model_config(cfg.db_path_abs, model_id)
         if row is None:
             raise HTTPException(400, "模型配置不存在")
         from config import build_chat_model_from_config
-        chat_model = build_chat_model_from_config(cfg, row)
+        chat_model = build_chat_model_from_config(cfg, row, overrides)
     elif not cfg.offline:
         from db import get_default_model_config
         default_row = get_default_model_config(cfg.db_path_abs)
         if default_row:
             from config import build_chat_model_from_config
-            chat_model = build_chat_model_from_config(cfg, default_row)
-    graph = build_graph(cfg, user, chat_model=chat_model,
-                        agent=_resolve_agent(cfg, body.agent_id),
+            chat_model = build_chat_model_from_config(cfg, default_row, overrides)
+        elif overrides:
+            from config import get_chat_model
+            chat_model = get_chat_model(cfg, overrides)
+    elif overrides:
+        from config import get_chat_model
+        chat_model = get_chat_model(cfg, overrides)
+    graph = build_graph(cfg, user, chat_model=chat_model, agent=agent,
                         mentions=body.mention_sources or None,
-                        attachments=_resolve_attachments(body.attachments))
+                        attachments=attachments)
     tid = body.thread_id or str(uuid.uuid4())
-    gen, final = stream_answer(graph, question, tid)
+    gen, final = stream_answer(
+        graph, question, tid,
+        skip_rewrite=bool(agent) and agent.get("mode") == "fast",
+    )
 
     def event_stream():
         # 阶段进度 + 流式增量

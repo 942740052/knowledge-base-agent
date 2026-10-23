@@ -157,6 +157,12 @@ CREATE TABLE IF NOT EXISTS agent (
     creator_id  INTEGER REFERENCES user(id),
     created_at  TEXT NOT NULL
 );
+-- ===== v1.8.2 智能体企业级配置（对齐 WeKnora 创建智能体全项）=====
+-- ALTER 追加列在 init_db 内幂等执行（老库缺列补齐，见 _migrate_agent）。
+-- mode：运行模式 fast（单轮直答）/ reasoning（改写 + 分步推理）
+-- agent_type：rag（知识库）/ web（全网）/ hybrid（先库后网）
+-- model_config_id：专属模型配置（NULL = 跟随全局默认）
+-- tools / skills / mcp_servers / recommended_questions 均为 JSON 数组
 """
 
 
@@ -171,6 +177,42 @@ def get_conn(db_path: str) -> sqlite3.Connection:
     return conn
 
 
+# v1.8.2 智能体企业级配置列（(列名, 列定义)）：老库 ALTER 补齐，幂等
+_AGENT_EXTRA_COLUMNS: list[tuple[str, str]] = [
+    ("mode", "TEXT NOT NULL DEFAULT 'fast'"),
+    ("agent_type", "TEXT NOT NULL DEFAULT 'rag'"),
+    ("model_config_id", "INTEGER"),
+    ("temperature", "REAL"),
+    ("top_p", "REAL"),
+    ("max_tokens", "INTEGER"),
+    ("history_rounds", "INTEGER NOT NULL DEFAULT 6"),
+    ("welcome_message", "TEXT NOT NULL DEFAULT ''"),
+    ("recommended_questions", "TEXT NOT NULL DEFAULT '[]'"),
+    ("kb_enabled", "INTEGER NOT NULL DEFAULT 1"),
+    ("web_search", "INTEGER NOT NULL DEFAULT 0"),
+    ("attachment_enabled", "INTEGER NOT NULL DEFAULT 1"),
+    ("tools", "TEXT NOT NULL DEFAULT '[]'"),
+    ("mcp_servers", "TEXT NOT NULL DEFAULT '[]'"),
+    ("skills", "TEXT NOT NULL DEFAULT '[]'"),
+    ("long_term_memory", "INTEGER NOT NULL DEFAULT 1"),
+    ("enabled", "INTEGER NOT NULL DEFAULT 1"),
+    ("sort_order", "INTEGER NOT NULL DEFAULT 0"),
+    ("seed_version", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+def _migrate_agent(conn: sqlite3.Connection) -> None:
+    """老库列补齐（幂等）：PRAGMA 读现有列，缺哪列 ALTER 加哪列。
+
+    项目纪律「表结构变更需在所有访问入口幂等初始化」：老库升级后
+    agent 表没有 v1.8.2 的配置列，直接 SELECT 会 KeyError / 建表失败。
+    """
+    have = {r["name"] for r in conn.execute("PRAGMA table_info(agent)")}
+    for name, ddl in _AGENT_EXTRA_COLUMNS:
+        if name not in have:
+            conn.execute(f"ALTER TABLE agent ADD COLUMN {name} {ddl}")
+
+
 def init_db(db_path: str) -> None:
     """建表（幂等，IF NOT EXISTS）+ 种子用户（user 表为空时）。
 
@@ -181,6 +223,7 @@ def init_db(db_path: str) -> None:
     try:
         with conn:
             conn.executescript(_DDL)
+            _migrate_agent(conn)  # v1.8.2：老库 agent 表配置列补齐（幂等）
             if conn.execute("SELECT COUNT(*) FROM user").fetchone()[0] == 0:
                 conn.execute(
                     "INSERT INTO user (username, password_hash, role, created_at) "
@@ -1198,52 +1241,115 @@ def delete_model_config(db_path: str, config_id: int) -> bool:
 # ===== v1.8 StageB 自定义智能体（agent 表）=====
 
 def _agent_row(row: sqlite3.Row) -> dict:
-    """行 → dict：bindings 由 JSON 字符串还原为列表，is_builtin 转布尔。"""
+    """行 → dict：JSON 列还原为列表，整型布尔列转 bool。
+
+    v1.8.2 起新增 tools / skills / mcp_servers / recommended_questions
+    四个 JSON 列与 6 个布尔列，统一在此规整，前端无需二次解析。
+    """
     d = dict(row)
-    try:
-        d["bindings"] = json.loads(d.get("bindings") or "[]")
-    except (TypeError, ValueError):
-        d["bindings"] = []
-    d["is_builtin"] = bool(d["is_builtin"])
+    for key in ("bindings", "tools", "skills", "mcp_servers",
+                "recommended_questions"):
+        try:
+            d[key] = json.loads(d.get(key) or "[]")
+        except (TypeError, ValueError):
+            d[key] = []
+    for key in ("is_builtin", "kb_enabled", "web_search",
+                "attachment_enabled", "long_term_memory", "enabled"):
+        d[key] = bool(d.get(key))
     return d
 
 
-# 内置智能体种子（对齐 WeKnora 命名，prompt 限制回答风格；幂等按 name 跳过）
+# 内置智能体种子（对齐 WeKnora 预设：运行模式 / 类型 / 工具 / 问题推荐全配齐）
+# seed_version=2 的行会覆盖 v1.8 StageB 只写 name/desc/prompt/bindings 的老行
+# （只补新列，不动用户已改的 name/description/prompt/bindings）
 _BUILTIN_AGENTS = [
-    {"name": "快速问答", "icon": "zap",
-     "description": "直连知识库检索，秒级返回带引用的回答，适合事实型问题。",
-     "prompt": "回答风格：简明扼要，直接给出答案要点，不做冗长铺垫。"},
-    {"name": "深度推理", "icon": "brain",
-     "description": "多步规划与反思的 Agentic 流程，适合需要拆解分析的复杂问题。",
-     "prompt": "回答风格：先分步骤逐步推理，再给出结论；复杂问题先拆解为子问题逐一分析。"},
-    {"name": "知识库问答", "icon": "library",
-     "description": "锁定知识库范围作答，严格基于库内文档，超出范围明确拒答。",
-     "prompt": "回答风格：严格限定在企业知识库资料范围内作答，资料不足时明确说明「知识库中无相关内容」，不做任何拓展。"},
-    {"name": "数据分析师", "icon": "bar-chart-3",
-     "description": "面向结构化数据的查询与统计，联动工具完成取数与解读。",
-     "prompt": "回答风格：面向数据统计与分析，优先给出结构化的数字结论（表格或列表），并说明数据口径。"},
+    {
+        "name": "快速问答", "icon": "zap", "mode": "fast", "agent_type": "rag",
+        "description": "直连知识库检索，秒级返回带引用的回答，适合事实型问题。",
+        "prompt": "回答风格：简明扼要，直接给出答案要点，不做冗长铺垫。",
+        "welcome_message": "我是快速问答，直接检索知识库给你最简洁的答案。问吧。",
+        "recommended_questions": ["公司年假有几天？", "报销流程是什么样的？"],
+        "tools": [], "skills": [],
+    },
+    {
+        "name": "深度推理", "icon": "brain", "mode": "reasoning", "agent_type": "rag",
+        "description": "多步规划与反思的 Agentic 流程，适合需要拆解分析的复杂问题。",
+        "prompt": "回答风格：先分步骤逐步推理，再给出结论；复杂问题先拆解为子问题逐一分析。",
+        "welcome_message": "我是深度推理，擅长拆解复杂问题。告诉我你想分析什么。",
+        "recommended_questions": ["总结这份制度文档的核心变化", "对比两份方案的优劣势"],
+        "tools": [], "skills": ["summarize"],
+        "temperature": 0.2,
+    },
+    {
+        "name": "知识库问答", "icon": "library", "mode": "fast", "agent_type": "rag",
+        "description": "锁定知识库范围作答，严格基于库内文档，超出范围明确拒答。",
+        "prompt": "回答风格：严格限定在企业知识库资料范围内作答，资料不足时明确说明「知识库中无相关内容」，不做任何拓展。",
+        "welcome_message": "我只回答知识库里有据可查的问题，超出范围会直接告诉你。",
+        "recommended_questions": ["知识库都收录了哪些文档？", "帮我概括一下核心制度"],
+        "tools": [], "skills": [],
+    },
+    {
+        "name": "数据分析师", "icon": "bar-chart-3", "mode": "reasoning",
+        "agent_type": "rag",
+        "description": "面向结构化数据的查询与统计，联动工具完成取数与解读。",
+        "prompt": "回答风格：面向数据统计与分析，优先给出结构化的数字结论（表格或列表），并说明数据口径。",
+        "welcome_message": "我是数据分析师，可以帮你查数据、做统计、给结论。",
+        "recommended_questions": ["统计一下知识库里各类文档的数量", "把结果整理成表格"],
+        "tools": ["get_current_time", "get_weather", "query_employee"],
+        "skills": ["table"],
+        "temperature": 0.1,
+    },
 ]
 
 
 def seed_builtin_agents(db_path: str) -> None:
-    """内置智能体种子（幂等）：按 name 存在即跳过，保证重复启动不重复插入。"""
+    """内置智能体种子（幂等）：按 name 存在即跳过插入。
+
+    v1.8.2 升级：老内置行 seed_version<2 时补写 v1.8.2 新增配置列
+    （mode / 类型 / 工具 / 问题推荐 / 开场白等），不动用户已编辑的
+    name / description / prompt / bindings——避免升级覆盖用户改动。
+    """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
     try:
         with conn:
             for a in _BUILTIN_AGENTS:
-                exists = conn.execute(
-                    "SELECT 1 FROM agent WHERE name = ? AND is_builtin = 1",
-                    (a["name"],),
+                row = conn.execute(
+                    "SELECT id, seed_version FROM agent "
+                    "WHERE name = ? AND is_builtin = 1", (a["name"],),
                 ).fetchone()
-                if not exists:
+                if row is None:
                     conn.execute(
                         """INSERT INTO agent
                            (name, description, icon, prompt, bindings,
-                            is_builtin, created_at)
-                           VALUES (?,?,?,?,?,1,?)""",
-                        (a["name"], a["description"], a["icon"],
-                         a["prompt"], "[]", now),
+                            mode, agent_type, temperature, welcome_message,
+                            recommended_questions, tools, skills,
+                            is_builtin, seed_version, created_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,2,?)""",
+                        (a["name"], a["description"], a["icon"], a["prompt"],
+                         "[]", a.get("mode", "fast"), a.get("agent_type", "rag"),
+                         a.get("temperature"),
+                         a.get("welcome_message", ""),
+                         json.dumps(a.get("recommended_questions") or [],
+                                    ensure_ascii=False),
+                         json.dumps(a.get("tools") or [], ensure_ascii=False),
+                         json.dumps(a.get("skills") or [], ensure_ascii=False),
+                         now),
+                    )
+                elif (row["seed_version"] or 0) < 2:
+                    conn.execute(
+                        """UPDATE agent SET mode = ?, agent_type = ?,
+                               temperature = ?, welcome_message = ?,
+                               recommended_questions = ?, tools = ?, skills = ?,
+                               seed_version = 2
+                           WHERE id = ?""",
+                        (a.get("mode", "fast"), a.get("agent_type", "rag"),
+                         a.get("temperature"), a.get("welcome_message", ""),
+                         json.dumps(a.get("recommended_questions") or [],
+                                    ensure_ascii=False),
+                         json.dumps(a.get("tools") or [], ensure_ascii=False),
+                         json.dumps(a.get("skills") or [], ensure_ascii=False),
+                         row["id"]),
                     )
     finally:
         conn.close()
@@ -1253,7 +1359,11 @@ def create_agent(db_path: str, name: str, description: str = "",
                  icon: str = "bot", prompt: str = "",
                  bindings: list[str] | None = None,
                  creator_id: int | None = None) -> dict:
-    """新建自定义智能体（is_builtin=0）。"""
+    """新建自定义智能体（is_builtin=0）。基础字段见 AgentBody。
+
+    v1.8.2 全量配置走 _apply_agent_config（创建时用默认值，随后
+    路由层以 update_agent 写入其余列）——保持单一写入路径。
+    """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
     try:
@@ -1297,11 +1407,27 @@ def get_agent(db_path: str, agent_id: int) -> dict | None:
         conn.close()
 
 
+# v1.8.2 可写配置列：列名 → 是否 JSON 数组（update_agent 统一处理）
+_AGENT_JSON_COLS = {"bindings", "tools", "skills", "mcp_servers",
+                    "recommended_questions"}
+_AGENT_PLAIN_COLS = {"name", "description", "icon", "prompt", "mode",
+                     "agent_type", "model_config_id", "temperature", "top_p",
+                     "max_tokens", "history_rounds", "welcome_message",
+                     "kb_enabled", "web_search", "attachment_enabled",
+                     "long_term_memory", "enabled", "sort_order"}
+
+
 def update_agent(db_path: str, agent_id: int, name: str | None = None,
                  description: str | None = None, icon: str | None = None,
                  prompt: str | None = None,
-                 bindings: list[str] | None = None) -> bool:
-    """更新智能体；内置行仅由路由层放行 prompt 等字段，此处不区分。"""
+                 bindings: list[str] | None = None,
+                 config: dict | None = None) -> bool:
+    """更新智能体；内置行允许改（WeKnora 口径：内置可编辑不可删）。
+
+    config：v1.8.2 企业级配置字典（键取 _AGENT_JSON_COLS /
+    _AGENT_PLAIN_COLS 白名单，未传键不动，None 值表示清空）。白名单
+    过滤避免任意键拼进 SQL。
+    """
     fields: list[str] = []
     values: list = []
     if name is not None:
@@ -1315,6 +1441,13 @@ def update_agent(db_path: str, agent_id: int, name: str | None = None,
     if bindings is not None:
         fields.append("bindings = ?")
         values.append(json.dumps(bindings, ensure_ascii=False))
+    for key, val in (config or {}).items():
+        if key in _AGENT_JSON_COLS:
+            fields.append(f"{key} = ?")
+            values.append(json.dumps(val or [], ensure_ascii=False))
+        elif key in _AGENT_PLAIN_COLS:
+            fields.append(f"{key} = ?")
+            values.append(val)
     if not fields:
         return False
     conn = get_conn(db_path)

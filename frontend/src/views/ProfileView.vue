@@ -51,7 +51,7 @@
         <section class="profile-card" aria-label="关于">
           <div class="about-row">
             <span class="about-product">知库 · 企业知识库 Agent</span>
-            <span class="about-version">v1.7</span>
+            <span class="about-version">v1.8.2</span>
           </div>
           <p class="about-desc">基于 RAG 检索与 Agent 编排的企业知识问答系统</p>
           <div class="about-actions">

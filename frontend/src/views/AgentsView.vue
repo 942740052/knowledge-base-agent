@@ -1,9 +1,9 @@
 <template>
-  <!-- 智能体 v1.8 StageB（对齐 WeKnora 智能体管理）：后端 /api/agents 驱动
-       内置 4 智能体 + admin 自定义 CRUD（prompt 人设 / 绑定文档限定检索）；
-       点击卡片带开场白进入问答 -->
+  <!-- 智能体 v1.8.2（全面对齐 WeKnora 创建智能体）：卡片列表 +
+       企业级双栏配置对话框（基础 / 知识检索 / 能力扩展三组十二分区），
+       每个配置项均由后端持久化并在对话链路真实生效 -->
   <div class="agv-root">
-    <PageHeader icon="bot" title="智能体" sub="内置预设与自定义智能体；绑定了文档的智能体只在绑定范围内检索作答">
+    <PageHeader icon="bot" title="智能体" sub="运行模式、模型、检索范围、工具与技能均可配置；配置保存后立即在对话中生效">
       <template #actions>
         <button v-if="isAdmin" type="button" class="agv-add" @click="openForm()">
           <AppIcon name="plus" :size="14" />
@@ -13,19 +13,30 @@
     </PageHeader>
 
     <div class="agv-grid">
-      <div v-for="a in agents" :key="a.id" class="agv-card-wrap">
+      <div v-for="a in agents" :key="a.id" class="agv-card-wrap" :class="{ 'is-off': !a.enabled }">
         <button type="button" class="agv-card" @click="start(a)">
           <div class="agv-top">
             <div class="agv-badge" aria-hidden="true"><AppIcon :name="a.icon" :size="18" /></div>
             <div class="agv-name">{{ a.name }}</div>
             <span v-if="a.is_builtin" class="agv-builtin">内置</span>
+            <span v-if="!a.enabled" class="agv-off">已停用</span>
           </div>
-          <p class="agv-desc">{{ a.description }}</p>
+          <p class="agv-desc">{{ a.description || '未填写描述' }}</p>
           <div class="agv-caps">
-            <span v-if="a.prompt" class="agv-cap"><AppIcon name="quote" :size="11" />自定义人设</span>
-            <span v-if="a.bindings.length" class="agv-cap">
-              <AppIcon name="file-text" :size="11" />绑定 {{ a.bindings.length }} 篇文档
+            <span class="agv-cap is-mode">
+              <AppIcon :name="a.mode === 'reasoning' ? 'brain' : 'zap'" :size="11" />
+              {{ modeName(a.mode) }}
             </span>
+            <span class="agv-cap">{{ typeName(a.agent_type) }}</span>
+            <span v-if="a.bindings.length" class="agv-cap">
+              <AppIcon name="file-text" :size="11" />绑定 {{ a.bindings.length }} 篇
+            </span>
+            <span v-if="a.tools.length" class="agv-cap">
+              <AppIcon name="wrench" :size="11" />{{ a.tools.length }} 个工具
+            </span>
+            <span v-if="a.skills.length" class="agv-cap">{{ a.skills.length }} 项技能</span>
+            <span v-if="a.web_search" class="agv-cap">网络搜索</span>
+            <span v-if="!a.kb_enabled" class="agv-cap">不检索知识库</span>
           </div>
           <div class="agv-cta">
             <span>开始对话</span>
@@ -42,54 +53,328 @@
       </div>
     </div>
 
-    <!-- 新建 / 编辑对话框（内置行仅可改人设/描述/图标，不可改名删除由后端保护） -->
+    <!-- 企业级配置对话框：左分区导航 + 右分区表单（对齐 WeKnora 创建智能体） -->
     <div v-if="formOpen" class="agv-mask" @click.self="formOpen = false">
       <div class="agv-dialog">
         <div class="agv-dialog-head">
-          <span>{{ editing ? (editing.is_builtin ? '编辑内置智能体' : '编辑智能体') : '新建智能体' }}</span>
-          <button type="button" class="agv-btn" @click="formOpen = false">关闭</button>
-        </div>
-        <div class="agv-form">
-          <label class="agv-field">
-            <span>名称 *</span>
-            <input v-model.trim="form.name" :disabled="!!editing?.is_builtin" placeholder="如 合同审查助手" />
-          </label>
-          <label class="agv-field">
-            <span>描述</span>
-            <input v-model.trim="form.description" placeholder="一句话说明适用场景" />
-          </label>
-          <div class="agv-icons">
-            <span class="agv-icons-label">图标</span>
-            <button
-              v-for="ic in ICONS" :key="ic" type="button"
-              class="agv-icon" :class="{ on: form.icon === ic }"
-              @click="form.icon = ic"
-            ><AppIcon :name="ic" :size="15" /></button>
-          </div>
-          <label class="agv-field">
-            <span>人设提示词（约束回答风格与范围）</span>
-            <textarea v-model="form.prompt" rows="4" placeholder="如：只输出风险清单，每条一行，不展开解释。" />
-          </label>
-          <div class="agv-field">
-            <span>绑定知识库文档（不选 = 全库检索）</span>
-            <div class="agv-bind-list">
-              <label v-for="d in docs" :key="d.source" class="agv-bind">
-                <input
-                  type="checkbox"
-                  :checked="form.bindings.includes(d.source)"
-                  @change="toggleBind(d.source, $event)"
-                />
-                <span class="agv-bind-name">{{ fileName(d.source) }}</span>
-              </label>
-              <div v-if="!docs.length" class="agv-bind-empty">暂无文档，先到「知识库」上传</div>
-            </div>
-          </div>
-        </div>
-        <div class="agv-dialog-foot">
-          <button type="button" class="agv-btn" @click="formOpen = false">取消</button>
-          <button type="button" class="agv-btn is-primary" :disabled="saving" @click="save">
-            {{ saving ? '保存中…' : '保存' }}
+          <span>{{ editing ? (editing.is_builtin ? '编辑内置智能体' : '编辑智能体') : '创建智能体' }}</span>
+          <button type="button" class="agv-close" aria-label="关闭" @click="formOpen = false">
+            <AppIcon name="x" :size="14" />
           </button>
+        </div>
+
+        <div class="agv-dialog-body">
+          <nav class="agv-nav">
+            <div v-for="g in NAV" :key="g.group" class="agv-nav-group">
+              <div class="agv-nav-title">{{ g.group }}</div>
+              <button
+                v-for="it in g.items" :key="it.id" type="button"
+                class="agv-nav-item" :class="{ on: active === it.id }"
+                @click="active = it.id"
+              >
+                <AppIcon :name="it.icon" :size="13" />
+                <span>{{ it.name }}</span>
+                <i v-if="sectionDirty(it.id)" class="agv-nav-dot" aria-hidden="true" />
+              </button>
+            </div>
+          </nav>
+
+          <div class="agv-panel">
+            <!-- ============ 基础 ============ -->
+            <section v-show="active === 'basic'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>基本信息</h3>
+                <p>运行模式决定推理链路，智能体类型决定检索来源</p>
+              </div>
+              <label class="agv-field">
+                <span>运行模式</span>
+                <div class="agv-seg">
+                  <button
+                    v-for="m in catalog.modes" :key="m.id" type="button"
+                    class="agv-seg-btn" :class="{ on: form.mode === m.id }"
+                    @click="form.mode = m.id"
+                  >
+                    <b>{{ m.name }}</b>
+                    <small>{{ m.desc }}</small>
+                  </button>
+                </div>
+              </label>
+              <label class="agv-field">
+                <span>智能体类型</span>
+                <select v-model="form.agent_type" class="agv-input">
+                  <option v-for="t in catalog.agent_types" :key="t.id" :value="t.id">{{ t.name }}</option>
+                </select>
+                <small class="agv-hint">{{ typeDesc }}</small>
+              </label>
+              <label class="agv-field">
+                <span>名称 <em>*</em></span>
+                <input v-model.trim="form.name" class="agv-input" placeholder="如 合同审查助手" />
+              </label>
+              <label class="agv-field">
+                <span>描述</span>
+                <input v-model.trim="form.description" class="agv-input" placeholder="一句话说明适用场景" />
+              </label>
+              <div class="agv-field">
+                <span>图标</span>
+                <div class="agv-icons">
+                  <button
+                    v-for="ic in ICONS" :key="ic" type="button"
+                    class="agv-icon" :class="{ on: form.icon === ic }"
+                    @click="form.icon = ic"
+                  ><AppIcon :name="ic" :size="15" /></button>
+                </div>
+              </div>
+              <div class="agv-row-toggle">
+                <div>
+                  <b>长期记忆</b>
+                  <small>从对话中提炼并注入用户偏好（需用户在个人中心确认）</small>
+                </div>
+                <button
+                  type="button" class="agv-switch" :class="{ on: form.long_term_memory }"
+                  role="switch" :aria-checked="form.long_term_memory"
+                  @click="form.long_term_memory = !form.long_term_memory"
+                ><i /></button>
+              </div>
+              <div class="agv-row-toggle">
+                <div>
+                  <b>启用智能体</b>
+                  <small>停用后不出现在对话选择器，已有会话不受影响</small>
+                </div>
+                <button
+                  type="button" class="agv-switch" :class="{ on: form.enabled }"
+                  role="switch" :aria-checked="form.enabled"
+                  @click="form.enabled = !form.enabled"
+                ><i /></button>
+              </div>
+            </section>
+
+            <section v-show="active === 'prompt'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>提示词</h3>
+                <p>系统人设：注入每一轮回答的 system 提示词，约束角色、风格与边界</p>
+              </div>
+              <label class="agv-field">
+                <span>系统提示词</span>
+                <textarea
+                  v-model="form.prompt" rows="10" class="agv-input"
+                  placeholder="如：你是合同审查专家。只输出风险清单，每条一行，不展开解释。"
+                />
+              </label>
+            </section>
+
+            <section v-show="active === 'model'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>模型配置</h3>
+                <p>专属对话模型与采样参数；不选模型则跟随全局默认</p>
+              </div>
+              <label class="agv-field">
+                <span>对话模型</span>
+                <select v-model="form.model_config_id" class="agv-input">
+                  <option :value="null">跟随全局默认模型</option>
+                  <option v-for="m in models" :key="m.id" :value="m.id">
+                    {{ m.name }}（{{ m.model_name }}）{{ m.is_default ? ' · 默认' : '' }}
+                  </option>
+                </select>
+                <small class="agv-hint">模型在「模型管理」中添加；离线模式下统一使用离线演示模型</small>
+              </label>
+              <div class="agv-two">
+                <label class="agv-field">
+                  <span>温度 temperature</span>
+                  <input v-model.number="form.temperature" type="number" step="0.1" min="0" max="2" class="agv-input" placeholder="跟随模型" />
+                  <small class="agv-hint">0~2，越大越发散；留空用模型默认</small>
+                </label>
+                <label class="agv-field">
+                  <span>Top P</span>
+                  <input v-model.number="form.top_p" type="number" step="0.05" min="0.05" max="1" class="agv-input" placeholder="跟随模型" />
+                  <small class="agv-hint">0.05~1，核采样阈值</small>
+                </label>
+              </div>
+              <label class="agv-field">
+                <span>最大输出 tokens</span>
+                <input v-model.number="form.max_tokens" type="number" step="1" min="1" max="32768" class="agv-input" placeholder="跟随模型" />
+              </label>
+            </section>
+
+            <section v-show="active === 'history'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>多轮对话</h3>
+                <p>控制带给模型的历史上下文长度，过大易挤占知识库片段</p>
+              </div>
+              <label class="agv-field">
+                <span>历史对话轮数</span>
+                <input v-model.number="form.history_rounds" type="number" min="0" max="20" class="agv-input" />
+                <small class="agv-hint">0 = 不携带历史（每轮独立）；建议 4~8 轮</small>
+              </label>
+            </section>
+
+            <section v-show="active === 'recommended'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>问题推荐</h3>
+                <p>进入对话空态展示的欢迎语与推荐问题，点击即发送</p>
+              </div>
+              <label class="agv-field">
+                <span>欢迎语</span>
+                <input v-model.trim="form.welcome_message" class="agv-input" placeholder="如：我是合同审查助手，把合同发给我吧。" />
+              </label>
+              <label class="agv-field">
+                <span>推荐问题（每行一条）</span>
+                <textarea v-model="questionsText" rows="5" class="agv-input" placeholder="公司年假有几天？&#10;报销流程是什么样的？" />
+              </label>
+            </section>
+
+            <!-- ============ 知识检索 ============ -->
+            <section v-show="active === 'kb'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>知识库</h3>
+                <p>开启后按文档分块检索作答；可绑定文档收窄检索范围</p>
+              </div>
+              <div class="agv-row-toggle">
+                <div>
+                  <b>知识库检索</b>
+                  <small>关闭后该智能体不再检索知识库（适合纯对话 / 全网搜索形态）</small>
+                </div>
+                <button
+                  type="button" class="agv-switch" :class="{ on: form.kb_enabled }"
+                  role="switch" :aria-checked="form.kb_enabled"
+                  @click="form.kb_enabled = !form.kb_enabled"
+                ><i /></button>
+              </div>
+              <div class="agv-field" :class="{ 'is-disabled': !form.kb_enabled }">
+                <span>绑定文档（不选 = 全库检索）</span>
+                <div class="agv-bind-list">
+                  <label v-for="d in docs" :key="d.source" class="agv-bind">
+                    <input
+                      type="checkbox" :disabled="!form.kb_enabled"
+                      :checked="form.bindings.includes(d.source)"
+                      @change="toggleBind(d.source, $event)"
+                    />
+                    <span class="agv-bind-name">{{ fileName(d.source) }}</span>
+                  </label>
+                  <div v-if="!docs.length" class="agv-bind-empty">暂无文档，先到「知识库」上传</div>
+                </div>
+              </div>
+            </section>
+
+            <section v-show="active === 'web'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>网络搜索</h3>
+                <p>联网检索最新资讯；全网搜索 / 混合检索类型依赖此开关</p>
+              </div>
+              <div class="agv-row-toggle">
+                <div>
+                  <b>启用网络搜索</b>
+                  <small>服务端需配置 TAVILY_API_KEY；未配置时会在回答中明确提示</small>
+                </div>
+                <button
+                  type="button" class="agv-switch" :class="{ on: form.web_search }"
+                  role="switch" :aria-checked="form.web_search"
+                  @click="form.web_search = !form.web_search"
+                ><i /></button>
+              </div>
+              <div class="agv-note">
+                类型说明：知识库问答 = 只查库；全网搜索 = 只联网；混合检索 = 先查库，
+                未命中自动转联网。
+              </div>
+            </section>
+
+            <!-- ============ 能力扩展 ============ -->
+            <section v-show="active === 'attachment'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>附件上传</h3>
+                <p>允许在对话中上传 .md/.txt/.pdf/.docx，作为当轮参考资料</p>
+              </div>
+              <div class="agv-row-toggle">
+                <div>
+                  <b>允许上传附件</b>
+                  <small>关闭后对话输入框的回形针入口禁用，接口层同步拒绝</small>
+                </div>
+                <button
+                  type="button" class="agv-switch" :class="{ on: form.attachment_enabled }"
+                  role="switch" :aria-checked="form.attachment_enabled"
+                  @click="form.attachment_enabled = !form.attachment_enabled"
+                ><i /></button>
+              </div>
+            </section>
+
+            <section v-show="active === 'tools'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>工具配置</h3>
+                <p>勾选后模型可调用对应工具；未勾选的工具不会装载也不会触发路由</p>
+              </div>
+              <div class="agv-check-list">
+                <label v-for="t in catalog.tools" :key="t.id" class="agv-check">
+                  <input
+                    type="checkbox" :checked="form.tools.includes(t.id)"
+                    @change="toggleIn('tools', t.id, $event)"
+                  />
+                  <span class="agv-check-body">
+                    <b>{{ t.name }}</b>
+                    <small>{{ t.desc }}</small>
+                  </span>
+                </label>
+              </div>
+            </section>
+
+            <section v-show="active === 'mcp'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>MCP 服务</h3>
+                <p>接入外部 MCP Server（stdio 本地进程或远程 SSE / Streamable HTTP）</p>
+              </div>
+              <div v-for="(s, i) in form.mcp_servers" :key="i" class="agv-mcp">
+                <div class="agv-mcp-head">
+                  <input v-model.trim="s.name" class="agv-input" placeholder="服务名称，如 demo-tools" />
+                  <select v-model="s.transport" class="agv-input is-narrow">
+                    <option value="stdio">stdio</option>
+                    <option value="sse">sse</option>
+                    <option value="streamable_http">streamable_http</option>
+                  </select>
+                  <button type="button" class="agv-switch is-sm" :class="{ on: s.enabled }" @click="s.enabled = !s.enabled"><i /></button>
+                  <button type="button" class="agv-btn is-danger" @click="form.mcp_servers.splice(i, 1)">删除</button>
+                </div>
+                <template v-if="s.transport === 'stdio'">
+                  <input v-model.trim="s.command" class="agv-input" placeholder="启动命令，如 python" />
+                  <input v-model.trim="s.argsText" class="agv-input" placeholder="启动参数（空格分隔），如 mcp_server.py --port 9000" />
+                </template>
+                <input v-else v-model.trim="s.url" class="agv-input" placeholder="服务 URL，如 http://127.0.0.1:9000/sse" />
+              </div>
+              <button type="button" class="agv-add-mini" @click="addMcp">
+                <AppIcon name="plus" :size="12" />添加 MCP 服务
+              </button>
+              <div class="agv-note">
+                stdio 服务由后端按需拉起；远程服务需保证本机可访问。连接失败自动降级为空工具集，
+                不影响问答主流程。
+              </div>
+            </section>
+
+            <section v-show="active === 'skills'" class="agv-sec">
+              <div class="agv-sec-head">
+                <h3>技能</h3>
+                <p>回答风格与流程模块，选择后拼入系统提示词</p>
+              </div>
+              <div class="agv-check-list">
+                <label v-for="s in catalog.skills" :key="s.id" class="agv-check">
+                  <input
+                    type="checkbox" :checked="form.skills.includes(s.id)"
+                    @change="toggleIn('skills', s.id, $event)"
+                  />
+                  <span class="agv-check-body">
+                    <b>{{ s.name }}</b>
+                    <small>{{ s.desc }}</small>
+                  </span>
+                </label>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <div class="agv-dialog-foot">
+          <span v-if="editing?.is_builtin" class="agv-foot-note">内置智能体可编辑但不可删除</span>
+          <div class="agv-foot-acts">
+            <button type="button" class="agv-btn" @click="formOpen = false">取消</button>
+            <button type="button" class="agv-btn is-primary" :disabled="saving" @click="save">
+              {{ saving ? '保存中…' : (editing ? '保存修改' : '创建智能体') }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -97,7 +382,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
@@ -106,6 +391,15 @@ import PageHeader from '../components/PageHeader.vue'
 
 const router = useRouter()
 
+interface McpRow {
+  name: string
+  transport: string
+  command: string
+  args: string[]
+  argsText?: string
+  url: string
+  enabled: boolean
+}
 interface AgentRow {
   id: number
   name: string
@@ -114,10 +408,29 @@ interface AgentRow {
   prompt: string
   bindings: string[]
   is_builtin: boolean
+  mode: string
+  agent_type: string
+  model_config_id: number | null
+  temperature: number | null
+  top_p: number | null
+  max_tokens: number | null
+  history_rounds: number
+  welcome_message: string
+  recommended_questions: string[]
+  kb_enabled: boolean
+  web_search: boolean
+  attachment_enabled: boolean
+  tools: string[]
+  mcp_servers: McpRow[]
+  skills: string[]
+  long_term_memory: boolean
+  enabled: boolean
 }
 
 const agents = ref<AgentRow[]>([])
 const docs = ref<any[]>([])
+const models = ref<any[]>([])
+const catalog = ref<any>({ modes: [], agent_types: [], tools: [], skills: [] })
 const isAdmin = (() => {
   try { return JSON.parse(localStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
   catch { return false }
@@ -125,37 +438,118 @@ const isAdmin = (() => {
 
 const ICONS = ['bot', 'zap', 'brain', 'library', 'bar-chart-3', 'file-text', 'users', 'wrench']
 
+const NAV = [
+  { group: '基础', items: [
+    { id: 'basic', name: '基本信息', icon: 'bot' },
+    { id: 'prompt', name: '提示词', icon: 'quote' },
+    { id: 'model', name: '模型配置', icon: 'cpu' },
+    { id: 'history', name: '多轮对话', icon: 'message-square' },
+    { id: 'recommended', name: '问题推荐', icon: 'sparkles' },
+  ] },
+  { group: '知识检索', items: [
+    { id: 'kb', name: '知识库', icon: 'library' },
+    { id: 'web', name: '网络搜索', icon: 'globe' },
+  ] },
+  { group: '能力扩展', items: [
+    { id: 'attachment', name: '附件上传', icon: 'paperclip' },
+    { id: 'tools', name: '工具配置', icon: 'wrench' },
+    { id: 'mcp', name: 'MCP 服务', icon: 'plug' },
+    { id: 'skills', name: '技能', icon: 'layers' },
+  ] },
+]
+
 const formOpen = ref(false)
 const editing = ref<AgentRow | null>(null)
 const saving = ref(false)
+const active = ref('basic')
 const form = ref<any>({})
+const questionsText = ref('')
 
+const typeDesc = computed(() =>
+  catalog.value.agent_types?.find((t: any) => t.id === form.value.agent_type)?.desc || '')
+const modeName = (m: string) => catalog.value.modes?.find((x: any) => x.id === m)?.name || m
+const typeName = (t: string) => catalog.value.agent_types?.find((x: any) => x.id === t)?.name || t
 const fileName = (s: string) => s.replace(/^.*[\\/]/, '')
+
+function defaults() {
+  return {
+    name: '', description: '', icon: 'bot', prompt: '', bindings: [],
+    mode: 'fast', agent_type: 'rag', model_config_id: null,
+    temperature: null, top_p: null, max_tokens: null,
+    history_rounds: 6, welcome_message: '', recommended_questions: [],
+    kb_enabled: true, web_search: false, attachment_enabled: true,
+    tools: [], mcp_servers: [], skills: [],
+    long_term_memory: true, enabled: true,
+  }
+}
+
+function toMcpRows(list: McpRow[]): McpRow[] {
+  return (list || []).map((s) => ({
+    name: s.name || '', transport: s.transport || 'stdio',
+    command: s.command || '', args: [...(s.args || [])],
+    argsText: (s.args || []).join(' '), url: s.url || '',
+    enabled: s.enabled !== false,
+  }))
+}
+
+/** 分区是否偏离默认值（用于左侧导航小圆点提示） */
+function sectionDirty(id: string): boolean {
+  if (!editing.value) return false
+  const d = defaults() as any
+  const map: Record<string, string[]> = {
+    basic: ['mode', 'agent_type', 'name', 'description', 'icon', 'long_term_memory', 'enabled'],
+    prompt: ['prompt'], model: ['model_config_id', 'temperature', 'top_p', 'max_tokens'],
+    history: ['history_rounds'], recommended: ['welcome_message', 'recommended_questions'],
+    kb: ['kb_enabled', 'bindings'], web: ['web_search'], attachment: ['attachment_enabled'],
+    tools: ['tools'], mcp: ['mcp_servers'], skills: ['skills'],
+  }
+  return (map[id] || []).some((k) =>
+    JSON.stringify(form.value[k]) !== JSON.stringify((editing.value as any)[k] ?? d[k]))
+}
 
 async function loadAgents() {
   const { data } = await api.get('/agents')
   agents.value = data
 }
 
-async function loadDocs() {
-  try {
-    const { data } = await api.get('/docs')
-    docs.value = data || []
-  } catch { /* 无文档时留空 */ }
+async function loadRefs() {
+  const jobs: Promise<any>[] = []
+  if (!docs.value.length) jobs.push(api.get('/docs').then(({ data }) => { docs.value = data || [] }).catch(() => {}))
+  if (!models.value.length) jobs.push(api.get('/models').then(({ data }) => { models.value = data?.configs || [] }).catch(() => {}))
+  if (!catalog.value.tools?.length) jobs.push(api.get('/agents/catalog').then(({ data }) => { catalog.value = data }).catch(() => {}))
+  await Promise.all(jobs)
 }
 
 function start(a: AgentRow) {
+  if (!a.enabled) { ElMessage.warning('该智能体已停用，请先在编辑中启用'); return }
   router.push({ name: 'chat', query: { agent: String(a.id) } })
 }
 
 function openForm(a?: AgentRow) {
   editing.value = a || null
-  form.value = a
-    ? { name: a.name, description: a.description, icon: a.icon,
-        prompt: a.prompt, bindings: [...a.bindings] }
-    : { name: '', description: '', icon: 'bot', prompt: '', bindings: [] }
+  active.value = 'basic'
+  if (a) {
+    form.value = {
+      name: a.name, description: a.description, icon: a.icon, prompt: a.prompt,
+      bindings: [...(a.bindings || [])], mode: a.mode || 'fast',
+      agent_type: a.agent_type || 'rag', model_config_id: a.model_config_id ?? null,
+      temperature: a.temperature ?? null, top_p: a.top_p ?? null,
+      max_tokens: a.max_tokens ?? null, history_rounds: a.history_rounds ?? 6,
+      welcome_message: a.welcome_message || '',
+      recommended_questions: [...(a.recommended_questions || [])],
+      kb_enabled: a.kb_enabled !== false, web_search: !!a.web_search,
+      attachment_enabled: a.attachment_enabled !== false,
+      tools: [...(a.tools || [])], mcp_servers: toMcpRows(a.mcp_servers),
+      skills: [...(a.skills || [])], long_term_memory: a.long_term_memory !== false,
+      enabled: a.enabled !== false,
+    }
+    questionsText.value = (a.recommended_questions || []).join('\n')
+  } else {
+    form.value = defaults()
+    questionsText.value = ''
+  }
   formOpen.value = true
-  if (!docs.value.length) loadDocs()
+  loadRefs()
 }
 
 function toggleBind(source: string, e: Event) {
@@ -166,21 +560,45 @@ function toggleBind(source: string, e: Event) {
   form.value.bindings = [...list]
 }
 
+function toggleIn(key: 'tools' | 'skills', id: string, e: Event) {
+  const on = (e.target as HTMLInputElement).checked
+  const list = new Set<string>(form.value[key])
+  if (on) list.add(id)
+  else list.delete(id)
+  form.value[key] = [...list]
+}
+
+function addMcp() {
+  form.value.mcp_servers.push({
+    name: '', transport: 'stdio', command: '', args: [], argsText: '',
+    url: '', enabled: true,
+  })
+}
+
 async function save() {
-  if (!form.value.name) {
-    ElMessage.warning('名称必填')
-    return
-  }
+  if (!form.value.name) { ElMessage.warning('名称必填'); return }
+  if (form.value.model_config_id === '' ) form.value.model_config_id = null
   saving.value = true
   try {
-    if (editing.value) {
-      await api.patch(`/agents/${editing.value.id}`, form.value)
-    } else {
-      await api.post('/agents', form.value)
+    const payload: any = { ...form.value }
+    payload.recommended_questions = questionsText.value
+      .split('\n').map((s) => s.trim()).filter(Boolean)
+    payload.mcp_servers = (payload.mcp_servers || []).map((s: McpRow) => ({
+      name: s.name, transport: s.transport, command: s.command,
+      args: (s.argsText || '').split(/\s+/).filter(Boolean),
+      url: s.url, enabled: s.enabled,
+    }))
+    // 数值留空 = 跟随模型默认（null），避免空字符串触发后端校验失败
+    for (const k of ['temperature', 'top_p', 'max_tokens']) {
+      if (payload[k] === '' || payload[k] === undefined) payload[k] = null
     }
-    ElMessage.success('已保存')
+    if (editing.value) await api.patch(`/agents/${editing.value.id}`, payload)
+    else await api.post('/agents', payload)
+    ElMessage.success('已保存，配置即时生效')
     formOpen.value = false
     await loadAgents()
+  } catch (e: any) {
+    ElMessage.error(e?.response?.data?.detail || '保存失败')
   } finally {
     saving.value = false
   }
@@ -193,166 +611,211 @@ async function removeAgent(a: AgentRow) {
   await loadAgents()
 }
 
-onMounted(loadAgents)
+onMounted(async () => {
+  await loadAgents()
+  await loadRefs()
+})
 </script>
 
 <style scoped>
 .agv-root { display: flex; flex-direction: column; padding: 0 28px 28px; }
 .agv-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--zhiku-brand-mid);
-  background: var(--zhiku-brand-wash);
-  border: 1px solid transparent;
-  border-radius: var(--zhiku-radius-md);
-  padding: 7px 13px;
-  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12.5px; font-weight: 500;
+  color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash);
+  border: 1px solid transparent; border-radius: var(--zhiku-radius-md);
+  padding: 7px 13px; cursor: pointer;
 }
 .agv-add:hover { filter: brightness(0.97); }
-.agv-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 16px;
-}
+.agv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
 .agv-card-wrap { display: flex; flex-direction: column; gap: 6px; }
+.agv-card-wrap.is-off .agv-card { opacity: 0.6; }
 .agv-card {
-  display: flex; flex-direction: column; gap: 10px;
-  flex: 1;
-  text-align: left;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  padding: 18px;
-  font-family: inherit;
-  cursor: pointer;
+  display: flex; flex-direction: column; gap: 10px; flex: 1;
+  text-align: left; background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-lg);
+  padding: 18px; font-family: inherit; cursor: pointer;
   transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
-.agv-card:hover {
-  border-color: var(--zhiku-brand-mid);
-  box-shadow: var(--zhiku-shadow-2);
-  transform: translateY(-2px);
-}
+.agv-card:hover { border-color: var(--zhiku-brand-mid); box-shadow: var(--zhiku-shadow-2); transform: translateY(-2px); }
 .agv-top { display: flex; align-items: center; gap: 11px; }
 .agv-badge {
   width: 36px; height: 36px; flex-shrink: 0;
-  border-radius: var(--zhiku-radius-md);
-  background: var(--zhiku-brand-wash);
-  color: var(--zhiku-brand-mid);
-  display: flex; align-items: center; justify-content: center;
+  border-radius: var(--zhiku-radius-md); background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid); display: flex; align-items: center; justify-content: center;
 }
 .agv-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); flex: 1; min-width: 0; }
-.agv-builtin {
-  flex-shrink: 0;
-  font-size: 10px; line-height: 1;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: var(--zhiku-surface-2);
-  color: var(--zhiku-ink-3);
+.agv-builtin, .agv-off {
+  flex-shrink: 0; font-size: 10px; line-height: 1;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--zhiku-surface-2); color: var(--zhiku-ink-3);
 }
+.agv-off { color: #b45309; }
 .agv-desc { margin: 0; font-size: 13px; line-height: 1.65; color: var(--zhiku-ink-2); flex: 1; }
 .agv-caps { display: flex; flex-wrap: wrap; gap: 6px; min-height: 20px; }
 .agv-cap {
   display: inline-flex; align-items: center; gap: 4px;
   font-size: 11px; color: var(--zhiku-ink-3);
-  border: 1px solid var(--zhiku-border);
-  border-radius: 999px;
-  padding: 2px 9px;
+  border: 1px solid var(--zhiku-border); border-radius: 999px; padding: 2px 9px;
 }
-.agv-cta {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12.5px; font-weight: 500;
-  color: var(--zhiku-brand-mid);
-}
+.agv-cap.is-mode { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-wash); background: var(--zhiku-brand-wash); }
+.agv-cta { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--zhiku-brand-mid); }
 .agv-acts { display: flex; gap: 6px; }
 .agv-btn {
-  font-size: 11.5px;
-  color: var(--zhiku-ink-2);
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-sm, 6px);
-  padding: 4px 10px;
-  cursor: pointer;
+  font-size: 11.5px; color: var(--zhiku-ink-2); background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 4px 10px; cursor: pointer;
 }
 .agv-btn:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
-.agv-btn.is-danger:hover { color: #b91c1c; border-color: #b91c1c; }
+.agv-btn.is-danger { color: #b91c1c; }
+.agv-btn.is-danger:hover { border-color: #b91c1c; }
 .agv-btn.is-primary { color: #fff; background: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
 .agv-btn.is-primary:hover { color: #fff; filter: brightness(1.05); }
 .agv-btn:disabled { opacity: 0.55; cursor: default; }
 /* ---- 对话框 ---- */
 .agv-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: center; justify-content: center;
   background: color-mix(in srgb, #0b1f17 45%, transparent);
 }
 .agv-dialog {
-  width: min(480px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
-  overflow-y: auto;
-  background: var(--zhiku-card);
-  border-radius: var(--zhiku-radius-lg);
+  width: min(900px, calc(100vw - 32px));
+  height: min(680px, calc(100vh - 48px));
+  display: flex; flex-direction: column;
+  background: var(--zhiku-card); border-radius: var(--zhiku-radius-lg);
   box-shadow: var(--zhiku-shadow-2, 0 12px 32px rgb(0 0 0 / 18%));
-  padding: 18px;
+  overflow: hidden;
 }
 .agv-dialog-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--zhiku-ink);
-  margin-bottom: 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 14px; font-weight: 600; color: var(--zhiku-ink);
+  padding: 16px 20px; border-bottom: 1px solid var(--zhiku-border);
 }
-.agv-form { display: flex; flex-direction: column; gap: 11px; }
-.agv-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--zhiku-ink-2); }
-.agv-field input,
-.agv-field textarea {
-  font-family: inherit;
-  font-size: 13px;
-  color: var(--zhiku-ink);
-  background: var(--zhiku-surface-2);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-sm, 6px);
-  padding: 8px 11px;
-  outline: none;
-  resize: vertical;
+.agv-close {
+  width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+  background: transparent; border: none; border-radius: 6px;
+  color: var(--zhiku-ink-3); cursor: pointer;
 }
-.agv-field input:focus,
-.agv-field textarea:focus { border-color: var(--zhiku-brand-mid); }
-.agv-field input:disabled { opacity: 0.6; cursor: not-allowed; }
+.agv-close:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.agv-dialog-body { flex: 1; display: flex; min-height: 0; }
+.agv-nav {
+  width: 190px; flex-shrink: 0; padding: 14px 10px;
+  border-right: 1px solid var(--zhiku-border);
+  background: var(--zhiku-surface-2); overflow-y: auto;
+}
+.agv-nav-group + .agv-nav-group { margin-top: 14px; }
+.agv-nav-title { font-size: 11px; color: var(--zhiku-ink-3); padding: 0 10px 6px; letter-spacing: .02em; }
+.agv-nav-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 10px; margin-bottom: 2px;
+  font-family: inherit; font-size: 12.5px; color: var(--zhiku-ink-2);
+  background: transparent; border: none; border-radius: 7px; cursor: pointer; text-align: left;
+}
+.agv-nav-item:hover { background: var(--zhiku-card); }
+.agv-nav-item.on { background: var(--zhiku-card); color: var(--zhiku-brand-mid); font-weight: 500; box-shadow: 0 1px 2px rgb(0 0 0 / 4%); }
+.agv-nav-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--zhiku-brand-mid); margin-left: auto; }
+.agv-panel { flex: 1; overflow-y: auto; padding: 22px 26px; }
+.agv-sec { display: flex; flex-direction: column; gap: 14px; max-width: 560px; }
+.agv-sec-head h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
+.agv-sec-head p { margin: 0 0 6px; font-size: 12px; color: var(--zhiku-ink-3); line-height: 1.6; }
+.agv-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--zhiku-ink-2); }
+.agv-field em { color: #b91c1c; font-style: normal; }
+.agv-field.is-disabled { opacity: 0.5; pointer-events: none; }
+.agv-input {
+  font-family: inherit; font-size: 13px; color: var(--zhiku-ink);
+  background: var(--zhiku-surface-2); border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-sm, 6px); padding: 8px 11px; outline: none;
+  resize: vertical; width: 100%; box-sizing: border-box;
+}
+.agv-input:focus { border-color: var(--zhiku-brand-mid); background: var(--zhiku-card); }
+.agv-input.is-narrow { width: 150px; }
+.agv-hint { font-size: 11.5px; color: var(--zhiku-ink-3); line-height: 1.55; }
+.agv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.agv-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.agv-seg-btn {
+  display: flex; flex-direction: column; gap: 3px; text-align: left;
+  padding: 10px 12px; font-family: inherit;
+  background: var(--zhiku-surface-2); border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md); cursor: pointer;
+}
+.agv-seg-btn b { font-size: 12.5px; color: var(--zhiku-ink); font-weight: 600; }
+.agv-seg-btn small { font-size: 11px; color: var(--zhiku-ink-3); line-height: 1.5; }
+.agv-seg-btn.on { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+.agv-seg-btn.on b { color: var(--zhiku-brand-mid); }
 .agv-icons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.agv-icons-label { font-size: 12px; color: var(--zhiku-ink-2); margin-right: 2px; }
 .agv-icon {
-  width: 30px; height: 30px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--zhiku-surface-2);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-sm, 6px);
-  color: var(--zhiku-ink-3);
-  cursor: pointer;
+  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--zhiku-surface-2); border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-sm, 6px); color: var(--zhiku-ink-3); cursor: pointer;
 }
-.agv-icon.on {
-  color: var(--zhiku-brand-mid);
-  border-color: var(--zhiku-brand-mid);
-  background: var(--zhiku-brand-wash);
+.agv-icon.on { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+.agv-row-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px 14px; background: var(--zhiku-surface-2);
+  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md);
 }
+.agv-row-toggle b { display: block; font-size: 12.5px; color: var(--zhiku-ink); font-weight: 600; }
+.agv-row-toggle small { display: block; font-size: 11.5px; color: var(--zhiku-ink-3); margin-top: 3px; line-height: 1.5; }
+.agv-switch {
+  width: 38px; height: 22px; flex-shrink: 0; position: relative;
+  background: var(--zhiku-border); border: none; border-radius: 999px;
+  cursor: pointer; transition: background .15s ease;
+}
+.agv-switch i {
+  position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+  background: #fff; border-radius: 50%; transition: transform .15s ease;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+}
+.agv-switch.on { background: var(--zhiku-brand-mid); }
+.agv-switch.on i { transform: translateX(16px); }
+.agv-switch.is-sm { width: 34px; height: 20px; }
+.agv-switch.is-sm i { width: 14px; height: 14px; }
+.agv-switch.is-sm.on i { transform: translateX(14px); }
 .agv-bind-list {
-  display: flex; flex-direction: column; gap: 4px;
-  max-height: 150px; overflow-y: auto;
-  background: var(--zhiku-surface-2);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-sm, 6px);
-  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 4px; max-height: 210px; overflow-y: auto;
+  background: var(--zhiku-surface-2); border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-sm, 6px); padding: 8px 10px;
 }
 .agv-bind { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--zhiku-ink-2); cursor: pointer; }
-.agv-bind input { width: 14px; height: 14px; flex-shrink: 0; }
+.agv-bind input, .agv-check input { width: 14px; height: 14px; flex-shrink: 0; accent-color: var(--zhiku-brand-mid); }
 .agv-bind-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agv-bind-empty { font-size: 12px; color: var(--zhiku-ink-3); padding: 4px 0; }
-.agv-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.agv-check-list { display: flex; flex-direction: column; gap: 8px; }
+.agv-check {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px; background: var(--zhiku-surface-2);
+  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); cursor: pointer;
+}
+.agv-check:has(input:checked) { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+.agv-check-body b { display: block; font-size: 12.5px; color: var(--zhiku-ink); font-weight: 600; }
+.agv-check-body small { display: block; font-size: 11.5px; color: var(--zhiku-ink-3); margin-top: 2px; line-height: 1.5; }
+.agv-mcp {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px; border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md); background: var(--zhiku-surface-2);
+}
+.agv-mcp-head { display: flex; align-items: center; gap: 8px; }
+.agv-mcp-head .agv-input:first-child { flex: 1; }
+.agv-add-mini {
+  display: inline-flex; align-items: center; gap: 5px; align-self: flex-start;
+  font-size: 12px; color: var(--zhiku-brand-mid); background: transparent;
+  border: 1px dashed var(--zhiku-brand-mid); border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 6px 12px; cursor: pointer;
+}
+.agv-note {
+  font-size: 11.5px; color: var(--zhiku-ink-3); line-height: 1.65;
+  background: var(--zhiku-surface-2); border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 10px 12px;
+}
+.agv-dialog-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 20px; border-top: 1px solid var(--zhiku-border);
+}
+.agv-foot-note { font-size: 11.5px; color: var(--zhiku-ink-3); }
+.agv-foot-acts { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 720px) {
+  .agv-dialog { height: calc(100vh - 24px); }
+  .agv-nav { width: 150px; }
+  .agv-two { grid-template-columns: 1fr; }
+}
 </style>

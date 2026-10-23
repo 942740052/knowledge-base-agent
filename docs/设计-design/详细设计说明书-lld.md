@@ -759,6 +759,48 @@ frontend/
 | 3 | **模型配置不真实**：保存后无法确认第三方 API 是否真的可用 | **修复**：新增 `POST /api/model-configs/test` 连通性测试端点——按表单值**真实调一次** `/chat/completions`（max_tokens=32），返回延迟 ms + 模型回复前 80 字；404 时自动补 `/v1` 重试并提示规范格式；失败 502 原样透传第三方错误（含官方 request_id，如 DeepSeek 401 invalid key）。前端弹窗加「测试连接」按钮 + 结果条（绿成功/红失败），Base URL 占位符与提示明确「填至 /v1」。实测假 key 得到 DeepSeek 官方 401 响应（证明请求真实到达官方服务器） |
 | 4 | **侧栏宽度不可调**，会话列表长标题空间不足 | **新增**：侧栏右缘 6px 拖拽热区（hover/拖拽高亮分割线），200~420px 自由拖动，宽度持久化 localStorage（`zhiku_sidebar_w`）；**拖到下限（≤200px）自动收起**为 72px 图标栏，从收起态向右拖自动展开；`is-dragging` 时关闭 width 过渡动画防跟手延迟；<960px 媒体查询优先（窄屏固定 72px 不允许拖）。实测 350→420（触顶）→330→自动收起 72→右拖展开 400 全分支通过 |
 
+#### v1.8.2 智能体企业级配置全量对齐 WeKnora（2026-10-24）
+
+> **背景**：v1.8 StageB 的智能体只有「名称/描述/提示词/绑定文档」四字段，与 WeKnora「创建智能体」的三大分区（基础 / 知识检索 / 能力扩展）差距明显。v1.8.2 把配置面补齐到 19 项，并逐项打通对话运行时消费链路——**不存在只存储不生效的字段**。
+
+**1）配置字段 → 存储 → 运行时消费（`agent` 表 18 个扩展列，老库 `_migrate_agent` 幂等 ALTER）**
+
+| 分区 | 字段 | 运行时消费点（agent/graph.py、api/chat.py） |
+|---|---|---|
+| 基本信息 | `mode`（fast/reasoning） | fast 跳过查询改写（`stream_answer(skip_rewrite=)`）；reasoning 走 rewrite 节点 |
+| | `agent_type`（rag/web/hybrid） | classify_node：web 跳过知识库直连 `web_node`；hybrid 未命中转全网；rag 仅知识库 |
+| | `long_term_memory` / `enabled` / `sort_order` | memory 节点注入/抽取开关；停用智能体在对话请求 400 且选择器隐藏；列表排序 |
+| 提示词 | `prompt` | system 追加「【智能体设定】…」（kb/web/direct/tools 各分支） |
+| 模型配置 | `model_config_id` | 模型优先级：显式 model_id → 智能体专属 → 全局默认行 → .env |
+| | `temperature` / `top_p` / `max_tokens` | `build_chat_model_from_config(overrides=)` 覆盖模型行与全局默认 |
+| 多轮对话 | `history_rounds` | `_history()` 按轮数裁剪（0=不带历史，-1=不限；普通对话默认全量） |
+| 问题推荐 | `welcome_message` / `recommended_questions` | 问答页欢迎态渲染 + 点击直发 |
+| 知识检索 | `kb_enabled` / `web_search` / `bindings` | 检索开关；web 工具装载与路由；bindings 与用户可见性取交集收窄检索 |
+| 能力扩展 | `attachment_enabled` | 附件上传开关（关闭时 `/api/chat` 带附件 400） |
+| | `tools` / `mcp_servers` | `get_tools_by_ids` 过滤本地工具；`load_mcp_servers` stdio/sse/streamable_http 拉起，失败降级为空工具集 |
+| | `skills` | `build_skill_prompt` 合并技能段落注入 system（不改检索链路） |
+
+**2）能力目录接口**：`GET /api/agents/catalog` 返回 modes / agent_types / tools（`TOOL_CATALOG`）/ skills（`agent/skills.py SKILLS`）/ mcp_transports，前端配置面板与后端注册表**同源**，新增工具/技能只改注册表即自动出现在面板。
+
+**3）校验口径**（`_validate_config`）：模型配置不存在 400；未知工具/技能 id 400（防「勾了不存在的东西静默无效」）；MCP stdio 必填 command、远程必填 url；`PATCH` 对 NOT NULL 配置列显式传 null 返回 400（避免 SQLite 约束 500）。
+
+**4）前端**：AgentsView 改**双栏配置对话框**（左：基本信息/提示词/模型/多轮/推荐问题；右：知识库/网络搜索/附件/工具/MCP/技能），顶部运行模式与智能体类型卡片选择；工具/技能/MCP 全部来自 catalog，勾选即保存。
+
+**5）工具箱技能组**：`GET /api/tools` 增加 `skills` 分组（与 catalog 的 SKILLS 同源），ToolboxView「技能管理」tab 由空态占位改为真实卡片列表（中文技能名 + id/描述 tooltip），消除「文档说已实现、页面说后续规划」的矛盾。
+
+**6）本轮浏览器实测发现并修复（企业级口径）**
+
+| 问题 | 根因与修复 |
+|---|---|
+| 登录/注册响应带 `password_hash` | `auth.py` 直接回传 db 行；新增 `_public_user()` 只回 id/username/role/created_at（管理端用户表本就不含 hash） |
+| 删除文档后 `data/` 源文件残留 | `DELETE /api/docs/{source}` 只清向量 + doc_meta；补「仅 data/ 目录内」的源文件 unlink（外部目录源不误删），避免 CLI 批量入库把已删文档扫回 |
+| 个人中心版本仍显示 v1.7 | ProfileView 硬编码版本号 → v1.8.2 |
+| 模型测试失败文案重复「连接失败：连接失败：」 | 后端 detail 已带前缀，前端统一去重 |
+| 智能体 `max_tokens` 输入被浏览器判 invalid | HTML number `step=128` 以 min=1 为基准，合法值 1+128n；改 `step=1` |
+| 工具箱「技能管理」空壳 | `/api/tools` 补 skills 分组 + 前端真实渲染（同源 SKILLS） |
+
+**7）测试**：`tests/test_api.py` 覆盖 catalog 全量、19 字段创建/回填/PATCH 局部更新、非法工具/技能/MCP 400、attachment 开关 400、web/direct/hybrid 路由、skills 注入、采样参数覆盖；pytest **119/119**；浏览器 E2E 覆盖智能体创建/编辑回填/停用、Toolbox 技能、文档上传→切块→删除、模型测试连接、其余管理页。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

@@ -14,6 +14,7 @@
 不阻断问答主流程，WARN 级留痕（utils.logger，接口设计说明书 §4.3）。
 """
 
+import os
 import re
 from datetime import datetime
 
@@ -45,13 +46,16 @@ _EMPLOYEES: dict[str, dict[str, str]] = {
 
 # 工具意图关键词（classify_node 在闲聊规则之前判定，LLD §2.8：
 # 「你能帮我查天气吗」会被泛化的「你能帮我」闲聊正则误吞，故工具优先）。
-# 索引 3 为公告类——供 MCP get_notice 工具（装载后）路由使用
-_TOOL_PATTERNS = [
-    re.compile(r"(几点|时间|日期|今天.*号|星期)"),
-    re.compile(r"(天气|气温|下雨)"),
-    re.compile(r"(员工|花名册|同事.*信息|查.*的电话|分机)"),
-    re.compile(r"(公告|通知)"),
-]
+# 键为工具名：仅当该工具在本次可用工具集中时才参与意图判定（v1.8.2
+# 智能体按 tools 勾选过滤工具集，未勾选的工具不应触发路由）。
+_TOOL_PATTERNS: dict[str, re.Pattern] = {
+    "get_current_time": re.compile(r"(几点|时间|日期|今天.*号|星期)"),
+    "get_weather": re.compile(r"(天气|气温|下雨)"),
+    "query_employee": re.compile(r"(员工|花名册|同事.*信息|查.*的电话|分机)"),
+    "get_notice": re.compile(r"(公告|通知)"),
+    # v1.8.2 网络搜索：显式搜索诉求（资讯/新闻/最新），与知识库检索区分
+    "web_search": re.compile(r"(搜索|搜一下|搜搜|联网|网上|新闻|最新|实时资讯)"),
+}
 
 
 @tool
@@ -81,14 +85,85 @@ def query_employee(name: str) -> str:
     return f"花名册中未找到「{name}」，现有成员：{roster}。"
 
 
+@tool
+def web_search(query: str) -> str:
+    """联网搜索最新信息（网络搜索工具，需服务端配置 TAVILY_API_KEY）。"""
+    key = os.getenv("TAVILY_API_KEY", "").strip()
+    if not key:
+        return ("网络搜索未启用：服务端未配置 TAVILY_API_KEY。"
+                "请在 .env 配置该密钥后重启服务。")
+    import json as _json
+    import urllib.request
+
+    payload = _json.dumps({
+        "api_key": key, "query": query, "max_results": 5,
+        "search_depth": "basic", "include_answer": True,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.tavily.com/search", data=payload,
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+    except Exception as e:  # noqa: BLE001 —— 网络故障降级为文本提示
+        logger.warning("网络搜索失败（降级提示）：%s", e)
+        return f"网络搜索请求失败：{e}"
+    lines: list[str] = []
+    if data.get("answer"):
+        lines.append(f"摘要：{data['answer']}")
+    for i, r in enumerate(data.get("results") or [], 1):
+        lines.append(
+            f"{i}. {r.get('title', '')}（{r.get('url', '')}）\n"
+            f"   {(r.get('content') or '')[:300]}"
+        )
+    return "\n".join(lines) or "网络搜索没有返回结果。"
+
+
 def get_local_tools() -> list[BaseTool]:
     """本地演示工具集（在线绑定与离线规则选择共用，FR-024）。"""
     return [get_current_time, get_weather, query_employee]
 
 
-def is_tool_intent(question: str) -> bool:
-    """工具意图规则判定：时间/天气/员工关键词命中（classify_node 用）。"""
-    return any(p.search(question) for p in _TOOL_PATTERNS)
+# 工具注册表（v1.8.2）：智能体 tools 字段存工具名列表，按名取对象；
+# 前端能力目录（GET /api/agents/catalog）同源，避免两处清单漂移
+TOOL_REGISTRY: dict[str, BaseTool] = {
+    "get_current_time": get_current_time,
+    "get_weather": get_weather,
+    "query_employee": query_employee,
+    "web_search": web_search,
+}
+
+TOOL_CATALOG = [
+    {"id": "get_current_time", "name": "当前时间", "desc": "查询日期、时间与星期"},
+    {"id": "get_weather", "name": "城市天气", "desc": "查询内置演示城市的天气"},
+    {"id": "query_employee", "name": "员工查询", "desc": "按姓名查部门、职务、分机"},
+    {"id": "web_search", "name": "网络搜索", "desc": "联网检索最新资讯（需 TAVILY_API_KEY）"},
+]
+
+
+def get_tools_by_ids(ids: list[str], with_web: bool = False) -> list[BaseTool]:
+    """按智能体 tools 勾选返回工具对象（v1.8.2，未知 id 忽略）。
+
+    with_web：网络搜索开关打开时并入 web_search（即使未勾选）。
+    """
+    names = [i for i in (ids or []) if i in TOOL_REGISTRY]
+    if with_web and "web_search" not in names:
+        names.append("web_search")
+    return [TOOL_REGISTRY[n] for n in names]
+
+
+def is_tool_intent(question: str, tools: list[BaseTool] | None = None) -> bool:
+    """工具意图规则判定（classify_node 用）。
+
+    tools 非空时只判定「当前可用工具集」对应关键词——智能体未勾选的
+    工具即使问题命中词也不路由（v1.8.2 按配置生效）；None 保持全量判定。
+    """
+    if tools is None:
+        return any(p.search(question) for p in _TOOL_PATTERNS.values())
+    names = {t.name for t in tools}
+    return any(p.search(question)
+               for name, p in _TOOL_PATTERNS.items() if name in names)
 
 
 def select_tool_by_rule(question: str, tools: list[BaseTool]) -> tuple:
@@ -98,23 +173,26 @@ def select_tool_by_rule(question: str, tools: list[BaseTool]) -> tuple:
     """
     by_name = {t.name: t for t in tools}
     # 时间：无参
-    if by_name.get("get_current_time") and _TOOL_PATTERNS[0].search(question):
+    if by_name.get("get_current_time") and _TOOL_PATTERNS["get_current_time"].search(question):
         return by_name["get_current_time"], {}
     # 天气：城市白名单匹配（问题中的城市名直接作参数）
-    if by_name.get("get_weather") and _TOOL_PATTERNS[1].search(question):
+    if by_name.get("get_weather") and _TOOL_PATTERNS["get_weather"].search(question):
         for city in _WEATHER_DEMO:
             if city in question:
                 return by_name["get_weather"], {"city": city}
         return by_name["get_weather"], {"city": ""}
     # 员工：花名册名单匹配（问题中出现的姓名作参数）
-    if by_name.get("query_employee") and _TOOL_PATTERNS[2].search(question):
+    if by_name.get("query_employee") and _TOOL_PATTERNS["query_employee"].search(question):
         for name in _EMPLOYEES:
             if name in question:
                 return by_name["query_employee"], {"name": name}
         return by_name["query_employee"], {"name": ""}
     # 公告：MCP get_notice（装载后）——整句作关键词交由 Server 端匹配
-    if by_name.get("get_notice") and _TOOL_PATTERNS[3].search(question):
+    if by_name.get("get_notice") and _TOOL_PATTERNS["get_notice"].search(question):
         return by_name["get_notice"], {"keyword": question}
+    # 网络搜索（v1.8.2）：整句作检索词
+    if by_name.get("web_search") and _TOOL_PATTERNS["web_search"].search(question):
+        return by_name["web_search"], {"query": question}
     return None, {}
 
 
@@ -207,4 +285,59 @@ def load_mcp_tools(command: list[str]) -> list[BaseTool]:
         return tools
     except Exception as e:  # noqa: BLE001 —— MCP 不可达降级为空工具集
         logger.warning("MCP Server 连接失败（降级：空工具集，本地工具兜底）：%s", e)
+        return []
+
+
+def load_mcp_servers(servers: list[dict]) -> list[BaseTool]:
+    """按智能体 mcp_servers 配置装载 MCP 工具（v1.8.2，对齐 WeKnora MCP 服务）。
+
+    servers：智能体 mcp_servers 字段（JSON 数组），每项形如
+      {"name": "demo", "transport": "stdio", "command": "python",
+       "args": ["server.py"], "url": "", "enabled": true}
+    - stdio：command + args 拉起本地进程；
+    - sse / streamable_http：url 远程接入。
+    多个 server 一次连接；单个非法/不可达在内部跳过（FR-026 降级：
+    失败不影响其余 server 与本地工具）。
+    """
+    import asyncio
+
+    from langchain_mcp_adapters.client import MultiServerMCPClient
+
+    conns: dict[str, dict] = {}
+    for s in servers or []:
+        if not s.get("enabled", True):
+            continue
+        name = (s.get("name") or "").strip() or f"mcp_{len(conns) + 1}"
+        transport = (s.get("transport") or "stdio").strip()
+        if transport == "stdio":
+            cmd = (s.get("command") or "").strip()
+            if not cmd:
+                logger.warning("MCP 服务「%s」缺少启动命令，跳过", name)
+                continue
+            conns[name] = {"transport": "stdio", "command": cmd,
+                           "args": list(s.get("args") or [])}
+        elif transport in ("sse", "streamable_http", "http"):
+            url = (s.get("url") or "").strip()
+            if not url:
+                logger.warning("MCP 服务「%s」缺少 URL，跳过", name)
+                continue
+            conns[name] = {
+                "transport": "sse" if transport == "sse" else "streamable_http",
+                "url": url,
+            }
+        else:
+            logger.warning("MCP 服务「%s」transport 不支持：%s", name, transport)
+    if not conns:
+        return []
+
+    async def _load() -> list:
+        client = MultiServerMCPClient(conns)
+        return await client.get_tools()
+
+    try:
+        tools = asyncio.run(_load())
+        logger.info("MCP 服务工具装载：%d 个（%s）", len(tools), list(conns))
+        return tools
+    except Exception as e:  # noqa: BLE001 —— 整体失败降级空集
+        logger.warning("MCP 服务连接失败（降级：空工具集）：%s", e)
         return []

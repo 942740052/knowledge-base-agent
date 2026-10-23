@@ -637,6 +637,201 @@ class TestAgents:
         assert "智能体设定" not in msgs2[0].content
 
 
+class TestAgentConfigV182:
+    """v1.8.2：智能体企业级全量配置（目录 / CRUD / 校验 / 对话链路真实生效）。"""
+
+    @staticmethod
+    def _admin_headers(client, api_cfg, sample_data_dir):
+        _seed_employee(api_cfg, sample_data_dir)
+        from auth import register
+        register(api_cfg.db_path_abs, "cfg_admin", "admin123456", role="admin")
+        return {"Authorization": f"Bearer {_token(client, 'cfg_admin', 'admin123456')}"}
+
+    def test_catalog_matches_registry(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """能力目录：模式/类型/工具/技能/传输与后端注册表同源。"""
+        self._admin_headers(client, api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        assert client.get("/api/agents/catalog").status_code == 401
+        data = client.get("/api/agents/catalog", headers=h).json()
+        assert {m["id"] for m in data["modes"]} == {"fast", "reasoning"}
+        assert {x["id"] for x in data["agent_types"]} == {"rag", "web", "hybrid"}
+        assert {"get_current_time", "get_weather", "query_employee",
+                "web_search"} <= {x["id"] for x in data["tools"]}
+        assert {"summarize", "table", "translate", "outline",
+                "code"} <= {x["id"] for x in data["skills"]}
+        assert set(data["mcp_transports"]) == {"stdio", "sse", "streamable_http"}
+
+    def test_full_config_roundtrip_and_patch(self, offline_cfg, sample_data_dir,
+                                             client, api_cfg):
+        """全字段落库；PATCH 单字段不改动其余配置（PATCH 语义）。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        model = client.post("/api/model-configs", json={
+            "name": "审查专用", "base_url": "https://api.example.com/v1",
+            "model_name": "demo-model", "api_key": "sk-demo",
+        }, headers=ah).json()
+        payload = {
+            "name": "制度审查官", "description": "制度条款风险审查",
+            "icon": "file-text", "prompt": "只输出条款风险清单",
+            "bindings": ["docs/a.md"],
+            "mode": "reasoning", "agent_type": "hybrid",
+            "model_config_id": model["id"],
+            "temperature": 0.2, "top_p": 0.9, "max_tokens": 2048,
+            "history_rounds": 3,
+            "welcome_message": "把制度文件发给我，我来审",
+            "recommended_questions": ["查差旅报销标准", "审采购合同条款"],
+            "kb_enabled": False, "web_search": True,
+            "attachment_enabled": False,
+            "tools": ["get_current_time", "web_search"],
+            "mcp_servers": [{
+                "name": "demo", "transport": "stdio", "command": "python",
+                "args": ["mcp_demo_server.py"], "url": "", "enabled": True,
+            }],
+            "skills": ["summarize", "table"],
+            "long_term_memory": False, "enabled": False, "sort_order": 7,
+        }
+        row = client.post("/api/agents", json=payload, headers=ah).json()
+        for k, v in payload.items():
+            assert row[k] == v, f"{k} 未按提交值落库"
+        # PATCH 仅温度：其余配置原样保留
+        upd = client.patch(f"/api/agents/{row['id']}",
+                           json={"temperature": 0.7}, headers=ah).json()
+        assert upd["temperature"] == 0.7
+        for k in payload.keys() - {"temperature"}:
+            assert upd[k] == payload[k], f"{k} 被无关 PATCH 覆写"
+        # 配置可改回（含停用 → 启用）
+        back = client.patch(f"/api/agents/{row['id']}",
+                            json={"enabled": True}, headers=ah).json()
+        assert back["enabled"] is True
+
+    def test_config_validation(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """非法工具/技能/模型/MCP 配置 → 400；越界数值 → 422；空值 → 400。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        post = lambda p: client.post("/api/agents", json=p, headers=ah)  # noqa: E731
+        assert post({"name": "x", "tools": ["nope"]}).status_code == 400
+        assert post({"name": "x", "skills": ["nope"]}).status_code == 400
+        assert post({"name": "x", "model_config_id": 99999}).status_code == 400
+        assert post({"name": "x", "mcp_servers": [
+            {"name": "m", "transport": "stdio", "command": ""},
+        ]}).status_code == 400
+        assert post({"name": "x", "mcp_servers": [
+            {"name": "m", "transport": "sse", "url": ""},
+        ]}).status_code == 400
+        assert post({"name": "x", "temperature": 3}).status_code == 422
+        assert post({"name": "x", "top_p": 0}).status_code == 422
+        assert post({"name": "x", "history_rounds": 21}).status_code == 422
+        # PATCH 显式 null 非空列 → 400（避免 SQLite NOT NULL 约束 500）
+        made = post({"name": "空值校验"}).json()
+        assert client.patch(f"/api/agents/{made['id']}",
+                            json={"mode": None}, headers=ah).status_code == 400
+
+    def test_chat_guards_and_routes(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """对话链路按配置分流：停用/附件守卫 + web/direct/工具集收敛。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        mk = lambda p: client.post("/api/agents", json=p, headers=ah).json()  # noqa: E731
+
+        # 停用 → 400（不进模型/检索链路）
+        off = mk({"name": "停用态", "enabled": False})
+        r = client.post("/api/chat", json={"question": "你好", "agent_id": off["id"]},
+                        headers=h)
+        assert r.status_code == 400 and "停用" in r.json()["detail"]
+
+        # 附件开关关闭 → 400；不存在的附件 id → 400
+        no_att = mk({"name": "无附件", "attachment_enabled": False})
+        up = client.post("/api/chat/attachments", headers=h,
+                         files={"file": ("a.md", "# 标题\n正文".encode(), "text/markdown")})
+        assert up.status_code == 200
+        aid = up.json()["id"]
+        r = client.post("/api/chat", json={
+            "question": "总结附件", "agent_id": no_att["id"],
+            "attachments": [{"id": aid, "name": "a.md"}],
+        }, headers=h)
+        assert r.status_code == 400 and "附件" in r.json()["detail"]
+        r = client.post("/api/chat", json={
+            "question": "总结附件", "agent_id": no_att["id"],
+            "attachments": [{"id": "missing", "name": "a.md"}],
+        }, headers=h)
+        assert r.status_code == 400 and "过期" in r.json()["detail"]
+
+        # 路由：web 类型 / 关库联网 / 关库纯对话
+        q = "量子纠缠的基本原理是什么"
+        web = mk({"name": "全网型", "agent_type": "web", "web_search": True})
+        assert _sse_final(client.post("/api/chat", json={
+            "question": q, "agent_id": web["id"]}, headers=h).text)["route"] == "web"
+        both = mk({"name": "关库联网", "kb_enabled": False, "web_search": True})
+        assert _sse_final(client.post("/api/chat", json={
+            "question": q, "agent_id": both["id"]}, headers=h).text)["route"] == "web"
+        direct = mk({"name": "纯对话", "kb_enabled": False})
+        assert _sse_final(client.post("/api/chat", json={
+            "question": q, "agent_id": direct["id"]}, headers=h).text)["route"] == "direct"
+
+        # 工具未勾选：时间类问题不路由 tools（is_tool_intent 只看可用工具集）
+        no_tools = mk({"name": "无工具"})
+        assert _sse_final(client.post("/api/chat", json={
+            "question": "现在几点了？", "agent_id": no_tools["id"]},
+            headers=h).text)["route"] != "tools"
+
+    def test_fast_mode_skips_rewrite_stage(self, offline_cfg, sample_data_dir,
+                                           client, api_cfg):
+        """运行模式真实生效：fast 无改写阶段，reasoning 保留改写阶段。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        mk = lambda p: client.post("/api/agents", json=p, headers=ah).json()  # noqa: E731
+
+        def stages(agent_id):
+            body = client.post("/api/chat", json={
+                "question": "什么是大模型幻觉？", "agent_id": agent_id,
+            }, headers=h).text
+            return [
+                __import__("json").loads(line[6:])["stage"]
+                for line in body.splitlines()
+                if line.startswith("data: ") and '"stage"' in line
+            ]
+
+        fast = mk({"name": "极速", "mode": "fast"})
+        fs = stages(fast["id"])
+        assert "rewrite" not in fs
+        assert "retrieve" in fs and "generate" in fs
+        rea = mk({"name": "深思", "mode": "reasoning"})
+        rs = stages(rea["id"])
+        assert rs[0] == "rewrite" and "retrieve" in rs
+
+    def test_sampling_skill_tool_units(self, offline_cfg):
+        """配置生效底座：采样参数覆盖 / 技能提示词合并 / 工具集按勾选收敛。"""
+        from dataclasses import replace
+
+        from agent.skills import build_skill_prompt
+        from agent.tools import get_tools_by_ids, is_tool_intent
+        from config import (_sampling_kwargs, build_chat_model_from_config,
+                            get_chat_model)
+
+        assert _sampling_kwargs() == {}
+        assert _sampling_kwargs(temperature=0.2, top_p=0.9, max_tokens=256) == {
+            "temperature": 0.2, "top_p": 0.9, "max_tokens": 256}
+        cfg = replace(offline_cfg, offline=False, deepseek_api_key="sk-test")
+        model_row = {"model_name": "demo-model",
+                     "base_url": "https://example.invalid/v1",
+                     "api_key": "sk-row", "temperature": 0.9}
+        assert build_chat_model_from_config(cfg, model_row, {}).temperature == 0.9
+        # 智能体采样参数覆盖模型行；None 已被 chat 层过滤，此处只传实值
+        assert build_chat_model_from_config(
+            cfg, model_row, {"temperature": 0.2}).temperature == 0.2
+        assert get_chat_model(cfg, {"top_p": 0.5}).top_p == 0.5
+
+        assert "摘要提炼" in (build_skill_prompt(["summarize", "table"]) or "")
+        assert build_skill_prompt([]) is None
+        assert build_skill_prompt(["nope"]) is None
+
+        assert [t.name for t in get_tools_by_ids(["get_current_time"])] == [
+            "get_current_time"]
+        assert [t.name for t in get_tools_by_ids([], with_web=True)] == ["web_search"]
+        assert is_tool_intent("现在几点了", get_tools_by_ids(["get_current_time"]))
+        assert not is_tool_intent("现在几点了", get_tools_by_ids(["get_weather"]))
+
+
 class TestMentions:
     """v1.8 StageC：@ 文档限定检索（mention_sources 与可见性取交集）。"""
 

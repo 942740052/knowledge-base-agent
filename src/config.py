@@ -167,40 +167,65 @@ def get_embedder(cfg: Config):
     )
 
 
-def get_chat_model(cfg: Config):
+def _sampling_kwargs(temperature=None, top_p=None, max_tokens=None) -> dict:
+    """采样参数规整（v1.8.2）：None 不传，交给供应商默认，避免空值报错。"""
+    kw: dict = {}
+    if temperature is not None:
+        kw["temperature"] = float(temperature)
+    if top_p is not None:
+        kw["top_p"] = float(top_p)
+    if max_tokens is not None:
+        kw["max_tokens"] = int(max_tokens)
+    return kw
+
+
+def get_chat_model(cfg: Config, overrides: dict | None = None):
     """对话模型工厂（FR-010 / FR-038）。
 
     离线模式返回模板式假模型，支持 stream 流式接口，全链路无 API。
+    overrides（v1.8.2）：智能体级采样参数（temperature / top_p /
+    max_tokens），覆盖 .env 全局值；None 键保持全局默认。
     """
     if cfg.offline:
         from utils.offline import OfflineChatModel
         return OfflineChatModel()
     from langchain_openai import ChatOpenAI
+    ov = overrides or {}
     return ChatOpenAI(
         model=cfg.chat_model,
         api_key=cfg.deepseek_api_key,
         base_url=cfg.deepseek_base_url,
-        temperature=cfg.chat_temperature,
         streaming=True,
+        **_sampling_kwargs(
+            ov.get("temperature", cfg.chat_temperature),
+            ov.get("top_p"), ov.get("max_tokens"),
+        ),
     )
 
 
-def build_chat_model_from_config(cfg: Config, row: dict):
+def build_chat_model_from_config(cfg: Config, row: dict,
+                                 overrides: dict | None = None):
     """按 model_config 行构建对话模型（v1.8 StageA）。
 
     row：db.get_model_config 返回的完整行（含 api_key，服务端内部使用）。
     离线模式下忽略行配置返回离线假模型（自检链路不受第三方配置影响）；
     在线模式按行构建 OpenAI 兼容 ChatOpenAI（provider 目前仅此一种）。
+    overrides（v1.8.2）：智能体级采样参数优先于行内 temperature。
     """
     if cfg.offline:
         from utils.offline import OfflineChatModel
         return OfflineChatModel()
     from langchain_openai import ChatOpenAI
+    ov = overrides or {}
+    row_temp = row["temperature"] if row.get("temperature") is not None \
+        else cfg.chat_temperature
     return ChatOpenAI(
         model=row["model_name"],
         api_key=row.get("api_key") or "EMPTY",
         base_url=row["base_url"],
-        temperature=row["temperature"] if row.get("temperature") is not None
-        else cfg.chat_temperature,
         streaming=True,
+        **_sampling_kwargs(
+            ov.get("temperature", row_temp),
+            ov.get("top_p"), ov.get("max_tokens"),
+        ),
     )

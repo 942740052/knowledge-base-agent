@@ -57,6 +57,14 @@ chroma_db/
 | `session` | 会话历史 | FR-014 / FR-023 |
 | `qa_record` | 问答与引用审计记录 | FR-021 |
 | `checkpoints` | LangGraph 会话检查点（由 langgraph-checkpoint-sqlite 自动建表管理，此处仅声明归属） | FR-023 |
+| `folder` | 知识库文件夹树（v1.7） | FR-031 |
+| `doc_meta` | 文档元数据（状态/切片数/所属文件夹，v1.7） | FR-031 |
+| `chunk` | 切片真身（SQLite 双写，与 Chroma 同 chroma_id，v1.7） | FR-031 |
+| `ingest_task` | 入库任务中心（阶段时间线，v1.7） | FR-031 |
+| `memory` | 用户长期记忆（pending→confirmed，v1.7） | FR-023 |
+| `wiki_page` / `wiki_edge` | Wiki 页面与关联边（知识图谱，v1.7） | FR-031 |
+| `model_config` | 第三方 OpenAI 兼容模型配置（v1.8 StageA） | FR-034 |
+| `agent` | 自定义智能体（v1.8.2 扩至 19 项配置列） | FR-030 |
 
 ### 3.2 表结构
 
@@ -114,6 +122,45 @@ chroma_db/
 - 检查点写入 `app.db` 的 `checkpoints` 表，与会话/审计同库，备份一份 `app.db` 即全量备份；
 - `session.id` 与 LangGraph `thread_id` 使用同一值，会话历史（session 表）与多轮记忆（checkpoints 表）天然关联；
 - CLI 模式与 Web 模式共享同一持久化，行为一致。
+
+### 3.4 v1.7 / v1.8 增量表（后补，DDL 权威以 `src/db.py` 为准）
+
+v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并在 `init_db` 内执行，老库升级无需手工迁移。字段要点：
+
+| 表 | 关键字段 | 说明 |
+|---|---|---|
+| `folder` | `id, name, parent_id, created_at` | 自引用树；DELETE 时子文件夹 parent_id 上提、文档 folder_id 归 NULL |
+| `doc_meta` | `source(PK), folder_id, status, error, chunk_count, created_at, indexed_at` | `status ∈ pending/indexing/indexed/failed`；source 为绝对路径（与 Chroma metadata.source 对齐） |
+| `chunk` | `id, doc_source, chunk_index, content, section, content_hash, chroma_id, updated_at`，`UNIQUE(doc_source, chunk_index)` | 切片抽屉数据源；编辑走 SQLite 更新 + Chroma 同 chroma_id 覆盖 |
+| `ingest_task` | `id, source, action, status, stages(JSON), error, created_at, finished_at` | action ∈ upload/reindex/delete；stages 为阶段时间线数组 |
+| `memory` | `id, user_id, content, source_session_id, status, created_at` | status ∈ pending/confirmed/rejected；仅本人可见可改 |
+| `wiki_page` | `id, title, slug(UNIQUE), content_md, status, sources, error, created_at` | status ∈ generating/ready/failed；`sources` 存来源文档 JSON |
+| `wiki_edge` | `id, src_page_id, dst_page_id, label`，`UNIQUE(src,dst)` | 图谱边；生成前注入既有标题列表避免悬空引用（v1.7.1） |
+| `model_config` | `id, name, provider, base_url, api_key, model_name, temperature, is_default, creator_id, created_at` | **api_key 只在服务端使用，列表接口永不回显**；is_default 唯一默认行 |
+| `agent` | `id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at` + 18 个扩展列 | 扩展列见下表；`is_builtin=1` 内置种子禁删可改 |
+
+`agent` 表 v1.8.2 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
+
+| 列 | 类型/默认 | 含义 |
+|---|---|---|
+| `mode` | TEXT DEFAULT 'fast' | 运行模式 fast（单轮） / reasoning（改写 + 推理） |
+| `agent_type` | TEXT DEFAULT 'rag' | rag 知识库 / web 全网 / hybrid 先库后网 |
+| `model_config_id` | INTEGER | 专属模型配置（NULL 跟随全局默认） |
+| `temperature` / `top_p` | REAL | 采样参数覆盖（NULL 用模型/全局值） |
+| `max_tokens` | INTEGER | 生成上限 |
+| `history_rounds` | INTEGER DEFAULT 6 | 多轮对话历史上限 |
+| `welcome_message` | TEXT DEFAULT '' | 欢迎语（问答页空态展示） |
+| `recommended_questions` | TEXT DEFAULT '[]' | 推荐问题 JSON 数组（空态展示） |
+| `kb_enabled` | INTEGER DEFAULT 1 | 知识库检索开关（0 纯对话） |
+| `web_search` | INTEGER DEFAULT 0 | 网络搜索工具装载 |
+| `attachment_enabled` | INTEGER DEFAULT 1 | 对话附件开关（0 时上传/引用 400） |
+| `tools` | TEXT DEFAULT '[]' | 工具 id JSON 数组（按 `TOOL_CATALOG` 过滤） |
+| `mcp_servers` | TEXT DEFAULT '[]' | MCP 服务 JSON 数组（stdio/sse/streamable_http） |
+| `skills` | TEXT DEFAULT '[]' | 技能 id JSON 数组（`build_skill_prompt` 合并进 system） |
+| `long_term_memory` | INTEGER DEFAULT 1 | 长期记忆注入开关 |
+| `enabled` | INTEGER DEFAULT 1 | 停用后对话 400 |
+| `sort_order` | INTEGER DEFAULT 0 | 列表排序 |
+| `seed_version` | INTEGER DEFAULT 0 | 内置种子版本（升级补齐新默认配置用） |
 
 ---
 

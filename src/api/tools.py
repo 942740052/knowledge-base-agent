@@ -6,6 +6,7 @@
 
 from fastapi import APIRouter, Depends
 
+from agent.skills import SKILLS
 from agent.tools import get_local_tools
 from api.deps import get_cfg, get_current_user
 
@@ -38,6 +39,18 @@ def tool_registry(user: dict = Depends(get_current_user)):
             ),
             "enabled": mcp_enabled,
             "tools": [],
+        },
+        # 技能模块（v1.8.2）：提示词级能力，随智能体「技能」勾选注入 system，
+        # 与 GET /api/agents/catalog 的 skills 同源（agent/skills.py SKILLS）
+        {
+            "key": "skills",
+            "name": "技能模块",
+            "desc": "回答风格 / 流程模块，随智能体勾选注入系统提示词（不改检索链路）",
+            "enabled": True,
+            "tools": [
+                {"name": s["name"], "desc": f"{s['id']}：{s['desc']}"}
+                for s in SKILLS
+            ],
         },
     ]
     return {"groups": groups}

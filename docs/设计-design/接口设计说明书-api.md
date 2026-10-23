@@ -534,7 +534,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/admin/spaces` | GET | Bearer+admin | — | `[{name, docs, chunks, is_default}]` | FR-036 |
 | `/api/admin/logs` | GET | Bearer+admin | `?level=` | `[{time, level, module, message}]` | FR-037 |
 | `/api/artifacts` | GET | Bearer（v1.6） | — | `[{source, name, type, count, sections, last_time, from_sessions, session_ids}]`（按 qa_record.citations 聚合派生，不建新表；admin 全量 / 员工仅本人 user_id） | 产物沉淀 |
-| `/api/tools` | GET | Bearer（v1.6） | — | `{groups: [{key, name, desc, enabled, tools: [{name, desc}]}]}`（local = agent/tools.py 注册表；mcp = config.mcp_command 状态，只读） | 工具清单 |
+| `/api/tools` | GET | Bearer（v1.6/v1.8.2） | — | `{groups: [{key, name, desc, enabled, tools: [{name, desc}]}]}`（local = agent/tools.py 注册表；mcp = config.mcp_command 状态，只读；**skills = agent/skills.py 的 SKILLS 同源下发**，name 为中文技能名、desc 形如 `id：描述`） | 工具清单（工具箱页三组） |
 | `/api/docs/chunk` | GET | Bearer（v1.7） | `?source=&chunk_index=` | `{source, chunk_index, section, content}`；不可见 404、旧版索引（无 chunk_index 元数据）返回 404 由前端降级提示 | 引用切片原文浮层 |
 | `/api/docs/reindex` | POST | Bearer+admin（v1.7） | `{source}` | `{ok, task_id}`（BackgroundTasks 重索引，原路径优先回退 data_dir/文件名） | 文档重索引队列 |
 | `/api/docs/folders` | GET/POST | Bearer / Bearer+admin（v1.7） | POST `{name, parent_id?}` | GET `[{id, name, parent_id, doc_count}]`；POST `{id, name, parent_id}` | 文件夹树 |
@@ -551,10 +551,11 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/model-configs` | POST | Bearer+admin（v1.8） | `{name, base_url, model_name, api_key?, provider?, temperature?, is_default?}` | `{ok, id}`；name/base_url/model_name 必填 400；is_default=true 自动清其他行默认 | 新建模型配置 |
 | `/api/model-configs/{id}` | PATCH | Bearer+admin（v1.8） | `{name?, base_url?, model_name?, api_key?, temperature?, is_default?}` | `{ok}`；api_key 为 None 或 '' 表示**保留旧 Key**；404 无此配置 | 编辑模型配置 |
 | `/api/model-configs/{id}` | DELETE | Bearer+admin（v1.8） | — | `{ok}`；404 无此配置 | 删除模型配置 |
-| `/api/agents` | GET | Bearer（v1.8 StageB） | — | `[{id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at}]`（内置 4 行在前：快速问答/深度推理/知识库问答/数据分析师；GET 幂等触发内置种子） | 智能体列表 |
-| `/api/agents` | POST | Bearer+admin（v1.8 StageB） | `{name, description?, icon?, prompt?, bindings?}` | 行 dict；name 空 400；bindings=文档 source 数组（非空时该智能体检索限定绑定范围） | 新建智能体 |
-| `/api/agents/{id}` | PATCH | Bearer+admin（v1.8 StageB） | `{name, description?, icon?, prompt?, bindings?}` | `{updated: true}`；内置行**允许编辑**（对齐 WeKnora 内置可改不可删）；404 无此行 | 编辑智能体 |
-| `/api/agents/{id}` | DELETE | Bearer+admin（v1.8 StageB） | — | `{deleted: true}`；内置行 **400**「内置智能体不可删除」；404 无此行 | 删除智能体 |
+| `/api/agents` | GET | Bearer（v1.8.2） | — | 行含 **19 项配置**：`id/name/description/icon/prompt/bindings/is_builtin/creator_id/created_at` + `mode/agent_type/model_config_id/temperature/top_p/max_tokens/history_rounds/welcome_message/recommended_questions/kb_enabled/web_search/attachment_enabled/tools/mcp_servers/skills/long_term_memory/enabled/sort_order`（内置 4 行在前：快速问答/深度推理/知识库问答/数据分析师；GET 幂等触发种子 + 老库缺列 ALTER 补齐） | 智能体列表 |
+| `/api/agents/catalog` | GET | Bearer（v1.8.2） | — | `{modes, agent_types, tools, skills, mcp_transports}`（modes=fast/reasoning；agent_types=rag/web/hybrid；tools 取 `TOOL_CATALOG`、skills 取 `SKILLS`——与工具箱同源；mcp_transports=stdio/sse/streamable_http） | 配置面板能力目录 |
+| `/api/agents` | POST | Bearer+admin（v1.8.2） | `{name, description?, icon?, prompt?, bindings?, mode?, agent_type?, model_config_id?, temperature?, top_p?, max_tokens?, history_rounds?, welcome_message?, recommended_questions?, kb_enabled?, web_search?, attachment_enabled?, tools?, mcp_servers?, skills?, long_term_memory?, enabled?, sort_order?}` | 行 dict；name 空 400；`mode`/`agent_type` 非法 400；model_config_id 不存在 400；tools/skills 含未注册 id 400；mcp_servers 中 stdio 缺 command 400 | 新建智能体 |
+| `/api/agents/{id}` | PATCH | Bearer+admin（v1.8.2） | 同 POST，仅传需变更字段 | `{updated: true}`；**空 body 400**（防止误清空配置）；校验口径同 POST；内置行**允许编辑**（对齐 WeKnora 内置可改不可删）；404 无此行 | 编辑智能体 |
+| `/api/agents/{id}` | DELETE | Bearer+admin（v1.8.2） | — | `{deleted: true}`；内置行 **400**「内置智能体不可删除」；404 无此行 | 删除智能体 |
 | `/api/chat`（v1.8 扩展） | POST | Bearer | `{question, thread_id, model_id?, agent_id?, mention_sources?, attachments?}` | SSE（见 8.2）；`model_id` 指定第三方配置（400 不存在），否则非离线时回退**默认行**；`agent_id`（StageB）注入智能体人设并按 bindings 收窄检索（400 不存在）；`mention_sources`（StageC）@ 文档 source 列表，与可见性/智能体绑定取交集后限定检索，越权 source 静默过滤、交集空 → 拒答；`attachments`（StageD）`[{id, name}]` 引用上传附件——编入编号资料（source=附件名，引用照常标注），检索未命中/低分时仍强制 kb 以附件作答；id 失效/过期 400 | 对话模型/智能体/@限定/附件 |
 | `/api/chat/attachments` | POST | Bearer（v1.8 StageD） | multipart `file`（.md/.txt/.pdf/.docx） | `{id, name, chars, preview}`；不支持格式 400；**进程内存态 1 小时过期**（不入库、重启即清），上传后以返回 id 引用于 `/api/chat` 的 attachments | 对话附件上传解析 |
 | `/api/wiki/pages` | GET | Bearer（v1.7） | — | `[{id, title, slug, status, links, updated_at}]`（全员可读） | Wiki 列表 |

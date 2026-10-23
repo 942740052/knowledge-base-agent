@@ -14,8 +14,8 @@
 
     <!-- MCP 服务 / 本地工具 -->
     <div v-if="tab === 'mcp'" class="tbv-list">
-      <div v-if="!groups.length" class="tbv-empty">工具注册表为空</div>
-      <div v-for="g in groups" :key="g.key" class="tbv-card">
+      <div v-if="!toolGroups.length" class="tbv-empty">工具注册表为空</div>
+      <div v-for="g in toolGroups" :key="g.key" class="tbv-card">
         <div class="tbv-card-top">
           <div class="tbv-badge" aria-hidden="true"><AppIcon :name="g.key === 'mcp' ? 'plug' : 'zap'" :size="16" /></div>
           <div class="tbv-name">{{ g.name }}</div>
@@ -31,15 +31,28 @@
       </div>
     </div>
 
-    <!-- 技能管理（占位空态） -->
-    <div v-else class="tbv-empty">
-      暂无注册技能：技能为后续版本规划能力，当前可在「工具箱 · MCP 服务」查看工具注册状态
+    <!-- 技能管理（v1.8.2）：与后端 agent/skills.py 同源，智能体配置面板可勾选 -->
+    <div v-else class="tbv-list">
+      <div v-if="!skillGroups.length" class="tbv-empty">暂无技能模块</div>
+      <div v-for="g in skillGroups" :key="g.key" class="tbv-card">
+        <div class="tbv-card-top">
+          <div class="tbv-badge" aria-hidden="true"><AppIcon name="zap" :size="16" /></div>
+          <div class="tbv-name">{{ g.name }}</div>
+          <span class="tbv-state" :class="g.enabled ? 'on' : 'off'">{{ g.enabled ? '已启用' : '未启用' }}</span>
+        </div>
+        <p class="tbv-desc">{{ g.desc }}</p>
+        <div class="tbv-tools">
+          <span v-for="t in g.tools" :key="t.name" class="tbv-tool" :title="t.desc">
+            <AppIcon name="wrench" :size="11" />{{ t.name }}
+          </span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -58,6 +71,9 @@ const tabs = [
 ]
 const tab = ref('mcp')
 const groups = ref<ToolGroup[]>([])
+// 技能组由 /api/tools 一并下发（v1.8.2 与 agent/skills.py 同源）
+const toolGroups = computed(() => groups.value.filter((g) => g.key !== 'skills'))
+const skillGroups = computed(() => groups.value.filter((g) => g.key === 'skills'))
 
 onMounted(async () => {
   try {

@@ -272,6 +272,15 @@ def delete(source: str, user: dict = Depends(require_admin)):
     task_id = create_task(cfg.db_path_abs, source, "delete")
     deleted = delete_by_source(source, cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
     delete_doc_meta(cfg.db_path_abs, source)
+    # 源文件同步清理（仅 data/ 内，避免误删外部目录文件）：否则删除后
+    # 残留文件会被 CLI 批量入库重新扫回，且占用磁盘（E2E 实测发现）
+    try:
+        src = Path(source).resolve()
+        data_dir = Path(cfg.data_dir_abs).resolve()
+        if src.is_file() and data_dir in src.parents:
+            src.unlink()
+    except OSError:
+        pass
     finish_task(cfg.db_path_abs, task_id, "done",
                 [{"stage": "delete", "at": _now(), "chunks": deleted}])
     return {"deleted": deleted}

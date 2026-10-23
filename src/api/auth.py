@@ -13,6 +13,11 @@ from api.auth_jwt import create_token
 router = APIRouter()
 
 
+def _public_user(user: dict) -> dict:
+    """脱敏用户对象：绝不把 password_hash 返回给客户端（企业级接口口径）。"""
+    return {k: user.get(k) for k in ("id", "username", "role", "created_at")}
+
+
 class LoginBody(BaseModel):
     username: str
     password: str
@@ -30,7 +35,7 @@ def login(body: LoginBody):
     if user is None:
         # 统一文案（防枚举），对齐接口设计说明书 §8.3
         raise HTTPException(401, "用户名不存在或密码错误")
-    return {"token": create_token(user), "user": user}
+    return {"token": create_token(user), "user": _public_user(user)}
 
 
 @router.post("/register")
@@ -43,4 +48,4 @@ def register(body: RegisterBody):
     except ValueError as e:
         raise HTTPException(400, str(e))
     # 注册即登录：签发 JWT（对齐 Web 注册行为）
-    return {"token": create_token(user), "user": user}
+    return {"token": create_token(user), "user": _public_user(user)}

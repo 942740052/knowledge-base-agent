@@ -5,9 +5,9 @@
     <!-- ============ 欢迎态：无消息且未流式 ============ -->
     <div v-if="!messages.length && !streaming" class="pgt-welcome-zone">
       <div class="pgt-welcome">
-        <div class="pw-badge" aria-hidden="true"><AppIcon name="library" :size="18" /></div>
-        <h1 class="pw-title">Hi，我是知库，让你的知识触手可及</h1>
-        <p class="pw-sub">基于企业知识库的检索问答，回答附 <span class="pw-cite">[n]</span> 引用，全程可溯源</p>
+        <div class="pw-badge" aria-hidden="true"><AppIcon :name="selectedAgent?.icon || 'library'" :size="18" /></div>
+        <h1 class="pw-title">{{ heroTitle }}</h1>
+        <p class="pw-sub">{{ heroSub }}</p>
 
         <div class="pw-input-card">
           <!-- @ 限定文档 chips（v1.8 StageC）：发送即清空，单发生效 -->
@@ -45,7 +45,11 @@
               type="button" class="pw-mention" title="@ 限定知识库检索范围"
               @click="toggleMentionPop($event)"
             >@</button>
-            <button type="button" class="pw-attach" title="上传附件（.md/.txt/.pdf/.docx）" @click="onAttach">
+            <button
+              type="button" class="pw-attach" :class="{ 'is-off': attachDisabled }"
+              :title="attachDisabled ? '该智能体未开启附件上传' : '上传附件（.md/.txt/.pdf/.docx）'"
+              @click="onAttach"
+            >
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
@@ -59,7 +63,7 @@
         </div>
 
         <div class="pw-chips">
-          <button v-for="q in suggestions" :key="q" type="button" class="pw-chip" @click="ask(q)">
+          <button v-for="q in welcomeQuestions" :key="q" type="button" class="pw-chip" @click="ask(q)">
             {{ q }}
           </button>
         </div>
@@ -177,7 +181,11 @@
               type="button" class="pgt-mention" title="@ 限定知识库检索范围"
               @click="toggleMentionPop($event)"
             >@</button>
-            <button type="button" class="pgt-attach" title="上传附件（.md/.txt/.pdf/.docx）" @click="onAttach">
+            <button
+              type="button" class="pgt-attach" :class="{ 'is-off': attachDisabled }"
+              :title="attachDisabled ? '该智能体未开启附件上传' : '上传附件（.md/.txt/.pdf/.docx）'"
+              @click="onAttach"
+            >
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
@@ -409,21 +417,27 @@ const modelPop = ref<{ x: number; y: number } | null>(null)
 const modelLabel = computed(() => {
   const sel = modelConfigs.value.find((c) => String(c.id) === modelId.value)
   if (sel) return sel.name
+  // 未手动选模型：展示所选智能体的专属模型（与后端 agent.model_config_id 口径一致）
+  const agent = agents.value.find((a) => String(a.id) === agentId.value)
+  const agentCfg = modelConfigs.value.find((c) => c.id === agent?.model_config_id)
+  if (agentCfg) return agentCfg.name
   const def = modelConfigs.value.find((c) => c.is_default)
   if (def) return def.name
-  return localStorage.getItem('zhiku_model') || 'kb-agent'
+  return '默认（内置）'
 })
+
+async function loadModelConfigs() {
+  try {
+    const { data } = await api.get('/models')
+    modelConfigs.value = data?.configs || []
+  } catch { /* 拉取失败仍可使用内置默认 */ }
+}
 
 async function toggleModelPop(e: MouseEvent) {
   if (modelPop.value) { modelPop.value = null; return }
   // await 之后浏览器会把 e.currentTarget 置 null——必须先取按钮位置再拉配置
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-  if (!modelConfigs.value.length) {
-    try {
-      const { data } = await api.get('/models')
-      modelConfigs.value = data.configs || []
-    } catch { /* 拉取失败仍可使用内置默认 */ }
-  }
+  if (!modelConfigs.value.length) await loadModelConfigs()
   const W = 280
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
   // 输入卡在视口下半部，弹层统一向上展开（is-up: translateY(-100%)）
@@ -445,7 +459,12 @@ interface AgentRow {
   description: string
   icon: string
   is_builtin: boolean
-  bindings?: string[]   // v1.8 StageC：@ 弹层提示当前智能体已限定范围
+  enabled?: boolean
+  model_config_id?: number | null // v1.8.2：专属模型（未手选模型时的展示与调用口径）
+  bindings?: string[]              // v1.8 StageC：@ 弹层提示当前智能体已限定范围
+  welcome_message?: string         // v1.8.2：欢迎态开场白
+  recommended_questions?: string[] // v1.8.2：欢迎态推荐问题
+  attachment_enabled?: boolean     // v1.8.2：关闭时禁用回形针
 }
 const agents = ref<AgentRow[]>([])
 const agentId = ref(localStorage.getItem('zhiku_agent_id') || '')
@@ -459,7 +478,13 @@ const agentLabel = computed(() => {
 async function loadAgents() {
   try {
     const { data } = await api.get('/agents')
-    agents.value = data || []
+    // 停用智能体不进对话选择器（与后端 enabled 守卫口径一致）
+    agents.value = (data || []).filter((a: AgentRow) => a.enabled !== false)
+    // 本地持久化的智能体已被停用/删除 → 回落到默认
+    if (agentId.value && !agents.value.some((a) => String(a.id) === agentId.value)) {
+      agentId.value = ''
+      localStorage.removeItem('zhiku_agent_id')
+    }
   } catch { /* 未登录/异常时选择器展示空态 */ }
 }
 
@@ -491,6 +516,24 @@ const mentionPop = ref<{ x: number; y: number } | null>(null)
 const mentionQuery = ref('')
 
 const selectedAgent = computed(() => agents.value.find((a) => String(a.id) === agentId.value))
+
+// 欢迎态文案（v1.8.2）：智能体配置的开场白/推荐问题真实展示；未配置回落默认
+const heroTitle = computed(() => {
+  const a = selectedAgent.value
+  return a ? `${a.name}，随时为你服务` : 'Hi，我是知库，让你的知识触手可及'
+})
+const heroSub = computed(() => {
+  const a = selectedAgent.value
+  if (a?.welcome_message?.trim()) return a.welcome_message
+  if (a?.description) return a.description
+  return '基于企业知识库的检索问答，回答附 [n] 引用，全程可溯源'
+})
+const welcomeQuestions = computed(() => {
+  const qs = selectedAgent.value?.recommended_questions || []
+  return qs.length ? qs : suggestions
+})
+// 附件开关（v1.8.2）：智能体关闭附件上传时禁用回形针（后端同口径 400）
+const attachDisabled = computed(() => selectedAgent.value?.attachment_enabled === false)
 const filteredMentionDocs = computed(() => {
   const q = mentionQuery.value.trim().toLowerCase()
   return q ? mentionDocsAll.value.filter((d) => d.name.toLowerCase().includes(q)) : mentionDocsAll.value
@@ -575,6 +618,10 @@ const attachFiles = ref<AttachFile[]>([])
 const attachInput = ref<HTMLInputElement | null>(null)
 
 function onAttach() {
+  if (attachDisabled.value) {
+    ElMessage.warning('该智能体未开启附件上传，可在「智能体」配置中开启')
+    return
+  }
   attachInput.value?.click()
 }
 
@@ -813,6 +860,9 @@ onBeforeUnmount(() => {
 })
 
 onMounted(async () => {
+  // 智能体/模型元数据先就位（v1.8.2）：欢迎语、推荐问题、附件开关、
+  // 智能体专属模型展示都依赖它，即使 URL 未带 ?agent 也要加载
+  await Promise.all([loadAgents(), loadModelConfigs()])
   // 续聊入口 1：会话列表「查看」写入 zhiku_thread
   const pending = localStorage.getItem('zhiku_thread')
   if (pending) {
@@ -935,6 +985,9 @@ watch(
   border-radius: 6px; color: var(--zhiku-ink-3); cursor: pointer;
 }
 .pw-attach:hover, .pgt-attach:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+/* v1.8.2：智能体关闭附件上传 → 回形针置灰不可用 */
+.pw-attach.is-off, .pgt-attach.is-off { opacity: .35; cursor: not-allowed; }
+.pw-attach.is-off:hover, .pgt-attach.is-off:hover { background: transparent; color: var(--zhiku-ink-3); }
 .pw-send, .pgt-send {
   width: 30px; height: 30px;
   display: inline-flex; align-items: center; justify-content: center;

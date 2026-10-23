@@ -39,14 +39,18 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from agent.skills import build_skill_prompt
 from agent.tools import (
     bind_tools,
     get_local_tools,
+    get_tools_by_ids,
     invoke_tool,
     is_tool_intent,
+    load_mcp_servers,
     load_mcp_tools,
     run_tool_calls,
     select_tool_by_rule,
+    web_search,
 )
 from config import Config
 from db import (
@@ -100,6 +104,19 @@ _TOOLS_SYSTEM_PROMPT = (
     "你是企业知识库智能问答助手，可调用工具获取实时信息"
     "（当前时间、城市天气、员工信息、公司公告等）。"
     "如需这些信息请调用对应工具并依据结果回答；无需工具时直接简洁回答。"
+)
+
+# 网络搜索回答提示词（v1.8.2，「全网搜索」类型智能体 / 混合检索兜底）
+_WEB_SYSTEM = (
+    "你是企业智能助手，下面是联网检索得到的最新资料。"
+    "请依据这些资料简洁作答，并在结尾标注信息来源编号（如 [1][2]）；"
+    "资料不足时明确说明未检索到，不要编造。"
+)
+
+# 纯对话提示词（v1.8.2：智能体关闭知识库检索且未启用网络搜索时）
+_DIRECT_SYSTEM = (
+    "你是企业智能助手。当前未启用知识库检索，请基于你的通用知识与用户对话，"
+    "回答简洁准确；涉及企业内部资料的问题，提示用户开启知识库检索或联系管理员。"
 )
 
 
@@ -190,8 +207,38 @@ def build_graph(config: Config, user: dict | None = None,
     # 智能体绑定 scope（v1.8 StageB）：bindings 非空时把检索范围收窄到
     # 绑定文档——与用户可见性取交集（None=全可见 → 直接用绑定集），
     # 交集为空则检索恒空 → refuse（权限口径与 FR-029 一致）
-    agent_prompt = (agent or {}).get("prompt") or None
-    bound = set((agent or {}).get("bindings") or [])
+    # v1.8.2 企业级配置（agent 行字典字段全量生效）：
+    #   mode             fast（跳过查询改写，秒级直答）/ reasoning（改写+推理）
+    #   agent_type       rag（仅知识库）/ web（全网搜索）/ hybrid（先库后网）
+    #   history_rounds   多轮历史窗口（轮数，0=不带历史）
+    #   kb_enabled       知识库检索开关（关闭后不再检索，走纯对话/全网）
+    #   web_search       网络搜索开关（并入工具集，并提供 web_node 兜底）
+    #   tools            勾选的本地工具 id 列表（未勾选不路由、不绑定）
+    #   mcp_servers      该智能体专属 MCP 服务列表
+    #   skills           技能 id 列表（拼入 system 提示词）
+    #   long_term_memory 长期记忆注入/抽取开关
+    # agent 为 None 时全部走原行为（向后兼容既有调用与测试）
+    agent = agent or {}
+    has_agent = bool(agent)
+    agent_prompt = (agent.get("prompt") or "").strip() or None
+    skill_prompt = build_skill_prompt(agent.get("skills"))
+    if skill_prompt:
+        agent_prompt = "\n".join(p for p in (agent_prompt, skill_prompt) if p)
+    mode = (agent.get("mode") or "fast") if has_agent else "reasoning"
+    agent_type = (agent.get("agent_type") or "rag") if has_agent else "rag"
+    kb_enabled = bool(agent.get("kb_enabled", True)) if has_agent else True
+    web_enabled = bool(agent.get("web_search", False)) if has_agent else False
+    use_memory = bool(agent.get("long_term_memory", True)) if has_agent else True
+    history_rounds = int(agent.get("history_rounds") or 0) if has_agent else -1
+
+    def _history(state: State) -> list:
+        """多轮历史裁剪：智能体配置窗口（轮数×2 条），无智能体不裁剪。"""
+        msgs = list(state.get("messages", []))
+        if history_rounds < 0:
+            return msgs
+        return msgs[-history_rounds * 2:] if history_rounds else []
+
+    bound = set(agent.get("bindings") or [])
     if bound:
         visible = (
             [s for s in visible if s in bound]
@@ -225,10 +272,20 @@ def build_graph(config: Config, user: dict | None = None,
     # MCP 连接失败在 load_mcp_tools 内降级为 []，本地工具兜底（FR-026）
     tool_set: list = []
     if config.tools_enabled:
-        tool_set = get_local_tools()
-        if config.mcp_command:
-            import shlex
-            tool_set = tool_set + load_mcp_tools(shlex.split(config.mcp_command))
+        if has_agent:
+            # 智能体配置的勾选工具（未勾选不装载）；网络搜索开关并入；
+            # 离线不装载 web_search（避免测试触网，web_node 走演示文案）
+            tool_set = get_tools_by_ids(
+                agent.get("tools") or [],
+                with_web=web_enabled and not config.offline,
+            )
+            if agent.get("mcp_servers"):
+                tool_set = tool_set + load_mcp_servers(agent["mcp_servers"])
+        else:
+            tool_set = get_local_tools()
+            if config.mcp_command:
+                import shlex
+                tool_set = tool_set + load_mcp_tools(shlex.split(config.mcp_command))
 
     # ---------------- 节点 ----------------
 
@@ -260,12 +317,23 @@ def build_graph(config: Config, user: dict | None = None,
         try:
             question = state["question"]
             query = state.get("rewritten_question") or question
-            if tool_set and is_tool_intent(query):
+            if tool_set and is_tool_intent(query, tool_set):
                 logger.info("意图路由 → 工具调用：%s", question)
                 return {"route": "tools"}
             if _is_casual(question):
                 logger.info("意图路由 → 闲聊：%s", question)
                 return {"route": "casual", "context": []}
+            # v1.8.2 智能体配置分流：全网搜索类型跳过知识库直连检索；
+            # 知识库检索关闭且未启用网络搜索 → 纯对话
+            if agent_type == "web":
+                logger.info("意图路由 → 全网搜索（智能体类型 web）")
+                return {"route": "web", "context": []}
+            if not kb_enabled:
+                if web_enabled:
+                    logger.info("意图路由 → 全网搜索（知识库检索关闭）")
+                    return {"route": "web", "context": []}
+                logger.info("意图路由 → 纯对话（知识库检索关闭）")
+                return {"route": "direct", "context": []}
             try:
                 scored, metric = hybrid_retrieve(
                     query, collection, config, *hybrid_ctx, visible=visible
@@ -291,6 +359,10 @@ def build_graph(config: Config, user: dict | None = None,
                     logger.info("意图路由 → 知识库（@ 限定在场，低分 %.4f 信任用户意图）",
                                 max_score)
                     return {"route": "kb", "context": scored}
+                # 混合检索类型（v1.8.2）：知识库未命中转全网搜索兜底
+                if agent_type == "hybrid" and web_enabled:
+                    logger.info("意图路由 → 全网搜索（混合类型，知识库未命中）")
+                    return {"route": "web", "context": []}
                 if not scored:
                     # 检索恒空（FR-029 权限不可见 / 空库）：保持拒答——
                     # 兜底闲聊会用通用知识「答出来」，且统一文案不泄露
@@ -323,15 +395,17 @@ def build_graph(config: Config, user: dict | None = None,
         # 附件伪文档（v1.8 StageD）：编入编号资料一起送入提示词——
         # 引用编号连续，OfflineChatModel 摘录 / 联机模型引用均自然标注附件名
         context_str = format_docs(docs + attachment_docs)
-        # 已确认长期记忆注入（v1.7）：最多取最近 8 条，供个性化参考
+        # 已确认长期记忆注入（v1.7）：最多取最近 8 条，供个性化参考；
+        # 智能体 long_term_memory=False 时不注入（v1.8.2 配置生效）
         memories = [
             m["content"] for m in list_memories(db_path, user_id, status="confirmed")
-        ][:8]
+        ][:8] if use_memory else []
         # 智能体设定注入（v1.8 StageB）：追加到 system 条款（build_prompt 内）
         messages = build_prompt(context_str, state["question"],
                                 memories=memories, agent_prompt=agent_prompt)
-        # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）
-        history = state.get("messages", [])
+        # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）；
+        # v1.8.2 按智能体 history_rounds 裁剪窗口
+        history = _history(state)
         if history:
             messages = [messages[0]] + list(history) + [messages[1]]
         answer = stream_answer_safe(chat_model, messages)
@@ -383,7 +457,7 @@ def build_graph(config: Config, user: dict | None = None,
         # 智能体设定注入（v1.8 StageB）
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
-        history = state.get("messages", [])
+        history = _history(state)
         if history:
             messages = messages + list(history)
         messages.append(HumanMessage(content=state["question"]))
@@ -422,7 +496,7 @@ def build_graph(config: Config, user: dict | None = None,
                 # 智能体设定注入（v1.8 StageB）
                 if agent_prompt:
                     msgs.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
-                history = state.get("messages", [])
+                history = _history(state)
                 if history:
                     msgs = msgs + list(history)
                 msgs.append(HumanMessage(content=question))
@@ -445,6 +519,48 @@ def build_graph(config: Config, user: dict | None = None,
                 "messages": [HumanMessage(content=question),
                              AIMessage(content=answer)]}
 
+    def web_node(state: State) -> dict:
+        """全网搜索（v1.8.2，对齐 WeKnora「全网搜索 / 混合检索」类型）。
+
+        调 web_search 工具取最新资料 → 结果编入 system → 模型依据资料作答。
+        离线模式不触网（固定演示文案，FR-038 口径）；未配置 TAVILY_API_KEY
+        时工具返回明确提示，仍由模型组织成友好答复（不假装搜到）。
+        """
+        query = state.get("rewritten_question") or state["question"]
+        if config.offline:
+            result = (f"【离线演示】已模拟联网检索「{query}」，"
+                      "离线模式不发起真实网络请求。")
+        else:
+            result = invoke_tool(web_search, {"query": query})
+        messages = [SystemMessage(content=_WEB_SYSTEM)]
+        if agent_prompt:
+            messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
+        messages.append(SystemMessage(content=f"联网检索结果：\n\n{result}"))
+        history = _history(state)
+        if history:
+            messages = messages + list(history)
+        messages.append(HumanMessage(content=state["question"]))
+        answer = stream_answer_safe(chat_model, messages)
+        logger.info("全网搜索完成（%d 字检索结果）", len(result))
+        return {"answer": answer,
+                "messages": [HumanMessage(content=state["question"]),
+                             AIMessage(content=answer)]}
+
+    def direct_node(state: State) -> dict:
+        """纯对话（v1.8.2）：知识库检索关闭且未启用网络搜索时的通用问答。"""
+        messages = [SystemMessage(content=_DIRECT_SYSTEM)]
+        if agent_prompt:
+            messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
+        history = _history(state)
+        if history:
+            messages = messages + list(history)
+        messages.append(HumanMessage(content=state["question"]))
+        answer = stream_answer_safe(chat_model, messages)
+        logger.info("纯对话完成（知识库检索关闭）")
+        return {"answer": answer,
+                "messages": [HumanMessage(content=state["question"]),
+                             AIMessage(content=answer)]}
+
     def refuse_node(state: State) -> dict:
         """拒答（FR-018/026，v1.4 收窄）：检索恒空 → 统一拒答文案（不泄露
         存在性）；降级 → 暂不可用。低分但有检索结果已改走 fallback_node。"""
@@ -454,10 +570,14 @@ def build_graph(config: Config, user: dict | None = None,
                              AIMessage(content=msg)]}
 
     def route_decision(state: State) -> str:
-        """条件边（FR-022/024）：按 route 分流到对应节点（五分支）。"""
+        """条件边（FR-022/024）：按 route 分流到对应节点（七分支）。
+
+        v1.8.2 新增 web（全网搜索）/ direct（纯对话）两个智能体分支。
+        """
         return {"kb": "kb_node", "casual": "casual_node",
                 "fallback": "fallback_node",
-                "refuse": "refuse_node", "tools": "tools_node"}[state["route"]]
+                "refuse": "refuse_node", "tools": "tools_node",
+                "web": "web_node", "direct": "direct_node"}[state["route"]]
 
     def audit_node(state: State, config: RunnableConfig) -> dict:
         """审计落库（FR-014/021）：三分支公共汇聚点，每轮问答一条记录。
@@ -500,7 +620,7 @@ def build_graph(config: Config, user: dict | None = None,
         参数名 config 须为 RunnableConfig（thread_id 注入，同 audit_node）。
         db / 模型异常只记日志，不影响问答主流程。
         """
-        if is_offline or state["route"] not in ("kb", "casual"):
+        if is_offline or not use_memory or state["route"] not in ("kb", "casual"):
             return {}
         tid = (config.get("configurable") or {}).get("thread_id")
         if not tid:
@@ -529,13 +649,21 @@ def build_graph(config: Config, user: dict | None = None,
     graph.add_node("casual_node", casual_node)
     graph.add_node("fallback_node", fallback_node)
     graph.add_node("tools_node", tools_node)
+    graph.add_node("web_node", web_node)
+    graph.add_node("direct_node", direct_node)
     graph.add_node("refuse_node", refuse_node)
     graph.add_node("audit_node", audit_node)
     graph.add_node("memory_node", memory_node)
-    graph.add_edge(START, "rewrite_node")
-    graph.add_edge("rewrite_node", "classify_node")
+    # v1.8.2 运行模式：fast（快速问答）跳过查询改写节点，秒级直答；
+    # reasoning（智能推理）保留改写（多轮指代消解）+ 分步推理提示
+    if has_agent and mode == "fast":
+        graph.add_edge(START, "classify_node")
+    else:
+        graph.add_edge(START, "rewrite_node")
+        graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
-    for node in ("kb_node", "casual_node", "fallback_node", "tools_node", "refuse_node"):
+    for node in ("kb_node", "casual_node", "fallback_node", "tools_node",
+                 "web_node", "direct_node", "refuse_node"):
         graph.add_edge(node, "audit_node")
     graph.add_edge("audit_node", "memory_node")
     graph.add_edge("memory_node", END)
