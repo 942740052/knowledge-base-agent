@@ -1,7 +1,10 @@
 <template>
   <!-- 应用壳 v1.6：与设计稿 partials/project-shell 同源——无顶栏纯侧栏（260px，<960px 收窄 72px 图标栏） -->
   <div class="app-shell">
-    <aside class="zk-sidebar" :class="{ 'is-collapsed': collapsed }">
+    <aside
+      class="zk-sidebar" :class="{ 'is-collapsed': collapsed, 'is-dragging': dragging }"
+      :style="sidebarW ? { '--zhiku-shell-sidebar': sidebarW + 'px' } : undefined"
+    >
       <!-- 品牌行 -->
       <div class="zk-brand-row">
         <div class="zk-logo" aria-hidden="true"><AppIcon name="library" :size="16" /></div>
@@ -84,6 +87,9 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+
+      <!-- 右缘拖拽手柄（v1.8 收口）：左右拖动调宽，拖窄过阈值自动收起 -->
+      <div class="zk-drag-bar" title="拖动调整侧栏宽度" @mousedown.prevent="onDragStart"></div>
     </aside>
 
     <!-- 主内容区（唯一主滚动区） -->
@@ -114,6 +120,35 @@ const isAdmin = auth.isAdmin
 const collapsed = ref(false)
 const sessions = ref<any[]>([])
 const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
+
+// 侧栏拖拽调宽（v1.8 收口）：200~420px 自由拖动，持久化 localStorage；
+// 拖到下限自动收起（collapsed），从收起态向右拖自动展开；0 = 未拖过用默认 260px
+const sidebarW = ref(Number(localStorage.getItem('zhiku_sidebar_w')) || 0)
+const dragging = ref(false)
+
+function onDragStart(e: MouseEvent) {
+  dragging.value = true
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  const startX = e.clientX
+  const startW = sidebarW.value || 260
+  const onMove = (ev: MouseEvent) => {
+    const w = Math.max(200, Math.min(startW + (ev.clientX - startX), 420))
+    sidebarW.value = w
+    if (w <= 200) collapsed.value = true
+    else if (collapsed.value && ev.clientX - startX > 0) collapsed.value = false
+  }
+  const onUp = () => {
+    dragging.value = false
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+    localStorage.setItem('zhiku_sidebar_w', String(sidebarW.value || 260))
+    document.removeEventListener('mousemove', onMove)
+    document.removeEventListener('mouseup', onUp)
+  }
+  document.addEventListener('mousemove', onMove)
+  document.addEventListener('mouseup', onUp)
+}
 
 // 主导航 6 项（v1.7 新增 Wiki）
 const mainNav = [
@@ -201,8 +236,9 @@ onBeforeUnmount(() => {
   color: var(--zhiku-ink);
 }
 
-/* ---- 左侧纯侧栏（260px） ---- */
+/* ---- 左侧纯侧栏（260px，可拖拽调宽 200~420） ---- */
 .zk-sidebar {
+  position: relative;
   width: var(--zhiku-shell-sidebar);
   flex-shrink: 0;
   display: flex;
@@ -210,7 +246,21 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: var(--zhiku-card);
   border-right: 1px solid var(--zhiku-border);
+  transition: width 0.18s ease;
 }
+.zk-sidebar.is-dragging { transition: none; }
+
+/* 右缘拖拽手柄：贴边 6px 热区，hover/拖拽时高亮分割线 */
+.zk-drag-bar {
+  position: absolute; top: 0; right: -3px; bottom: 0; width: 6px;
+  cursor: col-resize; z-index: 40;
+}
+.zk-drag-bar::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 2.5px; width: 1px;
+  background: transparent; transition: background 0.15s;
+}
+.zk-drag-bar:hover::after,
+.zk-sidebar.is-dragging .zk-drag-bar::after { background: var(--zhiku-brand-mid); }
 
 /* 品牌行 */
 .zk-brand-row { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }

@@ -284,6 +284,13 @@ def build_graph(config: Config, user: dict | None = None,
                 if attachment_docs:
                     logger.info("意图路由 → 知识库（附件在场，检索 %s）", metric)
                     return {"route": "kb", "context": scored}
+                # @ 限定在场（v1.8 收口实测）：用户显式圈定范围即明确意图，
+                # 「总结一下」等指令型提问与切片的语义相似度天然偏低，按
+                # 阈值拒答违背预期——@ 文档检索得到内容即强制 kb 作答
+                if mentions and scored:
+                    logger.info("意图路由 → 知识库（@ 限定在场，低分 %.4f 信任用户意图）",
+                                max_score)
+                    return {"route": "kb", "context": scored}
                 if not scored:
                     # 检索恒空（FR-029 权限不可见 / 空库）：保持拒答——
                     # 兜底闲聊会用通用知识「答出来」，且统一文案不泄露

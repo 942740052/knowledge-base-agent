@@ -115,8 +115,8 @@
             <input v-model.trim="form.name" placeholder="如 GLM 5.3 Flash" />
           </label>
           <label class="md-field">
-            <span>Base URL *</span>
-            <input v-model.trim="form.base_url" placeholder="https://open.bigmodel.cn/api/paas/v4" />
+            <span>Base URL * <em class="md-hint">OpenAI 兼容地址，填至 /v1</em></span>
+            <input v-model.trim="form.base_url" placeholder="https://api.qnaigc.com/v1" />
           </label>
           <label class="md-field">
             <span>模型名 *</span>
@@ -137,7 +137,14 @@
             </label>
           </div>
         </div>
+        <!-- 连通性测试（v1.8 收口）：保存前真实调一次 /chat/completions 验证配置 -->
+        <div v-if="testResult" class="md-test-result" :class="{ 'is-err': !testResult.ok }">
+          {{ testResult.text }}
+        </div>
         <div class="md-dialog-foot">
+          <button type="button" class="md-cfg-btn" :disabled="testing" @click="testConn">
+            {{ testing ? '测试中…' : '测试连接' }}
+          </button>
           <button type="button" class="md-cfg-btn" @click="formOpen = false">取消</button>
           <button type="button" class="md-cfg-btn is-primary" :disabled="saving" @click="save">
             {{ saving ? '保存中…' : '保存' }}
@@ -196,7 +203,43 @@ function openForm(cfg?: any) {
     ? { name: cfg.name, base_url: cfg.base_url, model_name: cfg.model_name,
         api_key: '', temperature: cfg.temperature, is_default: cfg.is_default }
     : { name: '', base_url: '', model_name: '', api_key: '', temperature: null, is_default: false }
+  testResult.value = null
   formOpen.value = true
+}
+
+// 连通性测试（v1.8 收口）：按表单当前值真实调一次第三方接口；
+// 编辑已保存配置时 api_key 留空 → 后端按 config_id 取库存 key
+const testing = ref(false)
+const testResult = ref<{ ok: boolean; text: string } | null>(null)
+
+async function testConn() {
+  if (!form.value.base_url || !form.value.model_name) {
+    ElMessage.warning('请先填写 Base URL 与模型名')
+    return
+  }
+  testing.value = true
+  testResult.value = null
+  try {
+    const { data } = await api.post('/model-configs/test', {
+      base_url: form.value.base_url,
+      model_name: form.value.model_name,
+      api_key: form.value.api_key || '',
+      config_id: editing.value?.id ?? null,
+    })
+    testResult.value = {
+      ok: true,
+      text: `连接成功 · ${data.latency_ms}ms · 模型回复「${data.reply}」`
+        + (data.hint ? ` · ${data.hint}` : ''),
+    }
+    if (data.base_url && data.base_url !== form.value.base_url) {
+      form.value.base_url = data.base_url
+    }
+  } catch (e: any) {
+    const detail = e?.response?.data?.detail || e?.message || '未知错误'
+    testResult.value = { ok: false, text: `连接失败：${detail}` }
+  } finally {
+    testing.value = false
+  }
 }
 
 async function save() {
@@ -443,6 +486,15 @@ onMounted(loadAll)
   margin-bottom: 14px;
 }
 .md-form { display: flex; flex-direction: column; gap: 11px; }
+/* 字段提示与连通性测试结果（v1.8 收口） */
+.md-hint { font-style: normal; font-weight: 400; color: var(--zhiku-ink-3); margin-left: 6px; }
+.md-test-result {
+  font-size: 12px; line-height: 1.6; padding: 8px 11px;
+  border-radius: var(--zhiku-radius-sm, 6px);
+  color: #166534; background: #f0f9f1; border: 1px solid #bbdfc0;
+  word-break: break-all;
+}
+.md-test-result.is-err { color: #b91c1c; background: #fdf1f1; border-color: #ecc8c8; }
 .md-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--zhiku-ink-2); }
 .md-field input {
   font-size: 13px;

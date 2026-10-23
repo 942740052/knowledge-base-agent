@@ -231,7 +231,7 @@
     <!-- 模型选择弹层（v1.8）：内置默认 + 第三方模型配置列表，选择持久化 -->
     <Teleport to="body">
       <div
-        v-if="modelPop" class="model-pop"
+        v-if="modelPop" class="model-pop is-up"
         :style="{ left: modelPop.x + 'px', top: modelPop.y + 'px' }"
       >
         <div class="mp-head">选择对话模型</div>
@@ -262,7 +262,7 @@
     <!-- 智能体选择弹层（v1.8 StageB）：内置 + 自定义列表 + 管理入口，选择持久化 -->
     <Teleport to="body">
       <div
-        v-if="agentPop" class="model-pop"
+        v-if="agentPop" class="model-pop is-up"
         :style="{ left: agentPop.x + 'px', top: agentPop.y + 'px' }"
       >
         <div class="mp-head">选择智能体</div>
@@ -426,7 +426,8 @@ async function toggleModelPop(e: MouseEvent) {
   }
   const W = 280
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
-  modelPop.value = { x, y: r.bottom + 8 }
+  // 输入卡在视口下半部，弹层统一向上展开（is-up: translateY(-100%)）
+  modelPop.value = { x, y: r.top - 8 }
 }
 
 function pickModel(c: any | null) {
@@ -469,7 +470,8 @@ async function toggleAgentPop(e: MouseEvent) {
   if (!agents.value.length) await loadAgents()
   const W = 280
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
-  agentPop.value = { x, y: r.bottom + 8 }
+  // 输入卡在视口下半部，弹层统一向上展开（is-up: translateY(-100%)）
+  agentPop.value = { x, y: r.top - 8 }
 }
 
 function pickAgent(a: AgentRow | null) {
@@ -1161,6 +1163,8 @@ watch(
   box-shadow: var(--zhiku-shadow-2);
   padding: 6px; display: flex; flex-direction: column; gap: 2px;
 }
+/* 向上展开变体（v1.8 收口）：输入卡贴近视口底部，弹层从按钮上缘向上翻出 */
+.model-pop.is-up { transform: translateY(-100%); }
 .mp-head {
   padding: 6px 8px 4px;
   font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em;
