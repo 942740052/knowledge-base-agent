@@ -691,6 +691,19 @@ frontend/
 | 前端 | `WikiView.vue` 图谱区新增 `.wm-graph-hint` 无边引导提示（`graphNodes.length && !graphEdges.length` 时显示「页面间暂无 [[关联]] 连线——将页面删除后重新生成，会按内容相关性自动建立关联」，虚线边框卡片样式，不遮挡 SVG） |
 | 测试 | 新增 `test_prompt_injects_existing_titles`（标题注入 human / system 严禁条款 / 空列表占位 / parse_wiki_links 去重保序）；pytest **100/100** 全绿 + vue-tsc 0 错误 + 构建通过 |
 
+#### v1.8 Stage A 模型管理（第三方模型接入，2026-10-23）
+
+> **背景**：用户要求对齐 WeKnora 二期能力——当前对话只能用内置模型，无法像其他知识库系统一样连接第三方模型。Stage A 新增模型配置管理：`model_config` 表（OpenAI 兼容接入）+ CRUD 路由 + 对话链路按 `model_id`（或默认行）即时构建模型实例。
+
+| 变更 | 内容 |
+|---|---|
+| 后端表 | `db.py` `_DDL` 尾部新增 `model_config` 表（id / name / provider DEFAULT 'openai-compatible' / base_url / api_key / model_name / temperature REAL / is_default INTEGER / creator_id REFERENCES user(id) / created_at）+ 六函数：`_sanitize_model_config`（pop api_key 回 `key_configured` bool + is_default 转 bool）、`create_model_config`（is_default=True 先 UPDATE 清其他行保证唯一默认）、`list_model_configs`（is_default DESC, id DESC）、`get_model_config`（含 api_key 服务端内部用）、`get_default_model_config`、`update_model_config`（api_key=None/'' 不改，is_default 三态）、`delete_model_config` |
+| 后端工厂 | `config.py` 新增 `build_chat_model_from_config(cfg, row)`：离线模式忽略行配置返回 `OfflineChatModel`（测试链路稳定）；否则 `ChatOpenAI(model=row["model_name"], api_key=row.get("api_key") or "EMPTY", base_url=row["base_url"], temperature=row 值或 cfg.chat_temperature, streaming=True)` |
+| 后端路由 | 新增 `src/api/model_configs.py` 挂 `/api/model-configs`：GET ""（`get_current_user` 全员可读）、POST / PATCH /{config_id} / DELETE /{config_id}（`require_admin`）；`ModelConfigBody`（name/base_url/model_name/api_key=""/provider/temperature/is_default）；POST 三必填校验 400；PATCH 空 api_key 保留旧 key |
+| 链路透传 | `api/chat.py` `ChatBody` 预置四字段 model_id / agent_id / mention_sources / attachments（B/C/D Stage 复用）；chat 端点模型解析优先级：`body.model_id` 非空 → `get_model_config`（不存在 400「模型配置不存在」）+ `build_chat_model_from_config`；否则非离线时查 `get_default_model_config` 有则构建；`agent/graph.py` `build_graph(config, user=None, chat_model=None)`，`chat_model = chat_model or get_chat_model(config)`；`api/models.py` 目录端点追加 `"configs": list_model_configs(...)` |
+| 前端 | `ModelsView.vue`：标题改「模型管理」，页头 admin「+ 新建模型配置」按钮，新增第三方配置卡区（名称/默认徽标/key_configured 徽标/model_name·base_url/编辑/设为默认/删除）+ 自绘 md-mask/md-dialog 表单（api_key password 编辑留空保留）+ CRUD 函数；`ChatView.vue`：`chat.ts` 新增 `ChatExtras` 接口（model_id/agent_id/mention_sources/attachments 全四字段一次到位）+ `chatStream` 第 6 参 extras spread 进请求体；两处模型角标（欢迎态 pw-model / 对话态 pgt-model）升级为点击弹层选择器（Teleport `.model-pop`：内置默认 + configs 列表 + 选中打勾 + mp-meta 模型名，首次打开拉 `/models`，选择持久化 localStorage `zhiku_model_id`），`modelLabel` 优先显式选中 → 默认行 → 内置名；`streamQuestion` 传 `{ model_id: modelId \|\| undefined }` |
+| 测试 | `test_api.py` 新增 `TestModelConfigs`（employee 403 / 未登录 401 / 脱敏断言 key_configured + 明文不回显 / 默认互斥 / PATCH 空 key 保留 / 删除 404）+ `test_chat_with_model_id`（非法 id 400 / 合法 id 离线链路 final / 不带 model_id 行为不变）；`api_cfg` fixture patch 列表加 `api.model_configs`；pytest **102/102** 全绿 + vue-tsc 0 错误 + 构建通过 |
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

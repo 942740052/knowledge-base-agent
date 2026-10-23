@@ -1,13 +1,18 @@
 <template>
-  <!-- 模型目录 v1.7 Stage3（对齐 WeKnora 模型设置）：只读展示当前生效的
-       对话 / 向量 / 重排模型与检索参数；修改配置走 .env + 重启（无热更新） -->
+  <!-- 模型目录 v1.8（对齐 WeKnora 模型设置）：内置三模型只读展示 +
+       第三方 OpenAI 兼容模型配置管理（CRUD + 设默认）；对话请求按
+       model_id 用所选配置构建模型实例 -->
   <div class="models-page">
-    <PageHeader icon="cpu" title="模型目录" sub="当前生效的模型配置与检索参数（只读）">
+    <PageHeader icon="cpu" title="模型管理" sub="内置模型只读展示；第三方模型可配置接入">
       <template #actions>
         <span v-if="cat?.offline" class="md-offline-badge">
           <AppIcon name="alert-circle" :size="13" />
           离线演示模式
         </span>
+        <button v-if="isAdmin" type="button" class="md-add-btn" @click="openForm()">
+          <AppIcon name="plus" :size="14" />
+          新建模型配置
+        </button>
       </template>
     </PageHeader>
 
@@ -54,24 +59,113 @@
           </div>
         </div>
       </div>
+
+      <!-- 第三方模型配置（v1.8）：全员可读，admin 可管 -->
+      <div class="md-card md-card-wide">
+        <div class="md-card-head">
+          <span class="md-card-ic"><AppIcon name="plug" :size="15" /></span>
+          <div class="md-card-titles">
+            <span class="md-card-title">第三方模型配置</span>
+            <span class="md-card-sub">OpenAI 兼容接入；在对话页输入区可切换，默认行全局生效</span>
+          </div>
+        </div>
+        <div v-if="configs.length" class="md-cfg-list">
+          <div v-for="c in configs" :key="c.id" class="md-cfg" :data-default="c.is_default">
+            <div class="md-cfg-main">
+              <span class="md-cfg-name">{{ c.name }}</span>
+              <span v-if="c.is_default" class="md-cfg-default">默认</span>
+              <span class="md-key-badge" :class="c.key_configured ? 'is-ok' : 'is-missing'">
+                {{ c.key_configured ? '密钥已配置' : '密钥未配置' }}
+              </span>
+            </div>
+            <span class="md-cfg-meta md-mono">{{ c.model_name }} · {{ c.base_url }}</span>
+            <div v-if="isAdmin" class="md-cfg-acts">
+              <button type="button" class="md-cfg-btn" @click="openForm(c)">编辑</button>
+              <button
+                v-if="!c.is_default" type="button" class="md-cfg-btn"
+                @click="setDefault(c)"
+              >设为默认</button>
+              <button type="button" class="md-cfg-btn is-danger" @click="removeCfg(c)">删除</button>
+            </div>
+          </div>
+        </div>
+        <div v-else class="md-cfg-empty">
+          暂无第三方模型配置——新建后即可在对话页切换模型
+        </div>
+      </div>
     </div>
 
     <div class="md-note">
-      修改模型请在项目根目录 <code>.env</code> 中配置后重启服务（DEEPSEEK_API_KEY /
-      SILICONFLOW_API_KEY 等），本页不做热更新。
+      内置模型修改请在项目根目录 <code>.env</code> 中配置后重启服务（DEEPSEEK_API_KEY /
+      SILICONFLOW_API_KEY 等）；第三方模型配置保存即生效（对话请求即时构建模型实例）。
     </div>
 
     <div v-if="!cat" class="md-empty">加载中…</div>
+
+    <!-- 新建 / 编辑对话框 -->
+    <div v-if="formOpen" class="md-mask" @click.self="formOpen = false">
+      <div class="md-dialog">
+        <div class="md-dialog-head">
+          <span>{{ editing ? '编辑模型配置' : '新建模型配置' }}</span>
+          <button type="button" class="md-cfg-btn" @click="formOpen = false">关闭</button>
+        </div>
+        <div class="md-form">
+          <label class="md-field">
+            <span>名称 *</span>
+            <input v-model.trim="form.name" placeholder="如 GLM 5.3 Flash" />
+          </label>
+          <label class="md-field">
+            <span>Base URL *</span>
+            <input v-model.trim="form.base_url" placeholder="https://open.bigmodel.cn/api/paas/v4" />
+          </label>
+          <label class="md-field">
+            <span>模型名 *</span>
+            <input v-model.trim="form.model_name" placeholder="如 glm-5.3-flash" />
+          </label>
+          <label class="md-field">
+            <span>API Key{{ editing ? '（留空保留原 Key）' : '' }}</span>
+            <input v-model="form.api_key" type="password" placeholder="sk-…" autocomplete="new-password" />
+          </label>
+          <div class="md-field-row">
+            <label class="md-field">
+              <span>温度（可选）</span>
+              <input v-model.number="form.temperature" type="number" step="0.1" min="0" max="2" placeholder="0.1" />
+            </label>
+            <label class="md-field md-field-check">
+              <span>设为默认</span>
+              <input v-model="form.is_default" type="checkbox" />
+            </label>
+          </div>
+        </div>
+        <div class="md-dialog-foot">
+          <button type="button" class="md-cfg-btn" @click="formOpen = false">取消</button>
+          <button type="button" class="md-cfg-btn is-primary" :disabled="saving" @click="save">
+            {{ saving ? '保存中…' : '保存' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 
 const cat = ref<any>(null)
+const configs = ref<any[]>([])
+const isAdmin = (() => {
+  try { return JSON.parse(localStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
+  catch { return false }
+})()
+
+const formOpen = ref(false)
+const editing = ref<any>(null)
+const saving = ref(false)
+const form = ref<any>({})
 
 const sections = computed(() => [
   { key: 'chat', title: '对话模型', desc: '问答生成与意图改写', icon: 'message-square' },
@@ -90,10 +184,55 @@ const paramItems = computed(() => {
   ]
 })
 
-onMounted(async () => {
+async function loadAll() {
   const { data } = await api.get('/models')
   cat.value = data
-})
+  configs.value = data.configs || []
+}
+
+function openForm(cfg?: any) {
+  editing.value = cfg || null
+  form.value = cfg
+    ? { name: cfg.name, base_url: cfg.base_url, model_name: cfg.model_name,
+        api_key: '', temperature: cfg.temperature, is_default: cfg.is_default }
+    : { name: '', base_url: '', model_name: '', api_key: '', temperature: null, is_default: false }
+  formOpen.value = true
+}
+
+async function save() {
+  if (!form.value.name || !form.value.base_url || !form.value.model_name) {
+    ElMessage.warning('名称 / Base URL / 模型名 均必填')
+    return
+  }
+  saving.value = true
+  try {
+    if (editing.value) {
+      await api.patch(`/model-configs/${editing.value.id}`, form.value)
+    } else {
+      await api.post('/model-configs', form.value)
+    }
+    ElMessage.success('已保存')
+    formOpen.value = false
+    await loadAll()
+  } finally {
+    saving.value = false
+  }
+}
+
+async function setDefault(cfg: any) {
+  await api.patch(`/model-configs/${cfg.id}`, { ...cfg, api_key: '', is_default: true })
+  ElMessage.success(`已将「${cfg.name}」设为默认`)
+  await loadAll()
+}
+
+async function removeCfg(cfg: any) {
+  if (!confirm(`确认删除模型配置「${cfg.name}」？`)) return
+  await api.delete(`/model-configs/${cfg.id}`)
+  ElMessage.success('已删除')
+  await loadAll()
+}
+
+onMounted(loadAll)
 </script>
 
 <style scoped>
@@ -217,4 +356,107 @@ onMounted(async () => {
   padding: 1px 5px;
 }
 .md-empty { padding: 48px; text-align: center; font-size: 13px; color: var(--zhiku-ink-3); }
+/* ---- v1.8 第三方模型配置管理 ---- */
+.md-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border: 1px solid transparent;
+  border-radius: var(--zhiku-radius-md);
+  padding: 7px 13px;
+  cursor: pointer;
+}
+.md-add-btn:hover { filter: brightness(0.97); }
+.md-cfg-list { display: flex; flex-direction: column; gap: 8px; }
+.md-cfg {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--zhiku-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--zhiku-radius-md);
+}
+.md-cfg[data-default="true"] { border-color: var(--zhiku-brand-mid); }
+.md-cfg-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.md-cfg-name { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+.md-cfg-default {
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+}
+.md-cfg-meta { flex: 1; min-width: 0; font-size: 11.5px; color: var(--zhiku-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-cfg-acts { display: flex; gap: 6px; flex-shrink: 0; }
+.md-cfg-btn {
+  font-size: 11.5px;
+  color: var(--zhiku-ink-2);
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.md-cfg-btn:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
+.md-cfg-btn.is-danger:hover { color: #b91c1c; border-color: #b91c1c; }
+.md-cfg-btn.is-primary { color: #fff; background: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
+.md-cfg-btn.is-primary:hover { color: #fff; filter: brightness(1.05); }
+.md-cfg-btn:disabled { opacity: 0.55; cursor: default; }
+.md-cfg-empty {
+  padding: 18px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--zhiku-ink-3);
+  border: 1px dashed var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+}
+.md-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, #0b1f17 45%, transparent);
+}
+.md-dialog {
+  width: min(440px, calc(100vw - 32px));
+  background: var(--zhiku-card);
+  border-radius: var(--zhiku-radius-lg);
+  box-shadow: var(--zhiku-shadow-2, 0 12px 32px rgb(0 0 0 / 18%));
+  padding: 18px;
+}
+.md-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--zhiku-ink);
+  margin-bottom: 14px;
+}
+.md-form { display: flex; flex-direction: column; gap: 11px; }
+.md-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--zhiku-ink-2); }
+.md-field input {
+  font-size: 13px;
+  color: var(--zhiku-ink);
+  background: var(--zhiku-surface-2);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 8px 11px;
+  outline: none;
+}
+.md-field input:focus { border-color: var(--zhiku-brand-mid); }
+.md-field-check { flex-direction: row; align-items: center; gap: 8px; }
+.md-field-check input { width: 15px; height: 15px; }
+.md-field-row { display: flex; gap: 12px; }
+.md-field-row .md-field { flex: 1; }
+.md-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 </style>

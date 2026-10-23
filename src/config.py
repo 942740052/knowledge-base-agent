@@ -183,3 +183,24 @@ def get_chat_model(cfg: Config):
         temperature=cfg.chat_temperature,
         streaming=True,
     )
+
+
+def build_chat_model_from_config(cfg: Config, row: dict):
+    """按 model_config 行构建对话模型（v1.8 StageA）。
+
+    row：db.get_model_config 返回的完整行（含 api_key，服务端内部使用）。
+    离线模式下忽略行配置返回离线假模型（自检链路不受第三方配置影响）；
+    在线模式按行构建 OpenAI 兼容 ChatOpenAI（provider 目前仅此一种）。
+    """
+    if cfg.offline:
+        from utils.offline import OfflineChatModel
+        return OfflineChatModel()
+    from langchain_openai import ChatOpenAI
+    return ChatOpenAI(
+        model=row["model_name"],
+        api_key=row.get("api_key") or "EMPTY",
+        base_url=row["base_url"],
+        temperature=row["temperature"] if row.get("temperature") is not None
+        else cfg.chat_temperature,
+        streaming=True,
+    )

@@ -16,7 +16,7 @@
             @keydown.enter.exact.prevent="send"
           ></textarea>
           <div class="pw-toolbar">
-            <button type="button" class="pw-model" title="当前对话模型">
+            <button type="button" class="pw-model" title="切换对话模型" @click="toggleModelPop">
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
             </button>
@@ -119,7 +119,7 @@
             @keydown.enter.exact.prevent="send"
           ></textarea>
           <div class="pgt-toolbar">
-            <button type="button" class="pgt-model" title="当前对话模型">
+            <button type="button" class="pgt-model" title="切换对话模型" @click="toggleModelPop">
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
             </button>
@@ -170,6 +170,37 @@
         <div class="cp-foot">
           <template v-if="chunkPop.data">切片 #{{ chunkPop.data.chunk_index + 1 }}</template>
           <template v-else>引用 [{{ chunkPop.cite.no }}]</template>
+        </div>
+      </div>
+    </Teleport>
+
+    <!-- 模型选择弹层（v1.8）：内置默认 + 第三方模型配置列表，选择持久化 -->
+    <Teleport to="body">
+      <div
+        v-if="modelPop" class="model-pop"
+        :style="{ left: modelPop.x + 'px', top: modelPop.y + 'px' }"
+      >
+        <div class="mp-head">选择对话模型</div>
+        <button
+          type="button" class="mp-item" :class="{ on: !modelId }"
+          @click="pickModel(null)"
+        >
+          <AppIcon name="zap" :size="13" class="mp-ic" />
+          <span class="mp-name">默认（内置）</span>
+          <AppIcon v-if="!modelId" name="check" :size="13" class="mp-check" />
+        </button>
+        <button
+          v-for="c in modelConfigs" :key="c.id" type="button"
+          class="mp-item" :class="{ on: modelId === String(c.id) }"
+          @click="pickModel(c)"
+        >
+          <AppIcon name="cpu" :size="13" class="mp-ic" />
+          <span class="mp-name">{{ c.name }}</span>
+          <span class="mp-meta">{{ c.model_name }}</span>
+          <AppIcon v-if="modelId === String(c.id)" name="check" :size="13" class="mp-check" />
+        </button>
+        <div v-if="!modelConfigs.length" class="mp-empty">
+          暂无第三方配置，可到「模型管理」新建
         </div>
       </div>
     </Teleport>
@@ -239,8 +270,39 @@ function scrollToQ(i: number) {
   document.getElementById(`q-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
-// 模型角标（welcome-card 顶部右侧）：直接读当前配置的对话模型名
-const modelLabel = computed(() => localStorage.getItem('zhiku_model') || 'kb-agent')
+// 模型选择器（v1.8）：内置默认 + /models 返回的第三方配置，选中 id 持久化
+const modelId = ref(localStorage.getItem('zhiku_model_id') || '')
+const modelConfigs = ref<any[]>([])
+const modelPop = ref<{ x: number; y: number } | null>(null)
+
+const modelLabel = computed(() => {
+  const sel = modelConfigs.value.find((c) => String(c.id) === modelId.value)
+  if (sel) return sel.name
+  const def = modelConfigs.value.find((c) => c.is_default)
+  if (def) return def.name
+  return localStorage.getItem('zhiku_model') || 'kb-agent'
+})
+
+async function toggleModelPop(e: MouseEvent) {
+  if (modelPop.value) { modelPop.value = null; return }
+  if (!modelConfigs.value.length) {
+    try {
+      const { data } = await api.get('/models')
+      modelConfigs.value = data.configs || []
+    } catch { /* 拉取失败仍可使用内置默认 */ }
+  }
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const W = 280
+  const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
+  modelPop.value = { x, y: r.bottom + 8 }
+}
+
+function pickModel(c: any | null) {
+  modelId.value = c ? String(c.id) : ''
+  if (c) localStorage.setItem('zhiku_model_id', String(c.id))
+  else localStorage.removeItem('zhiku_model_id')
+  modelPop.value = null
+}
 
 const suggestions = [
   '这个知识库覆盖了哪些内容？',
@@ -350,6 +412,7 @@ function streamQuestion(q: string) {
     (stage, status) => {
       stages.value = { ...stages.value, [stage]: status }
     },
+    { model_id: modelId.value || undefined },
   )
 }
 
@@ -429,6 +492,9 @@ function onDocClick(e: MouseEvent) {
   const t = e.target as HTMLElement
   if (chunkPop.value && !t.closest('.chunk-pop') && !t.closest('.ma-cite') && !t.closest('.mar-sec')) {
     chunkPop.value = null
+  }
+  if (modelPop.value && !t.closest('.model-pop') && !t.closest('.pw-model') && !t.closest('.pgt-model')) {
+    modelPop.value = null
   }
 }
 
@@ -772,6 +838,42 @@ watch(
   padding: 6px 12px; border-top: 1px dashed var(--zhiku-border);
   font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3);
 }
+
+/* 模型选择弹层（v1.8） */
+.model-pop {
+  position: fixed; z-index: 3000;
+  width: 280px; max-width: calc(100vw - 24px);
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+  box-shadow: var(--zhiku-shadow-2);
+  padding: 6px; display: flex; flex-direction: column; gap: 2px;
+}
+.mp-head {
+  padding: 6px 8px 4px;
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em;
+  color: var(--zhiku-ink-3);
+}
+.mp-item {
+  display: flex; align-items: center; gap: 8px;
+  border: none; background: transparent; text-align: left;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
+}
+.mp-item:hover { background: var(--zhiku-surface-2); }
+.mp-item.on { background: var(--zhiku-brand-wash); }
+.mp-ic { flex-shrink: 0; color: var(--zhiku-ink-3); }
+.mp-item.on .mp-ic { color: var(--zhiku-brand-mid); }
+.mp-name {
+  min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--zhiku-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mp-meta {
+  flex-shrink: 0; margin-left: auto; max-width: 110px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3);
+}
+.mp-check { flex-shrink: 0; color: var(--zhiku-brand-mid); }
+.mp-empty { padding: 10px 8px 8px; font-size: 11.5px; color: var(--zhiku-ink-3); }
 
 .pgt-outline {
   position: fixed; right: 20px; top: 50%; transform: translateY(-50%);

@@ -26,13 +26,22 @@ export interface FinalEvent {
   citations: Citation[]
 }
 
-/** 发起流式问答：onDelta 每块增量，onStage 管线阶段进度（rewrite/retrieve/generate × running/done），onFinal 终态（含回答）。返回 AbortController 用于中断。 */
+/** 问答请求附加参数（v1.8）：指定模型 / 智能体 / @ 限定知识库 / 附件，均可选 */
+export interface ChatExtras {
+  model_id?: string
+  agent_id?: string
+  mention_sources?: string[]
+  attachments?: string[]
+}
+
+/** 发起流式问答：onDelta 每块增量，onStage 管线阶段进度（rewrite/retrieve/generate × running/done），onFinal 终态（含回答），extras 附加参数展开进请求体。返回 AbortController 用于中断。 */
 export function chatStream(
   question: string,
   threadId: string,
   onDelta: (delta: string) => void,
   onFinal: (final: FinalEvent) => void,
   onStage?: (stage: string, status: string) => void,
+  extras?: ChatExtras,
 ): AbortController {
   const controller = new AbortController()
   const token = localStorage.getItem('zhiku_token')
@@ -45,7 +54,7 @@ export function chatStream(
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ question, thread_id: threadId }),
+        body: JSON.stringify({ question, thread_id: threadId, ...extras }),
         signal: controller.signal,
       })
       if (!resp.ok) {

@@ -7,6 +7,7 @@
 from fastapi import APIRouter, Depends
 
 from api.deps import get_cfg, get_current_user
+from db import list_model_configs
 
 router = APIRouter()
 
@@ -40,4 +41,6 @@ def model_catalog(user: dict = Depends(get_current_user)):
             "chunk_overlap": cfg.chunk_overlap,
             "refuse_threshold": cfg.effective_refuse_threshold,
         },
+        # v1.8 StageA：第三方模型配置列表（脱敏），对话内选择器数据源
+        "configs": list_model_configs(cfg.db_path_abs),
     }

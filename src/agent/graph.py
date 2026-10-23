@@ -135,7 +135,8 @@ def _is_casual(question: str) -> bool:
     return any(p.search(question) for p in _CASUAL_PATTERNS)
 
 
-def build_graph(config: Config, user: dict | None = None):
+def build_graph(config: Config, user: dict | None = None,
+                chat_model=None):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
@@ -143,12 +144,15 @@ def build_graph(config: Config, user: dict | None = None):
     user（v0.4.6，FR-027/029，LLD §2.9）：登录用户 dict（含 id / role）；
     None 保持 CLI 免登录现状（cli_user 归属 + 全库可见，向后兼容
     eval 与既有测试）。
+    chat_model（v1.8 StageA）：外部构建好的对话模型实例（对话内
+    模型选择器按 model_config 行构建传入）；None 时按 Config 构建
+    （原行为）。
     """
     from auth import visible_sources
     from config import get_chat_model, get_embedder
 
     embedder = get_embedder(config)
-    chat_model = get_chat_model(config)
+    chat_model = chat_model or get_chat_model(config)
     collection = get_collection(
         config.collection_name, config.persist_dir_abs, embedder
     )

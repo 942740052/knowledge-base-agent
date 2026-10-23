@@ -82,6 +82,10 @@ def stream_answer(graph, question, thread_id):
 class ChatBody(BaseModel):
     question: str
     thread_id: str | None = None
+    model_id: int | None = None          # v1.8 StageA：指定对话模型配置（None=默认行或 .env）
+    agent_id: int | None = None          # v1.8 StageB：指定智能体
+    mention_sources: list[str] | None = None   # v1.8 StageC：@ 文档限定检索
+    attachments: list[dict] | None = None      # v1.8 StageD：附件（{id, name}）
 
 
 @router.post("/chat")
@@ -90,7 +94,23 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     if not question:
         raise HTTPException(400, "问题不能为空")
     cfg = get_cfg()
-    graph = build_graph(cfg, user)
+    # v1.8 StageA 模型选择：显式 model_id 优先（非法 400），其次默认行，
+    # 都没有则回落 .env 全局配置（build_graph 内部构建）
+    chat_model = None
+    if body.model_id is not None:
+        from db import get_model_config
+        row = get_model_config(cfg.db_path_abs, body.model_id)
+        if row is None:
+            raise HTTPException(400, "模型配置不存在")
+        from config import build_chat_model_from_config
+        chat_model = build_chat_model_from_config(cfg, row)
+    elif not cfg.offline:
+        from db import get_default_model_config
+        default_row = get_default_model_config(cfg.db_path_abs)
+        if default_row:
+            from config import build_chat_model_from_config
+            chat_model = build_chat_model_from_config(cfg, default_row)
+    graph = build_graph(cfg, user, chat_model=chat_model)
     tid = body.thread_id or str(uuid.uuid4())
     gen, final = stream_answer(graph, question, tid)
 

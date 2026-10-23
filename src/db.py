@@ -126,6 +126,22 @@ CREATE TABLE IF NOT EXISTS wiki_edge (
     UNIQUE(src_page_id, dst_page_id)
 );
 CREATE INDEX IF NOT EXISTS idx_edge_src ON wiki_edge(src_page_id);
+-- ===== v1.8 StageA：模型配置（连接第三方 OpenAI 兼容模型，对齐 WeKnora 模型设置）=====
+-- v1.8 约定变更：第三方模型的 base_url / api_key / model_name 存本表
+-- （本地 SQLite，取代 FR-034「密钥只走环境变量」的对话模型范围）；
+-- 列表接口永不回显 api_key 明文，只回 key_configured 布尔。
+CREATE TABLE IF NOT EXISTS model_config (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    provider    TEXT NOT NULL DEFAULT 'openai-compatible',
+    base_url    TEXT NOT NULL,
+    api_key     TEXT NOT NULL DEFAULT '',
+    model_name  TEXT NOT NULL,
+    temperature REAL,
+    is_default  INTEGER NOT NULL DEFAULT 0,
+    creator_id  INTEGER REFERENCES user(id),
+    created_at  TEXT NOT NULL
+);
 """
 
 
@@ -1029,5 +1045,136 @@ def list_wiki_edges(db_path: str) -> list[dict]:
                ORDER BY e.id"""
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# ===== v1.8 StageA 模型配置（model_config 表）=====
+
+def _sanitize_model_config(row: sqlite3.Row) -> dict:
+    """脱敏转换：api_key 永不回显，只回 key_configured 布尔。"""
+    d = dict(row)
+    d.pop("api_key", None)
+    d["key_configured"] = bool(d.pop("_has_key", 0))
+    d["is_default"] = bool(d.get("is_default", 0))
+    return d
+
+
+def create_model_config(db_path: str, name: str, base_url: str, model_name: str,
+                        api_key: str = "", provider: str = "openai-compatible",
+                        temperature: float | None = None,
+                        is_default: bool = False,
+                        creator_id: int | None = None) -> dict:
+    """新建模型配置；is_default=True 时清掉其他行的默认标记。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        if is_default:
+            conn.execute("UPDATE model_config SET is_default = 0")
+        cur = conn.execute(
+            """INSERT INTO model_config
+               (name, provider, base_url, api_key, model_name,
+                temperature, is_default, creator_id, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (name, provider, base_url, api_key, model_name,
+             temperature, int(is_default), creator_id, now),
+        )
+        conn.commit()
+        row = conn.execute(
+            """SELECT id, name, provider, base_url, model_name, temperature,
+                      is_default, created_at, (api_key != '') AS _has_key
+               FROM model_config WHERE id = ?""", (cur.lastrowid,)
+        ).fetchone()
+        return _sanitize_model_config(row)
+    finally:
+        conn.close()
+
+
+def list_model_configs(db_path: str) -> list[dict]:
+    """全部模型配置（脱敏）：默认行排最前，其余按创建倒序。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT id, name, provider, base_url, model_name, temperature,
+                      is_default, created_at, (api_key != '') AS _has_key
+               FROM model_config
+               ORDER BY is_default DESC, id DESC"""
+        ).fetchall()
+        return [_sanitize_model_config(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_model_config(db_path: str, config_id: int) -> dict | None:
+    """单条配置（含 api_key，仅供服务端构建模型实例，禁止直出接口）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM model_config WHERE id = ?", (config_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_default_model_config(db_path: str) -> dict | None:
+    """默认模型配置（is_default=1）；用于 chat 未显式选模型时的缺省。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM model_config WHERE is_default = 1 LIMIT 1"
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def update_model_config(db_path: str, config_id: int,
+                        name: str | None = None,
+                        base_url: str | None = None,
+                        model_name: str | None = None,
+                        api_key: str | None = None,
+                        temperature: float | None = None,
+                        is_default: bool | None = None) -> bool:
+    """更新模型配置；api_key=None 表示不改（编辑时留空=保留旧 key）。"""
+    fields: list[str] = []
+    values: list = []
+    if name is not None:
+        fields.append("name = ?"); values.append(name)
+    if base_url is not None:
+        fields.append("base_url = ?"); values.append(base_url)
+    if model_name is not None:
+        fields.append("model_name = ?"); values.append(model_name)
+    if api_key is not None and api_key != "":
+        fields.append("api_key = ?"); values.append(api_key)
+    if temperature is not None:
+        fields.append("temperature = ?"); values.append(temperature)
+    conn = get_conn(db_path)
+    try:
+        if is_default is True:
+            conn.execute("UPDATE model_config SET is_default = 0")
+            fields.append("is_default = 1")
+        elif is_default is False:
+            fields.append("is_default = 0")
+        if not fields:
+            return False
+        values.append(config_id)
+        cur = conn.execute(
+            f"UPDATE model_config SET {', '.join(fields)} WHERE id = ?", values
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_model_config(db_path: str, config_id: int) -> bool:
+    conn = get_conn(db_path)
+    try:
+        cur = conn.execute(
+            "DELETE FROM model_config WHERE id = ?", (config_id,)
+        )
+        conn.commit()
+        return cur.rowcount > 0
     finally:
         conn.close()

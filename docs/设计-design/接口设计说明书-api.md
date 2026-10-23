@@ -546,7 +546,12 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/memories` | GET | Bearer（v1.7） | — | `[{id, content, status, source_session_id, created_at}]`（仅本人） | 长期记忆 |
 | `/api/memories/{id}/confirm` | POST | Bearer（v1.7） | — | `{ok}`（pending→confirmed，归属隔离） | 记忆确认流 |
 | `/api/memories/{id}` | PATCH/DELETE | Bearer（v1.7） | PATCH `{content?}` 或 `{status?}` | `{ok, status?}`（越权 404） | 记忆编辑/删除 |
-| `/api/models` | GET | Bearer（v1.7） | — | `{chat, embed, rerank: {name, provider, key_configured}, retrieval: {top_k, rerank, refuse_threshold...}}`（只读，不回显密钥明文） | 模型目录 |
+| `/api/models` | GET | Bearer（v1.7） | — | `{chat, embed, rerank: {name, provider, key_configured}, retrieval: {...}, configs: [...]}`（v1.8 追加 configs=第三方模型配置列表，脱敏） | 模型目录 |
+| `/api/model-configs` | GET | Bearer（v1.8） | — | `[{id, name, provider, base_url, model_name, temperature, is_default, key_configured, creator_id, created_at}]`（**api_key 永不回显**，仅 `key_configured` 布尔） | 第三方模型列表 |
+| `/api/model-configs` | POST | Bearer+admin（v1.8） | `{name, base_url, model_name, api_key?, provider?, temperature?, is_default?}` | `{ok, id}`；name/base_url/model_name 必填 400；is_default=true 自动清其他行默认 | 新建模型配置 |
+| `/api/model-configs/{id}` | PATCH | Bearer+admin（v1.8） | `{name?, base_url?, model_name?, api_key?, temperature?, is_default?}` | `{ok}`；api_key 为 None 或 '' 表示**保留旧 Key**；404 无此配置 | 编辑模型配置 |
+| `/api/model-configs/{id}` | DELETE | Bearer+admin（v1.8） | — | `{ok}`；404 无此配置 | 删除模型配置 |
+| `/api/chat`（v1.8 扩展） | POST | Bearer | `{question, thread_id, model_id?, agent_id?, mention_sources?, attachments?}` | SSE（见 8.2）；`model_id` 指定第三方配置（400 不存在），否则非离线时回退**默认行**；离线模式忽略模型配置返回 OfflineChatModel；四附加字段为 B/C/D Stage 预留 | 对话模型切换 |
 | `/api/wiki/pages` | GET | Bearer（v1.7） | — | `[{id, title, slug, status, links, updated_at}]`（全员可读） | Wiki 列表 |
 | `/api/wiki/pages/{id}` | GET | Bearer（v1.7） | — | `{id, title, content_md, status, error, sources}`；404 无此页 | Wiki 阅读 |
 | `/api/wiki/generate` | POST | Bearer+admin（v1.7） | `{sources: [文件名], title?}` | `{id, status: "generating"}`（BackgroundTasks：collect_docs_text→LLM 生成 `[[链接]]`（prompt 注入既有页面标题，v1.7.1 只允许引用真实标题）→parse_wiki_links 建边；失败落 failed+error） | Wiki 生成 |

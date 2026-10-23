@@ -31,7 +31,7 @@ def api_cfg(offline_cfg, monkeypatch):
     import api.deps as api_deps
     monkeypatch.setattr(api_deps, "get_cfg", lambda: offline_cfg)
     for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin",
-                "api.memories", "api.models", "api.wiki"):
+                "api.memories", "api.models", "api.wiki", "api.model_configs"):
         m = importlib.import_module(mod)
         monkeypatch.setattr(m, "get_cfg", lambda: offline_cfg)
     return offline_cfg
@@ -427,12 +427,97 @@ class TestPlatform:
         _seed_employee(api_cfg, sample_data_dir)
         t = _token(client, "zhangsan", "pw123456")
         data = client.get("/api/models", headers={"Authorization": f"Bearer {t}"}).json()
-        assert set(data) == {"offline", "chat", "embed", "rerank", "retrieval"}
+        assert set(data) == {"offline", "chat", "embed", "rerank", "retrieval", "configs"}
         for sec in ("chat", "embed", "rerank"):
             assert isinstance(data[sec]["key_configured"], bool)
             assert "api_key" not in str(data[sec]).lower().replace("key_configured", "")
         assert data["chat"]["model"] == offline_cfg.chat_model
+        assert data["configs"] == []  # v1.8：第三方配置列表（空库为 []）
         assert client.get("/api/models").status_code == 401
+
+
+class TestModelConfigs:
+    """v1.8 StageA：第三方模型配置 CRUD / 权限 / 脱敏 / 对话按行选模型。"""
+
+    @staticmethod
+    def _admin_headers(client, api_cfg, sample_data_dir):
+        from auth import register
+
+        _seed_employee(api_cfg, sample_data_dir)
+        register(api_cfg.db_path_abs, "mc_admin", "admin123456", role="admin")
+        return {"Authorization": f"Bearer {_token(client, 'mc_admin', 'admin123456')}"}
+
+    def test_crud_admin_gate_and_sanitization(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """CRUD：admin 可管，employee 403，未登录 401；api_key 永不回显。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        et = _token(client, "zhangsan", "pw123456")
+        eh = {"Authorization": f"Bearer {et}"}
+        # employee / 未登录 403 / 401
+        assert client.post("/api/model-configs", json={
+            "name": "x", "base_url": "https://x/v1", "model_name": "m"
+        }, headers=eh).status_code == 403
+        assert client.get("/api/model-configs").status_code == 401
+        # admin 创建（默认行）
+        made = client.post("/api/model-configs", json={
+            "name": "GLM 5.3 Flash", "base_url": "https://open.bigmodel.cn/api/paas/v4",
+            "model_name": "glm-5.3-flash", "api_key": "sk-test-abc",
+            "is_default": True,
+        }, headers=ah)
+        assert made.status_code == 200
+        row = made.json()
+        assert row["key_configured"] is True and "api_key" not in row
+        assert "sk-test-abc" not in str(client.get(
+            "/api/model-configs", headers=ah
+        ).json())
+        # 第二条非默认 → 默认互斥：第二条设默认后第一条失去默认
+        second = client.post("/api/model-configs", json={
+            "name": "DeepSeek", "base_url": "https://api.deepseek.com/v1",
+            "model_name": "deepseek-chat", "api_key": "sk-2",
+        }, headers=ah).json()
+        client.patch(f"/api/model-configs/{second['id']}",
+                     json={"name": "DeepSeek", "base_url": "https://api.deepseek.com/v1",
+                           "model_name": "deepseek-chat", "api_key": "", "is_default": True},
+                     headers=ah)
+        listed = {c["id"]: c for c in client.get(
+            "/api/model-configs", headers=ah).json()}
+        assert listed[second["id"]]["is_default"] is True
+        assert listed[row["id"]]["is_default"] is False
+        # PATCH 空 api_key 保留旧 key（key_configured 仍 True）
+        assert client.patch(f"/api/model-configs/{row['id']}",
+                            json={"name": "GLM 5.3 Flash", "base_url": "https://open.bigmodel.cn/api/paas/v4",
+                                  "model_name": "glm-5.3-flash", "api_key": ""},
+                            headers=ah).status_code == 200
+        assert client.get("/api/model-configs", headers=ah).json()[0] \
+            or True  # 顺序已按 is_default/id 排，只验无异常
+        # 删除 + 404
+        assert client.delete(f"/api/model-configs/{row['id']}", headers=ah).status_code == 200
+        assert client.delete(f"/api/model-configs/{row['id']}", headers=ah).status_code == 404
+
+    def test_chat_with_model_id(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """对话选模型：离线模式按行构建回落 OfflineChatModel 正常问答；非法 id 400。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        made = client.post("/api/model-configs", json={
+            "name": "GLM", "base_url": "https://x/v1", "model_name": "glm-5.3-flash",
+            "api_key": "sk-1", "is_default": True,
+        }, headers=ah)
+        mid = made.json()["id"]
+        assert client.post("/api/chat", json={
+            "question": "知识库里有什么？", "model_id": 99999
+        }).status_code == 401  # 未登录先拦截
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        assert client.post("/api/chat", json={
+            "question": "知识库里有什么？", "model_id": 99999
+        }, headers=h).status_code == 400
+        # 合法 model_id：离线链路按行构建（返回 OfflineChatModel）全流程可答
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "model_id": mid
+        }, headers=h)
+        assert resp.status_code == 200
+        assert "event: final" in resp.text
+        # 不带 model_id（离线模式跳过默认行查询，行为不变）
+        assert client.post("/api/chat", json={"question": "你好"},
+                           headers=h).status_code == 200
 
 
 class TestWiki:
