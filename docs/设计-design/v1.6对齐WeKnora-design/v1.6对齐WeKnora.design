@@ -1,9 +1,4 @@
 {
-  "config": {
-    "autoLayout": true,
-    "deviceType": "desktop",
-    "projectName": "知库 v1.6 · WeKnora 对齐"
-  },
   "data": [
     {
       "id": "page-page-login",
@@ -11,8 +6,15 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 0 },
-      "devMetadata": { "htmlSrc": "pages/page-login.html", "interactions": [] }
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-login.html",
+        "interactions": []
+      }
     },
     {
       "id": "page-page-chat-welcome",
@@ -20,8 +22,15 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 1 },
-      "devMetadata": { "htmlSrc": "pages/page-chat-welcome.html", "interactions": [] }
+      "canvasData": {
+        "x": 0,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-chat-welcome.html",
+        "interactions": []
+      }
     },
     {
       "id": "page-page-chat-thread",
@@ -29,8 +38,15 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 1 },
-      "devMetadata": { "htmlSrc": "pages/page-chat-thread.html", "interactions": [] }
+      "canvasData": {
+        "x": 480,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-chat-thread.html",
+        "interactions": []
+      }
     },
     {
       "id": "page-page-agents",
@@ -38,8 +54,15 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 1 },
-      "devMetadata": { "htmlSrc": "pages/page-agents.html", "interactions": [] }
+      "canvasData": {
+        "x": 960,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-agents.html",
+        "interactions": []
+      }
     },
     {
       "id": "page-page-artifacts",
@@ -47,8 +70,15 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 1 },
-      "devMetadata": { "htmlSrc": "pages/page-artifacts.html", "interactions": [] }
+      "canvasData": {
+        "x": 1440,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-artifacts.html",
+        "interactions": []
+      }
     },
     {
       "id": "page-page-toolbox",
@@ -56,8 +86,15 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 1 },
-      "devMetadata": { "htmlSrc": "pages/page-toolbox.html", "interactions": [] }
+      "canvasData": {
+        "x": 1920,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-toolbox.html",
+        "interactions": []
+      }
     },
     {
       "id": "page-page-kb",
@@ -65,8 +102,56 @@
       "type": "page",
       "version": 1,
       "createdAt": 1792725000000,
-      "canvasData": { "x": 0, "y": 0, "group": 1 },
-      "devMetadata": { "htmlSrc": "pages/page-kb.html", "interactions": [] }
+      "canvasData": {
+        "x": 2400,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-kb.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-page-space-detail",
+      "title": "知识库空间 · 空间详情",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792755000000,
+      "canvasData": {
+        "x": 2880,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-space-detail.html",
+        "interactions": [],
+        "derivedFromPageId": "page-page-kb"
+      }
+    },
+    {
+      "id": "page-page-chat-params",
+      "title": "问答 · 检索参数面板",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792755000001,
+      "canvasData": {
+        "x": 3360,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-chat-params.html",
+        "interactions": [],
+        "stateGroup": "chat",
+        "stateRole": "derived",
+        "derivedFromPageId": "page-page-chat-thread"
+      }
     }
-  ]
+  ],
+  "config": {
+    "autoLayout": true,
+    "deviceType": "desktop",
+    "projectName": "知库 v1.6 · WeKnora 对齐"
+  }
 }

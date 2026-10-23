@@ -535,6 +535,23 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/admin/logs` | GET | Bearer+admin | `?level=` | `[{time, level, module, message}]` | FR-037 |
 | `/api/artifacts` | GET | Bearer（v1.6） | — | `[{source, name, type, count, sections, last_time, from_sessions, session_ids}]`（按 qa_record.citations 聚合派生，不建新表；admin 全量 / 员工仅本人 user_id） | 产物沉淀 |
 | `/api/tools` | GET | Bearer（v1.6） | — | `{groups: [{key, name, desc, enabled, tools: [{name, desc}]}]}`（local = agent/tools.py 注册表；mcp = config.mcp_command 状态，只读） | 工具清单 |
+| `/api/docs/chunk` | GET | Bearer（v1.7） | `?source=&chunk_index=` | `{source, chunk_index, section, content}`；不可见 404、旧版索引（无 chunk_index 元数据）返回 404 由前端降级提示 | 引用切片原文浮层 |
+| `/api/docs/reindex` | POST | Bearer+admin（v1.7） | `{source}` | `{ok, task_id}`（BackgroundTasks 重索引，原路径优先回退 data_dir/文件名） | 文档重索引队列 |
+| `/api/docs/folders` | GET/POST | Bearer / Bearer+admin（v1.7） | POST `{name, parent_id?}` | GET `[{id, name, parent_id, doc_count}]`；POST `{id, name, parent_id}` | 文件夹树 |
+| `/api/docs/folders/{id}` | PATCH/DELETE | Bearer+admin（v1.7） | PATCH `{name?}` | PATCH `{ok}`；DELETE `{ok}`（子文件夹上提 + 文档归 NULL） | 文件夹树管理 |
+| `/api/docs/move` | POST | Bearer+admin（v1.7） | `{source, folder_id}` | `{ok}`（folder_id=null 归未分类） | 文档归类 |
+| `/api/docs/{source}/chunks` | GET | Bearer（v1.7） | — | `{origin: "sqlite"\|"legacy", items: [{id, chunk_index, section, content, content_hash, chroma_id}]}`（优先 SQLite chunk 表，无则 Chroma 回读） | 切片抽屉 |
+| `/api/chunks/{id}` | PUT | Bearer+admin（v1.7） | `{content}` | `{ok, changed}`（内容未变 changed=false 跳过重嵌入；变更则 SQLite 更新 + Chroma delete/add 同 chroma_id） | 切片编辑重嵌入 |
+| `/api/tasks` | GET | Bearer+admin（v1.7） | — | `[{id, action, status, error, stages, created_at, finished_at}]`（stages 时间线 JSON 反序列化） | 任务中心 |
+| `/api/memories` | GET | Bearer（v1.7） | — | `[{id, content, status, source_session_id, created_at}]`（仅本人） | 长期记忆 |
+| `/api/memories/{id}/confirm` | POST | Bearer（v1.7） | — | `{ok}`（pending→confirmed，归属隔离） | 记忆确认流 |
+| `/api/memories/{id}` | PATCH/DELETE | Bearer（v1.7） | PATCH `{content?}` 或 `{status?}` | `{ok, status?}`（越权 404） | 记忆编辑/删除 |
+| `/api/models` | GET | Bearer（v1.7） | — | `{chat, embed, rerank: {name, provider, key_configured}, retrieval: {top_k, rerank, refuse_threshold...}}`（只读，不回显密钥明文） | 模型目录 |
+| `/api/wiki/pages` | GET | Bearer（v1.7） | — | `[{id, title, slug, status, links, updated_at}]`（全员可读） | Wiki 列表 |
+| `/api/wiki/pages/{id}` | GET | Bearer（v1.7） | — | `{id, title, content_md, status, error, sources}`；404 无此页 | Wiki 阅读 |
+| `/api/wiki/generate` | POST | Bearer+admin（v1.7） | `{sources: [文件名], title?}` | `{id, status: "generating"}`（BackgroundTasks：collect_docs_text→LLM 生成 `[[链接]]`→parse_wiki_links 建边；失败落 failed+error） | Wiki 生成 |
+| `/api/wiki/pages/{id}/retry` | POST | Bearer+admin（v1.7） | — | `{ok}`（generating 状态 409 拒绝） | Wiki 重试 |
+| `/api/wiki/graph` | GET | Bearer（v1.7） | — | `{nodes: [{id, title, status}], edges: [{src, dst}]}`（wiki_edge JOIN 双端标题） | 知识图谱 |
 
 ### 8.2 SSE 流式协议（`POST /api/chat`）
 
@@ -546,13 +563,20 @@ data: {"delta": "试用期不超过六"}
 event: token
 data: {"delta": "个月"}
 
+event: stage
+data: {"stage": "rewrite", "status": "done"}
+
+event: stage
+data: {"stage": "retrieve", "status": "running"}
+
 event: final
 data: {"route": "kb", "answer": "…", "score": 0.9993,
-       "citations": [{"no": 1, "source": "…", "section": "…"}]}
+       "citations": [{"no": 1, "source": "…", "section": "…", "chunk_index": 6}]}
 ```
 
 - 逐块：`event: token`，`data: {delta}`（来自 `stream_answer` 的 messages 通道流式增量）；
-- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库）；
+- **阶段（v1.7）**：`event: stage`，`data: {stage, status}`——stage ∈ `rewrite / retrieve / generate`，status ∈ `running / done`；由 SSE 三通道（messages/values/updates）捕获 LangGraph 节点生命周期映射（`_NODE_STAGES`：rewrite_node→(rewrite,retrieve)、classify_node→(retrieve,generate)、回答节点→(generate,None)），前端渲染三步指示条；
+- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示）；
 - 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录。
 
 ### 8.3 鉴权与错误约定

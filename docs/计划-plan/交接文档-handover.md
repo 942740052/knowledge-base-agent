@@ -12,8 +12,8 @@
 | 维度 | 状态 |
 |---|---|
 | 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成） |
-| 当前版本 | **v0.8.0**（Web 前端**第三轮精修**：**登录页单卡片 3D 翻转** + **组件风格统一** + **信息层级清晰** + **交互反馈完整** + **卡片化布局** + **文字可读性治理** + **JWT 无状态登录态**） |
-| 测试 | pytest **187/187 全绿**（全离线可跑，无网络无密钥可复现）+ CLI/Web 实跑验证 + 浏览器逐页验收（v0.5.2 起口径） |
+| 当前版本 | **v1.7**（全面对齐 WeKnora 第二期 · 四 Stage：问答体验深化——SSE stage 三步指示条 + 引用切片浮层 + 重新生成 / 知识库管理深化——文件夹树 + 切片编辑重嵌入 + 任务中心 / 平台能力——长期记忆确认流 + 模型目录 + ⌘K 命令面板 / Wiki 与知识图谱——LLM 生成 [[]] 互链页 + 自绘力导向 SVG；前一版本 v1.6 对齐 WeKnora 企业级形态）——详见 §14 速览与 README §六版本链 |
+| 测试 | pytest **99/99 全绿**（全离线可跑，无网络无密钥可复现；v1.2 移除 Streamlit 111 条用例后的基数，v1.7 新增 9 条）+ 浏览器逐页实测（v1.7 四 Stage 全项 PASS） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
 | 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）** |
@@ -598,3 +598,107 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 | ④ 文档 | README（版本行/目录/运行方式/成果）/ TodoList（第九阶段勾选）/ 本文档 / 演进方案 / AGENTS 目录口径 | 论文提纲待学校模板 |
 
 **当前形态**：业务内核（agent/retrieval/document/auth/db/config）+ FastAPI 网关（`src/api/`）+ Vue 3 SPA（`frontend/`）——CLI 六模式（`src/main.py`）保留不变。
+
+---
+
+## 14 v1.3 → v1.6 交接速览（详细记录见 README §六版本链 + 对应版本 LLD 变更记录）
+
+| 版本 | 交付内容 | 关键落点 |
+|---|---|---|
+| v1.3 | 登录页极简重构 + **密码策略统一**（前后端口径一致：需同时包含字母和数字，≥10 位混合判定强档；后端 `auth.py` register 增加混合校验 + 测试用例） | `frontend/src/views/LoginView.vue`、`src/api/auth.py` |
+| v1.4 | **知识库未命中兜底闲聊**：低分域外题不再硬拒答，诚实声明未命中并标注「不来自知识库」，审计仍按未覆盖归档；`REFUSAL_MESSAGE` 与 `UNAVAILABLE_MESSAGE` 两类拒答文案分离 | `src/agent/graph.py`（classify/route 分支）、`src/config.py`（`offline_refuse_threshold=0.10`） |
+| v1.5 | **主界面全站重构**：`docs/设计-design/主界面重构-design/` 10 页高保真驱动，9 页改版 + 3 新页（管理总览/知识库概览/个人中心）；`tokens.css` 升级 `--zhiku-*` 全语义令牌；后端 `GET /api/sessions` + SPA history 回退 | `MainLayout.vue`、各 View、`src/api/app.py` |
+| v1.5.1 | **缓存策略根治**：`app.py` 新增 `cache_control` 中间件（HTML 入口 `no-cache` + `/assets/` hash 资源 `immutable` 一年），发新版免手动 Ctrl+F5 | `src/api/app.py` |
+| v1.5.2 | **来源卡聚合 + 正文加粗**：同文件多片段合并单卡（文件名 + 「N 处」徽标 + 节标题 chips），`renderAnswer` 升级 `esc → bold → citeify` | `frontend/src/views/ChatView.vue` |
+| v1.6 | **对齐 WeKnora 企业级形态**：应用壳重写为无顶栏纯侧栏 260px（可收起 72px、<960px 自适应；品牌行 + 主导航 5 项 + 管理分组 + 侧栏会话区 + 底部用户卡）；登录页改左右分栏 + 纯 CSS 品牌轮播（右表单原生校验）；**新增智能体页**（4 预设 `?agent=` 预填）/ **产物页**（`GET /api/artifacts` 按 `qa_record.citations` 聚合派生，不建新表；`db.list_artifacts` 新增 `_artifact_type` 扩展名类型推断）/ **工具箱页**（`GET /api/tools` 注册表 + MCP 状态只读）；PageHeader 统一页头接入 8 存量页；设计稿在 `docs/设计-design/v1.6对齐WeKnora-design/` | 壳 `MainLayout.vue`、三新 View、`src/api/artifacts.py`/`tools.py`、Git：backup/v1.5.2 快照 + master 61873f8 + tag v1.6 已推 Gitee |
+| v1.7 | **全面对齐 WeKnora 第二期（四 Stage）**：① 问答体验——SSE `event: stage` 三步指示条（改写/检索/生成）+ 引用角标点击弹切片原文浮层（`chunk_index` 定位）+ 重新生成 + 问题大纲锚点；② 知识库管理——文件夹树（CRUD+归类）+ 切片抽屉（浏览/编辑重嵌入，SQLite chunk 双写 + Chroma 同 chroma_id 覆盖）+ 重索引队列 + 任务中心；③ 平台能力——长期记忆（抽取 pending→确认→注入 prompt）+ 模型目录只读 + ⌘K 命令面板；④ Wiki 与知识图谱——LLM 生成 `[[]]` 互链 Wiki 页 + 自绘 SVG 力导向图谱 | 后端 `api/chat.py` 三通道 stage / `document/indexer.py` `_with_chunk_index` / `api/docs.py` 三路由组（docs/chunks/tasks/folders）/ `api/memories.py`、`api/models.py`、`api/wiki.py` / 新模块 `src/wiki/` / `db.py` 七新表（folder/doc_meta/chunk/ingest_task/memory/wiki_page/wiki_edge）；前端 `ChatView.vue` / `FolderTree.vue` + `DocsView.vue` / `TasksView.vue` / `ProfileView.vue` / `ModelsView.vue` / `CommandPalette.vue` / `WikiView.vue` + `WikiGraph.vue`；Git：backup/v1.6 快照 + 四 Stage 独立提交 + tag v1.7 推 Gitee |
+
+**v1.6 实测修复两 bug**：产物页后端缺 `type` 字段（`db.py`）与「来自」文本溢出卡片（`ArtifactsView.vue` 加 `min-width:0/max-width:100%/overflow:hidden`）。
+
+---
+
+## 15 v1.7 交付记录 +「空间文档管理 + 检索参数面板」暂缓方案存档
+
+> **⚠️ 状态变更（v1.7 收尾时更新）**：本轮 v1.7 实际执行的是用户批准的**「全面对齐 WeKnora 第二期」四 Stage 迭代**（计划文件 `.trae/documents/v1.7全面对齐WeKnora迭代计划.md`），本节原定的「空间文档管理 + 检索参数面板」方案**暂缓未实施**——15.1 定稿方案与 15.2 代码调研结论仍然有效（调研零浪费），后续轮次可直接复用。
+
+### 15.0 v1.7 实际交付（四 Stage，全部完成并实测）
+
+| Stage | 交付内容 | 关键落点 |
+|---|---|---|
+| ① 问答体验深化 | SSE `event: stage` 三步指示条（改写/检索/生成，运行脉冲/完成打勾）+ 引用角标点击弹切片原文浮层（`chunk_index` 定位，旧索引降级提示）+ 重新生成 + 问题大纲锚点条 | `api/chat.py` 三通道 / `document/indexer.py` `_with_chunk_index` / `GET /api/docs/chunk` / `ChatView.vue` |
+| ② 知识库管理深化 | 文件夹树（CRUD + 文档归类）+ 切片抽屉（浏览/编辑重嵌入，SQLite chunk 双写 + Chroma 同 chroma_id 覆盖）+ 重索引队列 + 任务中心（阶段时间线） | `db.py` 四新表 / `api/docs.py` 三路由组 / `FolderTree.vue` / `DocsView.vue` / `TasksView.vue` |
+| ③ 平台能力补齐 | 长期记忆（kb/casual 轮次抽取 pending → 个人中心确认 → confirmed 注入 prompt「与资料冲突以资料为准」）+ 模型目录只读 + ⌘K 命令面板 | `memory` 表 + `memory_node` / `api/memories.py`、`api/models.py` / `ProfileView.vue` / `ModelsView.vue` / `CommandPalette.vue` |
+| ④ Wiki 与知识图谱 | LLM 按资料生成 `[[页面标题]]` 互链 Wiki 页（admin 异步任务 generating→ready/failed）+ 自绘 SVG 力导向图谱（斥力/弹簧/向心 200 步收敛） | 新模块 `src/wiki/` + `api/wiki.py` / `WikiView.vue` / `WikiGraph.vue` / mainNav 加 Wiki |
+
+**验证口径**：pytest **99/99** 全绿（新增 9 条：TestStageAndChunk / TestKBManage / TestPlatform / TestWiki）+ vue-tsc 0 错误 + 构建通过 + 浏览器实测全项 PASS（记忆卡确认流 / Wiki 生成 + 图谱节点点击 / 问答 stage 指示条 + 引用来源聚合卡 + 角标点击 380px 切片浮层 + 会话区新条目）。
+
+**原方案（暂缓存档）的定位**：v1.6 交付说明中列出的可选方向，用户曾拍板选前两项（① 知识库空间内文档管理 ② 检索参数可调面板），流程原定沿用 v1.6 模式：**设计稿 → 用户批准 → 落地 → 实测 → 文档 + Git**。**暂缓时状态**：方案定稿 + 代码调研完成 + 设计稿工作流准备完成（lane 上下文已读、写入锚点已定位），骨架节点尚未写入 .design、子代理尚未派发——后续接续从 15.4 清单开始。
+
+### 15.1 定稿方案（勿再重调研）
+
+**空间域模型**（物理上仍是同一 Chroma collection，检索内核不动，FR-029 过滤不变）：
+- 现有 `doc_visibility(source, role)` 是真实可见性载体。定义两个空间域：**全员共享空间** = `get_visibility('employee')` 命中的 sources；**管理员专用空间** = 其余 sources。
+
+**后端新增端点**：
+- `GET /api/spaces`（两空间带 doc_count/chunk_count 统计）
+- `GET /api/spaces/{key}/docs`（空间内文档列表，key∈`shared`|`private`）
+- `POST /api/spaces/{key}/docs`（上传；key=shared 自动 `set_visibility(source,'employee')`）
+- `POST/DELETE /api/spaces/{key}/docs/{source}/visibility`（移入/移出空间授权）
+- `GET /api/docs/{source}/detail`（节标题 + 块数，`list_sources` 已返回 sections）
+- `GET /api/docs/{source}/file`（下载原文，FileResponse from data_dir，仅 admin）
+- `GET /api/retrieval/defaults`（返回检索参数默认值 + 范围）
+
+**检索参数 per-request**：`ChatBody` 加 `params: dict|None`，白名单过滤后 `dataclasses.replace(cfg, **params)`（config 是 dataclass，`chat.py` 每请求本就 `build_graph(cfg,user)`，零额外成本）。可调参数：`retrieval_mode(hybrid|vector)`、`top_k 1-10`、`hybrid_candidate_k 4-16`、拒答阈值（`rerank_refuse_threshold` 与 `refuse_threshold`，0-1，按口径展示）、`chat_temperature 0-1`。全员可用，`localStorage zhiku_retrieval_params` 记忆，params≠默认时按钮显状态点。
+
+**默认值基准**（`src/config.py`）：`top_k=4`、`refuse_threshold=0.39`、`retrieval_mode='hybrid'`、`hybrid_candidate_k=8`、`rerank_refuse_threshold=0.50`、`chat_temperature=0.1`。
+
+### 15.2 关键代码调研结论（文件:行为，已核实）
+
+- `src/api/admin.py:38` `/admin/spaces` 现返回 chroma collection 名单（假空间，只有默认库）——v1.7 用 `/api/spaces` 替代其数据源
+- `src/api/docs.py`：`GET /api/docs`（可见性过滤）、`POST /api/docs`（admin 上传 → load_document → split → add_documents）、`DELETE /api/docs/{source}`
+- `src/db.py:414-453`：`set_visibility/remove_visibility/get_visibility(db_path, role)`
+- `src/agent/graph.py:119` `build_graph(config, user)`；classify_node 闭包捕获 `config.top_k` 等
+- `src/api/chat.py:51` `ChatBody{question, thread_id}`；`:57` chat() 每请求 build_graph
+- `src/document/indexer.py:134` `list_sources → [{source, chunks, sections}]`
+- `frontend/src/views/ChatView.vue`：欢迎态工具行 `pw-toolbar`（:18-33）/ 对话态 `pgt-toolbar`（:99-114），结构=模型按钮+attach+send；`send()`（:229）调 `chatStream(q, threadId, onDelta, onFinal)`；`chat.ts` body 只发 `{question, thread_id}`
+- `frontend/src/views/admin/SpacesView.vue`：静态空间卡链 `/admin/docs`；router admin 路由均 `meta:{admin:true}`
+
+### 15.3 设计稿工作流状态（solo-design 技能，lane=existing_edit_add_comparison）
+
+**目标 .design 改为 `docs/设计-design/v1.6对齐WeKnora-design/v1.6对齐WeKnora.design`**（画布当前打开的就是它；v1.7 页面是 v1.6 视觉的延续，挂进 v1.6 项目保证风格一致 + 派生/连线闭环。~~原定挂进旧 v1.5 的主界面重构.design~~ 已废弃——会混 v1.5/v1.6 两套壳）。
+
+**v1.6 项目现状**：`.design` 内 7 页（login/chat-welcome/chat-thread/agents/artifacts/toolbox/kb，id 前缀 `page-page-`），**全部 interactions=[]（该项目约定不连线）**；`runtime-orchestration-summary.json`（77KB，project.resolvedLane=complex_html_page，brandPrefix=zhiku，cssPath=colors_and_type.css，fillHtmlHeadCommand 模板在 project.fillHtmlHeadCommand）；`generation-tree.json` 与 summary 内嵌树并存（紧凑单行格式）；校验基线 validation-report.json success。
+
+**已完成的技能纪律步骤**：lane 上下文 6 文件 + mutation workflow 5 文件已 body-read（lane-runtime-contracts / lane-dispatch-index / shared-page-rendering-kernel / page-rendering-quality-gate / design-artifact-validation / delivery-evidence-contract / INTENT_WORKFLOW / edit-existing-project / existing-edit-dispatch-contract / existing-edit-page-runtime / orchestration-summary-fields / comparison-page-contract）。
+
+**两个新页面规格**：
+
+1. `page-page-space-detail`「知识库空间 · 空间详情」→ `pages/page-space-detail.html`
+   - 派生自 `page-page-kb`（sourcePageId），canvasData x:2880 y:373 group:1
+   - 内容：v1.6 壳（侧栏 active=知识库）+ PageHeader「全员共享空间」带面包屑（←知识库空间）+ 统计带（文档数/内容块/内容节/最近更新）+ 工具行（搜索框 + 类型筛选 chip + 「上传文档」翡翠主按钮）+ 文档表格（文件名+类型图标/大小/内容节/切块/可见空间/更新时间/操作：详情·下载·移出空间）+ **右侧常驻文档详情面板**（320px，非浮层——避免 overlay 连线义务：文件名+元信息行+节标题 chips+块数+可见空间徽标+下载原文/删除文档按钮）；8 行真实感示例数据（产品说明书.pdf、员工手册v2.docx〔选中态〕、常见问题FAQ.md、报销制度2026.pdf、入职指南.pptx、技术方案评审.md、客户案例集.docx、数据安全规范.pdf）
+   - pageType: information-dense
+2. `page-page-chat-params`「问答 · 检索参数面板」→ `pages/page-chat-params.html`
+   - 派生自 `page-page-chat-thread`（stateGroup:chat / stateRole:derived / derivedFromPageId），canvasData x:3360 y:373 group:1
+   - 内容：**复制** v1.6 `pages/page-chat-thread.html` 为基（derivedFromHtmlSrc 证据），工具行新增「参数」按钮（sliders-horizontal 图标，激活态 + 翡翠状态点），按钮上方弹参数面板浮层（~360px 右对齐、radius 14、shadow-2、细边框）：面板头「检索参数」+「恢复默认」文字按钮；5 行参数——检索模式分段控件（混合检索〔active〕/纯向量）、top_k 滑杆（4，1-10）、召回候选滑杆（8，4-16）、拒答阈值滑杆（0.50，0-1，注「rerank 口径」）、回答温度滑杆（0.1，0-1）；每行 label+值徽标+CSS 滑杆（track+fill+thumb，纯 CSS 非 input range）；值=默认的行带「默认」小 chip；脚注「调整自动记忆在本机」
+   - pageType: task-driven；子代理必须先 Read `pages/page-chat-thread.html` 全文再复制修改
+
+### 15.4 下一步操作清单（按序执行，接续点）
+
+1. **预注册 2 骨架节点**进 `v1.6对齐WeKnora.design`：Edit 锚点 = 文件末尾 page-page-kb 节点收尾（`"htmlSrc": "pages/page-kb.html",\n        "interactions": []\n      }\n    }\n  ],`），在其后追加两节点（结构仿现有节点：id/title/type/version/createdAt≈1792755000000/canvasData/devMetadata.htmlSrc+interactions[]；chat-params 节点 devMetadata 加 stateGroup/stateRole/derivedFromPageId，space-detail 节点加 derivedFromPageId）；interactions 保持 `[]`（项目约定）
+2. **更新 `runtime-orchestration-summary.json`**（4 处 Edit，锚点已核实）：
+   - a. pages 数组末尾（page-page-kb 记录结束于 :193 `}` + :194 `],`）追加 2 页记录（含 sourcePageId/sourceHtmlSrc/derivationType:"comparison-from-source"/inPlaceEditAllowed:false）
+   - b. `project.resolvedLane`: `"complex_html_page"` → `"existing_edit_add_comparison"`（:201），并在 project 下加 `comparisonEdit` 块（derivationType/inPlaceEditAllowed:false/sourceProjectLaneHeritage:继承 complex_html_page 建轮的 sharedProjectShellContract 与 styleContinuityAnchors）+ 把新 lane 的 contextRequirementsLoaded 覆盖 :206 起的数组（15.3 所列 12 文件）
+   - c. summary 内嵌 generationTree 的 gen-project-shell children（gen-page-kb 叶止于 :530）追加 2 个 page-leaf（status:"planned"）
+   - d. `dispatchPreflightManifest[]`（止于 :1427）追加 2 行（packetType:"ExistingEditPagePacket"，toolPolicy 四 false + allowedWritePaths）与 `expectedDispatches[]`（止于 :1577）追加 2 行（status 先 "planned"，子代理完成后改 "completed"+changedFiles+toolCallLedger）；`designRead.pagesRegistered`: 7→9（:338）
+3. **并行派发 2 个 general-purpose 子代理**（同一消息两个 Agent 调用），packet 要点：laneContract(existing_edit_add_comparison/ExistingEditPagePacket/existing-edit-page-runtime.md/existing-edit-dispatch-contract.md)、nodeId/htmlSrc/title/deviceType:desktop/viewportMode:app-shell/cssPath:colors_and_type.css/brandPrefix:zhiku/fillHtmlHeadCommand（`node "<SKILL_DIR>/shared-runtime/deterministic-tooling/apply-html-head-contract.mjs" "<design项目绝对路径>/colors_and_type.css" "<design项目绝对路径>/<htmlSrc>" --title="<页标题>" --lang="zh-CN" --prefix="zhiku"`，SKILL_DIR=`c:\Users\ASUS\.trae-cn\plugins\trae-remote-official\trae-design\0.1.3\skills\solo-design`）/pageType/qualityRisks/assets:[]/domIdsRequired/allowedWritePaths(仅各自 html)/forbiddenWriteRoots(.design、summary、验证报告)；**必须包含「Historical style continuity anchors」字面块**（brandHue #10B981 唯一品牌色相/typography Inter+Noto Sans SC 14px 基准标题 600 数字 tabular-nums/theme stone 暖白 #FAFAF9 底+白卡细边框 #E7E5E4+圆角 4/8/14/shadow 两档克制/图标全 Lucide data-lucide 禁 emoji/existingVocabulary 知库 ZHIKU·新对话·知识库·智能体·产物·工具箱·会话）；子代理需读：colors_and_type.css（token 名）、partials/project-shell.html（壳）、page-kb.html（页头模式参照）〔页 1〕或 page-chat-thread.html（复制基）〔页 2〕+ 质量门 page-rendering-quality-gate.md；完成 JSON 含 qualityGate/domIds/staticRenderingEvidence/viewportIntegrityEvidence/toolDisciplineEvidence
+4. **完成后回填** expectedDispatches status=completed；interactions 保持 []（不连线）
+5. **验证三连**（SKILL_DIR 同上）：`validate-lane-runtime-contract.mjs <design项目路径>` → `validate-design-workspace.mjs <design项目路径> --expected-pages=9 --report-json=<design项目路径>/validation-report.json` → `validate-finish-readiness.mjs <design项目路径> --check=all`；失败按 repairActionTable 处置（head-infrastructure 类用 apply-html-head-contract.mjs --replace-head 批修）
+6. **NotifyUser 请用户批准设计稿**（v7-4）→ 批准后进 15.5
+
+### 15.5 批准后的落地任务（v7-5~v7-8）
+
+- **v7-5 后端**：15.1 全部端点 + ChatBody params 白名单 + pytest 新用例（spaces 统计/列表/上传自动授权/visibility 移移/retrieval defaults/params 生效与白名单拒外部键）
+- **v7-6 前端**：`SpacesView.vue` 改造（两空间卡接真数据）+ 新 `SpaceDetailView.vue`（路由 `/admin/spaces/:key`）+ `ChatView.vue` 参数面板（欢迎态+对话态同款入口，localStorage `zhiku_retrieval_params`，chat.ts body 加 params）
+- **v7-7 实测**：`npm run build` + 重启 uvicorn（cwd=src：`& "d:\学习\企业知识库Agent-knowledge-base-agent\.venv\Scripts\python.exe" -m uvicorn api.app:app --port 8000`）+ Puppeteer 全链路 + pytest 90+ 回归
+- **v7-8 文档+Git**：LLD/接口设计说明书/README 升 v1.7 + TodoList.md 追加 v7 任务链 + 本文档 §15 转正为已交付口径；Git：backup/v1.6 快照分支 → master 提交 → tag v1.7 → 推 Gitee（commit 用 `git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`；PowerShell 用 here-string 非 heredoc）
+- 测试账号：boss/admin123456（admin）、demo/demo123456（employee）；pytest 基线 90 例
