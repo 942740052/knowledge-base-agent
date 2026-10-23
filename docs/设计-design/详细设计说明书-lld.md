@@ -681,6 +681,16 @@ frontend/
 | Stage4 Wiki 与图谱 | `db.py` wiki_page（title/slug UNIQUE/content_md/status generating\|ready\|failed/sources JSON/error）+ wiki_edge + CRUD：`create_wiki_page`（slug=wiki-{id} 回填）/ `list_wiki_pages`（子查询 links 计数）/ `get_wiki_page` / `update_wiki_page`（COALESCE content_md）/ `delete_wiki_page`（级联双向清边）/ `replace_wiki_edges`（先删后插 OR IGNORE）/ `list_wiki_edges`（JOIN 双端标题）；`wiki/prompt.py` build_wiki_messages（# 标题 / ## 小节 / `[[页面标题]]` 最多 5 个）+ `wiki/generator.py`：collect_docs_text（collection.get(where={"source":src})，每文档 4000 字 / 总量 8000 字封顶）、parse_wiki_links、generate_page_task（BackgroundTasks；建边排除自身与未匹配；失败落 failed）；`api/wiki.py`（GET /pages、GET /pages/{id} 全员可读；POST /generate、POST /pages/{id}/retry（generating 时 409）、DELETE /pages/{id} admin；GET /graph）；前端 `WikiView.vue` 双栏 290px（mini-Markdown 渲染：esc 先行 + 代码块占位符 + `[[链接]]` 跳页 onBodyClick 委托 .wk-link + generating 3s 轮询 + 生成对话框多选文档）+ `WikiGraph.vue` 自绘 SVG 力导向（斥力 2600/d² + 弹簧 (d-130)*0.012 + 向心，200 步静态收敛，W=640 H=400，度数决定半径 8~18，点击 emit select，三状态色图例）+ MainLayout mainNav 6 项加 Wiki（book-open）+ 路由 `/wiki`（无 admin 限制） |
 | 测试 | 新增 9 条：TestStageAndChunk 3（TestSSE 阶段事件 / chunk_index 注入与查询 / docs chunk 端点可见性）+ TestKBManage 3（folder CRUD 与 employee 403 / legacy→重索引→编辑→Chroma 同步 / reindex 队列+任务时间线）+ TestPlatform 2（记忆确认流 + 越权 404 + models 目录结构 + 401）+ TestWiki 6（离线生成 generating→ready / 手动建边 + graph / failed retry→ready / 删除级联 / employee 403·200 可读 / 未登录 401）；pytest **99/99** 全绿 + vue-tsc 0 错误 + 构建通过 + 浏览器实测（记忆卡确认流 / Wiki 生成 + 图谱 / stage 指示条 + 引用切片浮层） |
 
+#### v1.7.1 Wiki 图谱建边修复（2026-10-23）
+
+> **背景**：浏览器实测发现 Wiki 关联图谱只有 2 个孤点、0 条连线。根因：`wiki/prompt.py` 让模型「猜测」可能存在的 Wiki 主题（如 [[检索策略]]）但未注入真实页面标题，模型编造的标题在 `generator.py` 建边匹配（`t in page_titles`）时全部丢弃 → 图谱永远 0 边。
+
+| 变更 | 内容 |
+|---|---|
+| 后端 | `wiki/prompt.py` `build_wiki_messages` 加 `existing_titles: list[str] \| None` 参数：human 消息追加【既有 Wiki 页面】标题列表（空列表给「（暂无其他页面）」占位），system 第 4 条改为「从列表中选出确实相关者用 [[页面标题]] 引用，最多 5 个；列表为空或确无相关可省略；严禁引用列表之外」；`wiki/generator.py` `generate_page_task` 把 `list_wiki_pages` 提前到生成前取标题映射，`existing_titles = [t for t in page_titles if t != title]` 传入 prompt，建边复用同一映射（排除自身与未匹配逻辑不变） |
+| 前端 | `WikiView.vue` 图谱区新增 `.wm-graph-hint` 无边引导提示（`graphNodes.length && !graphEdges.length` 时显示「页面间暂无 [[关联]] 连线——将页面删除后重新生成，会按内容相关性自动建立关联」，虚线边框卡片样式，不遮挡 SVG） |
+| 测试 | 新增 `test_prompt_injects_existing_titles`（标题注入 human / system 严禁条款 / 空列表占位 / parse_wiki_links 去重保序）；pytest **100/100** 全绿 + vue-tsc 0 错误 + 构建通过 |
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

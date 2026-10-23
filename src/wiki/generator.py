@@ -60,14 +60,17 @@ def generate_page_task(cfg, page_id: int, title: str, sources: list[str]) -> Non
         corpus = collect_docs_text(collection, sources)
         if not corpus:
             raise ValueError("所选文档暂无可用切片内容，请先入库")
-        messages = build_wiki_messages(title, corpus)
+        # 既有页面标题提前注入 prompt（v1.7.1）：[[关联]] 只从真实标题中选择，
+        # 否则模型瞎猜的标题在建边时匹配不上 → 图谱 0 边
+        page_titles = {p["title"]: p["id"] for p in list_wiki_pages(cfg.db_path_abs)}
+        existing_titles = [t for t in page_titles if t != title]
+        messages = build_wiki_messages(title, corpus, existing_titles)
         from config import get_chat_model
 
         content_md = generate_answer(get_chat_model(cfg), messages)
         if not (content_md or "").strip():
             raise ValueError("模型未产出内容")
         # [[标题]] → 既有页面建边（排除自身与未匹配标题）
-        page_titles = {p["title"]: p["id"] for p in list_wiki_pages(cfg.db_path_abs)}
         edges = [
             (page_titles[t], None)
             for t in parse_wiki_links(content_md)

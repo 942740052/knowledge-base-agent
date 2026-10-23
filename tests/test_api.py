@@ -480,3 +480,21 @@ class TestWiki:
         assert client.get("/api/wiki/pages").status_code == 401
         # employee 可读列表（口径同知识库概览）
         assert client.get("/api/wiki/pages", headers={"Authorization": f"Bearer {et}"}).status_code == 200
+
+    def test_prompt_injects_existing_titles(self):
+        """v1.7.1：prompt 注入既有页面标题——[[关联]] 只从真实标题中选择，
+        修复模型凭空猜标题（如 [[检索策略]]）匹配不上任何页面导致图谱 0 边。"""
+        from wiki.generator import parse_wiki_links
+        from wiki.prompt import build_wiki_messages
+
+        msgs = build_wiki_messages("新页", "语料", ["检索策略说明", "权限管理"])
+        system, human = str(msgs[0].content), str(msgs[1].content)
+        # 既有标题注入 human；system 明确只允许从列表选择
+        assert "【既有 Wiki 页面】" in human
+        assert "- 检索策略说明" in human and "- 权限管理" in human
+        assert "严禁引用列表之外" in system
+        # 空列表给占位符（提示可省略相关页面小节）
+        empty = str(build_wiki_messages("新页", "语料", [])[1].content)
+        assert "（暂无其他页面）" in empty
+        # 解析器去重保序（建边前置逻辑不变）
+        assert parse_wiki_links("a [[X]] b [[Y]] c [[X]]") == ["X", "Y"]

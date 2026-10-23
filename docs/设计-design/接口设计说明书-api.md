@@ -549,7 +549,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/models` | GET | Bearer（v1.7） | — | `{chat, embed, rerank: {name, provider, key_configured}, retrieval: {top_k, rerank, refuse_threshold...}}`（只读，不回显密钥明文） | 模型目录 |
 | `/api/wiki/pages` | GET | Bearer（v1.7） | — | `[{id, title, slug, status, links, updated_at}]`（全员可读） | Wiki 列表 |
 | `/api/wiki/pages/{id}` | GET | Bearer（v1.7） | — | `{id, title, content_md, status, error, sources}`；404 无此页 | Wiki 阅读 |
-| `/api/wiki/generate` | POST | Bearer+admin（v1.7） | `{sources: [文件名], title?}` | `{id, status: "generating"}`（BackgroundTasks：collect_docs_text→LLM 生成 `[[链接]]`→parse_wiki_links 建边；失败落 failed+error） | Wiki 生成 |
+| `/api/wiki/generate` | POST | Bearer+admin（v1.7） | `{sources: [文件名], title?}` | `{id, status: "generating"}`（BackgroundTasks：collect_docs_text→LLM 生成 `[[链接]]`（prompt 注入既有页面标题，v1.7.1 只允许引用真实标题）→parse_wiki_links 建边；失败落 failed+error） | Wiki 生成 |
 | `/api/wiki/pages/{id}/retry` | POST | Bearer+admin（v1.7） | — | `{ok}`（generating 状态 409 拒绝） | Wiki 重试 |
 | `/api/wiki/graph` | GET | Bearer（v1.7） | — | `{nodes: [{id, title, status}], edges: [{src, dst}]}`（wiki_edge JOIN 双端标题） | 知识图谱 |
 

@@ -66,6 +66,9 @@
               :nodes="graphNodes" :edges="graphEdges" :selected-id="currentId"
               @select="selectPage"
             />
+            <div v-if="graphNodes.length && !graphEdges.length" class="wm-graph-hint">
+              页面间暂无 [[关联]] 连线——将页面删除后重新生成，会按内容相关性自动建立关联
+            </div>
           </details>
         </template>
         <div v-else class="wm-placeholder">
@@ -471,6 +474,16 @@ onBeforeUnmount(() => {
 }
 
 .wm-graph { background: transparent; }
+.wm-graph-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--zhiku-ink-3);
+  padding: 8px 12px;
+  border: 1px dashed var(--zhiku-border);
+  border-radius: var(--zhiku-radius-lg);
+  background: var(--zhiku-card);
+}
 .wm-graph-sum {
   cursor: pointer;
   font-size: 12px;
