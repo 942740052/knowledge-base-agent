@@ -118,10 +118,11 @@ const mainNav = [
   { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
   { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
 ]
-// 管理区 5 项（仅 admin 可见；设计稿未含，为保留既有管理功能补充）
+// 管理区 6 项（仅 admin 可见；v1.7 新增任务中心）
 const adminNav = [
   { name: 'admin-dashboard', to: '/admin/dashboard', icon: 'layout-dashboard', label: '管理总览' },
   { name: 'admin-docs', to: '/admin/docs', icon: 'file-text', label: '文档管理' },
+  { name: 'admin-tasks', to: '/admin/tasks', icon: 'clock', label: '任务中心' },
   { name: 'admin-users', to: '/admin/users', icon: 'users', label: '用户与权限' },
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库空间' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },

@@ -71,6 +71,8 @@ def create_app() -> FastAPI:
     app.include_router(chat.router, prefix="/api", tags=["chat"])
     app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"])
     app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
+    app.include_router(docs.chunk_router, prefix="/api/chunks", tags=["docs"])
+    app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
     app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
     app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"])
     app.include_router(toolsreg.router, prefix="/api/tools", tags=["tools"])

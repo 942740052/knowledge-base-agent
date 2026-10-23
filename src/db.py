@@ -58,6 +58,45 @@ CREATE INDEX IF NOT EXISTS idx_vis_source ON doc_visibility(source);
 -- (source, role) 唯一索引：INSERT OR IGNORE 幂等依赖唯一约束（v0.4.6 修复——
 -- 无约束时每次授权都插新行，rowcount 恒 1、重复映射堆积，幂等失效）
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vis_source_role ON doc_visibility(source, role);
+-- ===== v1.7 知识库管理四表（对齐 WeKnora：文件夹 / 文档元数据 / 切片真身 / 入库任务）=====
+CREATE TABLE IF NOT EXISTS folder (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    parent_id  INTEGER REFERENCES folder(id),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS doc_meta (
+    source      TEXT PRIMARY KEY,
+    folder_id   INTEGER REFERENCES folder(id),
+    status      TEXT NOT NULL DEFAULT 'indexed' CHECK(status IN ('pending','indexing','indexed','failed')),
+    error       TEXT,
+    chunk_count INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL,
+    indexed_at  TEXT
+);
+CREATE TABLE IF NOT EXISTS chunk (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_source   TEXT NOT NULL REFERENCES doc_meta(source),
+    chunk_index  INTEGER NOT NULL,
+    content      TEXT NOT NULL,
+    section      TEXT,
+    content_hash TEXT,
+    chroma_id    TEXT,
+    updated_at   TEXT NOT NULL,
+    UNIQUE(doc_source, chunk_index)
+);
+CREATE TABLE IF NOT EXISTS ingest_task (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    source      TEXT NOT NULL,
+    action      TEXT NOT NULL CHECK(action IN ('upload','reindex','delete')),
+    status      TEXT NOT NULL DEFAULT 'running' CHECK(status IN ('running','done','failed')),
+    stages      TEXT,
+    error       TEXT,
+    created_at  TEXT NOT NULL,
+    finished_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_chunk_doc ON chunk(doc_source);
+CREATE INDEX IF NOT EXISTS idx_task_created ON ingest_task(created_at);
 """
 
 
@@ -454,5 +493,297 @@ def get_visibility(db_path: str, role: str) -> list[str]:
             (role,),
         ).fetchall()
         return [r["source"] for r in rows]
+    finally:
+        conn.close()
+
+
+# ===== v1.7 知识库管理（folder / doc_meta / chunk / ingest_task）=====
+
+
+def upsert_doc_meta(
+    db_path: str,
+    source: str,
+    status: str,
+    error: str | None = None,
+    chunk_count: int | None = None,
+) -> None:
+    """文档元数据登记 / 刷新（v1.7）：首次插入、后续按 status 更新。
+
+    status='indexed' 时刷新 indexed_at；chunk_count 传 None 不覆盖
+    （failed 时保留上次成功值，避免列表清零闪烁）。
+    """
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """INSERT INTO doc_meta (source, status, error, chunk_count, created_at, indexed_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(source) DO UPDATE SET
+                     status = excluded.status,
+                     error = excluded.error,
+                     chunk_count = COALESCE(excluded.chunk_count, doc_meta.chunk_count),
+                     indexed_at = CASE WHEN excluded.status = 'indexed'
+                                       THEN excluded.indexed_at ELSE doc_meta.indexed_at END""",
+                (source, status, error, chunk_count if chunk_count is not None else 0,
+                 now, now if status == "indexed" else None),
+            )
+    finally:
+        conn.close()
+
+
+def list_doc_meta(db_path: str) -> dict[str, dict]:
+    """全部文档元数据（v1.7）：source → 行 dict，供文档列表合并展示。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute("SELECT * FROM doc_meta").fetchall()
+        return {r["source"]: dict(r) for r in rows}
+    finally:
+        conn.close()
+
+
+def delete_doc_meta(db_path: str, source: str) -> None:
+    """删除文档元数据与切片真身（v1.7）：删除向量后同步调用（手动级联）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute("DELETE FROM chunk WHERE doc_source = ?", (source,))
+            conn.execute("DELETE FROM doc_meta WHERE source = ?", (source,))
+    finally:
+        conn.close()
+
+
+def set_doc_folder(db_path: str, source: str, folder_id: int | None) -> bool:
+    """文档归类（v1.7）：设置 / 清除所属文件夹。返回是否更新成功。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE doc_meta SET folder_id = ? WHERE source = ?",
+                (folder_id, source),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def create_folder(db_path: str, name: str, parent_id: int | None = None) -> dict:
+    """创建文件夹（v1.7）→ 返回含 id 的完整行。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO folder (name, parent_id, created_at) VALUES (?, ?, ?)",
+                (name, parent_id, now),
+            )
+        return {"id": cur.lastrowid, "name": name, "parent_id": parent_id, "created_at": now}
+    finally:
+        conn.close()
+
+
+def list_folders(db_path: str) -> list[dict]:
+    """文件夹列表（v1.7）：附带各文件夹直接挂载的文档数。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT f.id, f.name, f.parent_id, f.created_at,
+                      COUNT(m.source) AS doc_count
+               FROM folder f
+               LEFT JOIN doc_meta m ON m.folder_id = f.id
+               GROUP BY f.id
+               ORDER BY f.created_at"""
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def rename_folder(db_path: str, folder_id: int, name: str) -> bool:
+    """重命名文件夹（v1.7）。返回是否更新成功。"""
+    name = (name or "").strip()
+    if not name:
+        return False
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE folder SET name = ? WHERE id = ?", (name, folder_id)
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_folder(db_path: str, folder_id: int) -> bool:
+    """删除文件夹（v1.7）：子文件夹上提为同级父节点，文档归位「未分类」。
+
+    SQLite 默认不开外键级联（每连接 PRAGMA 才生效），此处手动处理，
+    语义与 UI 预期一致——删目录不连带删文档。
+    """
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT parent_id FROM folder WHERE id = ?", (folder_id,)
+        ).fetchone()
+        if row is None:
+            return False
+        with conn:
+            conn.execute(
+                "UPDATE folder SET parent_id = ? WHERE parent_id = ?",
+                (row["parent_id"], folder_id),
+            )
+            conn.execute(
+                "UPDATE doc_meta SET folder_id = NULL WHERE folder_id = ?",
+                (folder_id,),
+            )
+            conn.execute("DELETE FROM folder WHERE id = ?", (folder_id,))
+        return True
+    finally:
+        conn.close()
+
+
+def replace_chunks(db_path: str, source: str, rows: list[dict]) -> int:
+    """切片真身双写（v1.7）：整文档替换（先删后插，与向量库先删后入对齐）。
+
+    rows: [{"chunk_index", "content", "section", "content_hash", "chroma_id"}]。
+    doc_meta 不存在时自动补建（indexed）——兼容 build 首库等旁路入口。
+    """
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """INSERT INTO doc_meta (source, status, created_at, indexed_at, chunk_count)
+                   VALUES (?, 'indexed', ?, ?, ?)
+                   ON CONFLICT(source) DO NOTHING""",
+                (source, now, now, len(rows)),
+            )
+            conn.execute("DELETE FROM chunk WHERE doc_source = ?", (source,))
+            conn.executemany(
+                """INSERT INTO chunk
+                   (doc_source, chunk_index, content, section, content_hash, chroma_id, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                [
+                    (source, r["chunk_index"], r["content"], r.get("section") or "",
+                     r.get("content_hash"), r.get("chroma_id"), now)
+                    for r in rows
+                ],
+            )
+            conn.execute(
+                "UPDATE doc_meta SET chunk_count = ?, indexed_at = ? WHERE source = ?",
+                (len(rows), now, source),
+            )
+        return len(rows)
+    finally:
+        conn.close()
+
+
+def get_chunks(db_path: str, source: str) -> list[dict]:
+    """切片真身列表（v1.7）：按 chunk_index 升序，供切片抽屉浏览。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT id, chunk_index, section, content, content_hash, updated_at
+               FROM chunk WHERE doc_source = ? ORDER BY chunk_index""",
+            (source,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_chunk(db_path: str, chunk_id: int) -> dict | None:
+    """按 id 查切片（v1.7）：切片编辑前取旧行（content_hash 对比 / 重嵌入定位）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute("SELECT * FROM chunk WHERE id = ?", (chunk_id,)).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def update_chunk_content(db_path: str, chunk_id: int, content: str, content_hash: str) -> dict | None:
+    """切片编辑落库（v1.7）：更新内容 / 哈希 / 时间，返回定位信息供重嵌入。
+
+    Returns:
+        {"doc_source", "chunk_index", "section", "chroma_id"}；切片不存在返回 None。
+        Chroma 侧同 chroma_id 覆盖由调用方（api/docs.py）执行。
+    """
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE chunk SET content = ?, content_hash = ?, updated_at = ? WHERE id = ?",
+                (content, content_hash, now, chunk_id),
+            )
+            if cur.rowcount == 0:
+                return None
+            row = conn.execute(
+                "SELECT doc_source, chunk_index, section, chroma_id FROM chunk WHERE id = ?",
+                (chunk_id,),
+            ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+def create_task(db_path: str, source: str, action: str) -> int:
+    """登记入库任务（v1.7）：action ∈ upload/reindex/delete。返回任务 id。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO ingest_task (source, action, status, created_at) "
+                "VALUES (?, ?, 'running', ?)",
+                (source, action, now),
+            )
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def finish_task(
+    db_path: str,
+    task_id: int,
+    status: str,
+    stages: list[dict] | None = None,
+    error: str | None = None,
+) -> None:
+    """任务收口（v1.7）：status ∈ done/failed，stages 为阶段时间线 JSON。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """UPDATE ingest_task
+                   SET status = ?, stages = ?, error = ?, finished_at = ?
+                   WHERE id = ?""",
+                (status,
+                 json.dumps(stages, ensure_ascii=False) if stages else None,
+                 error, now, task_id),
+            )
+    finally:
+        conn.close()
+
+
+def list_tasks(db_path: str, limit: int = 50) -> list[dict]:
+    """入库任务列表（v1.7）：最近优先，stages 反序列化为列表。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM ingest_task ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
+        items = []
+        for r in rows:
+            item = dict(r)
+            try:
+                item["stages"] = json.loads(item["stages"]) if item["stages"] else []
+            except (json.JSONDecodeError, TypeError):
+                item["stages"] = []
+            items.append(item)
+        return items
     finally:
         conn.close()

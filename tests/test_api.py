@@ -277,3 +277,100 @@ class TestStageAndChunk:
         assert client.get(
             "/api/docs/chunk", params={"source": src, "chunk_index": 0}
         ).status_code == 401
+
+
+class TestKBManage:
+    """v1.7 Stage2：文件夹 CRUD / 切片真身与编辑 / 批量重索引任务。"""
+
+    @staticmethod
+    def _admin_headers(client, api_cfg, sample_data_dir):
+        """建库并注册 admin，返回 (admin 请求头, 首个文档 source)。"""
+        from auth import register
+
+        _seed_employee(api_cfg, sample_data_dir)  # 建库 + zhangsan 授权
+        register(api_cfg.db_path_abs, "kb_admin", "admin123456", role="admin")
+        token = _token(client, "kb_admin", "admin123456")
+        headers = {"Authorization": f"Bearer {token}"}
+        src = client.get("/api/docs", headers=headers).json()[0]["source"]
+        return headers, src
+
+    def test_folder_crud_and_admin_gate(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """文件夹 CRUD：admin 可增改删，employee 403，删除后文档归未分类。"""
+        headers, _ = self._admin_headers(client, api_cfg, sample_data_dir)
+        made = client.post("/api/docs/folders", json={"name": "产品资料"}, headers=headers)
+        assert made.status_code == 200
+        fid = made.json()["id"]
+        child = client.post(
+            "/api/docs/folders", json={"name": "子目录", "parent_id": fid}, headers=headers
+        )
+        assert child.status_code == 200
+        assert client.post("/api/docs/folders", json={"name": ""}, headers=headers).status_code == 400
+        assert client.patch(
+            f"/api/docs/folders/{fid}", json={"name": "产品文档"}, headers=headers
+        ).status_code == 200
+        listed = client.get("/api/docs/folders", headers=headers).json()
+        names = {f["name"]: f for f in listed}
+        assert names["产品文档"]["doc_count"] == 0
+        assert names["子目录"]["parent_id"] == fid
+        # 删除父目录：子目录上提为根，不连带删除
+        assert client.delete(f"/api/docs/folders/{fid}", headers=headers).status_code == 200
+        after = {f["name"]: f for f in client.get("/api/docs/folders", headers=headers).json()}
+        assert "产品文档" not in after and after["子目录"]["parent_id"] is None
+        # employee 无管理权限
+        et = _token(client, "zhangsan", "pw123456")
+        assert client.post(
+            "/api/docs/folders", json={"name": "x"},
+            headers={"Authorization": f"Bearer {et}"},
+        ).status_code == 403
+
+    def test_doc_chunks_and_edit(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """切片真身列表 + 编辑：旧索引 legacy → 重索引得真身 → 编辑同步 Chroma。"""
+        from urllib.parse import quote
+
+        headers, src = self._admin_headers(client, api_cfg, sample_data_dir)
+        quoted = quote(src, safe="")
+        # build 旁路入库不经上传通道 → 初始为 legacy
+        assert client.get(f"/api/docs/{quoted}/chunks", headers=headers).json()["origin"] == "legacy"
+        # 重索引补建切片真身
+        client.post("/api/docs/reindex", json={"sources": [src]}, headers=headers)
+        body = client.get(f"/api/docs/{quoted}/chunks", headers=headers).json()
+        assert body["origin"] == "sqlite" and body["chunks"]
+        first = body["chunks"][0]
+        # 编辑首个切片内容 → 落 SQLite 并重嵌入覆盖 Chroma
+        new_content = first["content"] + "（v1.7 编辑校验句）"
+        edited = client.put(f"/api/chunks/{first['id']}", json={"content": new_content}, headers=headers)
+        assert edited.status_code == 200 and edited.json()["changed"] is True
+        # 同内容再提交 → changed=false 跳过重嵌入
+        again = client.put(f"/api/chunks/{first['id']}", json={"content": new_content}, headers=headers)
+        assert again.json()["changed"] is False
+        # Chroma 侧经 popover 端点取回新内容
+        preview = client.get(
+            "/api/docs/chunk", params={"source": src, "chunk_index": first["chunk_index"]},
+            headers=headers,
+        )
+        assert "（v1.7 编辑校验句）" in preview.json()["content"]
+        assert client.put(
+            "/api/chunks/999999", json={"content": "x"}, headers=headers
+        ).status_code == 404
+        et = _token(client, "zhangsan", "pw123456")
+        assert client.put(
+            f"/api/chunks/{first['id']}", json={"content": "x"},
+            headers={"Authorization": f"Bearer {et}"},
+        ).status_code == 403
+
+    def test_reindex_queue_and_task_list(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """批量重索引：立即返回 queued，后台完成后任务时间线含 split/embed。"""
+        headers, src = self._admin_headers(client, api_cfg, sample_data_dir)
+        resp = client.post("/api/docs/reindex", json={"sources": [src]}, headers=headers)
+        assert resp.status_code == 200 and resp.json()["queued"] == 1
+        # TestClient 同步执行 BackgroundTasks：响应返回时任务已收口
+        tasks = client.get("/api/tasks", headers=headers).json()
+        assert tasks and tasks[0]["source"] == src and tasks[0]["status"] == "done"
+        stages = [s["stage"] for s in tasks[0]["stages"]]
+        assert "split" in stages and "embed" in stages
+        # employee 不可见任务中心
+        et = _token(client, "zhangsan", "pw123456")
+        assert client.get(
+            "/api/tasks", headers={"Authorization": f"Bearer {et}"}
+        ).status_code == 403
+        assert client.get("/api/tasks").status_code == 401
