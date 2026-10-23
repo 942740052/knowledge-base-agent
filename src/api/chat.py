@@ -4,9 +4,14 @@
 内聚于本模块（原 web.bootstrap 实现，纯 LangGraph 双通道、零框架依赖）：
 messages 取流式增量、values 取终态，逐块推送：
   - `event: token`（data: {delta}）——流式文本增量
+  - `event: stage`（data: {stage, status}）——RAG 管线阶段进度（v1.7）
   - `event: final`（data: {route, answer, score, citations}）——终态
 拒答分支不调模型、无 token 事件仅发 final；kb / 闲聊 / 兜底闲聊（v1.4）/ 工具
 分支由模型流式产出 token。SSE 协议见接口设计说明书 §8.2。
+
+阶段进度（v1.7，对齐 WeKnora RAG pipeline progress）：updates 通道在节点
+完成后产出事件，映射为前端步骤条——rewrite（理解问题）→ retrieve（检索
+知识库）→ generate（生成回答），粒度=图节点粒度（不为召回/重排单独插桩）。
 """
 
 import json
@@ -21,12 +26,27 @@ from agent.graph import build_graph, cite_sources
 
 router = APIRouter()
 
+# 节点完成 → 阶段进度映射（v1.7）：updates 通道在节点完成后触发，
+# (完成阶段, 开启阶段) 二元组；None 表示无后续阶段。
+# 最终回答节点（kb/casual/fallback/tools/refuse）完成即 generate done。
+_NODE_STAGES = {
+    "rewrite_node": ("rewrite", "retrieve"),
+    "classify_node": ("retrieve", "generate"),
+    "kb_node": ("generate", None),
+    "casual_node": ("generate", None),
+    "fallback_node": ("generate", None),
+    "tools_node": ("generate", None),
+    "refuse_node": ("generate", None),
+}
+
 
 def stream_answer(graph, question, thread_id):
-    """双通道流式（LLD §1.10）：messages 取流式增量、values 取终态。
+    """三通道流式（v1.7 扩展）：messages 取流式增量、updates 取阶段进度、
+    values 取终态。
 
     Returns:
-        (gen, final)：gen 为文本增量生成器（供手动消费），final 为 dict
+        (gen, final)：gen 为事件生成器，产出 ("token", 文本) /
+        ("stage", 阶段, 状态) 元组（供手动消费），final 为 dict
         （消费完 gen 后写入终态：route / answer / context 等）。
     """
     final: dict = {}
@@ -34,13 +54,24 @@ def stream_answer(graph, question, thread_id):
 
     def gen():
         from langchain_core.messages import AIMessageChunk
+        yield ("stage", "rewrite", "running")
         for mode_key, payload in graph.stream(
-            {"question": question}, invoke_cfg, stream_mode=["messages", "values"]
+            {"question": question}, invoke_cfg,
+            stream_mode=["messages", "values", "updates"],
         ):
             if mode_key == "messages":
                 chunk, _ = payload
                 if isinstance(chunk, AIMessageChunk) and chunk.content:
-                    yield chunk.content
+                    yield ("token", chunk.content)
+            elif mode_key == "updates":
+                for node in payload:
+                    step = _NODE_STAGES.get(node)
+                    if not step:
+                        continue
+                    done_stage, next_stage = step
+                    yield ("stage", done_stage, "done")
+                    if next_stage:
+                        yield ("stage", next_stage, "running")
             else:
                 final.clear()
                 final.update(payload)
@@ -64,9 +95,13 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     gen, final = stream_answer(graph, question, tid)
 
     def event_stream():
-        # 逐块推送流式增量
-        for chunk in gen:
-            yield f"event: token\ndata: {json.dumps({'delta': chunk}, ensure_ascii=False)}\n\n"
+        # 阶段进度 + 流式增量
+        for item in gen:
+            if item[0] == "stage":
+                yield (f"event: stage\ndata: "
+                       f"{json.dumps({'stage': item[1], 'status': item[2]}, ensure_ascii=False)}\n\n")
+            else:
+                yield f"event: token\ndata: {json.dumps({'delta': item[1]}, ensure_ascii=False)}\n\n"
         # 终态（route / answer / score / citations）
         context = final.get("context") or []
         score = max((s for _, s in context), default=None) if context else None

@@ -220,3 +220,60 @@ class TestAdmin:
         assert rows.status_code == 200
         usernames = [r["username"] for r in rows.json()]
         assert "boss" in usernames and "emp2" in usernames
+
+# ---------- v1.7：阶段进度 + 切片预览 ----------
+
+class TestStageAndChunk:
+
+    def test_sse_emits_stage_events(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """SSE 增加 event: stage（rewrite/retrieve/generate 三阶段，v1.7）。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        token = _token(client, "zhangsan", "pw123456")
+        resp = client.post(
+            "/api/chat",
+            json={"question": "什么是大模型幻觉？", "thread_id": str(uuid.uuid4())},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        body = resp.text
+        assert "event: stage" in body
+        stages = [
+            __import__("json").loads(l[6:])["stage"]
+            for l in body.splitlines() if l.startswith("data: ") and '"stage"' in l
+        ]
+        assert stages[0] == "rewrite"
+        assert "retrieve" in stages and "generate" in stages
+
+    def test_citations_carry_chunk_index(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """引用明细含 chunk_index（v1.7 popover 定位切片）。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        token = _token(client, "zhangsan", "pw123456")
+        resp = client.post(
+            "/api/chat",
+            json={"question": "什么是大模型幻觉？", "thread_id": str(uuid.uuid4())},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        final_line = next(l for l in resp.text.splitlines() if l.startswith("data: ") and "route" in l)
+        final = __import__("json").loads(final_line[6:])
+        assert all("chunk_index" in c for c in final["citations"])
+        assert any(c["chunk_index"] is not None for c in final["citations"])
+
+    def test_chunk_preview_ok_and_404(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """GET /api/docs/chunk：命中返回原文，越界 404，未登录 401。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        token = _token(client, "zhangsan", "pw123456")
+        headers = {"Authorization": f"Bearer {token}"}
+        src = client.get("/api/docs", headers=headers).json()[0]["source"]
+        ok = client.get(
+            "/api/docs/chunk", params={"source": src, "chunk_index": 0}, headers=headers
+        )
+        assert ok.status_code == 200
+        data = ok.json()
+        assert data["content"]
+        assert data["chunk_index"] == 0
+        miss = client.get(
+            "/api/docs/chunk", params={"source": src, "chunk_index": 99999}, headers=headers
+        )
+        assert miss.status_code == 404
+        assert client.get(
+            "/api/docs/chunk", params={"source": src, "chunk_index": 0}
+        ).status_code == 401

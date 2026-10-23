@@ -39,6 +39,19 @@ def get_collection(collection_name: str, persist_dir: str, embedder) -> "object"
     )
 
 
+def _with_chunk_index(docs: list[Document]) -> tuple[list[Document], list[str]]:
+    """注入 chunk_index 元数据与稳定 ID（v1.7）。
+
+    切片可溯源（引用 popover 取原文）与切片编辑（SQLite 双写真身）都
+    依赖稳定的 (source, chunk_index) 定位；ID 取 f"{source}::{index}"，
+    重入库同 id 覆盖，避免 Chroma 随机 ID 导致的真身漂移。
+    """
+    for i, doc in enumerate(docs):
+        doc.metadata["chunk_index"] = i
+    ids = [f"{d.metadata.get('source', 'unknown')}::{i}" for i, d in enumerate(docs)]
+    return docs, ids
+
+
 def build_index(
     docs: list[Document],
     embedder,
@@ -67,9 +80,11 @@ def build_index(
         )
     if not docs:
         sys.exit("[入库拦截] 没有可入库的文档块，请检查 data/ 目录。")
+    docs, ids = _with_chunk_index(docs)
     Chroma.from_documents(
         documents=docs,
         embedding=embedder,
+        ids=ids,
         collection_name=collection_name,
         persist_directory=persist_dir,
         collection_metadata={"hnsw:space": "cosine"},
@@ -107,14 +122,43 @@ def add_documents(
             updated.append(source)
         else:
             created.append(source)
+        docs, ids = _with_chunk_index(docs)
         Chroma = _chroma_class()
         Chroma.from_documents(
             documents=docs,
             embedding=embedder,
+            ids=ids,
             collection_name=collection_name,
             persist_directory=persist_dir,
         )
     return {"added": len(chunks), "updated": updated, "created": created}
+
+
+def get_chunk_by_index(
+    collection_name: str, persist_dir: str, embedder, source: str, chunk_index: int
+) -> dict | None:
+    """按 (source, chunk_index) 取切片原文（v1.7 引用 popover / 切片浏览）。
+
+    Returns:
+        {"source", "chunk_index", "section", "content"}；不存在返回 None。
+        旧版索引（v1.7 之前入库）无 chunk_index 元数据，返回 None，
+        由调用方提示重新入库。
+    """
+    collection = get_collection(collection_name, persist_dir, embedder)
+    got = collection.get(
+        where={"$and": [{"source": source}, {"chunk_index": chunk_index}]},
+        include=["documents", "metadatas"],
+    )
+    ids = got.get("ids") or []
+    if not ids:
+        return None
+    meta = (got.get("metadatas") or [{}])[0] or {}
+    return {
+        "source": source,
+        "chunk_index": (meta or {}).get("chunk_index", chunk_index),
+        "section": (meta or {}).get("section", ""),
+        "content": (got.get("documents") or [""])[0] or "",
+    }
 
 
 def delete_by_source(source: str, collection_name: str, persist_dir: str, embedder) -> int:

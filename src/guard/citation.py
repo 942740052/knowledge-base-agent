@@ -39,12 +39,15 @@ def citation_details(numbered: list[tuple[int, Document]]) -> list[dict]:
     """引用明细（FR-021 溯源审计）：编号 + 来源 + 节标题 结构化输出。
 
     与 qa_record.citations 字段（数据库设计说明书 §3.2，JSON 数组）对齐。
+    v1.7 增加 chunk_index：引用 popover 按此定位切片原文；旧索引文档
+    （v1.7 前入库）缺失时为 None，前端降级为不可预览。
     """
     return [
         {
             "no": no,
             "source": doc.metadata.get("source", ""),
             "section": doc.metadata.get("section", ""),
+            "chunk_index": doc.metadata.get("chunk_index"),
         }
         for no, doc in numbered
     ]

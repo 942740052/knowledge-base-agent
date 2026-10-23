@@ -43,11 +43,11 @@
 
     <!-- ============ 对话态：消息流 ============ -->
     <template v-else>
-      <div ref="flowEl" class="pgt-thread-zone">
-        <div class="pgt-flow">
+      <div ref="flowEl" class="pgt-thread-zone" @scroll="chunkPop = null">
+        <div class="pgt-flow" @click="onFlowClick">
           <template v-for="(m, i) in messages" :key="i">
-            <div v-if="m.role === 'user'" class="msg-user">{{ m.content }}</div>
-            <div v-else class="msg-ai">
+            <div v-if="m.role === 'user'" :id="`q-${i}`" class="msg-user">{{ m.content }}</div>
+            <div v-else class="msg-ai" :data-mi="i">
               <div class="ma-ans" v-html="m.html"></div>
               <div v-if="showCites && m.citations?.length" class="ma-refs">
                 <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
@@ -63,6 +63,7 @@
                       :key="c.no"
                       :id="`ref-${c.no}`"
                       class="mar-sec"
+                      :data-no="c.no"
                       :title="c.section"
                     ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section }}</span></span>
                   </div>
@@ -73,10 +74,31 @@
                   查看产物 <AppIcon name="arrow-right" :size="12" />
                 </router-link>
               </div>
+              <div v-if="i === messages.length - 1 && !streaming" class="ma-actions">
+                <button type="button" class="ma-regen" @click="regenerate">
+                  <AppIcon name="history" :size="12" />
+                  重新生成
+                </button>
+              </div>
             </div>
           </template>
 
           <div v-if="streaming" class="msg-ai">
+            <div class="ma-steps">
+              <template v-for="(s, si) in STAGE_STEPS" :key="s.key">
+                <span
+                  v-if="si" class="mst-line"
+                  :class="{ on: stageState(STAGE_STEPS[si - 1].key) === 'done' }"
+                ></span>
+                <span class="mst-step" :class="'is-' + stageState(s.key)">
+                  <span class="mst-ic">
+                    <AppIcon v-if="stageState(s.key) === 'done'" name="check" :size="10" />
+                    <span v-else class="mst-dot"></span>
+                  </span>
+                  <span class="mst-t">{{ s.label }}</span>
+                </span>
+              </template>
+            </div>
             <div v-if="streamHtml" class="ma-ans" v-html="streamHtml"></div>
             <div v-else class="ma-skeleton">
               <span class="sk-bar" style="width: 82%"></span>
@@ -115,17 +137,52 @@
         </div>
         <div class="pgt-hint">Enter 发送 · Shift+Enter 换行</div>
       </div>
+
+      <!-- 问题大纲锚点条（v1.7）：多轮提问时点击滚动到对应消息 -->
+      <div v-if="outline.length >= 2" class="pgt-outline">
+        <button
+          v-for="o in outline" :key="o.i" type="button"
+          class="ol-item" :title="o.text" @click="scrollToQ(o.i)"
+        >
+          <span class="ol-dot"></span>
+          <span class="ol-tx">{{ o.text }}</span>
+        </button>
+      </div>
     </template>
+
+    <!-- 引用切片预览浮层（v1.7）：正文角标 / 来源卡片段芯片点击弹出 -->
+    <Teleport to="body">
+      <div
+        v-if="chunkPop" class="chunk-pop"
+        :style="{ left: chunkPop.x + 'px', top: chunkPop.y + 'px' }"
+      >
+        <div class="cp-head">
+          <AppIcon name="file-text" :size="13" />
+          <span class="cp-file">{{ fileName(chunkPop.cite.source) }}</span>
+          <span v-if="chunkPop.cite.section" class="cp-sec">{{ chunkPop.cite.section }}</span>
+          <button type="button" class="cp-close" title="关闭" @click="chunkPop = null">×</button>
+        </div>
+        <div class="cp-body">
+          <div v-if="chunkPop.loading" class="cp-note">加载切片原文…</div>
+          <div v-else-if="chunkPop.error" class="cp-note is-err">{{ chunkPop.error }}</div>
+          <template v-else>{{ chunkPop.data?.content }}</template>
+        </div>
+        <div class="cp-foot">
+          <template v-if="chunkPop.data">切片 #{{ chunkPop.data.chunk_index + 1 }}</template>
+          <template v-else>引用 [{{ chunkPop.cite.no }}]</template>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
-import { chatStream, type Citation, type FinalEvent } from '../api/chat'
+import { chatStream, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
 
 interface Msg {
   role: 'user' | 'assistant'
@@ -144,6 +201,43 @@ const streamHtml = ref('')
 const flowEl = ref<HTMLElement | null>(null)
 const showCites = ref(localStorage.getItem('zhiku_pref_cite') !== 'off')
 let abort: AbortController | null = null
+
+// RAG 管线步骤条（v1.7）：stage 事件驱动，粒度=图节点（rewrite/retrieve/generate）
+const STAGE_STEPS = [
+  { key: 'rewrite', label: '理解问题' },
+  { key: 'retrieve', label: '检索知识库' },
+  { key: 'generate', label: '生成回答' },
+]
+const stages = ref<Record<string, string>>({})
+
+function stageState(key: string): 'wait' | 'run' | 'done' {
+  const s = stages.value[key]
+  return s === 'done' ? 'done' : s === 'running' ? 'run' : 'wait'
+}
+
+// 引用切片预览浮层（v1.7）：GET /api/docs/chunk 按 (source, chunk_index) 取原文
+interface ChunkPop {
+  x: number
+  y: number
+  cite: Citation
+  loading: boolean
+  error: string
+  data: ChunkInfo | null
+}
+const chunkPop = ref<ChunkPop | null>(null)
+
+const fileName = (s: string) => s.replace(/^.*[\\/]/, '')
+
+// 问题大纲（v1.7）：对话态右侧锚点条，多轮提问时显示
+const outline = computed(() =>
+  messages.value
+    .map((m, i) => ({ i, text: m.content, isQ: m.role === 'user' }))
+    .filter((o) => o.isQ),
+)
+
+function scrollToQ(i: number) {
+  document.getElementById(`q-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
 
 // 模型角标（welcome-card 顶部右侧）：直接读当前配置的对话模型名
 const modelLabel = computed(() => localStorage.getItem('zhiku_model') || 'kb-agent')
@@ -167,9 +261,9 @@ function onAttach() {
   ElMessage.info('附件解析即将上线')
 }
 
-// 把 [n] 转成可点击引用角标（对齐 web.bootstrap.citeify 语义）
+// 把 [n] 转成可点击引用角标（data-ref 供事件委托定位切片原文）
 function citeify(text: string): string {
-  return text.replace(/\[(\d+)\]/g, (_, n) => `<sup class="ma-cite"><a href="#ref-${n}">[${n}]</a></sup>`)
+  return text.replace(/\[(\d+)\]/g, (_, n) => `<sup class="ma-cite" data-ref="${n}"><a href="#ref-${n}">[${n}]</a></sup>`)
 }
 
 // 来源卡聚合：同一文件多片段合并为一张卡，仅显示文件名（完整路径冗长且重复暴露盘符）
@@ -226,14 +320,10 @@ async function ask(q: string) {
   await send()
 }
 
-async function send() {
-  const q = input.value.trim()
-  if (!q || streaming.value) return
-  messages.value.push({ role: 'user', content: q })
-  input.value = ''
+function streamQuestion(q: string) {
   streaming.value = true
   streamHtml.value = ''
-
+  stages.value = { rewrite: 'running' }
   if (!threadId.value) threadId.value = crypto.randomUUID()
   let full = ''
   abort = chatStream(
@@ -257,7 +347,89 @@ async function send() {
       // 通知应用壳侧栏刷新会话列表
       window.dispatchEvent(new Event('zhiku:sessions-updated'))
     },
+    (stage, status) => {
+      stages.value = { ...stages.value, [stage]: status }
+    },
   )
+}
+
+async function send() {
+  const q = input.value.trim()
+  if (!q || streaming.value) return
+  messages.value.push({ role: 'user', content: q })
+  input.value = ''
+  streamQuestion(q)
+}
+
+// 重新生成（v1.7，纯前端）：移除最后一轮 AI 回答，重发同问题
+function regenerate() {
+  if (streaming.value || !messages.value.length) return
+  if (messages.value[messages.value.length - 1].role !== 'assistant') return
+  const q = [...messages.value].reverse().find((m) => m.role === 'user')?.content
+  if (!q) return
+  messages.value.pop()
+  streamQuestion(q)
+}
+
+// 引用交互（v1.7）：正文角标 / 来源芯片点击 → 切片原文浮层（事件委托）
+function onFlowClick(e: MouseEvent) {
+  const t = e.target as HTMLElement
+  const cite = t.closest<HTMLElement>('.ma-cite')
+  if (cite) {
+    e.preventDefault() // 阻止 #ref-n 锚点默认滚动，改由浮层接管
+    openChunkByRef(cite)
+    return
+  }
+  const sec = t.closest<HTMLElement>('.mar-sec')
+  if (sec) openChunkByRef(sec)
+}
+
+function openChunkByRef(el: HTMLElement) {
+  const isCite = el.classList.contains('ma-cite')
+  const no = Number(isCite ? el.dataset.ref : el.dataset.no)
+  const mi = Number(el.closest<HTMLElement>('.msg-ai')?.dataset.mi)
+  const c = messages.value[mi]?.citations?.find((x) => x.no === no)
+  if (c) openChunk(c, el)
+}
+
+function openChunk(c: Citation, anchor: HTMLElement) {
+  const r = anchor.getBoundingClientRect()
+  const H = 260
+  let x = Math.min(r.left, window.innerWidth - 380 - 16)
+  x = Math.max(12, x)
+  let y = r.bottom + 8
+  if (y + H > window.innerHeight) y = Math.max(12, r.top - H - 8)
+  chunkPop.value = { x, y, cite: c, loading: true, error: '', data: null }
+  const pop = chunkPop.value
+  // 旧索引引用无 chunk_index → 降级提示，不发请求
+  if (c.chunk_index == null) {
+    pop.loading = false
+    pop.error = '该引用来自旧版索引（无切片定位），重新入库文档后可预览原文'
+    return
+  }
+  api
+    .get('/docs/chunk', { params: { source: c.source, chunk_index: c.chunk_index } })
+    .then(({ data }) => {
+      if (chunkPop.value === pop) {
+        pop.data = data
+        pop.loading = false
+      }
+    })
+    .catch((err: unknown) => {
+      if (chunkPop.value === pop) {
+        pop.loading = false
+        const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+        pop.error = detail || '切片原文获取失败'
+      }
+    })
+}
+
+// 点击浮层外部关闭（角标/芯片点击由 openChunk 接管，此处跳过）
+function onDocClick(e: MouseEvent) {
+  const t = e.target as HTMLElement
+  if (chunkPop.value && !t.closest('.chunk-pop') && !t.closest('.ma-cite') && !t.closest('.mar-sec')) {
+    chunkPop.value = null
+  }
 }
 
 function stop() {
@@ -274,6 +446,14 @@ watch(
     })
   },
 )
+
+onMounted(() => {
+  document.addEventListener('click', onDocClick)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick)
+})
 
 onMounted(async () => {
   // 续聊入口 1：会话列表「查看」写入 zhiku_thread
@@ -522,8 +702,102 @@ watch(
 }
 .pgt-hint { font-size: 11px; color: var(--zhiku-ink-3); }
 
+/* ============ v1.7：RAG 管线步骤条 / 重新生成 / 切片浮层 / 问题大纲 ============ */
+.ma-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mst-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--zhiku-ink-3); }
+.mst-ic {
+  width: 16px; height: 16px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--zhiku-border); background: var(--zhiku-surface-2);
+  color: var(--zhiku-primary-foreground);
+}
+.mst-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--zhiku-ink-3); }
+.mst-step.is-run { color: var(--zhiku-brand-mid); font-weight: 500; }
+.mst-step.is-run .mst-ic { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+.mst-step.is-run .mst-dot { background: var(--zhiku-brand-mid); animation: mstPulse 1.1s ease-in-out infinite; }
+.mst-step.is-done { color: var(--zhiku-ink-2); }
+.mst-step.is-done .mst-ic { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-mid); color: var(--zhiku-primary-foreground); }
+.mst-line { width: 18px; height: 1px; background: var(--zhiku-border); }
+.mst-line.on { background: var(--zhiku-brand-mid); }
+@keyframes mstPulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
+
+.ma-actions { display: flex; justify-content: flex-end; }
+.ma-regen {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--zhiku-border); background: transparent;
+  border-radius: 999px; padding: 3px 10px;
+  font-family: inherit; font-size: 12px; color: var(--zhiku-ink-2);
+  cursor: pointer; transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+}
+.ma-regen:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+
+.mar-sec { cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.mar-sec:hover { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+
+.chunk-pop {
+  position: fixed; z-index: 3000;
+  width: 380px; max-width: calc(100vw - 24px);
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+  box-shadow: var(--zhiku-shadow-2);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.cp-head {
+  display: flex; align-items: center; gap: 7px;
+  padding: 9px 12px; border-bottom: 1px solid var(--zhiku-border);
+  color: var(--zhiku-brand-mid);
+}
+.cp-file { min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--zhiku-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-sec {
+  flex-shrink: 0; max-width: 130px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10.5px; color: var(--zhiku-ink-3);
+}
+.cp-close {
+  margin-left: auto; flex-shrink: 0;
+  border: none; background: transparent; cursor: pointer;
+  color: var(--zhiku-ink-3); font-size: 14px; line-height: 1;
+  padding: 2px 5px; border-radius: 4px;
+}
+.cp-close:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.cp-body {
+  padding: 10px 12px; max-height: 210px; overflow-y: auto;
+  font-size: 12.5px; line-height: 1.75; color: var(--zhiku-ink-2);
+  white-space: pre-wrap; word-break: break-word;
+}
+.cp-note { color: var(--zhiku-ink-3); }
+.cp-note.is-err { color: var(--zhiku-state-error); }
+.cp-foot {
+  padding: 6px 12px; border-top: 1px dashed var(--zhiku-border);
+  font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3);
+}
+
+.pgt-outline {
+  position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
+  z-index: 40;
+  width: 210px; max-height: 52vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 8px;
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-lg);
+  box-shadow: var(--zhiku-shadow-1);
+}
+.ol-item {
+  display: flex; align-items: center; gap: 7px;
+  border: none; background: transparent; text-align: left;
+  padding: 5px 6px; border-radius: 6px; cursor: pointer;
+}
+.ol-item:hover { background: var(--zhiku-surface-2); }
+.ol-dot { flex-shrink: 0; width: 5px; height: 5px; border-radius: 999px; background: var(--zhiku-ink-3); }
+.ol-tx { font-size: 12px; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ol-item:hover .ol-tx { color: var(--zhiku-ink); }
+@media (max-width: 1360px) { .pgt-outline { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .sk-bar { animation: none; }
+  .mst-dot { animation: none; }
   .pw-input-card, .pgt-input-card { transition: none; }
 }
 </style>

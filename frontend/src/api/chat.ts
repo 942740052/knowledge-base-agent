@@ -1,12 +1,22 @@
 /* SSE 流式问答（接口设计说明书 §8.2）：
    POST /api/chat → text/event-stream
      event: token  → data: {delta}
+     event: stage  → data: {stage, status}   RAG 管线阶段进度（v1.7）
      event: final  → data: {route, answer, score, citations}
    用 fetch + ReadableStream 解析（axios 不适合 SSE 长连接）。 */
 export interface Citation {
   no: number
   source: string
   section: string
+  /** 切片序号（v1.7）：旧版索引入库的引用为 null，popover 降级为不可预览 */
+  chunk_index: number | null
+}
+
+export interface ChunkInfo {
+  source: string
+  chunk_index: number
+  section: string
+  content: string
 }
 
 export interface FinalEvent {
@@ -16,12 +26,13 @@ export interface FinalEvent {
   citations: Citation[]
 }
 
-/** 发起流式问答，onDelta 回调每块增量，onFinal 回调终态（含回答）。返回 AbortController 用于中断。 */
+/** 发起流式问答：onDelta 每块增量，onStage 管线阶段进度（rewrite/retrieve/generate × running/done），onFinal 终态（含回答）。返回 AbortController 用于中断。 */
 export function chatStream(
   question: string,
   threadId: string,
   onDelta: (delta: string) => void,
   onFinal: (final: FinalEvent) => void,
+  onStage?: (stage: string, status: string) => void,
 ): AbortController {
   const controller = new AbortController()
   const token = localStorage.getItem('zhiku_token')
@@ -62,6 +73,7 @@ export function chatStream(
             const data = JSON.parse(dataLine.slice(6))
             const event = eventLine ? eventLine.slice(7) : 'message'
             if (event === 'token') onDelta(data.delta)
+            else if (event === 'stage') onStage?.(data.stage, data.status)
             else if (event === 'final') onFinal(data)
           }
           return consume()
