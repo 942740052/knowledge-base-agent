@@ -101,19 +101,26 @@
     ]
   },
   "projectFileHashes": {
-    "v1.6对齐WeKnora.design": "f86587b6a7a5f25b70ef0b1ed4f267245fcac55682ca49bf51bfd9c58ee31e79",
+    "v1.6对齐WeKnora.design": "3b867e77dde3d1ca9d22631dea336ccb4c7fc4bd5a8d6085a6c2c4c5b90f5d0d",
     "colors_and_type.css": "5127ccf468f229699199d1af2c5952792195962152ab0a753e1cab627f50e635",
-    "runtime-orchestration-summary.json": "8173bf0320038caef875c1a1a06afc2cb66e40733827c7470350caf6b4a21f34",
+    "runtime-orchestration-summary.json": "5727e658928081fe8916e718c3c853dd5ed6fa6ebeeebad8482fb137b16b4cc0",
     "pages/page-agents.html": "7df556761f3ae99d3fed4362a209a35b2d23066d5281f19cc2abb345583aaeed",
     "pages/page-artifacts.html": "ccf3fb80f4f8ab20cd58b3ca2842c17b5e72522741c22fe89c51a948923d851d",
     "pages/page-chat-thread.html": "ee44710faea02b77ce9441cc7636836e4a67d18e44367b13e05b67d073124a62",
+    "pages/page-chat-v17.html": "33da4fbf76415bd05c1e99179cc71b3f540ffd9574a2993471e20010edbac2f1",
     "pages/page-chat-welcome.html": "dd2a7ce3a84e21a9c10fecd6d5bef923f647d422c8d09989f66115d8e6f88bba",
+    "pages/page-command-palette.html": "7c187c1fff280843eb855c203c41607bf0fce040d216769f7253618147733d2a",
+    "pages/page-docs-v17.html": "4e14801af0d33a4bec8d2d65b217821649511117dfc2a3f09d6c2da7d0cfcb92",
     "pages/page-kb.html": "0062a506a8fd8cf6eb6b4bcd7019e1756e405e94660db31875e4dcc65a207151",
     "pages/page-login.html": "c008e1b3a9b93f7f3fb223ac59fe4b18819413ce76413839e6e8a080a2d19b7b",
-    "pages/page-toolbox.html": "4634e3e41e29b0820e9f92a04b566fa13b2b686bdc030c1f2b85956e08809eec"
+    "pages/page-models.html": "2b5e040682851e4c13a2fc20996328b2667e5642ef211f30ac845cf9439bb123",
+    "pages/page-tasks.html": "d7dabb22423b92bf400d9b01909c9cf053908a3a229ee3bfd967f72d701d0b36",
+    "pages/page-toolbox.html": "4634e3e41e29b0820e9f92a04b566fa13b2b686bdc030c1f2b85956e08809eec",
+    "pages/page-wiki-graph.html": "510ad2261e2dc38cccd7584ed789bdded3710dd2690a84daed808b9f427712c9",
+    "pages/page-wiki.html": "a7c98317a6811ad19083e12d5730c8cdaae60e7b92eb652f6dd4340c974e6a49"
   },
   "designDir": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design",
-  "expectedPages": null,
+  "expectedPages": 14,
   "requireInteractions": null,
-  "checkedAt": "2026-10-23T03:48:16.221Z"
+  "checkedAt": "2026-10-23T13:40:51.856Z"
 }

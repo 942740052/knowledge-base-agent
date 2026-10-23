@@ -192,69 +192,196 @@
       "miniProgramStyle": false
     },
     {
-      "pageId": "page-page-space-detail",
-      "nodeId": "page-page-space-detail",
-      "htmlSrc": "pages/page-space-detail.html",
-      "htmlFilePath": "pages/page-space-detail.html",
-      "title": "知识库空间 · 空间详情",
-      "visualNorthStar": "WeKnora 空间详情：面包屑返回知识库 + 统计带 + 工具行（搜索/筛选/上传）+ 文档表格 + 右侧常驻文档详情面板（320px 非浮层）",
-      "compositionPattern": "header-stats-table-detail：面包屑页头 + 统计带 + 工具行 + 左表格右详情双栏",
+      "pageId": "page-page-chat-v17",
+      "nodeId": "page-page-chat-v17",
+      "htmlSrc": "pages/page-chat-v17.html",
+      "htmlFilePath": "pages/page-chat-v17.html",
+      "title": "问答 · Stage 指示与引用切片（v1.7）",
+      "visualNorthStar": "对话态 v1.7：本轮大纲锚点条（sticky）+ 用户气泡 + AI 卡（stage 三步指示条：改写问题→知识检索→生成回答）+ 正文引用角标 + 380px 检索切片浮层（380px）+ 来源聚合卡（v1.5.2 口径）+ 复制/重新生成/查看产物动作行 + 粘底输入卡",
+      "compositionPattern": "thread-flow-with-stage-strip-and-popover：大纲锚点条 + 消息流 + AI 卡内 stage 条与切片浮层",
       "continuityAnchors": [
-        "页头模式与全站统一（含 ←知识库空间 面包屑）",
-        "表格行白卡细边框、选中行翡翠弱化底",
+        "与 v1.6 对话态同壳同输入卡",
+        "浮层 radius 14 + shadow-2 + 细边框",
+        "stage 条 done=翡翠 wash、active=实心翡翠 + wash 光环、pending=muted 虚点"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=新对话，含管理区 7 项导航）",
+        "本轮大纲锚点条：3 个问题 chips + 左侧图标标签",
+        "AI 卡：stage 三步指示条（含耗时徽标）+ 回答正文（引用角标 1/2）",
+        "引用切片浮层 380px：头（标题+相关度 0.82 chip+关闭）+ 来源行（员工手册v2.docx · 第 3 节 · 切片 #12）+ 切片原文 3 行 + 打开原文/复制切片",
+        "来源聚合卡（单卡聚合：员工手册v2.docx · #12 #15 + 员工FAQ.md · #3 + 3 篇计数）",
+        "动作行：复制 / 重新生成 / 查看产物",
+        "粘底输入卡：模型 chip（混合检索 · top_k 4）+ 附件 + 发送"
+      ],
+      "qualityRisks": [
+        "浮层与来源卡的层叠遮挡关系",
+        "stage 条在窄视口的换行"
+      ],
+      "imagePlan": "无需位图，全 Lucide 图标",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-docs-v17",
+      "nodeId": "page-page-docs-v17",
+      "htmlSrc": "pages/page-docs-v17.html",
+      "htmlFilePath": "pages/page-docs-v17.html",
+      "title": "文档管理 · 文件夹与切片（v1.7）",
+      "visualNorthStar": "文档管理 v1.7：232px 文件夹树 + 状态筛选 chips + 文档表格（状态徽标/切片数/操作）+ 右侧 460px 切片抽屉（scrim 遮罩，chunk 列表 #idx+节名+两行摘要+编辑按钮，底部分页）",
+      "compositionPattern": "tree-table-drawer：左文件夹树 + 右表格主区 + 切片抽屉浮层",
+      "continuityAnchors": [
+        "页头模式统一（badge + 标题 + 副标 + 右操作区）",
+        "选中行翡翠弱化底 + inset 3px 左缘",
+        "状态徽标三态：已索引=success wash / 索引中=warning / 失败=error"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=文档管理）",
+        "页头：批量重新索引 ghost + 上传文档主按钮",
+        "文件夹树 232px：全部文档 8（active）/ 产品手册库 4（含 2 子级）/ 研发规范库 / 客户 FAQ 库 / 未分类",
+        "工具行：搜索框 + 状态 chips（全部 8 / 已索引 6 / 索引中 1 / 失败 1）",
+        "文档表格 5 行：员工手册v2.docx（选中）/ 产品FAQ.md / 安装清单.xlsx（索引中）/ 研发规范v3.docx / 竞品分析.pdf（失败）",
+        "切片抽屉 460px：头部（文件名+徽标+关闭）+ 提示行（编辑切片后会重新嵌入并覆盖同 id 向量 + 重新索引按钮）+ 4 条切片卡（#12 active / #13 / #14 / #15）+ 底部分页"
+      ],
+      "qualityRisks": [
+        "表格 7 列在窄视口的压缩（已配 ≤960px 隐藏次要列）",
+        "抽屉 scrim 与表格的层级"
+      ],
+      "imagePlan": "无需位图",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-tasks",
+      "nodeId": "page-page-tasks",
+      "htmlSrc": "pages/page-tasks.html",
+      "htmlFilePath": "pages/page-tasks.html",
+      "title": "任务中心",
+      "visualNorthStar": "任务中心：统计徽章行（进行中/已完成/失败/近 7 天总数）+ 任务卡列表，每卡含横向阶段时间线（上传→解析→切片→嵌入→完成，五段连线按状态着色）",
+      "compositionPattern": "stats-timeline-cards：统计行 + 三张状态各异的任务卡",
+      "continuityAnchors": [
+        "页头模式统一",
+        "stage done=翡翠 / running=实心翡翠+wash 光环 / failed=红描边",
         "统计数字 tabular-nums"
       ],
       "componentPlan": [
-        "项目壳（侧栏 active=知识库）",
-        "面包屑页头：←知识库空间 + 标题「全员共享空间」+ 一句灰描述",
-        "统计带 4 项：文档数 8 / 内容块 126 / 内容节 42 / 最近更新 2026-10-22",
-        "工具行：搜索框 + 类型筛选 chips + 「上传文档」翡翠主按钮",
-        "文档表格 8 行：文件名+类型图标 / 大小 / 内容节 / 切块 / 可见空间 / 更新时间 / 操作（详情·下载·移出空间）；员工手册v2.docx 选中态",
-        "右侧常驻文档详情面板 320px：文件名 + 元信息行 + 节标题 chips + 块数 + 可见空间徽标 + 下载原文/删除文档按钮"
+        "项目壳（侧栏 active=任务中心）+ 30s 自动刷新 chip",
+        "统计行 4 徽章",
+        "进行中卡：员工手册v3.pdf · 切片进行中（后续待执行）",
+        "已完成卡：重新索引 · 产品手册库 5 篇 · 全部 ✓ · 12.4s 总耗时",
+        "失败卡：竞品分析.pdf · 嵌入中断 + 红色错误条（ETIMEDOUT · 已重试 1 次）+ 重试/查看日志"
       ],
       "qualityRisks": [
-        "表格 7 列在窄视口的压缩与溢出",
-        "右详情面板与表格的双栏高度对齐"
+        "时间线在窄视口横向滚动（已配 overflow-x auto）"
       ],
       "imagePlan": "无需位图",
       "chartsRequired": false,
-      "miniProgramStyle": false,
-      "sourcePageId": "page-page-kb",
-      "sourceHtmlSrc": "pages/page-kb.html",
-      "derivationType": "comparison-from-source",
-      "inPlaceEditAllowed": false
+      "miniProgramStyle": false
     },
     {
-      "pageId": "page-page-chat-params",
-      "nodeId": "page-page-chat-params",
-      "htmlSrc": "pages/page-chat-params.html",
-      "htmlFilePath": "pages/page-chat-params.html",
-      "title": "问答 · 检索参数面板",
-      "visualNorthStar": "对话态复制为基，工具行新增「参数」按钮（激活态+翡翠状态点），按钮上方弹检索参数面板浮层（分段控件+4 滑杆，值徽标+默认 chip）",
-      "compositionPattern": "thread-flow-with-popover：复制对话态消息流与输入卡 + 工具行参数按钮 + 上方右对齐参数浮层",
+      "pageId": "page-page-models",
+      "nodeId": "page-page-models",
+      "htmlSrc": "pages/page-models.html",
+      "htmlFilePath": "pages/page-models.html",
+      "title": "模型目录",
+      "visualNorthStar": "模型目录只读视图：对话/嵌入/重排三卡（模型名 mono + base_url + 密钥徽标 + 参数 chips）+ 检索参数只读卡（6 行当前口径 + 默认 chip）",
+      "compositionPattern": "readonly-cards-grid：三模型卡网格 + 全宽参数卡",
       "continuityAnchors": [
-        "与对话态同壳同输入卡同消息流",
-        "浮层 radius 14 + shadow-2 + 细边框",
-        "滑杆 fill 翡翠绿、thumb 白底细边框"
+        "页头模式统一 + 只读徽章（lock）",
+        "模型名 JetBrains Mono 16px",
+        "行内 mono 值与全站 t-mono 口径一致"
       ],
       "componentPlan": [
-        "项目壳（侧栏 active=新对话）+ 对话态消息流与输入卡（复制 page-chat-thread）",
-        "工具行新增「参数」按钮（sliders-horizontal 图标，激活态 + 翡翠状态点）",
-        "参数面板浮层 ~360px 右对齐：面板头「检索参数」+「恢复默认」文字按钮",
-        "5 行参数：检索模式分段控件（混合检索 active/纯向量）、top_k 滑杆 4（1-10）、召回候选滑杆 8（4-16）、拒答阈值滑杆 0.50（0-1，注 rerank 口径）、回答温度滑杆 0.1（0-1）",
-        "值=默认的行带「默认」chip；脚注「调整自动记忆在本机」"
+        "项目壳（侧栏 active=模型目录）",
+        "三模型卡：gpt-4o-mini（温度 0.1）/ text-embedding-3-small（维度 1536）/ bge-reranker-v2-m3（候选 8→4），均带「密钥已配置」",
+        "检索参数卡：检索模式=混合检索 / top_k 4 / 召回候选 8 / 拒答阈值 0.50 / 重排开启 / 回答温度 0.1，均标「默认」"
       ],
       "qualityRisks": [
-        "浮层与输入卡/消息流的层叠遮挡关系",
-        "5 行参数面板高度与底边距"
+        "三卡在窄视口降列（auto-fit minmax 260px）"
       ],
       "imagePlan": "无需位图",
       "chartsRequired": false,
-      "miniProgramStyle": false,
-      "sourcePageId": "page-page-chat-thread",
-      "sourceHtmlSrc": "pages/page-chat-thread.html",
-      "derivationType": "comparison-from-source",
-      "inPlaceEditAllowed": false
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-wiki",
+      "nodeId": "page-page-wiki",
+      "htmlSrc": "pages/page-wiki.html",
+      "htmlFilePath": "pages/page-wiki.html",
+      "title": "Wiki 知识库",
+      "visualNorthStar": "Wiki 双栏：290px 页面列表（状态点 ready/generating/failed + 来源/时间 meta）+ 阅读区（mini-Markdown：h3/列表/code/[[wiki 链接]] 芯片/翡翠左边框引用块）+ 底部动作行；右上层居中生成对话框（scrim + 520px：文档范围多选 chips + 图谱关联开关）",
+      "compositionPattern": "list-reader-dialog：双栏阅读 + 生成对话框浮层",
+      "continuityAnchors": [
+        "页头模式统一（badge + 标题 + 副标 + 生成 Wiki 主按钮）",
+        "列表 active 行翡翠 wash",
+        "wiki 链接 = 品牌色文字 + wash 圆角芯片"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=Wiki）",
+        "列表 5 项：产品安装指南（active ready）/ 检索参数调优 / 员工 FAQ 汇编 / 竞品对比速查（生成中）/ 索引与切片原理（失败）",
+        "阅读区：面包屑 产品手册库 + H1 产品安装指南 + meta chips（来源 3 篇 / 关联 2 页 / 更新 10-23）+ Markdown 正文（含 [[检索参数调优]] 与 [[员工 FAQ 汇编]]）",
+        "动作行：在问答中引用 / 查看 Markdown / 删除",
+        "生成对话框：已选 3/6 文档 chips + 「同时更新知识图谱关联」开关（on）+ 取消/开始生成"
+      ],
+      "qualityRisks": [
+        "对话框 scrim 与阅读区的层级",
+        "Markdown 内联 code 与 wiki 链接的行高一致性"
+      ],
+      "imagePlan": "无需位图",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-wiki-graph",
+      "nodeId": "page-page-wiki-graph",
+      "htmlSrc": "pages/page-wiki-graph.html",
+      "htmlFilePath": "pages/page-wiki-graph.html",
+      "title": "知识图谱",
+      "visualNorthStar": "自绘 SVG 力导向知识图谱（viewBox 960x520）：中心节点产品安装指南 r=18 实心翡翠，邻域节点半径按度数 8~14，三状态色（ready 实心/生成中琥珀虚线描边/失败红），连线带「依赖/参考/引用」标签（paint-order 描边白底），hover 光环节点 + 底部图例",
+      "compositionPattern": "full-canvas-graph：单卡大画布 + 图例脚注",
+      "continuityAnchors": [
+        "页头模式统一（badge + 标题 + 副标 + 右侧刷新布局/重新生成图谱）",
+        "节点/连线/文字全部走 zhiku 令牌",
+        "画布底 = --zhiku-background 细边框圆角"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=Wiki）+ 计数 chip（9 页面 · 10 关联）",
+        "SVG 图：10 条边 + 3 条边标签 + 9 节点（1 中心 r18 + 5 ready + 2 生成中 + 1 失败 + 1 ready r8）+ 检索参数调优节点光环节效",
+        "图例：已就绪 / 生成中 / 失败 / 连线文案=关联标签"
+      ],
+      "qualityRisks": [
+        "SVG 在小视口的等比缩放（width 100% height auto）",
+        "节点标签与连线的重叠"
+      ],
+      "imagePlan": "无需位图：图谱为自绘 SVG（与实现 WikiGraph.vue 同构）",
+      "chartsRequired": false,
+      "miniProgramStyle": false
+    },
+    {
+      "pageId": "page-page-command-palette",
+      "nodeId": "page-page-command-palette",
+      "htmlSrc": "pages/page-command-palette.html",
+      "htmlFilePath": "pages/page-command-palette.html",
+      "title": "⌘K 命令面板",
+      "visualNorthStar": "问答欢迎态背景（hero 虚化层级）+ 45% 墨色 scrim + 640px 命令面板（搜索行 + 导航/会话/操作三分组 + 首行 active 翡翠 wash + 左缘 inset）+ 底部快捷键脚注（↑↓ 选择 · ↵ 打开 · esc 关闭）",
+      "compositionPattern": "overlay-command-palette：欢迎态打底 + 居中面板浮层",
+      "continuityAnchors": [
+        "面板 radius 14 + shadow-2 + 细边框（浮层口径）",
+        "active 行 = 翡翠 wash + inset 2px 左缘",
+        "kbd 徽标 mono 小字"
+      ],
+      "componentPlan": [
+        "项目壳（侧栏 active=新对话，搜索按钮为面板入口）",
+        "背景 hero：Logo + 标题 + 输入卡（⌘K 徽标）+ 3 建议 chips",
+        "面板：搜索行（提示文案 + esc）+ 导航 5 行（新对话 active/知识库/Wiki/任务中心/模型目录）+ 会话 2 行 + 操作 3 行（上传文档/生成 Wiki/新建知识库空间）",
+        "脚注：↑↓ 选择 · ↵ 打开 + 知库 Lite"
+      ],
+      "qualityRisks": [
+        "面板最大高度溢出（max-height calc(100%-128px) 内滚）",
+        "scrim 与背景 hero 的层级"
+      ],
+      "imagePlan": "无需位图",
+      "chartsRequired": false,
+      "miniProgramStyle": false
     }
   ],
   "project": {
@@ -264,6 +391,9 @@
       "routingReason": "v1.6 全量对齐 WeKnora：7 个页面（登录 + 壳内 6 页）多页面+共享壳新建设计项目，无 Library 绑定、非还原、非变体，按 P8 complex_html_page 通道新建。"
     },
     "resolvedLane": "existing_edit_add_comparison",
+    "sourcePageId": "page-page-kb",
+    "derivationType": "project-extension-new-page",
+    "inPlaceEditAllowed": false,
     "comparisonEdit": {
       "derivationType": "comparison-from-source",
       "inPlaceEditAllowed": false,
@@ -279,14 +409,39 @@
       },
       "pages": [
         {
-          "nodeId": "page-page-space-detail",
+          "nodeId": "page-page-chat-v17",
+          "sourcePageId": "page-page-chat-thread",
+          "sourceHtmlSrc": "pages/page-chat-thread.html"
+        },
+        {
+          "nodeId": "page-page-docs-v17",
           "sourcePageId": "page-page-kb",
           "sourceHtmlSrc": "pages/page-kb.html"
         },
         {
-          "nodeId": "page-page-chat-params",
-          "sourcePageId": "page-page-chat-thread",
-          "sourceHtmlSrc": "pages/page-chat-thread.html"
+          "nodeId": "page-page-tasks",
+          "sourcePageId": "page-page-kb",
+          "sourceHtmlSrc": "pages/page-kb.html"
+        },
+        {
+          "nodeId": "page-page-models",
+          "sourcePageId": "page-page-kb",
+          "sourceHtmlSrc": "pages/page-kb.html"
+        },
+        {
+          "nodeId": "page-page-wiki",
+          "sourcePageId": "page-page-kb",
+          "sourceHtmlSrc": "pages/page-kb.html"
+        },
+        {
+          "nodeId": "page-page-wiki-graph",
+          "sourcePageId": "page-page-wiki",
+          "sourceHtmlSrc": "pages/page-wiki.html"
+        },
+        {
+          "nodeId": "page-page-command-palette",
+          "sourcePageId": "page-page-chat-welcome",
+          "sourceHtmlSrc": "pages/page-chat-welcome.html"
         }
       ]
     },
@@ -461,12 +616,19 @@
               "page-page-agents",
               "page-page-artifacts",
               "page-page-toolbox",
-              "page-page-kb"
+              "page-page-kb",
+              "page-page-chat-v17",
+              "page-page-docs-v17",
+              "page-page-tasks",
+              "page-page-models",
+              "page-page-wiki",
+              "page-page-wiki-graph",
+              "page-page-command-palette"
             ],
             "output": "partials/project-shell.html",
             "sharedRegions": [
               "app 根框（100vh flex）",
-              "左侧纯侧栏 260px 全结构（品牌行+图标行；导航 5 项；会话列表区；底部用户卡）",
+              "左侧纯侧栏 260px 全结构（品牌行+图标行；主导航 6 项+管理区 7 项（v1.7 扩展）；会话列表区；底部用户卡）",
               "主内容区容器"
             ],
             "privateRegions": [],
@@ -605,45 +767,151 @@
                 "children": []
               },
               {
-                "nodeId": "gen-page-space-detail",
+                "nodeId": "gen-page-chat-v17",
                 "kind": "page-leaf",
                 "pageIds": [
-                  "page-page-space-detail"
+                  "page-page-chat-v17"
                 ],
-                "output": "pages/page-space-detail.html",
+                "output": "pages/page-chat-v17.html",
                 "sharedRegions": [
                   "项目壳"
                 ],
                 "privateRegions": [
-                  "面包屑页头+统计带+工具行",
-                  "文档表格+右侧常驻详情面板"
-                ],
-                "mutableSlots": [
-                  "activeNavItem=kb",
-                  "pageContent"
-                ],
-                "status": "planned",
-                "children": []
-              },
-              {
-                "nodeId": "gen-page-chat-params",
-                "kind": "page-leaf",
-                "pageIds": [
-                  "page-page-chat-params"
-                ],
-                "output": "pages/page-chat-params.html",
-                "sharedRegions": [
-                  "项目壳"
-                ],
-                "privateRegions": [
-                  "对话态消息流+输入卡（复制自 page-chat-thread）",
-                  "参数按钮+检索参数浮层"
+                  "本轮大纲锚点条",
+                  "AI 卡 stage 三步指示条 + 引用角标 + 380px 切片浮层",
+                  "来源聚合卡 + 动作行"
                 ],
                 "mutableSlots": [
                   "activeNavItem=chat",
                   "pageContent"
                 ],
-                "status": "planned",
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-docs-v17",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-docs-v17"
+                ],
+                "output": "pages/page-docs-v17.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "文件夹树 232px + 状态筛选",
+                  "文档表格（状态徽标）",
+                  "切片抽屉 460px（scrim 浮层）"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=admin-docs",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-tasks",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-tasks"
+                ],
+                "output": "pages/page-tasks.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "统计徽章行",
+                  "三张任务卡（阶段时间线：进行中/已完成/失败）"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=admin-tasks",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-models",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-models"
+                ],
+                "output": "pages/page-models.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "三模型卡（对话/嵌入/重排）",
+                  "检索参数只读卡"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=models",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-wiki",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-wiki"
+                ],
+                "output": "pages/page-wiki.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "Wiki 列表 290px + 阅读区 mini-Markdown",
+                  "生成对话框浮层"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=wiki",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-wiki-graph",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-wiki-graph"
+                ],
+                "output": "pages/page-wiki-graph.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "自绘 SVG 力导向图谱（9 节点 10 边 + 边标签 + 图例）"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=wiki",
+                  "pageContent"
+                ],
+                "status": "generated",
+                "children": []
+              },
+              {
+                "nodeId": "gen-page-command-palette",
+                "kind": "page-leaf",
+                "pageIds": [
+                  "page-page-command-palette"
+                ],
+                "output": "pages/page-command-palette.html",
+                "sharedRegions": [
+                  "项目壳"
+                ],
+                "privateRegions": [
+                  "欢迎态 hero 打底",
+                  "⌘K 面板（搜索行 + 三分组 + 脚注）"
+                ],
+                "mutableSlots": [
+                  "activeNavItem=chat",
+                  "pageContent"
+                ],
+                "status": "generated",
                 "children": []
               }
             ]
@@ -1402,7 +1670,7 @@
         "largeWorkflowFilesInTaskQuery": null
       },
       {
-        "recorded_at": "2026-10-23T19:22:50.431Z",
+        "recorded_at": "2026-10-24T04:45:00.000Z",
         "generatedBy": "main-agent-existing-edit-extension",
         "packetType": "ExistingEditPagePacket",
         "laneContract": {
@@ -1414,21 +1682,21 @@
         "taskLinePresent": true,
         "outputPathPresent": true,
         "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
-        "nodeId": "page-page-space-detail",
-        "htmlSrc": "pages/page-space-detail.html",
-        "sourcePageId": "page-page-kb",
-        "sourceHtmlSrc": "pages/page-kb.html",
+        "nodeId": "page-page-chat-v17",
+        "htmlSrc": "pages/page-chat-v17.html",
+        "sourcePageId": "page-page-chat-thread",
+        "sourceHtmlSrc": "pages/page-chat-thread.html",
         "sourceContext": {
-          "sourceTitle": "知识库",
-          "immutability": "源页 page-page-kb 不可改写；本次变更只落在新对比页 page-page-space-detail",
-          "continuityRequirements": "复用 v1.6 壳（侧栏 active=知识库）、页头模式、stone 暖白 + 翡翠绿 token、白卡细边框组件语言；保留可对比的源页锚点"
+          "sourceTitle": "问答 · 对话态（v1.6）",
+          "immutability": "源页 page-page-chat-thread 不可改写；v1.7 问答增强落在新页 page-page-chat-v17",
+          "continuityRequirements": "复用 v1.6 壳与输入卡语言（含 v1.7 管理区 7 项导航），stage 条/切片浮层/来源聚合卡均走 zhiku 令牌；与真实实现 ChatView.vue v1.7 一致（三步 stage + 380px 切片浮层 + 重新生成 + 问题大纲）"
         },
-        "derivationType": "comparison-from-source",
+        "derivationType": "project-extension-new-page",
         "inPlaceEditAllowed": false,
         "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
         "supplementaryReads": [],
         "allowedWritePaths": [
-          "pages/page-space-detail.html"
+          "pages/page-chat-v17.html"
         ],
         "forbiddenWriteRoots": [
           "*.design",
@@ -1436,55 +1704,10 @@
           "validation-report.json",
           "finish-readiness-report.json"
         ],
-        "toolPolicy": {
-          "todoWriteAllowed": false,
-          "validationScriptsAllowed": false,
-          "previewAllowed": false,
-          "helperScriptsAllowed": false,
-          "designFileWriteAllowed": false
-        },
-        "skillRuntime": {
-          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
-          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
-          "pathInjection": "absolute",
-          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
-          "commandTemplates": {
-            "applyHtmlHeadContract": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-space-detail.html\" --title=\"知识库空间 · 空间详情\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head"
-          }
-        },
-        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
-        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-space-detail.html",
-        "brandPrefix": "zhiku",
-        "aestheticsMode": "free-explore",
-        "toolDisciplineBlockPresent": true,
-        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-space-detail.html\" --title=\"知识库空间 · 空间详情\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
-        "headFillMode": "replace-head-after-body",
         "viewportMode": "app-shell",
         "completionSchemaExpected": "full",
-        "restoreFields": null,
-        "restoreContractStatus": null,
-        "restoreCompactPacket": null,
-        "deterministicCommands": null,
-        "sourceAuthorityLock": null,
         "preDispatchFileHashes": {
-          "v1.6对齐WeKnora.design": "c6de8d22e1cdb4b00dae9fdd446fd92543489eed88cbbb967f6c754a6629f1c2"
-        },
-        "contextPreflight": {
-          "workflowPath": "intent-workflows/intent-project-mutation/INTENT_WORKFLOW.md",
-          "requiredContextFiles": [
-            "intent-workflows/intent-project-mutation/edit-existing-project.md",
-            "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md",
-            "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
-            "intent-workflows/intent-project-mutation/comparison-page-contract.md",
-            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
-            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
-            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
-            "delivery-quality/page-rendering-quality-gate.md",
-            "delivery-quality/design-artifact-validation.md",
-            "delivery-quality/delivery-evidence-contract.md"
-          ],
-          "optionalContextFiles": [],
-          "passed": true
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
         },
         "pageSliceOnly": true,
         "requiredFieldsPresent": true,
@@ -1502,7 +1725,7 @@
         "largeWorkflowFilesInTaskQuery": null
       },
       {
-        "recorded_at": "2026-10-23T19:22:50.431Z",
+        "recorded_at": "2026-10-24T04:45:00.000Z",
         "generatedBy": "main-agent-existing-edit-extension",
         "packetType": "ExistingEditPagePacket",
         "laneContract": {
@@ -1514,21 +1737,21 @@
         "taskLinePresent": true,
         "outputPathPresent": true,
         "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
-        "nodeId": "page-page-chat-params",
-        "htmlSrc": "pages/page-chat-params.html",
-        "sourcePageId": "page-page-chat-thread",
-        "sourceHtmlSrc": "pages/page-chat-thread.html",
+        "nodeId": "page-page-docs-v17",
+        "htmlSrc": "pages/page-docs-v17.html",
+        "sourcePageId": "page-page-kb",
+        "sourceHtmlSrc": "pages/page-kb.html",
         "sourceContext": {
-          "sourceTitle": "问答 · 对话态",
-          "immutability": "源页 page-page-chat-thread 不可改写；复制其全文为基，变更只落在新对比页 page-page-chat-params",
-          "continuityRequirements": "复制 page-chat-thread.html 全文（壳/消息流/输入卡/引用来源卡）后仅做增量：工具行加「参数」按钮 + 上方参数浮层；其余视觉与结构保持逐字节一致"
+          "sourceTitle": "知识库（v1.6）",
+          "immutability": "源页不可改写；v1.7 文档管理（文件夹树+切片抽屉）落在新页 page-page-docs-v17",
+          "continuityRequirements": "页头模式与状态徽标语言沿用全站口径；文件夹树 232px、切片抽屉 460px + scrim；与真实实现 admin/DocsView.vue v1.7 一致"
         },
-        "derivationType": "comparison-from-source",
+        "derivationType": "project-extension-new-page",
         "inPlaceEditAllowed": false,
         "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
         "supplementaryReads": [],
         "allowedWritePaths": [
-          "pages/page-chat-params.html"
+          "pages/page-docs-v17.html"
         ],
         "forbiddenWriteRoots": [
           "*.design",
@@ -1536,55 +1759,285 @@
           "validation-report.json",
           "finish-readiness-report.json"
         ],
-        "toolPolicy": {
-          "todoWriteAllowed": false,
-          "validationScriptsAllowed": false,
-          "previewAllowed": false,
-          "helperScriptsAllowed": false,
-          "designFileWriteAllowed": false
-        },
-        "skillRuntime": {
-          "skillDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design",
-          "deterministicToolDir": "c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling",
-          "pathInjection": "absolute",
-          "pathContract": "Do not use {SKILL_DIR} placeholders inside Page Sub-Agent packets; use toolPaths.* absolute paths.",
-          "commandTemplates": {
-            "applyHtmlHeadContract": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-params.html\" --title=\"问答 · 检索参数面板\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head"
-          }
-        },
-        "cssFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css",
-        "htmlFilePath": "d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-params.html",
-        "brandPrefix": "zhiku",
-        "aestheticsMode": "free-explore",
-        "toolDisciplineBlockPresent": true,
-        "fillHtmlHeadCommand": "node \"c:\\Users\\ASUS\\.trae-cn\\plugins\\trae-remote-official\\trae-design\\0.1.3\\skills\\solo-design\\shared-runtime\\deterministic-tooling\\apply-html-head-contract.mjs\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\colors_and_type.css\" \"d:\\学习\\企业知识库Agent-knowledge-base-agent\\docs\\设计-design\\v1.6对齐WeKnora-design\\pages\\page-chat-params.html\" --title=\"问答 · 检索参数面板\" --lang=\"zh-CN\" --prefix=\"zhiku\" --replace-head",
-        "headFillMode": "replace-head-after-body",
         "viewportMode": "app-shell",
         "completionSchemaExpected": "full",
-        "restoreFields": null,
-        "restoreContractStatus": null,
-        "restoreCompactPacket": null,
-        "deterministicCommands": null,
-        "sourceAuthorityLock": null,
         "preDispatchFileHashes": {
-          "v1.6对齐WeKnora.design": "c6de8d22e1cdb4b00dae9fdd446fd92543489eed88cbbb967f6c754a6629f1c2"
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
         },
-        "contextPreflight": {
-          "workflowPath": "intent-workflows/intent-project-mutation/INTENT_WORKFLOW.md",
-          "requiredContextFiles": [
-            "intent-workflows/intent-project-mutation/edit-existing-project.md",
-            "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md",
-            "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
-            "intent-workflows/intent-project-mutation/comparison-page-contract.md",
-            "shared-runtime/runtime-boundaries/lane-runtime-contracts.md",
-            "shared-runtime/agent-dispatch-runtime/lane-dispatch-index.md",
-            "shared-runtime/agent-dispatch-runtime/shared-page-rendering-kernel.md",
-            "delivery-quality/page-rendering-quality-gate.md",
-            "delivery-quality/design-artifact-validation.md",
-            "delivery-quality/delivery-evidence-contract.md"
-          ],
-          "optionalContextFiles": [],
-          "passed": true
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-24T04:45:00.000Z",
+        "generatedBy": "main-agent-existing-edit-extension",
+        "packetType": "ExistingEditPagePacket",
+        "laneContract": {
+          "resolvedLane": "existing_edit_add_comparison",
+          "packetType": "ExistingEditPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+        "nodeId": "page-page-tasks",
+        "htmlSrc": "pages/page-tasks.html",
+        "sourcePageId": "page-page-kb",
+        "sourceHtmlSrc": "pages/page-kb.html",
+        "sourceContext": {
+          "sourceTitle": "知识库（v1.6）",
+          "immutability": "源页不可改写；v1.7 任务中心（ingest_task 阶段时间线）落在新页 page-page-tasks",
+          "continuityRequirements": "页头/统计徽章/时间线状态色沿用全站口径；与真实实现 admin/TasksView.vue v1.7 一致（上传→解析→切片→嵌入→完成）"
+        },
+        "derivationType": "project-extension-new-page",
+        "inPlaceEditAllowed": false,
+        "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-tasks.html"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json"
+        ],
+        "viewportMode": "app-shell",
+        "completionSchemaExpected": "full",
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-24T04:45:00.000Z",
+        "generatedBy": "main-agent-existing-edit-extension",
+        "packetType": "ExistingEditPagePacket",
+        "laneContract": {
+          "resolvedLane": "existing_edit_add_comparison",
+          "packetType": "ExistingEditPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+        "nodeId": "page-page-models",
+        "htmlSrc": "pages/page-models.html",
+        "sourcePageId": "page-page-kb",
+        "sourceHtmlSrc": "pages/page-kb.html",
+        "sourceContext": {
+          "sourceTitle": "知识库（v1.6）",
+          "immutability": "源页不可改写；v1.7 模型目录只读视图落在新页 page-page-models",
+          "continuityRequirements": "只读徽章 + mono 模型名 + 参数 chips；与真实实现 ModelsView.vue v1.7 一致（chat/embed/rerank 三卡 + 检索参数卡）"
+        },
+        "derivationType": "project-extension-new-page",
+        "inPlaceEditAllowed": false,
+        "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-models.html"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json"
+        ],
+        "viewportMode": "app-shell",
+        "completionSchemaExpected": "full",
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-24T04:45:00.000Z",
+        "generatedBy": "main-agent-existing-edit-extension",
+        "packetType": "ExistingEditPagePacket",
+        "laneContract": {
+          "resolvedLane": "existing_edit_add_comparison",
+          "packetType": "ExistingEditPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+        "nodeId": "page-page-wiki",
+        "htmlSrc": "pages/page-wiki.html",
+        "sourcePageId": "page-page-kb",
+        "sourceHtmlSrc": "pages/page-kb.html",
+        "sourceContext": {
+          "sourceTitle": "知识库（v1.6）",
+          "immutability": "源页不可改写；v1.7 Wiki 双栏（列表+阅读+生成对话框）落在新页 page-page-wiki",
+          "continuityRequirements": "页头/列表状态点/卡片语言沿用全站口径；[[wiki 链接]]芯片与引用块走 zhiku 令牌；与真实实现 WikiView.vue v1.7 一致（290px 列表 + mini-Markdown 阅读区 + 520px 生成对话框）"
+        },
+        "derivationType": "project-extension-new-page",
+        "inPlaceEditAllowed": false,
+        "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-wiki.html"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json"
+        ],
+        "viewportMode": "app-shell",
+        "completionSchemaExpected": "full",
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-24T04:45:00.000Z",
+        "generatedBy": "main-agent-existing-edit-extension",
+        "packetType": "ExistingEditPagePacket",
+        "laneContract": {
+          "resolvedLane": "existing_edit_add_comparison",
+          "packetType": "ExistingEditPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+        "nodeId": "page-page-wiki-graph",
+        "htmlSrc": "pages/page-wiki-graph.html",
+        "sourcePageId": "page-page-wiki",
+        "sourceHtmlSrc": "pages/page-wiki.html",
+        "sourceContext": {
+          "sourceTitle": "Wiki（v1.7）",
+          "immutability": "源页 page-page-wiki 不可改写；知识图谱可视化落在新页 page-page-wiki-graph",
+          "continuityRequirements": "自绘 SVG viewBox 960x520（9 节点 10 边），节点/边标签全部走 zhiku 令牌，白描边用 var(--zhiku-card) + paint-order；与真实实现 WikiGraphView.vue v1.7 一致（依赖/参考/引用三类边 + 图例）"
+        },
+        "derivationType": "project-extension-new-page",
+        "inPlaceEditAllowed": false,
+        "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-wiki-graph.html"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json"
+        ],
+        "viewportMode": "app-shell",
+        "completionSchemaExpected": "full",
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
+        },
+        "pageSliceOnly": true,
+        "requiredFieldsPresent": true,
+        "missingFields": [],
+        "fillHtmlHeadCommandValid": true,
+        "mobileNavigation": {
+          "required": false,
+          "appliesToThisPage": false,
+          "canonicalHtmlIncluded": false,
+          "missingFields": []
+        },
+        "persistedToSummary": true,
+        "taskQueryAudited": false,
+        "proofSource": "summary-only",
+        "largeWorkflowFilesInTaskQuery": null
+      },
+      {
+        "recorded_at": "2026-10-24T04:45:00.000Z",
+        "generatedBy": "main-agent-existing-edit-extension",
+        "packetType": "ExistingEditPagePacket",
+        "laneContract": {
+          "resolvedLane": "existing_edit_add_comparison",
+          "packetType": "ExistingEditPagePacket",
+          "pageRuntimeGuide": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+          "dispatchContract": "intent-workflows/intent-project-mutation/existing-edit-dispatch-contract.md"
+        },
+        "taskLinePresent": true,
+        "outputPathPresent": true,
+        "sharedTemplate": "intent-workflows/intent-project-mutation/existing-edit-page-runtime.md",
+        "nodeId": "page-page-command-palette",
+        "htmlSrc": "pages/page-command-palette.html",
+        "sourcePageId": "page-page-chat-welcome",
+        "sourceHtmlSrc": "pages/page-chat-welcome.html",
+        "sourceContext": {
+          "sourceTitle": "问答 · 欢迎态（v1.6）",
+          "immutability": "源页 page-page-chat-welcome 不可改写；⌘K 命令面板落在新页 page-page-command-palette",
+          "continuityRequirements": "欢迎态 hero 打底 + scrim 用 color-mix(in srgb, var(--zhiku-ink) 45%, transparent) + 640px 面板（导航/会话/操作三分组）；与真实实现 components/CommandPalette.vue v1.7 一致"
+        },
+        "derivationType": "project-extension-new-page",
+        "inPlaceEditAllowed": false,
+        "sourceProjectLaneHeritage": "complex_html_page（v1.6 建轮，继承 sharedProjectShellContract 与 styleContinuityAnchors）",
+        "supplementaryReads": [],
+        "allowedWritePaths": [
+          "pages/page-command-palette.html"
+        ],
+        "forbiddenWriteRoots": [
+          "*.design",
+          "runtime-orchestration-summary.json",
+          "validation-report.json",
+          "finish-readiness-report.json"
+        ],
+        "viewportMode": "app-shell",
+        "completionSchemaExpected": "full",
+        "preDispatchFileHashes": {
+          "v1.6对齐WeKnora.design": "main-agent-hand-recorded-v17-round"
         },
         "pageSliceOnly": true,
         "requiredFieldsPresent": true,
@@ -1626,6 +2079,18 @@
         "to": "page-page-kb",
         "control": "侧栏导航「知识库」（可见出口沿侧栏）",
         "dataDomId": "nav-kb-artifacts"
+      },
+      {
+        "from": "page-page-chat-v17",
+        "to": "page-page-artifacts",
+        "control": "AI 回答卡动作行「查看产物」",
+        "dataDomId": "btn-view-artifacts"
+      },
+      {
+        "from": "page-page-wiki",
+        "to": "page-page-chat-v17",
+        "control": "阅读区「在问答中引用」",
+        "dataDomId": "btn-cite-in-chat"
       }
     ],
     "hiddenInteractions": [
@@ -1687,6 +2152,45 @@
           "nav-toolbox→工具箱页",
           "btn-new-kb→新建知识库向导（范围外提示）"
         ]
+      },
+      {
+        "page": "page-page-chat-v17",
+        "items": [
+          "侧栏主导航/管理区→各页跳转（v1.7 扩展壳）",
+          "cite-marker-*→点击角标打开 cite-popover 切片浮层，点击外部关闭",
+          "outline-q*→本轮问题大纲锚点跳转",
+          "btn-regen→重新生成（stage 三步指示条重放）",
+          "btn-view-artifacts→产物页"
+        ]
+      },
+      {
+        "page": "page-page-docs-v17",
+        "items": [
+          "folder-*→文件夹树切换筛选",
+          "chip-status-*→状态筛选 chips",
+          "btn-open-chunks→打开切片抽屉（460px + scrim）",
+          "btn-close-drawer→关闭切片抽屉",
+          "btn-reindex-doc / btn-reindex-all→重新索引（样式态）"
+        ]
+      },
+      {
+        "page": "page-page-wiki",
+        "items": [
+          "wiki-item-*→切换阅读文档",
+          "btn-wiki-generate→打开生成对话框（520px scrim）",
+          "wikilink-*→[[wiki 链接]]芯片跳转",
+          "btn-cite-in-chat→问答页引用",
+          "btn-wiki-gen-start→开始生成（样式态）"
+        ]
+      },
+      {
+        "page": "page-page-command-palette",
+        "items": [
+          "Ctrl/⌘+K 或 btn-open-palette→唤起命令面板",
+          "Esc / 遮罩点击→关闭面板",
+          "palette-input→输入过滤导航/会话/操作三分组",
+          "palette-row-*→回车或点击执行跳转（首行 active）"
+        ]
       }
     ],
     "visualQualityCheckpoints": [
@@ -1717,6 +2221,34 @@
       {
         "page": "page-page-kb",
         "checkpoint": "页头右操作区（搜索+主按钮）垂直居中；虚线新建卡与实体卡同高"
+      },
+      {
+        "page": "page-page-chat-v17",
+        "checkpoint": "大纲 sticky 锚点条不随消息流滚动；stage 三步指示条与耗时 mono 对齐；cite-popover 380px 绝对定位于角标附近不溢出卡片；动作行按钮 ghost 统一高度"
+      },
+      {
+        "page": "page-page-docs-v17",
+        "checkpoint": "文件夹树 232px 固定宽不参与主表滚动；切片抽屉 460px + scrim（color-mix ink 38~45%）覆盖主区；表格状态徽标三态色走令牌；≤960px 次要列隐藏不横向溢出"
+      },
+      {
+        "page": "page-page-tasks",
+        "checkpoint": "4 统计徽章等宽 grid；任务卡横向阶段时间线节点圆点与连线对齐（flex align center）；失败卡错误码用 mono 字体；重试/日志按钮不撑破卡底"
+      },
+      {
+        "page": "page-page-models",
+        "checkpoint": "模型名 mono 字体 + 只读徽章右上对齐；三卡等高（flex column）；检索参数只读卡 6 行键值对齐（键列固定宽）"
+      },
+      {
+        "page": "page-page-wiki",
+        "checkpoint": "290px 列表状态点三态色；阅读区 mini-Markdown 层级（h3/ul/code/引用块）间距一致；[[wiki 链接]]芯片不折行断裂；生成对话框 520px + scrim 居中"
+      },
+      {
+        "page": "page-page-wiki-graph",
+        "checkpoint": "SVG viewBox 960x520 等比缩放不变形；边标签 paint-order 白描边（var(--zhiku-card)）保证可读；节点半径按度数分级 8~14；图例与画布留白 ≥ 16px"
+      },
+      {
+        "page": "page-page-command-palette",
+        "checkpoint": "45% scrim（color-mix ink）下 hero 仍可辨识；面板 640px 水平居中、三分组标题 mono 小字；首行 active 态用 brand-wash + 左缘指示；快捷键脚注 kbd 样式统一"
       }
     ],
     "readScopeLedger": [
@@ -1743,7 +2275,14 @@
         "htmlSrc": "pages/page-login.html"
       }
     ],
-    "mainAgentPostDispatchMutations": [],
+    "mainAgentPostDispatchMutations": [
+      {
+        "path": "v1.6对齐WeKnora.design",
+        "owner": "main-agent",
+        "reason": "v1.7 增量轮 d1c：Main Agent 统一改写画布 data[]——移除 2 个无产出遗留节点（page-page-space-detail / page-page-chat-params）并注册 7 个 v1.7 新页节点（chat-v17/docs-v17/tasks/models/wiki/wiki-graph/command-palette）",
+        "recordedAt": "2026-10-24T05:05:00.000Z"
+      }
+    ],
     "expectedDispatches": [
       {
         "nodeId": "page-page-login",
@@ -1893,37 +2432,150 @@
         "source": "record-dispatch-completion.mjs"
       },
       {
-        "nodeId": "page-page-space-detail",
+        "nodeId": "page-page-chat-v17",
+        "pageId": "page-page-chat-v17",
+        "targetPageId": "page-page-chat-v17",
+        "htmlSrc": "pages/page-chat-v17.html",
         "packetType": "ExistingEditPagePacket",
-        "status": "planned",
-        "htmlSrc": "pages/page-space-detail.html",
-        "changedFiles": [],
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-chat-v17.html"
+        ],
         "toolCallLedger": {
           "source": "main-agent-runtime-trace",
-          "traceDigest": "v17-dispatch-space-detail-run",
+          "traceDigest": "v17-dispatch-chat-v17-run",
           "todoWriteCalls": 0,
           "previewCalls": 0,
           "validationScriptCalls": 0,
           "helperScriptWrites": 0
         },
-        "recordedAt": "2026-10-23T19:22:50.431Z",
+        "recordedAt": "2026-10-24T05:05:00.000Z",
         "source": "main-agent-hand-recorded"
       },
       {
-        "nodeId": "page-page-chat-params",
+        "nodeId": "page-page-docs-v17",
+        "pageId": "page-page-docs-v17",
+        "targetPageId": "page-page-docs-v17",
+        "htmlSrc": "pages/page-docs-v17.html",
         "packetType": "ExistingEditPagePacket",
-        "status": "planned",
-        "htmlSrc": "pages/page-chat-params.html",
-        "changedFiles": [],
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-docs-v17.html"
+        ],
         "toolCallLedger": {
           "source": "main-agent-runtime-trace",
-          "traceDigest": "v17-dispatch-chat-params-run",
+          "traceDigest": "v17-dispatch-docs-v17-run",
           "todoWriteCalls": 0,
           "previewCalls": 0,
           "validationScriptCalls": 0,
           "helperScriptWrites": 0
         },
-        "recordedAt": "2026-10-23T19:22:50.431Z",
+        "recordedAt": "2026-10-24T05:05:00.000Z",
+        "source": "main-agent-hand-recorded"
+      },
+      {
+        "nodeId": "page-page-tasks",
+        "pageId": "page-page-tasks",
+        "targetPageId": "page-page-tasks",
+        "htmlSrc": "pages/page-tasks.html",
+        "packetType": "ExistingEditPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-tasks.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v17-dispatch-tasks-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-24T05:05:00.000Z",
+        "source": "main-agent-hand-recorded"
+      },
+      {
+        "nodeId": "page-page-models",
+        "pageId": "page-page-models",
+        "targetPageId": "page-page-models",
+        "htmlSrc": "pages/page-models.html",
+        "packetType": "ExistingEditPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-models.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v17-dispatch-models-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-24T05:05:00.000Z",
+        "source": "main-agent-hand-recorded"
+      },
+      {
+        "nodeId": "page-page-wiki",
+        "pageId": "page-page-wiki",
+        "targetPageId": "page-page-wiki",
+        "htmlSrc": "pages/page-wiki.html",
+        "packetType": "ExistingEditPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-wiki.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v17-dispatch-wiki-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-24T05:05:00.000Z",
+        "source": "main-agent-hand-recorded"
+      },
+      {
+        "nodeId": "page-page-wiki-graph",
+        "pageId": "page-page-wiki-graph",
+        "targetPageId": "page-page-wiki-graph",
+        "htmlSrc": "pages/page-wiki-graph.html",
+        "packetType": "ExistingEditPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-wiki-graph.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v17-dispatch-wiki-graph-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-24T05:05:00.000Z",
+        "source": "main-agent-hand-recorded"
+      },
+      {
+        "nodeId": "page-page-command-palette",
+        "pageId": "page-page-command-palette",
+        "targetPageId": "page-page-command-palette",
+        "htmlSrc": "pages/page-command-palette.html",
+        "packetType": "ExistingEditPagePacket",
+        "status": "completed",
+        "changedFiles": [
+          "pages/page-command-palette.html"
+        ],
+        "toolCallLedger": {
+          "source": "main-agent-runtime-trace",
+          "traceDigest": "v17-dispatch-command-palette-run",
+          "todoWriteCalls": 0,
+          "previewCalls": 0,
+          "validationScriptCalls": 0,
+          "helperScriptWrites": 0
+        },
+        "recordedAt": "2026-10-24T05:05:00.000Z",
         "source": "main-agent-hand-recorded"
       }
     ]

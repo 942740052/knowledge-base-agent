@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识图谱 · 知库</title>
+    <style id="theme-vars">
+/* ============================================================
+   知库 v1.6 · WeKnora 对齐 — 品牌令牌（与 frontend/src/styles/tokens.css 同源口径）
+   暖白石灰（stone）主体 + 翡翠绿（emerald）单一品牌色相点缀
+   ============================================================ */
+:root,
+html.light {
+  /* ---- 中性基底 ---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
+
+  /* ---- 品牌单一色相（翡翠绿）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
+
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
+  --zhiku-surface-2: #F5F5F4;
+
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
+
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+
+  /* ---- 状态色（仅状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 圆角（2/4/8/14 保守档）---- */
+  --zhiku-radius-small: 4px;
+  --zhiku-radius-medium: 8px;
+  --zhiku-radius-large: 14px;
+
+  /* ---- 阴影（静态卡 alpha ≤ .05；深阴影只给浮层）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 布局 ---- */
+  --zhiku-shell-sidebar: 260px;
+  --zhiku-shell-header: 0px;
+}
+
+html.dark {
+  --zhiku-background: #14141A;
+  --zhiku-foreground: #F5F5F4;
+  --zhiku-card: #1C1C23;
+  --zhiku-card-foreground: #F5F5F4;
+  --zhiku-popover: #1C1C23;
+  --zhiku-popover-foreground: #F5F5F4;
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-muted: #23232B;
+  --zhiku-muted-foreground: #A8A29E;
+  --zhiku-border: #2E2E37;
+  --zhiku-input: #2E2E37;
+  --zhiku-ring: #10B981;
+  --zhiku-ink: #F5F5F4;
+  --zhiku-ink-2: #C7C2BD;
+  --zhiku-ink-3: #8A857F;
+}
+
+/* ---- 语义别名（Tailwind 语义类映射）---- */
+:root {
+  --color-background: var(--zhiku-background);
+  --color-foreground: var(--zhiku-foreground);
+  --color-card: var(--zhiku-card);
+  --color-card-foreground: var(--zhiku-card-foreground);
+  --color-popover: var(--zhiku-popover);
+  --color-popover-foreground: var(--zhiku-popover-foreground);
+  --color-primary: var(--zhiku-primary);
+  --color-primary-foreground: var(--zhiku-primary-foreground);
+  --color-muted: var(--zhiku-muted);
+  --color-muted-foreground: var(--zhiku-muted-foreground);
+  --color-border: var(--zhiku-border);
+  --color-input: var(--zhiku-input);
+  --color-ring: var(--zhiku-ring);
+  --radius-sm: var(--zhiku-radius-small);
+  --radius-md: var(--zhiku-radius-medium);
+  --radius-lg: var(--zhiku-radius-large);
+}
+
+/* ---- 排版基类 ---- */
+body {
+  font-family: var(--zhiku-font-sans);
+  background: var(--zhiku-background);
+  color: var(--zhiku-foreground);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.t-display { font-size: clamp(30px, 3vw, 40px); line-height: 1.18; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.t-h1 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.t-h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+.t-h3 { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.t-body { font-size: 14px; line-height: 1.65; }
+.t-caption { font-size: 12.5px; line-height: 1.5; color: var(--zhiku-muted-foreground); }
+.t-mono { font-family: var(--zhiku-font-mono); font-size: 12px; letter-spacing: 0.04em; }
+.t-num { font-variant-numeric: tabular-nums; }
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--zhiku-background);
+    --color-foreground: var(--zhiku-foreground);
+    --color-card: var(--zhiku-card);
+    --color-card-foreground: var(--zhiku-card-foreground);
+    --color-popover: var(--zhiku-popover);
+    --color-popover-foreground: var(--zhiku-popover-foreground);
+    --color-primary: var(--zhiku-primary);
+    --color-primary-foreground: var(--zhiku-primary-foreground);
+    --color-muted: var(--zhiku-muted);
+    --color-muted-foreground: var(--zhiku-muted-foreground);
+    --color-border: var(--zhiku-border);
+    --color-input: var(--zhiku-input);
+    --color-ring: var(--zhiku-ring);
+    --radius-sm: var(--zhiku-radius-small);
+    --radius-md: var(--zhiku-radius-medium);
+    --radius-lg: var(--zhiku-radius-large);
+  }
+  @layer base {
+    body { background: var(--color-background); color: var(--color-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--zhiku-background); }
+      .text-background { color: var(--zhiku-background); }
+      .border-background { border-color: var(--zhiku-background); }
+      .ring-background { --tw-ring-color: var(--zhiku-background); }
+      .bg-foreground { background-color: var(--zhiku-foreground); }
+      .text-foreground { color: var(--zhiku-foreground); }
+      .border-foreground { border-color: var(--zhiku-foreground); }
+      .ring-foreground { --tw-ring-color: var(--zhiku-foreground); }
+      .bg-card { background-color: var(--zhiku-card); }
+      .text-card { color: var(--zhiku-card); }
+      .border-card { border-color: var(--zhiku-card); }
+      .ring-card { --tw-ring-color: var(--zhiku-card); }
+      .bg-card-foreground { background-color: var(--zhiku-card-foreground); }
+      .text-card-foreground { color: var(--zhiku-card-foreground); }
+      .border-card-foreground { border-color: var(--zhiku-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--zhiku-card-foreground); }
+      .bg-popover { background-color: var(--zhiku-popover); }
+      .text-popover { color: var(--zhiku-popover); }
+      .border-popover { border-color: var(--zhiku-popover); }
+      .ring-popover { --tw-ring-color: var(--zhiku-popover); }
+      .bg-popover-foreground { background-color: var(--zhiku-popover-foreground); }
+      .text-popover-foreground { color: var(--zhiku-popover-foreground); }
+      .border-popover-foreground { border-color: var(--zhiku-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--zhiku-popover-foreground); }
+      .bg-primary { background-color: var(--zhiku-primary); }
+      .text-primary { color: var(--zhiku-primary); }
+      .border-primary { border-color: var(--zhiku-primary); }
+      .ring-primary { --tw-ring-color: var(--zhiku-primary); }
+      .bg-primary-foreground { background-color: var(--zhiku-primary-foreground); }
+      .text-primary-foreground { color: var(--zhiku-primary-foreground); }
+      .border-primary-foreground { border-color: var(--zhiku-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--zhiku-primary-foreground); }
+      .bg-muted { background-color: var(--zhiku-muted); }
+      .text-muted { color: var(--zhiku-muted); }
+      .border-muted { border-color: var(--zhiku-muted); }
+      .ring-muted { --tw-ring-color: var(--zhiku-muted); }
+      .bg-muted-foreground { background-color: var(--zhiku-muted-foreground); }
+      .text-muted-foreground { color: var(--zhiku-muted-foreground); }
+      .border-muted-foreground { border-color: var(--zhiku-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--zhiku-muted-foreground); }
+      .bg-border { background-color: var(--zhiku-border); }
+      .text-border { color: var(--zhiku-border); }
+      .border-border { border-color: var(--zhiku-border); }
+      .ring-border { --tw-ring-color: var(--zhiku-border); }
+      .bg-input { background-color: var(--zhiku-input); }
+      .text-input { color: var(--zhiku-input); }
+      .border-input { border-color: var(--zhiku-input); }
+      .ring-input { --tw-ring-color: var(--zhiku-input); }
+      .bg-ring { background-color: var(--zhiku-ring); }
+      .text-ring { color: var(--zhiku-ring); }
+      .border-ring { border-color: var(--zhiku-ring); }
+      .ring-ring { --tw-ring-color: var(--zhiku-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+<main>
+<style id="critical-layout">
+.app-shell { display: flex; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; background: var(--zhiku-background); color: var(--zhiku-ink); font-family: var(--zhiku-font-sans); }
+.zk-sidebar { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--zhiku-card); border-right: 1px solid var(--zhiku-border); }
+.zk-brand-row { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.zk-logo { width: 28px; height: 28px; flex-shrink: 0; border-radius: var(--zhiku-radius-medium); background: var(--zhiku-primary); color: var(--zhiku-primary-foreground); display: flex; align-items: center; justify-content: center; }
+.zk-logo-ic { width: 16px; height: 16px; }
+.zk-brand-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; }
+.zk-brand-badge { font-family: var(--zhiku-font-mono); font-size: 10px; letter-spacing: .04em; color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); border-radius: 999px; padding: 1px 7px; }
+.zk-brand-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.zk-icon-btn { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; border-radius: 6px; color: var(--zhiku-ink-3); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.zk-icon-btn:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+.zk-navgroup { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.zk-navgroup-admin { padding-top: 0; }
+.zk-nav { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--zhiku-radius-medium); font-size: 13.5px; color: var(--zhiku-ink-2); text-decoration: none; transition: background-color .15s ease, color .15s ease; }
+.zk-nav-ic { width: 18px; height: 18px; color: var(--zhiku-ink-3); transition: color .15s ease; }
+.zk-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-nav:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.zk-nav[data-active="true"], .zk-nav[data-active="true"]:hover { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); font-weight: 600; }
+.zk-nav[data-active="true"] .zk-nav-ic { color: var(--zhiku-brand-mid); }
+.zk-nav-title { padding: 10px 16px 2px; font-size: 11px; letter-spacing: .08em; color: var(--zhiku-ink-3); }
+.zk-sess-area { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; border-top: 1px solid var(--zhiku-border); display: flex; flex-direction: column; gap: 2px; }
+.zk-sess-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 6px; }
+.zk-sess-label { font-size: 12px; color: var(--zhiku-ink-3); }
+.zk-sess { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: none; background: transparent; border-radius: var(--zhiku-radius-medium); font-family: inherit; text-align: left; cursor: pointer; }
+.zk-sess:hover { background: var(--zhiku-surface-2); }
+.zk-sess-title { font-size: 13px; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-sess-meta { font-size: 11px; color: var(--zhiku-ink-3); }
+.zk-user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--zhiku-border); }
+.zk-avatar { width: 26px; height: 26px; flex-shrink: 0; border-radius: 999px; background: var(--zhiku-surface-2); color: var(--zhiku-ink-3); display: flex; align-items: center; justify-content: center; }
+.zk-user-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zk-user-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zk-user-name { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+.zk-user-badge { font-family: var(--zhiku-font-mono); font-size: 9px; letter-spacing: .04em; color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); border-radius: 999px; padding: 1px 6px; }
+.zk-user-mail { font-size: 11px; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-ic { display: inline-block; flex-shrink: 0; }
+.zk-ic-16 { width: 16px; height: 16px; }
+.zk-page-main { flex: 1; min-width: 0; overflow-y: auto; background: var(--zhiku-background); }
+@media (max-width: 959.98px) { .zk-sidebar { width: 72px; } .zk-brand-row { justify-content: center; padding: 14px 12px 10px; } .zk-brand-name, .zk-brand-badge, .zk-brand-actions, .zk-nav-label, .zk-nav-title { display: none; } .zk-nav { justify-content: center; padding: 10px 0; } .zk-sess-area { display: none; } .zk-user { justify-content: center; padding: 12px; } .zk-user-col { display: none; } }
+@media (prefers-reduced-motion: reduce) { .zk-nav, .zk-icon-btn, .zk-sess { transition: none; } }
+</style>
+<div class="app-shell" data-viewport-mode="app-shell">
+  <aside class="zk-sidebar">
+    <div class="zk-brand-row">
+      <div class="zk-logo" aria-hidden="true"><i data-lucide="library" class="zk-ic zk-logo-ic"></i></div>
+      <span class="zk-brand-name">知库</span>
+      <span class="zk-brand-badge">Lite</span>
+      <div class="zk-brand-actions">
+        <button type="button" class="zk-icon-btn" aria-label="通知"><i data-lucide="bell" class="zk-ic zk-ic-16"></i></button>
+        <button type="button" class="zk-icon-btn" aria-label="搜索"><i data-lucide="search" class="zk-ic zk-ic-16"></i></button>
+        <button type="button" class="zk-icon-btn" aria-label="收起侧栏"><i data-lucide="panel-left" class="zk-ic zk-ic-16"></i></button>
+      </div>
+    </div>
+    <nav class="zk-navgroup" aria-label="主导航">
+      <a class="zk-nav" data-nav-key="chat" href="#"><i data-lucide="message-square-plus" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">新对话</span></a>
+      <a class="zk-nav" data-nav-key="kb" href="#"><i data-lucide="library" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">知识库</span></a>
+      <a class="zk-nav" data-nav-key="wiki" data-active="true" href="#"><i data-lucide="book-open" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">Wiki</span></a>
+      <a class="zk-nav" data-nav-key="agents" href="#"><i data-lucide="bot" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">智能体</span></a>
+      <a class="zk-nav" data-nav-key="artifacts" href="#"><i data-lucide="package" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">产物</span></a>
+      <a class="zk-nav" data-nav-key="toolbox" href="#"><i data-lucide="wrench" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">工具箱</span></a>
+    </nav>
+    <div class="zk-nav-title">管理</div>
+    <nav class="zk-navgroup zk-navgroup-admin" aria-label="管理区导航">
+      <a class="zk-nav" data-nav-key="admin-dashboard" href="#"><i data-lucide="layout-dashboard" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">管理总览</span></a>
+      <a class="zk-nav" data-nav-key="admin-docs" href="#"><i data-lucide="file-text" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">文档管理</span></a>
+      <a class="zk-nav" data-nav-key="admin-tasks" href="#"><i data-lucide="clock" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">任务中心</span></a>
+      <a class="zk-nav" data-nav-key="admin-users" href="#"><i data-lucide="users" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">用户与权限</span></a>
+      <a class="zk-nav" data-nav-key="admin-spaces" href="#"><i data-lucide="folder-open" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">知识库空间</span></a>
+      <a class="zk-nav" data-nav-key="admin-logs" href="#"><i data-lucide="scroll-text" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">运行日志</span></a>
+      <a class="zk-nav" data-nav-key="models" href="#"><i data-lucide="cpu" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">模型目录</span></a>
+    </nav>
+    <div class="zk-sess-area">
+      <div class="zk-sess-head">
+        <span class="zk-sess-label">会话</span>
+        <button type="button" class="zk-icon-btn" aria-label="新建会话"><i data-lucide="plus" class="zk-ic zk-ic-16"></i></button>
+      </div>
+      <button type="button" class="zk-sess"><span class="zk-sess-title">企业知识库 Agent 毕设答疑</span><span class="zk-sess-meta">18 轮 · 10-23</span></button>
+      <button type="button" class="zk-sess"><span class="zk-sess-title">检索阈值怎么调优</span><span class="zk-sess-meta">6 轮 · 10-22</span></button>
+    </div>
+    <div class="zk-user">
+      <div class="zk-avatar" aria-hidden="true"><i data-lucide="user-round" class="zk-ic zk-ic-16"></i></div>
+      <div class="zk-user-col">
+        <div class="zk-user-row"><span class="zk-user-name">boss</span><span class="zk-user-badge">admin</span></div>
+        <span class="zk-user-mail">boss@zhiku.local</span>
+      </div>
+    </div>
+  </aside>
+  <main class="zk-page-main">
+    <div class="pwg-page">
+      <header class="pwg-header">
+        <div class="pwg-head-badge" aria-hidden="true"><i data-lucide="git-fork" class="pwg-ic pwg-ic-22"></i></div>
+        <div class="pwg-head-col">
+          <h1 class="pwg-title">知识图谱</h1>
+          <p class="pwg-subtitle">节点为 Wiki 页面 · 半径随关联度 8~18px · 连线由 [[页面链接]] 自动生成</p>
+        </div>
+        <div class="pwg-head-actions">
+          <button type="button" class="pwg-btn-ghost" data-dom-id="btn-graph-refresh"><i data-lucide="refresh-cw" class="pwg-ic pwg-ic-13"></i>刷新布局</button>
+          <button type="button" class="pwg-btn-ghost" data-dom-id="btn-graph-regen"><i data-lucide="sparkles" class="pwg-ic pwg-ic-13"></i>重新生成图谱</button>
+        </div>
+      </header>
+
+      <section class="pwg-card">
+        <div class="pwg-card-head">
+          <span class="pwg-count-chip" data-dom-id="graph-count">9 页面 · 10 关联</span>
+          <span class="pwg-count-hint">拖拽节点可调整布局，点击节点查看页面</span>
+        </div>
+        <svg class="pwg-svg" viewBox="0 0 960 520" role="img" aria-label="Wiki 知识图谱力导向布局" data-dom-id="wiki-graph-svg">
+          <g class="pwg-edges">
+            <line x1="480" y1="260" x2="260" y2="150" class="pwg-edge"/>
+            <line x1="480" y1="260" x2="700" y2="150" class="pwg-edge"/>
+            <line x1="480" y1="260" x2="220" y2="360" class="pwg-edge"/>
+            <line x1="480" y1="260" x2="640" y2="380" class="pwg-edge"/>
+            <line x1="480" y1="260" x2="470" y2="420" class="pwg-edge"/>
+            <line x1="260" y1="150" x2="130" y2="240" class="pwg-edge"/>
+            <line x1="700" y1="150" x2="820" y2="250" class="pwg-edge"/>
+            <line x1="220" y1="360" x2="130" y2="240" class="pwg-edge"/>
+            <line x1="700" y1="150" x2="640" y2="380" class="pwg-edge"/>
+            <line x1="820" y1="250" x2="640" y2="380" class="pwg-edge"/>
+          </g>
+          <g class="pwg-edge-labels">
+            <text x="360" y="196" class="pwg-elabel" text-anchor="middle">依赖</text>
+            <text x="608" y="196" class="pwg-elabel" text-anchor="middle">参考</text>
+            <text x="330" y="322" class="pwg-elabel" text-anchor="middle">引用</text>
+          </g>
+          <g class="pwg-nodes">
+            <circle cx="480" cy="260" r="18" class="pwg-node is-ready is-center" data-dom-id="graph-node-install"/>
+            <circle cx="260" cy="150" r="14" class="pwg-node is-ready"/>
+            <circle cx="700" cy="150" r="13" class="pwg-node is-ready"/>
+            <circle cx="220" cy="360" r="12" class="pwg-node is-ready"/>
+            <circle cx="640" cy="380" r="11" class="pwg-node is-ready"/>
+            <circle cx="470" cy="420" r="9" class="pwg-node is-gen"/>
+            <circle cx="130" cy="240" r="10" class="pwg-node is-fail"/>
+            <circle cx="820" cy="250" r="9" class="pwg-node is-gen"/>
+            <circle cx="370" cy="80" r="8" class="pwg-node is-ready"/>
+          </g>
+          <circle cx="260" cy="150" r="20" class="pwg-halo"/>
+          <g class="pwg-labels">
+            <text x="480" y="294" class="pwg-nlabel is-strong" text-anchor="middle">产品安装指南</text>
+            <text x="260" y="180" class="pwg-nlabel" text-anchor="middle">检索参数调优</text>
+            <text x="700" y="179" class="pwg-nlabel" text-anchor="middle">员工 FAQ 汇编</text>
+            <text x="220" y="388" class="pwg-nlabel" text-anchor="middle">索引与切片</text>
+            <text x="640" y="407" class="pwg-nlabel" text-anchor="middle">环境自检清单</text>
+            <text x="470" y="446" class="pwg-nlabel" text-anchor="middle">竞品对比速查</text>
+            <text x="130" y="267" class="pwg-nlabel" text-anchor="middle">旧版迁移指南</text>
+            <text x="820" y="276" class="pwg-nlabel" text-anchor="middle">客户话术集</text>
+            <text x="370" y="106" class="pwg-nlabel" text-anchor="middle">许可证说明</text>
+          </g>
+        </svg>
+        <div class="pwg-legend" data-dom-id="graph-legend">
+          <span class="pwg-lg"><span class="pwg-lg-dot is-ready"></span>已就绪</span>
+          <span class="pwg-lg"><span class="pwg-lg-dot is-gen"></span>生成中</span>
+          <span class="pwg-lg"><span class="pwg-lg-dot is-fail"></span>失败</span>
+          <span class="pwg-lg-sep"></span>
+          <span class="pwg-lg-note">节点大小 = 关联数（度数），连线文案 = 关联标签</span>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<style>
+.pwg-page { display: flex; flex-direction: column; padding: 28px 32px 32px; }
+.pwg-header { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding-bottom: 20px; }
+.pwg-head-badge { width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.pwg-head-col { flex: 1 1 220px; min-width: 0; }
+.pwg-title { margin: 0; font-size: 22px; font-weight: 600; color: var(--zhiku-ink); }
+.pwg-subtitle { margin: 2px 0 0; font-size: 13px; color: var(--zhiku-ink-3); }
+.pwg-head-actions { margin-left: auto; display: flex; gap: 8px; max-width: 100%; }
+.pwg-btn-ghost { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border: 1px solid var(--zhiku-border); background: var(--zhiku-card); border-radius: var(--zhiku-radius-medium); font-family: inherit; font-size: 12.5px; color: var(--zhiku-ink-2); cursor: pointer; white-space: nowrap; transition: border-color .15s ease, color .15s ease; }
+.pwg-btn-ghost:hover { border-color: var(--zhiku-primary); color: var(--zhiku-brand-mid); }
+
+.pwg-card { background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-large); box-shadow: var(--zhiku-shadow-1); padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+.pwg-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.pwg-count-chip { font-size: 12px; font-weight: 600; color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); border-radius: 999px; padding: 3px 11px; font-variant-numeric: tabular-nums; }
+.pwg-count-hint { font-size: 11.5px; color: var(--zhiku-ink-3); }
+.pwg-svg { width: 100%; height: auto; min-height: 0; border-radius: var(--zhiku-radius-medium); background: var(--zhiku-background); border: 1px solid var(--zhiku-border); }
+.pwg-edge { stroke: var(--zhiku-border); stroke-width: 1.5; }
+.pwg-elabel { font-size: 10.5px; fill: var(--zhiku-ink-3); paint-order: stroke; stroke: var(--zhiku-card); stroke-width: 3px; }
+.pwg-node { fill: var(--zhiku-primary); }
+.pwg-node.is-ready { fill: var(--zhiku-primary); }
+.pwg-node.is-gen { fill: var(--zhiku-card); stroke: var(--zhiku-state-warning); stroke-width: 2; stroke-dasharray: 3 2; }
+.pwg-node.is-fail { fill: var(--zhiku-state-error); }
+.pwg-node.is-center { stroke: var(--zhiku-card); stroke-width: 2.5; }
+.pwg-halo { fill: var(--zhiku-brand-wash); stroke: var(--zhiku-primary); stroke-width: 1; }
+.pwg-nlabel { font-size: 11px; fill: var(--zhiku-ink-2); }
+.pwg-nlabel.is-strong { font-size: 12px; font-weight: 600; fill: var(--zhiku-ink); }
+.pwg-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 6px 2px 0; }
+.pwg-lg { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--zhiku-ink-2); white-space: nowrap; }
+.pwg-lg-dot { width: 9px; height: 9px; border-radius: 999px; }
+.pwg-lg-dot.is-ready { background: var(--zhiku-primary); }
+.pwg-lg-dot.is-gen { background: var(--zhiku-card); border: 2px dashed var(--zhiku-state-warning); }
+.pwg-lg-dot.is-fail { background: var(--zhiku-state-error); }
+.pwg-lg-sep { width: 1px; height: 14px; background: var(--zhiku-border); }
+.pwg-lg-note { font-size: 11px; color: var(--zhiku-ink-3); }
+.pwg-btn-ghost:focus-visible { outline: 2px solid var(--zhiku-ring); outline-offset: 1px; }
+@media (max-width: 640px) { .pwg-page { padding: 20px 16px 24px; } }
+@media (prefers-reduced-motion: reduce) { .pwg-btn-ghost { transition: none; } }
+</style>
+</main>
+<script>lucide.createIcons();</script>
+</body>
+</html>

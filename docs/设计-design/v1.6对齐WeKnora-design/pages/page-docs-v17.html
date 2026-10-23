@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档管理 · 文件夹与切片 v1.7 · 知库</title>
+    <style id="theme-vars">
+/* ============================================================
+   知库 v1.6 · WeKnora 对齐 — 品牌令牌（与 frontend/src/styles/tokens.css 同源口径）
+   暖白石灰（stone）主体 + 翡翠绿（emerald）单一品牌色相点缀
+   ============================================================ */
+:root,
+html.light {
+  /* ---- 中性基底 ---- */
+  --zhiku-background: #FAFAF9;
+  --zhiku-foreground: #1C1917;
+  --zhiku-card: #FFFFFF;
+  --zhiku-card-foreground: #1C1917;
+  --zhiku-popover: #FFFFFF;
+  --zhiku-popover-foreground: #1C1917;
+
+  /* ---- 品牌单一色相（翡翠绿）---- */
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-brand-deep: #065F46;
+  --zhiku-brand-mid: #047857;
+  --zhiku-brand-dim: #34D399;
+  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  --zhiku-brand-panel: #06231E;
+  --zhiku-brand-panel-2: #0A382F;
+
+  /* ---- 次级 / 弱化 ---- */
+  --zhiku-muted: #F5F5F4;
+  --zhiku-muted-foreground: #78716C;
+  --zhiku-surface-2: #F5F5F4;
+
+  /* ---- 边界 ---- */
+  --zhiku-border: #E7E5E4;
+  --zhiku-input: #E7E5E4;
+  --zhiku-ring: #10B981;
+
+  /* ---- 文字层级 ---- */
+  --zhiku-ink: #1C1917;
+  --zhiku-ink-2: #57534E;
+  --zhiku-ink-3: #A8A29E;
+
+  /* ---- 状态色（仅状态语义）---- */
+  --zhiku-state-success: #059669;
+  --zhiku-state-warning: #D97706;
+  --zhiku-state-error: #DC2626;
+  --zhiku-state-info: #0284C7;
+
+  /* ---- 圆角（2/4/8/14 保守档）---- */
+  --zhiku-radius-small: 4px;
+  --zhiku-radius-medium: 8px;
+  --zhiku-radius-large: 14px;
+
+  /* ---- 阴影（静态卡 alpha ≤ .05；深阴影只给浮层）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+
+  /* ---- 字体 ---- */
+  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+
+  /* ---- 布局 ---- */
+  --zhiku-shell-sidebar: 260px;
+  --zhiku-shell-header: 0px;
+}
+
+html.dark {
+  --zhiku-background: #14141A;
+  --zhiku-foreground: #F5F5F4;
+  --zhiku-card: #1C1C23;
+  --zhiku-card-foreground: #F5F5F4;
+  --zhiku-popover: #1C1C23;
+  --zhiku-popover-foreground: #F5F5F4;
+  --zhiku-primary: #10B981;
+  --zhiku-primary-foreground: #FFFFFF;
+  --zhiku-muted: #23232B;
+  --zhiku-muted-foreground: #A8A29E;
+  --zhiku-border: #2E2E37;
+  --zhiku-input: #2E2E37;
+  --zhiku-ring: #10B981;
+  --zhiku-ink: #F5F5F4;
+  --zhiku-ink-2: #C7C2BD;
+  --zhiku-ink-3: #8A857F;
+}
+
+/* ---- 语义别名（Tailwind 语义类映射）---- */
+:root {
+  --color-background: var(--zhiku-background);
+  --color-foreground: var(--zhiku-foreground);
+  --color-card: var(--zhiku-card);
+  --color-card-foreground: var(--zhiku-card-foreground);
+  --color-popover: var(--zhiku-popover);
+  --color-popover-foreground: var(--zhiku-popover-foreground);
+  --color-primary: var(--zhiku-primary);
+  --color-primary-foreground: var(--zhiku-primary-foreground);
+  --color-muted: var(--zhiku-muted);
+  --color-muted-foreground: var(--zhiku-muted-foreground);
+  --color-border: var(--zhiku-border);
+  --color-input: var(--zhiku-input);
+  --color-ring: var(--zhiku-ring);
+  --radius-sm: var(--zhiku-radius-small);
+  --radius-md: var(--zhiku-radius-medium);
+  --radius-lg: var(--zhiku-radius-large);
+}
+
+/* ---- 排版基类 ---- */
+body {
+  font-family: var(--zhiku-font-sans);
+  background: var(--zhiku-background);
+  color: var(--zhiku-foreground);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.t-display { font-size: clamp(30px, 3vw, 40px); line-height: 1.18; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.t-h1 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.t-h2 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+.t-h3 { font-size: 15px; line-height: 1.4; font-weight: 600; }
+.t-body { font-size: 14px; line-height: 1.65; }
+.t-caption { font-size: 12.5px; line-height: 1.5; color: var(--zhiku-muted-foreground); }
+.t-mono { font-family: var(--zhiku-font-mono); font-size: 12px; letter-spacing: 0.04em; }
+.t-num { font-variant-numeric: tabular-nums; }
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--zhiku-background);
+    --color-foreground: var(--zhiku-foreground);
+    --color-card: var(--zhiku-card);
+    --color-card-foreground: var(--zhiku-card-foreground);
+    --color-popover: var(--zhiku-popover);
+    --color-popover-foreground: var(--zhiku-popover-foreground);
+    --color-primary: var(--zhiku-primary);
+    --color-primary-foreground: var(--zhiku-primary-foreground);
+    --color-muted: var(--zhiku-muted);
+    --color-muted-foreground: var(--zhiku-muted-foreground);
+    --color-border: var(--zhiku-border);
+    --color-input: var(--zhiku-input);
+    --color-ring: var(--zhiku-ring);
+    --radius-sm: var(--zhiku-radius-small);
+    --radius-md: var(--zhiku-radius-medium);
+    --radius-lg: var(--zhiku-radius-large);
+  }
+  @layer base {
+    body { background: var(--color-background); color: var(--color-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--zhiku-background); }
+      .text-background { color: var(--zhiku-background); }
+      .border-background { border-color: var(--zhiku-background); }
+      .ring-background { --tw-ring-color: var(--zhiku-background); }
+      .bg-foreground { background-color: var(--zhiku-foreground); }
+      .text-foreground { color: var(--zhiku-foreground); }
+      .border-foreground { border-color: var(--zhiku-foreground); }
+      .ring-foreground { --tw-ring-color: var(--zhiku-foreground); }
+      .bg-card { background-color: var(--zhiku-card); }
+      .text-card { color: var(--zhiku-card); }
+      .border-card { border-color: var(--zhiku-card); }
+      .ring-card { --tw-ring-color: var(--zhiku-card); }
+      .bg-card-foreground { background-color: var(--zhiku-card-foreground); }
+      .text-card-foreground { color: var(--zhiku-card-foreground); }
+      .border-card-foreground { border-color: var(--zhiku-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--zhiku-card-foreground); }
+      .bg-popover { background-color: var(--zhiku-popover); }
+      .text-popover { color: var(--zhiku-popover); }
+      .border-popover { border-color: var(--zhiku-popover); }
+      .ring-popover { --tw-ring-color: var(--zhiku-popover); }
+      .bg-popover-foreground { background-color: var(--zhiku-popover-foreground); }
+      .text-popover-foreground { color: var(--zhiku-popover-foreground); }
+      .border-popover-foreground { border-color: var(--zhiku-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--zhiku-popover-foreground); }
+      .bg-primary { background-color: var(--zhiku-primary); }
+      .text-primary { color: var(--zhiku-primary); }
+      .border-primary { border-color: var(--zhiku-primary); }
+      .ring-primary { --tw-ring-color: var(--zhiku-primary); }
+      .bg-primary-foreground { background-color: var(--zhiku-primary-foreground); }
+      .text-primary-foreground { color: var(--zhiku-primary-foreground); }
+      .border-primary-foreground { border-color: var(--zhiku-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--zhiku-primary-foreground); }
+      .bg-muted { background-color: var(--zhiku-muted); }
+      .text-muted { color: var(--zhiku-muted); }
+      .border-muted { border-color: var(--zhiku-muted); }
+      .ring-muted { --tw-ring-color: var(--zhiku-muted); }
+      .bg-muted-foreground { background-color: var(--zhiku-muted-foreground); }
+      .text-muted-foreground { color: var(--zhiku-muted-foreground); }
+      .border-muted-foreground { border-color: var(--zhiku-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--zhiku-muted-foreground); }
+      .bg-border { background-color: var(--zhiku-border); }
+      .text-border { color: var(--zhiku-border); }
+      .border-border { border-color: var(--zhiku-border); }
+      .ring-border { --tw-ring-color: var(--zhiku-border); }
+      .bg-input { background-color: var(--zhiku-input); }
+      .text-input { color: var(--zhiku-input); }
+      .border-input { border-color: var(--zhiku-input); }
+      .ring-input { --tw-ring-color: var(--zhiku-input); }
+      .bg-ring { background-color: var(--zhiku-ring); }
+      .text-ring { color: var(--zhiku-ring); }
+      .border-ring { border-color: var(--zhiku-ring); }
+      .ring-ring { --tw-ring-color: var(--zhiku-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+<main>
+<style id="critical-layout">
+.app-shell { display: flex; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; background: var(--zhiku-background); color: var(--zhiku-ink); font-family: var(--zhiku-font-sans); }
+.zk-sidebar { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--zhiku-card); border-right: 1px solid var(--zhiku-border); }
+.zk-brand-row { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; }
+.zk-logo { width: 28px; height: 28px; flex-shrink: 0; border-radius: var(--zhiku-radius-medium); background: var(--zhiku-primary); color: var(--zhiku-primary-foreground); display: flex; align-items: center; justify-content: center; }
+.zk-logo-ic { width: 16px; height: 16px; }
+.zk-brand-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; }
+.zk-brand-badge { font-family: var(--zhiku-font-mono); font-size: 10px; letter-spacing: .04em; color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+.zk-brand-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.zk-icon-btn { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: none; padding: 0; background: transparent; border-radius: 6px; color: var(--zhiku-ink-3); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.zk-icon-btn:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+.zk-navgroup { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.zk-navgroup-admin { padding-top: 0; }
+.zk-nav { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--zhiku-radius-medium); font-size: 13.5px; line-height: 1.4; color: var(--zhiku-ink-2); text-decoration: none; transition: background-color .15s ease, color .15s ease; }
+.zk-nav-ic { width: 18px; height: 18px; color: var(--zhiku-ink-3); transition: color .15s ease; }
+.zk-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-nav:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+.zk-nav[data-active="true"], .zk-nav[data-active="true"]:hover { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); font-weight: 600; }
+.zk-nav[data-active="true"] .zk-nav-ic { color: var(--zhiku-brand-mid); }
+.zk-nav-title { padding: 10px 16px 2px; font-size: 11px; letter-spacing: .08em; color: var(--zhiku-ink-3); }
+.zk-sess-area { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; border-top: 1px solid var(--zhiku-border); display: flex; flex-direction: column; gap: 2px; }
+.zk-sess-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 6px; }
+.zk-sess-label { font-size: 12px; color: var(--zhiku-ink-3); }
+.zk-sess { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 10px; border: none; background: transparent; border-radius: var(--zhiku-radius-medium); font-family: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease; }
+.zk-sess:hover { background: var(--zhiku-surface-2); }
+.zk-sess-title { font-size: 13px; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-sess-meta { font-size: 11px; color: var(--zhiku-ink-3); }
+.zk-user { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--zhiku-border); }
+.zk-avatar { width: 26px; height: 26px; flex-shrink: 0; border-radius: 999px; background: var(--zhiku-surface-2); color: var(--zhiku-ink-3); display: flex; align-items: center; justify-content: center; }
+.zk-user-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.zk-user-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.zk-user-name { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+.zk-user-badge { font-family: var(--zhiku-font-mono); font-size: 9px; letter-spacing: .04em; color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); border-radius: 999px; padding: 1px 6px; }
+.zk-user-mail { font-size: 11px; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zk-ic { display: inline-block; flex-shrink: 0; }
+.zk-ic-16 { width: 16px; height: 16px; }
+.zk-page-main { flex: 1; min-width: 0; overflow-y: auto; background: var(--zhiku-background); }
+@media (max-width: 959.98px) { .zk-sidebar { width: 72px; } .zk-brand-row { justify-content: center; padding: 14px 12px 10px; } .zk-brand-name, .zk-brand-badge, .zk-brand-actions, .zk-nav-label, .zk-nav-title { display: none; } .zk-nav { justify-content: center; padding: 10px 0; } .zk-sess-area { display: none; } .zk-user { justify-content: center; padding: 12px; } .zk-user-col { display: none; } }
+@media (prefers-reduced-motion: reduce) { .zk-nav, .zk-icon-btn, .zk-sess { transition: none; } }
+</style>
+<div class="app-shell" data-viewport-mode="app-shell">
+  <aside class="zk-sidebar">
+    <div class="zk-brand-row">
+      <div class="zk-logo" aria-hidden="true"><i data-lucide="library" class="zk-ic zk-logo-ic"></i></div>
+      <span class="zk-brand-name">知库</span>
+      <span class="zk-brand-badge">Lite</span>
+      <div class="zk-brand-actions">
+        <button type="button" class="zk-icon-btn" aria-label="通知"><i data-lucide="bell" class="zk-ic zk-ic-16"></i></button>
+        <button type="button" class="zk-icon-btn" aria-label="搜索"><i data-lucide="search" class="zk-ic zk-ic-16"></i></button>
+        <button type="button" class="zk-icon-btn" aria-label="收起侧栏"><i data-lucide="panel-left" class="zk-ic zk-ic-16"></i></button>
+      </div>
+    </div>
+    <nav class="zk-navgroup" aria-label="主导航">
+      <a class="zk-nav" data-nav-key="chat" href="#"><i data-lucide="message-square-plus" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">新对话</span></a>
+      <a class="zk-nav" data-nav-key="kb" href="#"><i data-lucide="library" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">知识库</span></a>
+      <a class="zk-nav" data-nav-key="wiki" href="#"><i data-lucide="book-open" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">Wiki</span></a>
+      <a class="zk-nav" data-nav-key="agents" href="#"><i data-lucide="bot" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">智能体</span></a>
+      <a class="zk-nav" data-nav-key="artifacts" href="#"><i data-lucide="package" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">产物</span></a>
+      <a class="zk-nav" data-nav-key="toolbox" href="#"><i data-lucide="wrench" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">工具箱</span></a>
+    </nav>
+    <div class="zk-nav-title">管理</div>
+    <nav class="zk-navgroup zk-navgroup-admin" aria-label="管理区导航">
+      <a class="zk-nav" data-nav-key="admin-dashboard" href="#"><i data-lucide="layout-dashboard" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">管理总览</span></a>
+      <a class="zk-nav" data-nav-key="admin-docs" data-active="true" href="#"><i data-lucide="file-text" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">文档管理</span></a>
+      <a class="zk-nav" data-nav-key="admin-tasks" href="#"><i data-lucide="clock" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">任务中心</span></a>
+      <a class="zk-nav" data-nav-key="admin-users" href="#"><i data-lucide="users" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">用户与权限</span></a>
+      <a class="zk-nav" data-nav-key="admin-spaces" href="#"><i data-lucide="folder-open" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">知识库空间</span></a>
+      <a class="zk-nav" data-nav-key="admin-logs" href="#"><i data-lucide="scroll-text" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">运行日志</span></a>
+      <a class="zk-nav" data-nav-key="models" href="#"><i data-lucide="cpu" class="zk-ic zk-nav-ic"></i><span class="zk-nav-label">模型目录</span></a>
+    </nav>
+    <div class="zk-sess-area">
+      <div class="zk-sess-head">
+        <span class="zk-sess-label">会话</span>
+        <button type="button" class="zk-icon-btn" aria-label="新建会话"><i data-lucide="plus" class="zk-ic zk-ic-16"></i></button>
+      </div>
+      <button type="button" class="zk-sess"><span class="zk-sess-title">企业知识库 Agent 毕设答疑</span><span class="zk-sess-meta">18 轮 · 10-23</span></button>
+      <button type="button" class="zk-sess"><span class="zk-sess-title">检索阈值怎么调优</span><span class="zk-sess-meta">6 轮 · 10-22</span></button>
+    </div>
+    <div class="zk-user">
+      <div class="zk-avatar" aria-hidden="true"><i data-lucide="user-round" class="zk-ic zk-ic-16"></i></div>
+      <div class="zk-user-col">
+        <div class="zk-user-row"><span class="zk-user-name">boss</span><span class="zk-user-badge">admin</span></div>
+        <span class="zk-user-mail">boss@zhiku.local</span>
+      </div>
+    </div>
+  </aside>
+  <main class="zk-page-main">
+    <div class="pd17-page">
+      <header class="pd17-header">
+        <div class="pd17-head-badge" aria-hidden="true"><i data-lucide="file-text" class="pd17-ic pd17-ic-22"></i></div>
+        <div class="pd17-head-col">
+          <h1 class="pd17-title">文档管理</h1>
+          <p class="pd17-subtitle">上传、切片编辑与重新索引</p>
+        </div>
+        <div class="pd17-head-actions">
+          <button type="button" class="pd17-btn-ghost-lg" data-dom-id="btn-reindex-all"><i data-lucide="refresh-cw" class="pd17-ic pd17-ic-14"></i>批量重新索引</button>
+          <button type="button" class="pd17-btn-primary" data-dom-id="btn-upload-doc"><i data-lucide="upload" class="pd17-ic pd17-ic-14"></i>上传文档</button>
+        </div>
+      </header>
+
+      <div class="pd17-body">
+        <aside class="pd17-folders" data-dom-id="folder-tree" aria-label="文件夹树">
+          <div class="pd17-folders-head">
+            <span class="pd17-folders-title">文件夹</span>
+            <button type="button" class="pd17-icon-btn" aria-label="新建文件夹"><i data-lucide="folder-plus" class="pd17-ic pd17-ic-14"></i></button>
+          </div>
+          <button type="button" class="pd17-tree-row is-active" data-dom-id="folder-all"><i data-lucide="library" class="pd17-ic pd17-ic-15"></i><span class="pd17-tree-name">全部文档</span><span class="pd17-tree-count">8</span></button>
+          <button type="button" class="pd17-tree-row"><i data-lucide="folder" class="pd17-ic pd17-ic-15"></i><span class="pd17-tree-name">产品手册库</span><span class="pd17-tree-count">4</span></button>
+          <button type="button" class="pd17-tree-row is-child"><i data-lucide="corner-down-right" class="pd17-ic pd17-ic-13 pd17-ic-dim"></i><span class="pd17-tree-name">入门部署</span><span class="pd17-tree-count">2</span></button>
+          <button type="button" class="pd17-tree-row is-child"><i data-lucide="corner-down-right" class="pd17-ic pd17-ic-13 pd17-ic-dim"></i><span class="pd17-tree-name">进阶配置</span><span class="pd17-tree-count">2</span></button>
+          <button type="button" class="pd17-tree-row"><i data-lucide="folder" class="pd17-ic pd17-ic-15"></i><span class="pd17-tree-name">研发规范库</span><span class="pd17-tree-count">2</span></button>
+          <button type="button" class="pd17-tree-row"><i data-lucide="folder" class="pd17-ic pd17-ic-15"></i><span class="pd17-tree-name">客户 FAQ 库</span><span class="pd17-tree-count">2</span></button>
+          <button type="button" class="pd17-tree-row"><i data-lucide="folder-minus" class="pd17-ic pd17-ic-15"></i><span class="pd17-tree-name">未分类</span><span class="pd17-tree-count">0</span></button>
+        </aside>
+
+        <section class="pd17-main">
+          <div class="pd17-toolbar">
+            <div class="pd17-search" data-dom-id="docs-search"><i data-lucide="search" class="pd17-ic pd17-ic-14 pd17-ic-dim"></i><span class="pd17-search-hint">搜索文件名或切片内容</span></div>
+            <div class="pd17-filter">
+              <button type="button" class="pd17-chip is-active">全部 8</button>
+              <button type="button" class="pd17-chip">已索引 6</button>
+              <button type="button" class="pd17-chip">索引中 1</button>
+              <button type="button" class="pd17-chip">失败 1</button>
+            </div>
+          </div>
+
+          <div class="pd17-table" role="table" aria-label="文档列表">
+            <div class="pd17-tr is-head" role="row">
+              <span class="pd17-th pd17-c-name">文件</span><span class="pd17-th">文件夹</span><span class="pd17-th">切片</span><span class="pd17-th">大小</span><span class="pd17-th">状态</span><span class="pd17-th">更新</span><span class="pd17-th pd17-c-act">操作</span>
+            </div>
+            <div class="pd17-tr is-selected" role="row" data-dom-id="doc-row-1">
+              <span class="pd17-td pd17-c-name"><i data-lucide="file-text" class="pd17-ic pd17-ic-15 pd17-ic-brand"></i><span class="pd17-doc-name">员工手册v2.docx</span></span>
+              <span class="pd17-td">产品手册库</span><span class="pd17-td pd17-num">12</span><span class="pd17-td pd17-num">512 KB</span>
+              <span class="pd17-td"><span class="pd17-badge is-ok"><i data-lucide="check" class="pd17-ic pd17-ic-11"></i>已索引</span></span>
+              <span class="pd17-td pd17-num">10-22</span>
+              <span class="pd17-td pd17-c-act"><button type="button" class="pd17-linkbtn" data-dom-id="btn-open-chunks">切片</button><button type="button" class="pd17-linkbtn">重传</button></span>
+            </div>
+            <div class="pd17-tr" role="row">
+              <span class="pd17-td pd17-c-name"><i data-lucide="file-text" class="pd17-ic pd17-ic-15 pd17-ic-dim"></i><span class="pd17-doc-name">产品FAQ.md</span></span>
+              <span class="pd17-td">客户 FAQ 库</span><span class="pd17-td pd17-num">6</span><span class="pd17-td pd17-num">88 KB</span>
+              <span class="pd17-td"><span class="pd17-badge is-ok"><i data-lucide="check" class="pd17-ic pd17-ic-11"></i>已索引</span></span>
+              <span class="pd17-td pd17-num">10-22</span>
+              <span class="pd17-td pd17-c-act"><button type="button" class="pd17-linkbtn">切片</button><button type="button" class="pd17-linkbtn">重传</button></span>
+            </div>
+            <div class="pd17-tr" role="row">
+              <span class="pd17-td pd17-c-name"><i data-lucide="file-spreadsheet" class="pd17-ic pd17-ic-15 pd17-ic-dim"></i><span class="pd17-doc-name">安装清单.xlsx</span></span>
+              <span class="pd17-td">入门部署</span><span class="pd17-td pd17-num">3</span><span class="pd17-td pd17-num">36 KB</span>
+              <span class="pd17-td"><span class="pd17-badge is-run"><i data-lucide="loader" class="pd17-ic pd17-ic-11"></i>索引中</span></span>
+              <span class="pd17-td pd17-num">10-23</span>
+              <span class="pd17-td pd17-c-act"><button type="button" class="pd17-linkbtn">切片</button><button type="button" class="pd17-linkbtn">重传</button></span>
+            </div>
+            <div class="pd17-tr" role="row">
+              <span class="pd17-td pd17-c-name"><i data-lucide="file-type" class="pd17-ic pd17-ic-15 pd17-ic-dim"></i><span class="pd17-doc-name">研发规范v3.docx</span></span>
+              <span class="pd17-td">研发规范库</span><span class="pd17-td pd17-num">9</span><span class="pd17-td pd17-num">204 KB</span>
+              <span class="pd17-td"><span class="pd17-badge is-ok"><i data-lucide="check" class="pd17-ic pd17-ic-11"></i>已索引</span></span>
+              <span class="pd17-td pd17-num">10-21</span>
+              <span class="pd17-td pd17-c-act"><button type="button" class="pd17-linkbtn">切片</button><button type="button" class="pd17-linkbtn">重传</button></span>
+            </div>
+            <div class="pd17-tr" role="row">
+              <span class="pd17-td pd17-c-name"><i data-lucide="file-warning" class="pd17-ic pd17-ic-15 pd17-ic-dim"></i><span class="pd17-doc-name">竞品分析.pdf</span></span>
+              <span class="pd17-td">未分类</span><span class="pd17-td pd17-num">0</span><span class="pd17-td pd17-num">1.2 MB</span>
+              <span class="pd17-td"><span class="pd17-badge is-err"><i data-lucide="x" class="pd17-ic pd17-ic-11"></i>失败</span></span>
+              <span class="pd17-td pd17-num">10-23</span>
+              <span class="pd17-td pd17-c-act"><button type="button" class="pd17-linkbtn">重试</button><button type="button" class="pd17-linkbtn">详情</button></span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="pd17-drawer-layer" role="dialog" aria-label="切片抽屉">
+        <div class="pd17-scrim" aria-hidden="true"></div>
+        <aside class="pd17-drawer" data-dom-id="chunks-drawer">
+          <div class="pd17-drawer-head">
+            <i data-lucide="file-text" class="pd17-ic pd17-ic-18 pd17-ic-brand"></i>
+            <div class="pd17-drawer-title-col">
+              <span class="pd17-drawer-title">员工手册v2.docx</span>
+              <span class="pd17-drawer-meta">产品手册库 · 12 切片 · 更新 10-22</span>
+            </div>
+            <span class="pd17-badge is-ok"><i data-lucide="check" class="pd17-ic pd17-ic-11"></i>已索引</span>
+            <button type="button" class="pd17-icon-btn" aria-label="关闭抽屉" data-dom-id="btn-close-drawer"><i data-lucide="x" class="pd17-ic pd17-ic-16"></i></button>
+          </div>
+          <div class="pd17-drawer-actions">
+            <span class="pd17-drawer-hint">编辑切片后会重新嵌入并覆盖同 id 向量</span>
+            <button type="button" class="pd17-btn-ghost" data-dom-id="btn-reindex-doc"><i data-lucide="refresh-cw" class="pd17-ic pd17-ic-13"></i>重新索引</button>
+          </div>
+          <div class="pd17-chunks">
+            <article class="pd17-chunk is-active" data-dom-id="chunk-row-12">
+              <div class="pd17-chunk-head"><span class="pd17-chunk-idx">#12</span><span class="pd17-chunk-sec">第 3 节 · 入职与安装</span><button type="button" class="pd17-icon-btn" aria-label="编辑切片"><i data-lucide="pencil" class="pd17-ic pd17-ic-13"></i></button></div>
+              <p class="pd17-chunk-body">新员工应在入职当日完成企业证书安装，随后由 IT 同事远程配置 VPN；基础办公套件统一通过「软件中心」分发……</p>
+            </article>
+            <article class="pd17-chunk">
+              <div class="pd17-chunk-head"><span class="pd17-chunk-idx">#13</span><span class="pd17-chunk-sec">第 3 节 · 入职与安装</span><button type="button" class="pd17-icon-btn" aria-label="编辑切片"><i data-lucide="pencil" class="pd17-ic pd17-ic-13"></i></button></div>
+              <p class="pd17-chunk-body">研发权限申请提交后，主管将在 1 个工作日内审批；审批通过后代码仓库权限自动开通，无需重复申请……</p>
+            </article>
+            <article class="pd17-chunk">
+              <div class="pd17-chunk-head"><span class="pd17-chunk-idx">#14</span><span class="pd17-chunk-sec">第 4 节 · 环境自检</span><button type="button" class="pd17-icon-btn" aria-label="编辑切片"><i data-lucide="pencil" class="pd17-ic pd17-ic-13"></i></button></div>
+              <p class="pd17-chunk-body">运行 env-check 脚本可一键检测 Node、Python、Git 与内部镜像源配置，缺失项会以黄色标记并给出修复命令……</p>
+            </article>
+            <article class="pd17-chunk">
+              <div class="pd17-chunk-head"><span class="pd17-chunk-idx">#15</span><span class="pd17-chunk-sec">附录 A · 常见问题</span><button type="button" class="pd17-icon-btn" aria-label="编辑切片"><i data-lucide="pencil" class="pd17-ic pd17-ic-13"></i></button></div>
+              <p class="pd17-chunk-body">若 VPN 连接失败，优先检查证书有效期；企业证书每 12 个月轮换一次，过期需到 IT 服务台重新签发……</p>
+            </article>
+          </div>
+          <div class="pd17-drawer-foot">
+            <span class="pd17-drawer-page">共 12 片 · 每页 4 片</span>
+            <span class="pd17-drawer-pager"><button type="button" class="pd17-linkbtn">上一页</button><span class="pd17-num">1 / 3</span><button type="button" class="pd17-linkbtn">下一页</button></span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+<style>
+.pd17-page { position: relative; min-height: 100%; display: flex; flex-direction: column; }
+.pd17-header { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 28px 32px 0; }
+.pd17-head-badge { width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.pd17-head-col { flex: 1 1 220px; min-width: 0; }
+.pd17-title { margin: 0; font-size: 22px; line-height: 1.25; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-subtitle { margin: 2px 0 0; font-size: 13px; color: var(--zhiku-ink-3); }
+.pd17-head-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; max-width: 100%; }
+.pd17-btn-primary { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; background: var(--zhiku-primary); color: var(--zhiku-primary-foreground); border: none; border-radius: var(--zhiku-radius-medium); font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color .15s ease; }
+.pd17-btn-primary:hover { background: var(--zhiku-brand-mid); }
+.pd17-btn-ghost-lg { height: 36px; padding: 0 13px; display: inline-flex; align-items: center; gap: 6px; background: var(--zhiku-card); color: var(--zhiku-ink-2); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-medium); font-family: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: border-color .15s ease, color .15s ease; }
+.pd17-btn-ghost-lg:hover { border-color: var(--zhiku-primary); color: var(--zhiku-brand-mid); }
+
+.pd17-body { display: flex; gap: 16px; padding: 20px 32px 32px; align-items: flex-start; }
+.pd17-folders { width: 232px; flex-shrink: 0; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-large); box-shadow: var(--zhiku-shadow-1); padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.pd17-folders-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px; }
+.pd17-folders-title { font-size: 12px; color: var(--zhiku-ink-3); }
+.pd17-tree-row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: none; background: transparent; border-radius: var(--zhiku-radius-medium); font-family: inherit; font-size: 13px; color: var(--zhiku-ink-2); cursor: pointer; text-align: left; transition: background-color .15s ease, color .15s ease; }
+.pd17-tree-row:hover { background: var(--zhiku-surface-2); }
+.pd17-tree-row.is-active { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); font-weight: 600; }
+.pd17-tree-row.is-child { padding-left: 26px; }
+.pd17-tree-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-tree-count { font-size: 11px; color: var(--zhiku-ink-3); font-variant-numeric: tabular-nums; }
+
+.pd17-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.pd17-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.pd17-search { width: 240px; height: 34px; max-width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-medium); }
+.pd17-search-hint { font-size: 12.5px; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-filter { display: flex; gap: 6px; flex-wrap: wrap; }
+.pd17-chip { height: 28px; padding: 0 11px; display: inline-flex; align-items: center; border: 1px solid var(--zhiku-border); background: var(--zhiku-card); border-radius: 999px; font-family: inherit; font-size: 12.5px; color: var(--zhiku-ink-2); cursor: pointer; transition: border-color .15s ease, color .15s ease, background-color .15s ease; }
+.pd17-chip:hover { border-color: var(--zhiku-primary); color: var(--zhiku-brand-mid); }
+.pd17-chip.is-active { background: var(--zhiku-brand-wash); border-color: var(--zhiku-primary); color: var(--zhiku-brand-mid); font-weight: 600; }
+
+.pd17-table { background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-large); box-shadow: var(--zhiku-shadow-1); overflow: hidden; }
+.pd17-tr { display: grid; grid-template-columns: minmax(180px, 1.6fr) minmax(90px, 1fr) 56px 72px 92px 64px minmax(96px, .9fr); align-items: center; gap: 8px; padding: 0 14px; border-top: 1px solid var(--zhiku-border); min-height: 46px; }
+.pd17-tr:first-child { border-top: none; background: var(--zhiku-muted); }
+.pd17-th { font-size: 11.5px; color: var(--zhiku-ink-3); white-space: nowrap; }
+.pd17-td { font-size: 12.5px; color: var(--zhiku-ink-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-tr.is-selected { background: var(--zhiku-brand-wash); box-shadow: inset 3px 0 0 var(--zhiku-primary); }
+.pd17-c-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pd17-doc-name { font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-num { font-variant-numeric: tabular-nums; }
+.pd17-c-act { display: flex; gap: 4px; justify-content: flex-end; }
+.pd17-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; line-height: 1; border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
+.pd17-badge.is-ok { background: var(--zhiku-brand-wash); color: var(--zhiku-state-success); }
+.pd17-badge.is-run { background: var(--zhiku-muted); color: var(--zhiku-state-warning); }
+.pd17-badge.is-err { background: var(--zhiku-muted); color: var(--zhiku-state-error); }
+.pd17-linkbtn { border: none; background: transparent; font-family: inherit; font-size: 12px; color: var(--zhiku-brand-mid); cursor: pointer; padding: 2px 4px; border-radius: 4px; white-space: nowrap; }
+.pd17-linkbtn:hover { background: var(--zhiku-brand-wash); }
+
+.pd17-drawer-layer { position: absolute; inset: 0; z-index: 30; display: flex; justify-content: flex-end; }
+.pd17-scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--zhiku-ink) 38%, transparent); }
+.pd17-drawer { position: relative; width: 460px; max-width: 92%; height: 100%; background: var(--zhiku-card); border-left: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-large) 0 0 var(--zhiku-radius-large); box-shadow: var(--zhiku-shadow-2); display: flex; flex-direction: column; overflow: hidden; }
+.pd17-drawer-head { display: flex; align-items: center; gap: 10px; padding: 16px 16px 12px; border-bottom: 1px solid var(--zhiku-border); }
+.pd17-drawer-title-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pd17-drawer-title { font-size: 14px; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-drawer-meta { font-size: 11.5px; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-drawer-actions { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--zhiku-border); }
+.pd17-drawer-hint { flex: 1; min-width: 0; font-size: 11.5px; color: var(--zhiku-ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-btn-ghost { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border: 1px solid var(--zhiku-border); background: var(--zhiku-card); border-radius: var(--zhiku-radius-small); font-family: inherit; font-size: 12px; color: var(--zhiku-ink-2); cursor: pointer; white-space: nowrap; transition: border-color .15s ease, color .15s ease; }
+.pd17-btn-ghost:hover { border-color: var(--zhiku-primary); color: var(--zhiku-brand-mid); }
+.pd17-chunks { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pd17-chunk { border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-medium); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s ease; }
+.pd17-chunk:hover { border-color: var(--zhiku-primary); }
+.pd17-chunk.is-active { border-color: var(--zhiku-primary); background: var(--zhiku-brand-wash); }
+.pd17-chunk-head { display: flex; align-items: center; gap: 8px; }
+.pd17-chunk-idx { font-family: var(--zhiku-font-mono); font-size: 11px; color: var(--zhiku-brand-mid); background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: 4px; padding: 1px 6px; }
+.pd17-chunk-sec { flex: 1; min-width: 0; font-size: 12px; color: var(--zhiku-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd17-chunk-body { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--zhiku-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pd17-drawer-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--zhiku-border); }
+.pd17-drawer-page { font-size: 11.5px; color: var(--zhiku-ink-3); }
+.pd17-drawer-pager { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--zhiku-ink-2); }
+
+.pd17-icon-btn { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border: none; background: transparent; border-radius: 6px; color: var(--zhiku-ink-3); cursor: pointer; }
+.pd17-icon-btn:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink-2); }
+.pd17-ic { display: inline-block; flex-shrink: 0; }
+.pd17-ic-22 { width: 22px; height: 22px; }
+.pd17-ic-18 { width: 18px; height: 18px; }
+.pd17-ic-15 { width: 15px; height: 15px; }
+.pd17-ic-14 { width: 14px; height: 14px; }
+.pd17-ic-13 { width: 13px; height: 13px; }
+.pd17-ic-11 { width: 11px; height: 11px; }
+.pd17-ic-dim { color: var(--zhiku-ink-3); }
+.pd17-ic-brand { color: var(--zhiku-brand-mid); }
+.pd17-btn-primary:focus-visible, .pd17-btn-ghost-lg:focus-visible, .pd17-chip:focus-visible, .pd17-linkbtn:focus-visible, .pd17-tree-row:focus-visible, .pd17-icon-btn:focus-visible { outline: 2px solid var(--zhiku-ring); outline-offset: 1px; }
+@media (max-width: 960px) { .pd17-body { flex-direction: column; } .pd17-folders { width: 100%; } .pd17-tr { grid-template-columns: minmax(140px, 1.6fr) 84px 92px minmax(96px, .9fr); } .pd17-th:nth-child(3), .pd17-th:nth-child(4), .pd17-th:nth-child(6), .pd17-td:nth-child(3), .pd17-td:nth-child(4), .pd17-td:nth-child(6) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .pd17-chip, .pd17-btn-primary, .pd17-btn-ghost-lg, .pd17-tree-row, .pd17-chunk, .pd17-linkbtn { transition: none; } }
+</style>
+</main>
+<script>lucide.createIcons();</script>
+</body>
+</html>

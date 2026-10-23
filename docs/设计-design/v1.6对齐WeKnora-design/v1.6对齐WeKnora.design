@@ -113,39 +113,115 @@
       }
     },
     {
-      "id": "page-page-space-detail",
-      "title": "知识库空间 · 空间详情",
+      "id": "page-page-chat-v17",
+      "title": "问答 · Stage 指示与引用切片（v1.7）",
       "type": "page",
       "version": 1,
-      "createdAt": 1792755000000,
+      "createdAt": 1792819200000,
       "canvasData": {
         "x": 2880,
         "y": 373,
         "group": 1
       },
       "devMetadata": {
-        "htmlSrc": "pages/page-space-detail.html",
-        "interactions": [],
-        "derivedFromPageId": "page-page-kb"
+        "htmlSrc": "pages/page-chat-v17.html",
+        "interactions": []
       }
     },
     {
-      "id": "page-page-chat-params",
-      "title": "问答 · 检索参数面板",
+      "id": "page-page-docs-v17",
+      "title": "文档管理 · 文件夹与切片（v1.7）",
       "type": "page",
       "version": 1,
-      "createdAt": 1792755000001,
+      "createdAt": 1792819200001,
       "canvasData": {
         "x": 3360,
         "y": 373,
         "group": 1
       },
       "devMetadata": {
-        "htmlSrc": "pages/page-chat-params.html",
-        "interactions": [],
-        "stateGroup": "chat",
-        "stateRole": "derived",
-        "derivedFromPageId": "page-page-chat-thread"
+        "htmlSrc": "pages/page-docs-v17.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-page-tasks",
+      "title": "任务中心",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792819200002,
+      "canvasData": {
+        "x": 3840,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-tasks.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-page-models",
+      "title": "模型目录",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792819200003,
+      "canvasData": {
+        "x": 4320,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-models.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-page-wiki",
+      "title": "Wiki 知识库",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792819200004,
+      "canvasData": {
+        "x": 4800,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-wiki.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-page-wiki-graph",
+      "title": "知识图谱",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792819200005,
+      "canvasData": {
+        "x": 5280,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-wiki-graph.html",
+        "interactions": []
+      }
+    },
+    {
+      "id": "page-page-command-palette",
+      "title": "⌘K 命令面板",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1792819200006,
+      "canvasData": {
+        "x": 5760,
+        "y": 373,
+        "group": 1
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/page-command-palette.html",
+        "interactions": []
       }
     }
   ],
