@@ -15,9 +15,12 @@ messages 取流式增量、values 取终态，逐块推送：
 """
 
 import json
+import tempfile
+import time
 import uuid
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -99,6 +102,64 @@ def _resolve_agent(cfg, agent_id: int | None) -> dict | None:
     return agent
 
 
+# ===== v1.8 StageD 对话附件（临时解析，不入库）=====
+# 进程内临时字典：上传解析全文后暂存，随对话请求消费；TTL 1h 兜底清理
+# （不落库、不进向量库——附件仅作为当轮提问的参考资料拼入 prompt）
+_ATTACHMENTS: dict[str, dict] = {}
+ATTACHMENT_TTL = 3600          # 秒；上传后 1 小时未被提问即丢弃
+ATTACHMENT_MAX_CHARS = 8000    # 全文截断上限（复用 wiki 生成 8000 字封顶策略）
+ATTACHMENT_PREVIEW = 160       # 上传响应预览长度
+
+
+def _gc_attachments() -> None:
+    """过期附件兜底清理（上传时惰性触发，无后台线程）。"""
+    now = time.time()
+    for k in [k for k, v in _ATTACHMENTS.items() if now - v["ts"] > ATTACHMENT_TTL]:
+        _ATTACHMENTS.pop(k, None)
+
+
+@router.post("/chat/attachments")
+async def upload_attachment(file: UploadFile, user: dict = Depends(get_current_user)):
+    """附件上传（登录即可）：解析全文截断后存进程内临时字典。
+
+    复用 document.load_document（.md/.txt/.pdf/.docx），临时文件随
+    TemporaryDirectory 用毕即删；不入库、不向量化，仅返回 id 供
+    chat.attachments 引用（question 消费后仍留至 TTL 过期，可复问）。
+    """
+    from document.loader import is_supported, load_document
+    name = Path(file.filename or "").name or "unnamed"
+    if not is_supported(name):
+        raise HTTPException(400, "不支持的附件格式（支持：.md/.txt/.pdf/.docx）")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td) / name
+        tmp.write_bytes(await file.read())
+        try:
+            docs = load_document(str(tmp))
+        except Exception as e:  # noqa: BLE001 —— 解析失败原样提示
+            raise HTTPException(400, f"附件解析失败：{e}") from e
+    text = "\n".join(d.page_content for d in docs).strip()
+    if not text:
+        raise HTTPException(400, "附件内容为空")
+    text = text[:ATTACHMENT_MAX_CHARS]
+    _gc_attachments()
+    att_id = uuid.uuid4().hex
+    _ATTACHMENTS[att_id] = {"name": name, "text": text, "ts": time.time()}
+    return {"id": att_id, "name": name, "chars": len(text), "preview": text[:ATTACHMENT_PREVIEW]}
+
+
+def _resolve_attachments(items: list[dict] | None) -> list[dict] | None:
+    """attachments（{id, name}）→ [{name, text}]；id 失效/过期 400。"""
+    if not items:
+        return None
+    out = []
+    for it in items:
+        row = _ATTACHMENTS.get(str(it.get("id") or ""))
+        if row is None:
+            raise HTTPException(400, f"附件不存在或已过期：{it.get('name') or ''}")
+        out.append({"name": row["name"], "text": row["text"]})
+    return out
+
+
 @router.post("/chat")
 def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     question = body.question.strip()
@@ -123,7 +184,8 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
             chat_model = build_chat_model_from_config(cfg, default_row)
     graph = build_graph(cfg, user, chat_model=chat_model,
                         agent=_resolve_agent(cfg, body.agent_id),
-                        mentions=body.mention_sources or None)
+                        mentions=body.mention_sources or None,
+                        attachments=_resolve_attachments(body.attachments))
     tid = body.thread_id or str(uuid.uuid4())
     gen, final = stream_answer(graph, question, tid)
 

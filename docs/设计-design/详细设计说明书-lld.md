@@ -728,6 +728,17 @@ frontend/
 | 前端 | `ChatView.vue`：① 两态输入区工具栏加 `@` 圆形按钮（`pw-mention` / `pgt-mention`）；② `mention-pop` 弹层（Teleport 复用 `.model-pop` 基类）：搜索框（mentionQuery 前端过滤）+ 文档多选列表（点击即勾选不关闭）+ 智能体绑定提示（selectedAgent.bindings 非空时显示「@ 选择将与其取交集」）+ 底部已选计数与完成按钮；弹层垂直翻转定位（底部输入区向上弹，顶部空间不足回落向下）；③ 输入 `@` 键（onInputKey）同样唤起弹层；④ 已选文档渲染为输入卡上方 chips（可单删）；⑤ `streamQuestion` 发送前快照 `mentionSources` → extras 带 `mention_sources` → 立即清空 mentionDocs（单发生效），快照数写入 AI 消息 `mentions` 字段展示「已限定 N 篇文档」徽标（ma-limited）；⑥ loadHistory 重建的历史消息无该字段（不显示徽标） |
 | 测试 | `test_api.py` 新增 `TestMentions`：`test_mention_narrows_citations`（mention 首篇真实文档 → kb citations source 全收敛）、`test_mention_overreach_filtered`（mention 不存在/越权文档 → 交集空 → route=refuse）、`test_empty_mentions_unchanged`（不带/空 mention_sources → 200 + final 行为不变）；pytest **109/109** 全绿 + vue-tsc 0 错误 + 构建通过 |
 
+#### v1.8 Stage D 对话附件上传（临时全文注入编号资料，2026-10-23）
+
+> **背景**：WeKnora 支持提问时随消息附带文档，回答综合附件内容且引用可溯源。Stage D 让附件走「上传即解析为临时全文 → 编入编号资料 → 检索未命中/低分时仍强制走 kb 以附件作答」的轻链路——**不入向量库、不建新表**，与知识库文档（长期入库 + 检索）形成互补；引用编号连续自然标注附件名。
+
+| 变更 | 内容 |
+|---|---|
+| 后端路由 | `api/chat.py` 新增 `POST /api/chat/attachments`（`get_current_user` 登录即可）：`UploadFile` → `is_supported` 校验（.md/.txt/.pdf/.docx，不支持 400）→ TemporaryDirectory 落临时文件 → `load_document` 解析 → 各 Document page_content 拼接截断 `ATTACHMENT_MAX_CHARS=8000` 字 → 存进程内 `_ATTACHMENTS` dict（`ATTACHMENT_TTL=3600` 秒过期，每次上传前 `_gc_attachments` 惰性清理）→ 返回 `{id, name, chars, preview(160字)}`；`_resolve_attachments(items)` 把 ChatBody.attachments 的 `{id, name}` 解析回 `[{name, text}]`，id 失效/过期 400「附件不存在或已过期」。内存态即「对话级临时性」，重启即清空（设计取舍：附件只在当前对话有效，不入库） |
+| 后端链路 | `agent/graph.py` `build_graph(...)` 追加 `attachments: list[dict] \| None = None`：构建期转**伪 Document**（`page_content=text`，`metadata={source: 附件名, section: 用户附件}`）闭包注入。① classify_node `should_refuse` 分支首位：附件在场 → 强制 `route=kb`（检索未命中/低分时仍以附件作答，不兜底不拒答）；② kb_node 早退条件改 `not docs and not attachment_docs`，`format_docs(docs + attachment_docs)` 编号连续拼接，return 回填 `context = state["context"] + [(附件, 0.0)]` 使 `cite_sources` 引用明细含附件名；③ casual_node 附件全文以「用户随消息附带了以下附件内容」SystemMessage 补充（闲聊分支不走检索）。图每请求重建，无需进 State |
+| 前端 | `chat.ts`：`ChatExtras.attachments` 定型 `Array<{id, name}>`，新增 `ChatAttachment` 接口 + `uploadChatAttachment(file)`（FormData POST，错误透传 detail）；`ChatView.vue`：两态回形针按钮（pw-attach/pgt-attach）由占位改为唤起共用隐藏 `<input type="file" accept=".md,.txt,.pdf,.docx" multiple>`（attach-input display:none）；`onAttachChange` 逐个上传成功后 push `attachFiles`（ElMessage 提示解析字数，失败透传 400 detail）、chips 渲染输入卡上方（is-attach 暖橙配色区分 @ 文档 chip，可单删）；`streamQuestion` 发送前快照 `usedAttach` → extras 带 `attachments` → 立即清空（单发生效，与 @ 限定同模式） |
+| 测试 | `test_api.py` 新增 `TestAttachments`：`test_upload_requires_auth`（未登录 401）、`test_upload_unsupported_format`（.exe 400 detail 含「不支持」）、`test_upload_parse_and_chat_from_attachment`（上传返回四字段 → 不建知识库带 attachments 提问 → route=kb + 回答含附件关键词 Phoenix + citations source 标注附件名；注意附件首行须为关键事实——OfflineChatModel 摘录按行取）、`test_chat_invalid_attachment_id`（未知 id 400）；pytest **113/113** 全绿 + vue-tsc 0 错误 + 构建通过 |
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

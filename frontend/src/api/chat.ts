@@ -26,12 +26,37 @@ export interface FinalEvent {
   citations: Citation[]
 }
 
+/** 对话附件（v1.8 StageD）：上传解析结果（服务端临时全文，1 小时过期） */
+export interface ChatAttachment {
+  id: string
+  name: string
+  chars: number
+  preview: string
+}
+
 /** 问答请求附加参数（v1.8）：指定模型 / 智能体 / @ 限定知识库 / 附件，均可选 */
 export interface ChatExtras {
   model_id?: string
   agent_id?: string
   mention_sources?: string[]
-  attachments?: string[]
+  attachments?: Array<{ id: string; name: string }>
+}
+
+/** 上传对话附件：POST /api/chat/attachments（FormData），服务端解析为临时全文并返回 {id,name,chars,preview} */
+export async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
+  const fd = new FormData()
+  fd.append('file', file)
+  const token = localStorage.getItem('zhiku_token')
+  const resp = await fetch('/api/chat/attachments', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body: fd,
+  })
+  if (!resp.ok) {
+    const j = await resp.json().catch(() => ({}))
+    throw new Error(j.detail || `HTTP ${resp.status}`)
+  }
+  return resp.json()
 }
 
 /** 发起流式问答：onDelta 每块增量，onStage 管线阶段进度（rewrite/retrieve/generate × running/done），onFinal 终态（含回答），extras 附加参数展开进请求体。返回 AbortController 用于中断。 */

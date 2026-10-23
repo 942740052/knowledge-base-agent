@@ -18,6 +18,14 @@
               <button type="button" class="mc-x" @click="removeMention(d.source)">×</button>
             </span>
           </div>
+          <!-- 附件 chips（v1.8 StageD）：发送即清空，单发生效 -->
+          <div v-if="attachFiles.length" class="mention-chips">
+            <span v-for="a in attachFiles" :key="a.id" class="mention-chip is-attach">
+              <AppIcon name="paperclip" :size="11" />
+              <span class="mc-name">{{ a.name }}</span>
+              <button type="button" class="mc-x" title="移除附件" @click="removeAttach(a.id)">×</button>
+            </span>
+          </div>
           <textarea
             v-model="input" rows="2" class="pw-field"
             placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
@@ -37,7 +45,7 @@
               type="button" class="pw-mention" title="@ 限定知识库检索范围"
               @click="toggleMentionPop($event)"
             >@</button>
-            <button type="button" class="pw-attach" title="附件解析即将上线" @click="onAttach">
+            <button type="button" class="pw-attach" title="上传附件（.md/.txt/.pdf/.docx）" @click="onAttach">
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
@@ -142,6 +150,14 @@
               <button type="button" class="mc-x" @click="removeMention(d.source)">×</button>
             </span>
           </div>
+          <!-- 附件 chips（v1.8 StageD）：发送即清空，单发生效 -->
+          <div v-if="attachFiles.length" class="mention-chips">
+            <span v-for="a in attachFiles" :key="a.id" class="mention-chip is-attach">
+              <AppIcon name="paperclip" :size="11" />
+              <span class="mc-name">{{ a.name }}</span>
+              <button type="button" class="mc-x" title="移除附件" @click="removeAttach(a.id)">×</button>
+            </span>
+          </div>
           <textarea
             v-model="input" rows="1" class="pgt-field"
             placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
@@ -161,7 +177,7 @@
               type="button" class="pgt-mention" title="@ 限定知识库检索范围"
               @click="toggleMentionPop($event)"
             >@</button>
-            <button type="button" class="pgt-attach" title="附件解析即将上线" @click="onAttach">
+            <button type="button" class="pgt-attach" title="上传附件（.md/.txt/.pdf/.docx）" @click="onAttach">
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
@@ -312,6 +328,12 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- 附件选择（v1.8 StageD）：隐藏 file input，欢迎态 / 对话态两个回形针按钮共用 -->
+    <input
+      ref="attachInput" type="file" class="attach-input"
+      accept=".md,.txt,.pdf,.docx" multiple @change="onAttachChange"
+    >
   </div>
 </template>
 
@@ -321,7 +343,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
-import { chatStream, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
+import { chatStream, uploadChatAttachment, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
 
 interface Msg {
   role: 'user' | 'assistant'
@@ -539,8 +561,34 @@ const LEGACY_STARTERS: Record<string, string> = {
   data: '帮我查一下员工花名册里都有谁？',
 }
 
+// 附件上传（v1.8 StageD）：选文件 → POST /api/chat/attachments 解析为
+// 临时全文（服务端 1 小时过期）→ chips 展示可删；发送时快照进 extras，
+// 发送即清空（单发生效）
+interface AttachFile { id: string; name: string; chars: number }
+const attachFiles = ref<AttachFile[]>([])
+const attachInput = ref<HTMLInputElement | null>(null)
+
 function onAttach() {
-  ElMessage.info('附件解析即将上线')
+  attachInput.value?.click()
+}
+
+async function onAttachChange(e: Event) {
+  const el = e.target as HTMLInputElement
+  const files = Array.from(el.files || [])
+  el.value = ''  // 清空以允许重复选择同一文件
+  for (const f of files) {
+    try {
+      const r = await uploadChatAttachment(f)
+      attachFiles.value.push({ id: r.id, name: r.name, chars: r.chars })
+      ElMessage.success(`附件已解析：${r.name}（${r.chars} 字）`)
+    } catch (err) {
+      ElMessage.error((err as Error).message || '附件上传失败')
+    }
+  }
+}
+
+function removeAttach(id: string) {
+  attachFiles.value = attachFiles.value.filter((a) => a.id !== id)
 }
 
 // 把 [n] 转成可点击引用角标（data-ref 供事件委托定位切片原文）
@@ -613,6 +661,9 @@ function streamQuestion(q: string) {
   const mentionSources = mentionDocs.value.map((d) => d.source)
   const usedMentions = mentionSources.length
   mentionDocs.value = []
+  // 附件（v1.8 StageD）：发送前快照进 extras，发送即清空（单发生效）
+  const usedAttach = attachFiles.value.map((a) => ({ id: a.id, name: a.name }))
+  attachFiles.value = []
   abort = chatStream(
     q,
     threadId.value,
@@ -639,7 +690,8 @@ function streamQuestion(q: string) {
       stages.value = { ...stages.value, [stage]: status }
     },
     { model_id: modelId.value || undefined, agent_id: agentId.value || undefined,
-      mention_sources: mentionSources.length ? mentionSources : undefined },
+      mention_sources: mentionSources.length ? mentionSources : undefined,
+      attachments: usedAttach.length ? usedAttach : undefined },
   )
 }
 
@@ -1197,6 +1249,9 @@ watch(
   padding: 3px 5px 3px 9px;
 }
 .mc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 附件 chip（v1.8 StageD）：与 @ 文档 chip 同构，暖橙点缀区分「随消息附带」 */
+.mention-chip.is-attach { color: #a05a1e; background: #faf1e4; }
+.attach-input { display: none; }
 .mc-x {
   width: 15px; height: 15px;
   display: inline-flex; align-items: center; justify-content: center;

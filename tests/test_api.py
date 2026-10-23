@@ -682,6 +682,82 @@ class TestMentions:
             assert resp.status_code == 200 and "event: final" in resp.text
 
 
+class TestAttachments:
+    """v1.8 StageD：对话附件上传解析 / 权限 / 带附件问答（附件编入编号资料）。"""
+
+    def test_upload_requires_auth(self, client):
+        resp = client.post(
+            "/api/chat/attachments",
+            files={"file": ("a.md", b"# x\nhello", "text/markdown")},
+        )
+        assert resp.status_code == 401
+
+    def test_upload_unsupported_format(self, offline_cfg, sample_data_dir, client, api_cfg):
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        from auth import register
+        register(api_cfg.db_path_abs, "att0", "pw123456")
+        t = _token(client, "att0", "pw123456")
+        resp = client.post(
+            "/api/chat/attachments",
+            files={"file": ("virus.exe", b"MZfake", "application/octet-stream")},
+            headers={"Authorization": f"Bearer {t}"},
+        )
+        assert resp.status_code == 400
+        assert "不支持" in resp.json()["detail"]
+
+    def test_upload_parse_and_chat_from_attachment(
+        self, offline_cfg, client, api_cfg
+    ):
+        """上传 .md → 解析返回 {id,name,chars,preview}；带 attachments 提问
+        附件内容（知识库无关）→ kb 路由以附件作答，引用标注附件名。"""
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        from auth import register
+        register(api_cfg.db_path_abs, "att1", "pw123456")
+        t = _token(client, "att1", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+
+        # 首行直接给关键事实（OfflineChatModel 摘录按行取，标题行会被截走）
+        content = "凤凰计划的内部代号是 Project Phoenix，负责人是王五。\n\n本文件仅限内部传阅。\n"
+        up = client.post(
+            "/api/chat/attachments",
+            files={"file": ("phoenix-note.md", content.encode("utf-8"), "text/markdown")},
+            headers=h,
+        )
+        assert up.status_code == 200
+        att = up.json()
+        assert att["name"] == "phoenix-note.md"
+        assert att["chars"] > 0
+        assert "Phoenix" in att["preview"]
+
+        # 不建知识库（检索恒空）→ 附件在场强制 kb → 离线模型摘录 [1] 附件片段
+        resp = client.post("/api/chat", json={
+            "question": "凤凰计划的内部代号是什么？",
+            "thread_id": str(uuid.uuid4()),
+            "attachments": [{"id": att["id"], "name": att["name"]}],
+        }, headers=h)
+        assert resp.status_code == 200
+        final = _sse_final(resp.text)
+        assert final["route"] == "kb"
+        assert "Phoenix" in final["answer"]
+        assert any("phoenix-note" in c["source"] for c in final["citations"])
+
+    def test_chat_invalid_attachment_id(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """attachments 带未知 id：400（附件不存在或已过期）。"""
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        from auth import register
+        register(api_cfg.db_path_abs, "att2", "pw123456")
+        t = _token(client, "att2", "pw123456")
+        resp = client.post("/api/chat", json={
+            "question": "你好", "thread_id": "x",
+            "attachments": [{"id": "deadbeef", "name": "x.md"}],
+        }, headers={"Authorization": f"Bearer {t}"})
+        assert resp.status_code == 400
+        assert "附件" in resp.json()["detail"]
+
+
 class TestWiki:
     """v1.7 Stage4：Wiki 生成 / 详情 / 删除 / 图谱数据。"""
 

@@ -32,6 +32,7 @@ import re
 import sqlite3
 from typing import Annotated, TypedDict
 
+from langchain_core.documents import Document
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -138,7 +139,8 @@ def _is_casual(question: str) -> bool:
 
 def build_graph(config: Config, user: dict | None = None,
                 chat_model=None, agent: dict | None = None,
-                mentions: list[str] | None = None):
+                mentions: list[str] | None = None,
+                attachments: list[dict] | None = None):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
@@ -157,6 +159,10 @@ def build_graph(config: Config, user: dict | None = None,
     mentions（v1.8 StageC）：@ 文档限定检索——文档 source 列表，
     与用户可见性（及智能体 bindings）取交集后作为检索 $in 白名单；
     None / 空列表 = 未限定（原行为）。
+    attachments（v1.8 StageD）：对话附件 [{name, text}]（api/chat.py
+    上传端点解析的临时全文，不入库）——编入编号资料（source=附件名，
+    引用照常标注），检索未命中/低分时仍强制走 kb 以附件作答；
+    None / 空 = 无附件（原行为）。
     """
     from auth import visible_sources
     from config import get_chat_model, get_embedder
@@ -200,6 +206,14 @@ def build_graph(config: Config, user: dict | None = None,
             [s for s in visible if s in mset]
             if visible is not None else sorted(mset)
         )
+    # 附件伪文档（v1.8 StageD）：把上传附件转成 Document 编入编号资料——
+    # source=附件名（引用照常标注）、section=用户附件；图每请求重建，
+    # 以闭包注入各节点，无需进 State
+    attachment_docs = [
+        Document(page_content=a["text"],
+                 metadata={"source": a["name"], "section": "用户附件"})
+        for a in (attachments or []) if a.get("text")
+    ]
     # 会话归属（v0.4.6，FR-027）：登录用户归属本人；免登录回退 cli_user
     user_id = user["id"] if user else DEFAULT_USER_ID
     # 离线标记（v1.7）：闭包快照供 memory_node 使用——audit_node 的经验表明
@@ -265,6 +279,11 @@ def build_graph(config: Config, user: dict | None = None,
             else:
                 threshold = config.effective_refuse_threshold
             if should_refuse(max_score, threshold):
+                # 附件在场（v1.8 StageD）：检索未命中/低分仍走 kb——附件
+                # 内容已编入编号资料，以附件作答而非兜底闲聊/拒答
+                if attachment_docs:
+                    logger.info("意图路由 → 知识库（附件在场，检索 %s）", metric)
+                    return {"route": "kb", "context": scored}
                 if not scored:
                     # 检索恒空（FR-029 权限不可见 / 空库）：保持拒答——
                     # 兜底闲聊会用通用知识「答出来」，且统一文案不泄露
@@ -289,12 +308,14 @@ def build_graph(config: Config, user: dict | None = None,
         生成中断 → stream_answer_safe 保留已生成部分 + 中断标记。
         """
         docs = [doc for doc, _ in state["context"]]
-        if not docs:
+        if not docs and not attachment_docs:
             logger.warning("知识库分支无检索结果（分类降级兜底：暂不可用提示）")
             return {"answer": UNAVAILABLE_MESSAGE, "degraded": True,
                     "messages": [HumanMessage(content=state["question"]),
                                  AIMessage(content=UNAVAILABLE_MESSAGE)]}
-        context_str = format_docs(docs)
+        # 附件伪文档（v1.8 StageD）：编入编号资料一起送入提示词——
+        # 引用编号连续，OfflineChatModel 摘录 / 联机模型引用均自然标注附件名
+        context_str = format_docs(docs + attachment_docs)
         # 已确认长期记忆注入（v1.7）：最多取最近 8 条，供个性化参考
         memories = [
             m["content"] for m in list_memories(db_path, user_id, status="confirmed")
@@ -313,6 +334,9 @@ def build_graph(config: Config, user: dict | None = None,
         )
         return {
             "answer": answer,
+            # 附件伪文档回填 context（v1.8 StageD）：cite_sources 引用明细
+            # 需包含附件名（distance 0.0 仅占位，引用展示不用距离）
+            "context": list(state["context"]) + [(d, 0.0) for d in attachment_docs],
             "messages": [HumanMessage(content=state["question"]),
                          AIMessage(content=answer)],
         }
@@ -323,6 +347,16 @@ def build_graph(config: Config, user: dict | None = None,
         # 智能体设定注入（v1.8 StageB）：紧跟主 system，先于 human
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
+        # 附件注入（v1.8 StageD）：闲聊分支不走检索，附件全文以 system
+        # 补充给模型，回答「结合附件打个招呼」这类诉求时可参考
+        if attachment_docs:
+            attach_text = "\n\n".join(
+                f"【附件：{d.metadata['source']}】\n{d.page_content}"
+                for d in attachment_docs
+            )
+            messages.append(SystemMessage(
+                content=f"用户随消息附带了以下附件内容，回答时可参考：\n\n{attach_text}"
+            ))
         messages.append(HumanMessage(content=state["question"]))
         answer = stream_answer_safe(chat_model, messages)
         return {"answer": answer,
