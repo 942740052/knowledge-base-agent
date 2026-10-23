@@ -1,0 +1,43 @@
+"""模型目录路由（v1.7 Stage3，对齐 WeKnora 模型设置页）。
+
+只读暴露当前生效的对话 / 向量 / 重排模型与接入点；API 密钥只回是否已配置
+（布尔），绝不回显明文。修改配置走 .env（页面明示），不做热更新。
+"""
+
+from fastapi import APIRouter, Depends
+
+from api.deps import get_cfg, get_current_user
+
+router = APIRouter()
+
+
+@router.get("")
+def model_catalog(user: dict = Depends(get_current_user)):
+    """模型目录（只读）：密钥仅回 bool（key_configured），不泄露明文。"""
+    cfg = get_cfg()
+    return {
+        "offline": cfg.offline,
+        "chat": {
+            "model": cfg.chat_model,
+            "base_url": cfg.deepseek_base_url,
+            "temperature": cfg.chat_temperature,
+            "key_configured": bool(cfg.deepseek_api_key),
+        },
+        "embed": {
+            "model": cfg.embed_model,
+            "base_url": cfg.siliconflow_base_url,
+            "key_configured": bool(cfg.siliconflow_api_key),
+        },
+        "rerank": {
+            "model": cfg.rerank_model,
+            "base_url": cfg.siliconflow_base_url,
+            "key_configured": bool(cfg.siliconflow_api_key),
+        },
+        "retrieval": {
+            "mode": cfg.retrieval_mode,
+            "top_k": cfg.top_k,
+            "chunk_size": cfg.chunk_size,
+            "chunk_overlap": cfg.chunk_overlap,
+            "refuse_threshold": cfg.effective_refuse_threshold,
+        },
+    }

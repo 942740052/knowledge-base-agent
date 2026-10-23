@@ -48,7 +48,15 @@ from agent.tools import (
     select_tool_by_rule,
 )
 from config import Config
-from db import DEFAULT_USER_ID, SESSION_TITLE_LEN, create_session, init_db, save_qa_record
+from db import (
+    DEFAULT_USER_ID,
+    SESSION_TITLE_LEN,
+    create_memory,
+    create_session,
+    init_db,
+    list_memories,
+    save_qa_record,
+)
 from document.indexer import get_collection
 from guard.citation import citation_details, extract_source, number_docs
 from guard.refuse import REFUSAL_MESSAGE, UNAVAILABLE_MESSAGE, should_refuse
@@ -92,6 +100,17 @@ _TOOLS_SYSTEM_PROMPT = (
     "（当前时间、城市天气、员工信息、公司公告等）。"
     "如需这些信息请调用对应工具并依据结果回答；无需工具时直接简洁回答。"
 )
+
+
+# 记忆抽取 system 提示词（v1.7 对齐 WeKnora 记忆确认流）：单次小 prompt，
+# 仅 kb/casual 路由触发；产出 pending 记忆，用户确认后注入后续问答
+_MEMORY_SYSTEM = (
+    "你是记忆提炼助手。从企业问答记录中提炼一条值得长期记住的用户偏好或事实"
+    "（如称呼、部门、职责、关注的领域、习惯的输出格式等）。"
+    "若没有值得记住的内容，只输出：无。"
+    "直接输出记忆内容本身，不超过 50 字，不要任何解释或引号。"
+)
+_MEMORY_MAX_LEN = 80  # 超长视为模型跑偏，丢弃
 
 
 class State(TypedDict):
@@ -150,6 +169,9 @@ def build_graph(config: Config, user: dict | None = None):
     visible = visible_sources(db_path, user)
     # 会话归属（v0.4.6，FR-027）：登录用户归属本人；免登录回退 cli_user
     user_id = user["id"] if user else DEFAULT_USER_ID
+    # 离线标记（v1.7）：闭包快照供 memory_node 使用——audit_node 的经验表明
+    # 节点参数名 config 会遮蔽外层 Config，故提前取标量
+    is_offline = config.offline
 
     # 工具集装载（FR-024/025，LLD §1.5）：本地演示工具 + 可选 MCP 工具。
     # tools_enabled=False → 空集（classify_node 不进工具分支）；
@@ -240,7 +262,11 @@ def build_graph(config: Config, user: dict | None = None):
                     "messages": [HumanMessage(content=state["question"]),
                                  AIMessage(content=UNAVAILABLE_MESSAGE)]}
         context_str = format_docs(docs)
-        messages = build_prompt(context_str, state["question"])
+        # 已确认长期记忆注入（v1.7）：最多取最近 8 条，供个性化参考
+        memories = [
+            m["content"] for m in list_memories(db_path, user_id, status="confirmed")
+        ][:8]
+        messages = build_prompt(context_str, state["question"], memories=memories)
         # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）
         history = state.get("messages", [])
         if history:
@@ -380,6 +406,36 @@ def build_graph(config: Config, user: dict | None = None):
             logger.warning("审计落库失败（降级跳过）：%s", e)
         return {}
 
+    def memory_node(state: State, config: RunnableConfig) -> dict:
+        """记忆抽取（v1.7 对齐 WeKnora 记忆确认流）：audit 后单次小 prompt。
+
+        仅 kb / casual 路由触发（检索/工具问答才有稳定用户意图信号；
+        拒答与兜底无记忆价值）；离线模式跳过（OfflineChatModel 产出无意义）。
+        抽取产出 pending 记忆，用户在个人中心确认后注入 build_prompt。
+        参数名 config 须为 RunnableConfig（thread_id 注入，同 audit_node）。
+        db / 模型异常只记日志，不影响问答主流程。
+        """
+        if is_offline or state["route"] not in ("kb", "casual"):
+            return {}
+        tid = (config.get("configurable") or {}).get("thread_id")
+        if not tid:
+            return {}
+        try:
+            resp = chat_model.invoke([
+                SystemMessage(content=_MEMORY_SYSTEM),
+                HumanMessage(content=(
+                    f"问题：{state['question']}\n回答：{state.get('answer', '')[:500]}"
+                )),
+            ])
+            content = (resp.content or "").strip().strip('"「」')
+            if content and content != "无" and len(content) <= _MEMORY_MAX_LEN:
+                create_memory(db_path, user_id=user_id, content=content,
+                              source_session_id=tid)
+                logger.info("记忆抽取入库（pending）：%s", content)
+        except Exception as e:  # noqa: BLE001 —— 抽取失败不影响问答主流程
+            logger.warning("记忆抽取失败（降级跳过）：%s", e)
+        return {}
+
     # ---------------- 组装 ----------------
     graph = StateGraph(State)
     graph.add_node("rewrite_node", rewrite_node)
@@ -390,12 +446,14 @@ def build_graph(config: Config, user: dict | None = None):
     graph.add_node("tools_node", tools_node)
     graph.add_node("refuse_node", refuse_node)
     graph.add_node("audit_node", audit_node)
+    graph.add_node("memory_node", memory_node)
     graph.add_edge(START, "rewrite_node")
     graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
     for node in ("kb_node", "casual_node", "fallback_node", "tools_node", "refuse_node"):
         graph.add_edge(node, "audit_node")
-    graph.add_edge("audit_node", END)
+    graph.add_edge("audit_node", "memory_node")
+    graph.add_edge("memory_node", END)
     return graph.compile(checkpointer=checkpointer)
 
 

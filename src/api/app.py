@@ -66,13 +66,25 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    from api import admin, artifacts, auth, chat, docs, sessions, tools as toolsreg
+    from api import (
+        admin,
+        artifacts,
+        auth,
+        chat,
+        docs,
+        memories,
+        models,
+        sessions,
+        tools as toolsreg,
+    )
     app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])
     app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"])
     app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
     app.include_router(docs.chunk_router, prefix="/api/chunks", tags=["docs"])
     app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
+    app.include_router(memories.router, prefix="/api/memories", tags=["memories"])
+    app.include_router(models.router, prefix="/api/models", tags=["models"])
     app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
     app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"])
     app.include_router(toolsreg.router, prefix="/api/tools", tags=["tools"])

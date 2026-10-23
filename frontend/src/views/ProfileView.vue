@@ -51,7 +51,7 @@
         <section class="profile-card" aria-label="关于">
           <div class="about-row">
             <span class="about-product">知库 · 企业知识库 Agent</span>
-            <span class="about-version">v1.5</span>
+            <span class="about-version">v1.7</span>
           </div>
           <p class="about-desc">基于 RAG 检索与 Agent 编排的企业知识问答系统</p>
           <div class="about-actions">
@@ -60,15 +60,57 @@
         </section>
       </div>
     </div>
+
+    <!-- 长期记忆（v1.7 Stage3）：Agent 抽取 pending → 确认后注入问答 -->
+    <section class="profile-card mem-card" aria-label="长期记忆">
+      <div class="mem-head">
+        <div class="mem-titles">
+          <span class="mem-title">长期记忆</span>
+          <span class="mem-sub">问答中自动提炼，确认后让回答更懂你</span>
+        </div>
+        <div class="mem-tabs" role="tablist" aria-label="记忆状态筛选">
+          <button
+            v-for="t in MEM_TABS" :key="t.value" type="button"
+            class="mem-tab" :class="{ 'is-active': memStatus === t.value }"
+            @click="memStatus = t.value"
+          >{{ t.label }}</button>
+        </div>
+      </div>
+      <div class="mem-list">
+        <div v-for="m in filteredMemories" :key="m.id" class="mem-item">
+          <span class="mem-badge" :class="'is-' + m.status">{{ memLabel(m.status) }}</span>
+          <span class="mem-content" :title="m.content">{{ m.content }}</span>
+          <span class="mem-time">{{ shortTime(m.created_at) }}</span>
+          <div class="mem-acts">
+            <a
+              v-if="m.status !== 'confirmed'" href="javascript:void(0)"
+              class="mem-act" @click="confirmMem(m)"
+            >确认</a>
+            <a
+              v-if="m.status !== 'rejected'" href="javascript:void(0)"
+              class="mem-act" @click="rejectMem(m)"
+            >忽略</a>
+            <a href="javascript:void(0)" class="mem-act" @click="editMem(m)">编辑</a>
+            <a href="javascript:void(0)" class="mem-act is-del" @click="deleteMem(m)">删除</a>
+          </div>
+        </div>
+        <div v-if="!filteredMemories.length" class="mem-empty">
+          暂无{{ memStatus === 'all' ? '' : MEM_TABS.find(t => t.value === memStatus)?.label }}记忆
+        </div>
+      </div>
+      <p class="mem-note">已确认的记忆会在知识库问答时作为个性化参考注入提示词；与参考资料冲突时以资料为准</p>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 import { useAuthStore } from '../stores/auth'
+import api from '../api/client'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -90,6 +132,79 @@ function logout() {
   auth.logout()
   router.push('/login')
 }
+
+// ===== 长期记忆（v1.7 Stage3，对齐 WeKnora 记忆确认流）=====
+interface MemItem {
+  id: number
+  content: string
+  status: 'pending' | 'confirmed' | 'rejected'
+  created_at: string
+}
+
+const MEM_TABS = [
+  { label: '全部', value: 'all' },
+  { label: '待确认', value: 'pending' },
+  { label: '已确认', value: 'confirmed' },
+  { label: '已忽略', value: 'rejected' },
+] as const
+
+const memories = ref<MemItem[]>([])
+const memStatus = ref<string>('all')
+
+const filteredMemories = computed(() =>
+  memStatus.value === 'all'
+    ? memories.value
+    : memories.value.filter((m) => m.status === memStatus.value),
+)
+
+const memLabel = (s: string) =>
+  ({ pending: '待确认', confirmed: '已确认', rejected: '已忽略' })[s] || s
+const shortTime = (t: string) => (t || '').replace('T', ' ').slice(0, 16)
+
+async function loadMemories() {
+  try {
+    const { data } = await api.get('/memories')
+    memories.value = data
+  } catch {
+    /* 静默：记忆加载失败不阻断页面 */
+  }
+}
+
+async function confirmMem(m: MemItem) {
+  await api.post(`/memories/${m.id}/confirm`)
+  m.status = 'confirmed'
+  ElMessage.success('已确认，下次问答开始生效')
+}
+
+async function rejectMem(m: MemItem) {
+  await api.patch(`/memories/${m.id}`, { status: 'rejected' })
+  m.status = 'rejected'
+}
+
+async function editMem(m: MemItem) {
+  try {
+    const { value } = await ElMessageBox.prompt('修改记忆内容', '编辑记忆', {
+      inputValue: m.content, inputPattern: /\S+/, inputErrorMessage: '内容不能为空',
+    })
+    const { data } = await api.patch(`/memories/${m.id}`, { content: value.trim() })
+    m.content = value.trim()
+    if (data.status) m.status = data.status
+  } catch {
+    /* 取消 */
+  }
+}
+
+async function deleteMem(m: MemItem) {
+  try {
+    await ElMessageBox.confirm('删除这条记忆？删除后不再生效。', '删除记忆', { type: 'warning' })
+  } catch {
+    return
+  }
+  await api.delete(`/memories/${m.id}`)
+  memories.value = memories.value.filter((x) => x.id !== m.id)
+}
+
+onMounted(loadMemories)
 </script>
 
 <style scoped>
@@ -236,4 +351,72 @@ function logout() {
   cursor: pointer;
 }
 .about-logout:hover { opacity: 0.85; }
+
+/* ---- 长期记忆卡（v1.7） ---- */
+.mem-card { margin-top: 20px; }
+.mem-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.mem-titles { display: flex; flex-direction: column; gap: 2px; }
+.mem-title { font-size: 14px; font-weight: 600; color: var(--zhiku-ink); }
+.mem-sub { font-size: 12px; color: var(--zhiku-ink-3); }
+.mem-tabs { display: flex; gap: 2px; padding: 3px; background: var(--zhiku-surface-2); border-radius: var(--zhiku-radius-md); }
+.mem-tab {
+  border: none;
+  background: transparent;
+  border-radius: 7px;
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--zhiku-ink-2);
+  cursor: pointer;
+}
+.mem-tab.is-active { background: var(--zhiku-card); color: var(--zhiku-ink); font-weight: 500; box-shadow: var(--zhiku-shadow-1); }
+.mem-list { display: flex; flex-direction: column; }
+.mem-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 2px;
+}
+.mem-item + .mem-item { border-top: 1px solid var(--zhiku-border); }
+.mem-badge {
+  flex-shrink: 0;
+  font-family: var(--zhiku-font-mono);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-ink-2);
+}
+.mem-badge.is-confirmed { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.mem-badge.is-rejected { opacity: .55; }
+.mem-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--zhiku-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mem-time {
+  flex-shrink: 0;
+  font-family: var(--zhiku-font-mono);
+  font-size: 10.5px;
+  color: var(--zhiku-ink-3);
+}
+.mem-acts { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.mem-act { font-size: 12px; text-decoration: none; color: var(--zhiku-ink-2); }
+.mem-act:hover { color: var(--zhiku-brand-mid); }
+.mem-act.is-del { color: var(--zhiku-state-error); }
+.mem-empty { padding: 24px 8px; text-align: center; font-size: 12.5px; color: var(--zhiku-ink-3); }
+.mem-note { margin: 12px 0 0; font-size: 11.5px; line-height: 1.6; color: var(--zhiku-ink-3); }
+@media (max-width: 720px) { .mem-time { display: none; } }
 </style>

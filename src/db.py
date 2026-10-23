@@ -97,6 +97,16 @@ CREATE TABLE IF NOT EXISTS ingest_task (
 );
 CREATE INDEX IF NOT EXISTS idx_chunk_doc ON chunk(doc_source);
 CREATE INDEX IF NOT EXISTS idx_task_created ON ingest_task(created_at);
+-- ===== v1.7 平台能力：用户长期记忆（WeKnora 记忆确认流）=====
+CREATE TABLE IF NOT EXISTS memory (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id           INTEGER NOT NULL REFERENCES user(id),
+    content           TEXT NOT NULL,
+    source_session_id TEXT,
+    status            TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','confirmed','rejected')),
+    created_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_memory_user ON memory(user_id, status);
 """
 
 
@@ -785,5 +795,88 @@ def list_tasks(db_path: str, limit: int = 50) -> list[dict]:
                 item["stages"] = []
             items.append(item)
         return items
+    finally:
+        conn.close()
+
+
+# ===== v1.7 用户长期记忆（memory 表）=====
+
+
+def create_memory(db_path: str, user_id: int, content: str,
+                  source_session_id: str | None = None) -> int:
+    """登记待确认记忆（v1.7）：Agent 抽取产出，status=pending。返回记忆 id。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO memory (user_id, content, source_session_id, status, created_at) "
+                "VALUES (?, ?, ?, 'pending', ?)",
+                (user_id, content, source_session_id, now),
+            )
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def list_memories(db_path: str, user_id: int, status: str | None = None) -> list[dict]:
+    """用户记忆列表（v1.7）：status 过滤可选，新→旧排序。"""
+    conn = get_conn(db_path)
+    try:
+        if status:
+            rows = conn.execute(
+                "SELECT * FROM memory WHERE user_id = ? AND status = ? ORDER BY id DESC",
+                (user_id, status),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM memory WHERE user_id = ? ORDER BY id DESC", (user_id,)
+            ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def update_memory(db_path: str, memory_id: int, user_id: int,
+                  content: str | None = None, status: str | None = None) -> bool:
+    """更新记忆（v1.7）：内容编辑与状态流转（confirm/reject）共用。
+
+    user_id 限定归属——用户只能操作自己的记忆。返回是否更新成功。
+    """
+    sets, args = [], []
+    if content is not None:
+        content = content.strip()
+        if not content:
+            return False
+        sets.append("content = ?")
+        args.append(content)
+    if status is not None:
+        if status not in ("pending", "confirmed", "rejected"):
+            return False
+        sets.append("status = ?")
+        args.append(status)
+    if not sets:
+        return False
+    args += [memory_id, user_id]
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                f"UPDATE memory SET {', '.join(sets)} WHERE id = ? AND user_id = ?", args
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_memory(db_path: str, memory_id: int, user_id: int) -> bool:
+    """删除记忆（v1.7）：user_id 限定归属。返回是否删除成功。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM memory WHERE id = ? AND user_id = ?", (memory_id, user_id)
+            )
+        return cur.rowcount > 0
     finally:
         conn.close()

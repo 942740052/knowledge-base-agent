@@ -30,7 +30,8 @@ def api_cfg(offline_cfg, monkeypatch):
     """monkeypatch 各 api 子模块的 get_cfg → 离线 + 临时路径（deps 为共享点）。"""
     import api.deps as api_deps
     monkeypatch.setattr(api_deps, "get_cfg", lambda: offline_cfg)
-    for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin"):
+    for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin",
+                "api.memories", "api.models"):
         m = importlib.import_module(mod)
         monkeypatch.setattr(m, "get_cfg", lambda: offline_cfg)
     return offline_cfg
@@ -374,3 +375,61 @@ class TestKBManage:
             "/api/tasks", headers={"Authorization": f"Bearer {et}"}
         ).status_code == 403
         assert client.get("/api/tasks").status_code == 401
+
+
+class TestPlatform:
+    """v1.7 Stage3：长期记忆确认流 / 模型目录只读。"""
+
+    def test_memory_confirm_flow_and_isolation(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """记忆：登记 pending → 确认 → 编辑 → 删除；用户间越权 404；未登录 401。"""
+        from auth import register
+        from db import create_memory, get_conn, list_memories
+
+        _seed_employee(api_cfg, sample_data_dir)
+        register(api_cfg.db_path_abs, "mem_peer", "pw123456")  # 第二用户验越权
+        t1 = _token(client, "zhangsan", "pw123456")
+        h1 = {"Authorization": f"Bearer {t1}"}
+        t2 = _token(client, "mem_peer", "pw123456")
+        h2 = {"Authorization": f"Bearer {t2}"}
+        # zhangsan 实际用户 id（cli_user 种子占 id=1）
+        conn = get_conn(api_cfg.db_path_abs)
+        try:
+            zid = conn.execute(
+                "SELECT id FROM user WHERE username = 'zhangsan'"
+            ).fetchone()["id"]
+        finally:
+            conn.close()
+        # Agent 抽取直插 pending（graph.memory_node 在线触发，离线跳过）
+        mid = create_memory(api_cfg.db_path_abs, user_id=zid, content="偏好分点作答",
+                            source_session_id="sess-x")
+        pending = client.get("/api/memories?status=pending", headers=h1).json()
+        assert [m["id"] for m in pending] == [mid]
+        # 他人不可见、不可确认（归属隔离）
+        assert client.get("/api/memories", headers=h2).json() == []
+        assert client.post(f"/api/memories/{mid}/confirm", headers=h2).status_code == 404
+        # 确认 → confirmed；编辑内容；再次确认非法状态值 404
+        assert client.post(f"/api/memories/{mid}/confirm", headers=h1).status_code == 200
+        assert client.get("/api/memories?status=confirmed", headers=h1).json()[0]["content"] \
+            == "偏好分点作答"
+        assert client.patch(
+            f"/api/memories/{mid}", json={"content": "偏好分点作答，带引用编号"}, headers=h1
+        ).status_code == 200
+        assert client.patch(
+            f"/api/memories/{mid}", json={"status": "bogus"}, headers=h1
+        ).status_code == 404
+        # 删除；未登录 401
+        assert client.delete(f"/api/memories/{mid}", headers=h1).status_code == 200
+        assert client.get("/api/memories").status_code == 401
+        assert list_memories(api_cfg.db_path_abs, user_id=zid) == []
+
+    def test_models_catalog_readonly(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """模型目录：只读结构完整，密钥只回布尔，未登录 401。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        data = client.get("/api/models", headers={"Authorization": f"Bearer {t}"}).json()
+        assert set(data) == {"offline", "chat", "embed", "rerank", "retrieval"}
+        for sec in ("chat", "embed", "rerank"):
+            assert isinstance(data[sec]["key_configured"], bool)
+            assert "api_key" not in str(data[sec]).lower().replace("key_configured", "")
+        assert data["chat"]["model"] == offline_cfg.chat_model
+        assert client.get("/api/models").status_code == 401

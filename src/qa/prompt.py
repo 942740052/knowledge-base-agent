@@ -31,18 +31,27 @@ def format_docs(docs) -> str:
     return "\n".join(f"[{i}] {doc.page_content}" for i, doc in enumerate(docs, 1))
 
 
-def build_prompt(context: str, question: str) -> list[BaseMessage]:
+def build_prompt(context: str, question: str,
+                 memories: list[str] | None = None) -> list[BaseMessage]:
     """组装当前轮提示词（FR-010）。
 
     Args:
         context: format_docs 产出的编号资料块。
         question: 用户问题。
+        memories: 用户已确认长期记忆（v1.7，可选）——追加到 system 条款，
+            供个性化参考；与资料冲突时以资料为准（防记忆污染检索事实）。
     Returns:
         [SystemMessage(引用条款), HumanMessage(资料 + 问题)]；
         多轮历史由调用方在两者之间插入。
     """
+    system = SYSTEM_TEMPLATE
+    if memories:
+        system += (
+            "\n5. 用户长期记忆（供个性化口吻与上下文参考，与参考资料冲突时以资料为准）：\n"
+            + "\n".join(f"- {m}" for m in memories)
+        )
     human = (
         f"【参考资料】\n{context}\n\n"
         f"【问题】\n{question}"
     )
-    return [SystemMessage(content=SYSTEM_TEMPLATE), HumanMessage(content=human)]
+    return [SystemMessage(content=system), HumanMessage(content=human)]

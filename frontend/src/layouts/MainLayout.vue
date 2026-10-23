@@ -11,7 +11,7 @@
           <button type="button" class="zk-icon-btn" title="通知" @click="onBell">
             <AppIcon name="bell" :size="16" />
           </button>
-          <button type="button" class="zk-icon-btn" title="搜索会话" @click="$router.push('/sessions')">
+          <button type="button" class="zk-icon-btn" title="命令面板（Ctrl / ⌘ + K）" @click="palette?.open()">
             <AppIcon name="search" :size="16" />
           </button>
           <button type="button" class="zk-icon-btn" :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed">
@@ -90,6 +90,9 @@
     <main class="zk-page-main">
       <router-view />
     </main>
+
+    <!-- ⌘K 命令面板（v1.7）：Ctrl/⌘+K 全局唤起 -->
+    <CommandPalette ref="palette" />
   </div>
 </template>
 
@@ -98,6 +101,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import AppIcon from '../components/AppIcon.vue'
+import CommandPalette from '../components/CommandPalette.vue'
 import api from '../api/client'
 import { useAuthStore } from '../stores/auth'
 
@@ -109,6 +113,7 @@ const isAdmin = auth.isAdmin
 
 const collapsed = ref(false)
 const sessions = ref<any[]>([])
+const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
 
 // 主导航 5 项（对齐设计稿 zk-navgroup）
 const mainNav = [
@@ -126,6 +131,7 @@ const adminNav = [
   { name: 'admin-users', to: '/admin/users', icon: 'users', label: '用户与权限' },
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库空间' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
+  { name: 'models', to: '/models', icon: 'cpu', label: '模型目录' },
 ]
 
 // 依据后端 updated_at 生成短时间：今天 → HH:MM，否则 MM-DD
