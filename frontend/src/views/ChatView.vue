@@ -16,6 +16,10 @@
             @keydown.enter.exact.prevent="send"
           ></textarea>
           <div class="pw-toolbar">
+            <button type="button" class="pw-agent" title="选择智能体" @click="toggleAgentPop">
+              <AppIcon name="bot" :size="12" />
+              <span>{{ agentLabel }}</span>
+            </button>
             <button type="button" class="pw-model" title="切换对话模型" @click="toggleModelPop">
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
@@ -119,6 +123,10 @@
             @keydown.enter.exact.prevent="send"
           ></textarea>
           <div class="pgt-toolbar">
+            <button type="button" class="pgt-agent" title="选择智能体" @click="toggleAgentPop">
+              <AppIcon name="bot" :size="12" />
+              <span>{{ agentLabel }}</span>
+            </button>
             <button type="button" class="pgt-model" title="切换对话模型" @click="toggleModelPop">
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
@@ -204,12 +212,47 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- 智能体选择弹层（v1.8 StageB）：内置 + 自定义列表 + 管理入口，选择持久化 -->
+    <Teleport to="body">
+      <div
+        v-if="agentPop" class="model-pop"
+        :style="{ left: agentPop.x + 'px', top: agentPop.y + 'px' }"
+      >
+        <div class="mp-head">选择智能体</div>
+        <button
+          type="button" class="mp-item" :class="{ on: !agentId }"
+          @click="pickAgent(null)"
+        >
+          <AppIcon name="message-square" :size="13" class="mp-ic" />
+          <span class="mp-name">默认（不用智能体）</span>
+          <AppIcon v-if="!agentId" name="check" :size="13" class="mp-check" />
+        </button>
+        <button
+          v-for="a in agents" :key="a.id" type="button"
+          class="mp-item" :class="{ on: agentId === String(a.id) }"
+          :title="a.description" @click="pickAgent(a)"
+        >
+          <AppIcon :name="a.icon" :size="13" class="mp-ic" />
+          <span class="mp-name">{{ a.name }}</span>
+          <span v-if="a.is_builtin" class="mp-meta">内置</span>
+          <AppIcon v-if="agentId === String(a.id)" name="check" :size="13" class="mp-check" />
+        </button>
+        <div v-if="!agents.length" class="mp-empty">
+          智能体加载中或暂无——可到「智能体」页查看
+        </div>
+        <RouterLink to="/agents" class="mp-manage" @click="agentPop = null">
+          <AppIcon name="settings" :size="12" />
+          管理智能体
+        </RouterLink>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
@@ -304,6 +347,47 @@ function pickModel(c: any | null) {
   modelPop.value = null
 }
 
+// 智能体选择器（v1.8 StageB）：/agents 驱动（内置 + 自定义），选中 id 持久化；
+// 与模型弹层同一交互模式（按钮开弹层、点选持久化、点击外部关闭）
+interface AgentRow {
+  id: number
+  name: string
+  description: string
+  icon: string
+  is_builtin: boolean
+}
+const agents = ref<AgentRow[]>([])
+const agentId = ref(localStorage.getItem('zhiku_agent_id') || '')
+const agentPop = ref<{ x: number; y: number } | null>(null)
+
+const agentLabel = computed(() => {
+  const sel = agents.value.find((a) => String(a.id) === agentId.value)
+  return sel?.name || '智能体'
+})
+
+async function loadAgents() {
+  try {
+    const { data } = await api.get('/agents')
+    agents.value = data || []
+  } catch { /* 未登录/异常时选择器展示空态 */ }
+}
+
+async function toggleAgentPop(e: MouseEvent) {
+  if (agentPop.value) { agentPop.value = null; return }
+  if (!agents.value.length) await loadAgents()
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const W = 280
+  const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
+  agentPop.value = { x, y: r.bottom + 8 }
+}
+
+function pickAgent(a: AgentRow | null) {
+  agentId.value = a ? String(a.id) : ''
+  if (a) localStorage.setItem('zhiku_agent_id', String(a.id))
+  else localStorage.removeItem('zhiku_agent_id')
+  agentPop.value = null
+}
+
 const suggestions = [
   '这个知识库覆盖了哪些内容？',
   '文档是如何切分和向量化的？',
@@ -311,8 +395,15 @@ const suggestions = [
   '怎么上传新文档？',
 ]
 
-// 智能体页入口：预设开场白（frontend 常量，不落库）
-const AGENT_STARTERS: Record<string, string> = {
+// 智能体页入口兼容（v1.8 StageB 前为前端常量 key，现改为后端 agent 表）：
+// legacy ?agent=quick|deep|kb|data 按名字映射到内置行；开场白照旧预填
+const LEGACY_AGENT_NAMES: Record<string, string> = {
+  quick: '快速问答',
+  deep: '深度推理',
+  kb: '知识库问答',
+  data: '数据分析师',
+}
+const LEGACY_STARTERS: Record<string, string> = {
   quick: '',
   deep: '请分步骤推理：',
   kb: '知识库里关于什么内容比较全？',
@@ -412,7 +503,7 @@ function streamQuestion(q: string) {
     (stage, status) => {
       stages.value = { ...stages.value, [stage]: status }
     },
-    { model_id: modelId.value || undefined },
+    { model_id: modelId.value || undefined, agent_id: agentId.value || undefined },
   )
 }
 
@@ -496,6 +587,9 @@ function onDocClick(e: MouseEvent) {
   if (modelPop.value && !t.closest('.model-pop') && !t.closest('.pw-model') && !t.closest('.pgt-model')) {
     modelPop.value = null
   }
+  if (agentPop.value && !t.closest('.model-pop') && !t.closest('.pw-agent') && !t.closest('.pgt-agent')) {
+    agentPop.value = null
+  }
 }
 
 function stop() {
@@ -535,10 +629,29 @@ onMounted(async () => {
     threadId.value = tid
     await loadHistory(tid)
   }
-  // 智能体入口：/?agent=<key> → 预填开场白
+  // 智能体入口（v1.8 StageB）：/?agent=<id 或 legacy key> → 选中智能体 + 预填开场白
   const agent = route.query.agent as string | undefined
-  if (agent && AGENT_STARTERS[agent]) {
-    input.value = AGENT_STARTERS[agent]
+  if (agent) {
+    await loadAgents()
+    let row: AgentRow | undefined
+    if (/^\d+$/.test(agent)) {
+      row = agents.value.find((a) => String(a.id) === agent)
+    } else {
+      const name = LEGACY_AGENT_NAMES[agent]
+      if (name) row = agents.value.find((a) => a.name === name)
+      if (LEGACY_STARTERS[agent] && !input.value) input.value = LEGACY_STARTERS[agent]
+    }
+    if (row) {
+      agentId.value = String(row.id)
+      localStorage.setItem('zhiku_agent_id', agentId.value)
+      // 内置行按名字反查 legacy 开场白
+      const legacyKey = Object.keys(LEGACY_AGENT_NAMES).find(
+        (k) => LEGACY_AGENT_NAMES[k] === row!.name,
+      )
+      if (legacyKey && LEGACY_STARTERS[legacyKey] && !input.value) {
+        input.value = LEGACY_STARTERS[legacyKey]
+      }
+    }
   }
 })
 
@@ -609,13 +722,15 @@ watch(
 }
 .pw-field::placeholder { color: var(--zhiku-ink-3); }
 .pw-toolbar { display: flex; align-items: center; gap: 8px; }
-.pw-model {
+.pw-model, .pw-agent {
   display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--zhiku-border); background: transparent;
   border-radius: 999px; padding: 4px 10px;
   font-family: var(--zhiku-font-mono); font-size: 11px;
   color: var(--zhiku-ink-2); cursor: default;
 }
+.pw-agent { cursor: pointer; }
+.pw-agent:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
 .pw-attach, .pgt-attach {
   width: 28px; height: 28px; margin-left: auto;
   display: inline-flex; align-items: center; justify-content: center;
@@ -759,13 +874,15 @@ watch(
 }
 .pgt-field::placeholder { color: var(--zhiku-ink-3); }
 .pgt-toolbar { display: flex; align-items: center; gap: 8px; }
-.pgt-model {
+.pgt-model, .pgt-agent {
   display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--zhiku-border); background: transparent;
   border-radius: 999px; padding: 3px 10px;
   font-family: var(--zhiku-font-mono); font-size: 11px;
   color: var(--zhiku-ink-2); cursor: default;
 }
+.pgt-agent { cursor: pointer; }
+.pgt-agent:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
 .pgt-hint { font-size: 11px; color: var(--zhiku-ink-3); }
 
 /* ============ v1.7：RAG 管线步骤条 / 重新生成 / 切片浮层 / 问题大纲 ============ */
@@ -874,6 +991,14 @@ watch(
 }
 .mp-check { flex-shrink: 0; color: var(--zhiku-brand-mid); }
 .mp-empty { padding: 10px 8px 8px; font-size: 11.5px; color: var(--zhiku-ink-3); }
+.mp-manage {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  margin: 2px 6px 6px; padding: 6px 0;
+  font-size: 11.5px; color: var(--zhiku-brand-mid);
+  border-top: 1px solid var(--zhiku-border);
+  text-decoration: none;
+}
+.mp-manage:hover { filter: brightness(0.95); }
 
 .pgt-outline {
   position: fixed; right: 20px; top: 50%; transform: translateY(-50%);

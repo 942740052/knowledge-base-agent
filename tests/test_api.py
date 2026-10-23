@@ -31,7 +31,8 @@ def api_cfg(offline_cfg, monkeypatch):
     import api.deps as api_deps
     monkeypatch.setattr(api_deps, "get_cfg", lambda: offline_cfg)
     for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin",
-                "api.memories", "api.models", "api.wiki", "api.model_configs"):
+                "api.memories", "api.models", "api.wiki", "api.model_configs",
+                "api.agents"):
         m = importlib.import_module(mod)
         monkeypatch.setattr(m, "get_cfg", lambda: offline_cfg)
     return offline_cfg
@@ -518,6 +519,122 @@ class TestModelConfigs:
         # 不带 model_id（离线模式跳过默认行查询，行为不变）
         assert client.post("/api/chat", json={"question": "你好"},
                            headers=h).status_code == 200
+
+
+def _sse_final(text: str) -> dict:
+    """SSE 文本 → final 事件 payload（TestClient 同步收全流）。"""
+    for block in text.split("\n\n"):
+        if "event: final" in block:
+            for line in block.splitlines():
+                if line.startswith("data: "):
+                    import json as _json
+                    return _json.loads(line[6:])
+    return {}
+
+
+class TestAgents:
+    """v1.8 StageB：智能体 CRUD / 权限 / 内置行保护 / 对话注入与绑定限定。"""
+
+    @staticmethod
+    def _admin_headers(client, api_cfg, sample_data_dir):
+        from auth import register
+
+        _seed_employee(api_cfg, sample_data_dir)
+        register(api_cfg.db_path_abs, "ag_admin", "admin123456", role="admin")
+        return {"Authorization": f"Bearer {_token(client, 'ag_admin', 'admin123456')}"}
+
+    def test_crud_and_builtin_protection(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """GET 全员 401 门禁 / 内置 4 行种子 / admin CRUD / 内置禁删可改。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        et = _token(client, "zhangsan", "pw123456")
+        eh = {"Authorization": f"Bearer {et}"}
+        assert client.get("/api/agents").status_code == 401
+        # 内置种子（GET 幂等触发）
+        rows = client.get("/api/agents", headers=eh).json()
+        builtin = [r for r in rows if r["is_builtin"]]
+        assert [b["name"] for b in builtin] == ["快速问答", "深度推理", "知识库问答", "数据分析师"]
+        # 权限：employee 403，name 空 400
+        assert client.post("/api/agents", json={"name": "x"}, headers=eh).status_code == 403
+        assert client.post("/api/agents", json={"name": "  "}, headers=ah).status_code == 400
+        # admin 创建（带绑定）
+        made = client.post("/api/agents", json={
+            "name": "合同审查", "description": "审合同条款", "icon": "file-text",
+            "prompt": "只输出风险清单", "bindings": ["docs/a.md"],
+        }, headers=ah)
+        assert made.status_code == 200
+        row = made.json()
+        assert row["is_builtin"] is False and row["bindings"] == ["docs/a.md"]
+        # PATCH 更新 / 404
+        assert client.patch(f"/api/agents/{row['id']}",
+                            json={"name": "合同审查", "prompt": "改成只输出结论"},
+                            headers=ah).status_code == 200
+        assert client.get("/api/agents", headers=ah).json()  # 更新后可读
+        assert client.patch("/api/agents/99999",
+                            json={"name": "x"}, headers=ah).status_code == 404
+        # 内置行禁删（400）、可改 prompt（200）
+        quick_id = builtin[0]["id"]
+        assert client.delete(f"/api/agents/{quick_id}", headers=ah).status_code == 400
+        assert client.patch(f"/api/agents/{quick_id}",
+                            json={"name": "快速问答", "prompt": "更简洁"},
+                            headers=ah).status_code == 200
+        # 自定义行删除 + 再删 404
+        assert client.delete(f"/api/agents/{row['id']}", headers=ah).status_code == 200
+        assert client.delete(f"/api/agents/{row['id']}", headers=ah).status_code == 404
+
+    def test_chat_with_agent_id(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """对话带 agent_id：非法 400 / 内置可答 / 绑定不存在文档 → 检索恒空拒答。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        assert client.get("/api/agents", headers=ah).status_code == 200  # 种子
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        # 非法 agent_id 400
+        assert client.post("/api/chat", json={
+            "question": "知识库里有什么？", "agent_id": 99999
+        }, headers=h).status_code == 400
+        # 内置智能体（快速问答）正常问答
+        rows = {r["name"]: r for r in client.get("/api/agents", headers=ah).json()}
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "agent_id": rows["快速问答"]["id"]
+        }, headers=h)
+        assert resp.status_code == 200 and "event: final" in resp.text
+        # 绑定到不存在的文档：检索恒空 → refuse（不泄露存在性）
+        made = client.post("/api/agents", json={
+            "name": "空域", "bindings": ["不存在的文档.md"],
+        }, headers=ah).json()
+        final = _sse_final(client.post("/api/chat", json={
+            "question": "知识库里有什么？", "agent_id": made["id"]
+        }, headers=h).text)
+        assert final.get("route") == "refuse"
+
+    def test_chat_agent_bindings_narrow_citations(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """绑定真实文档：citations source 收敛在绑定范围内（kb 路由）。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        from config import get_embedder
+        from document.indexer import list_sources
+        cfg = api_cfg
+        sources = [r["source"] for r in list_sources(
+            cfg.collection_name, cfg.persist_dir, get_embedder(cfg))]
+        assert sources, "样例知识库应至少有一篇文档"
+        made = client.post("/api/agents", json={
+            "name": "单文档限定", "bindings": [sources[0]],
+        }, headers=ah).json()
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "agent_id": made["id"]
+        }, headers=h)
+        assert resp.status_code == 200
+        final = _sse_final(resp.text)
+        if final.get("route") == "kb" and final.get("citations"):
+            assert all(c["source"] == sources[0] for c in final["citations"])
+
+    def test_build_prompt_agent_injection(self):
+        """纯函数：agent_prompt 追加进 system；缺省不注入。"""
+        from qa.prompt import build_prompt
+        msgs = build_prompt("[1] ctx", "问题", agent_prompt="只输出风险清单")
+        assert "只输出风险清单" in msgs[0].content
+        msgs2 = build_prompt("[1] ctx", "问题")
+        assert "智能体设定" not in msgs2[0].content
 
 
 class TestWiki:

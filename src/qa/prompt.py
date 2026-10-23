@@ -32,7 +32,8 @@ def format_docs(docs) -> str:
 
 
 def build_prompt(context: str, question: str,
-                 memories: list[str] | None = None) -> list[BaseMessage]:
+                 memories: list[str] | None = None,
+                 agent_prompt: str | None = None) -> list[BaseMessage]:
     """组装当前轮提示词（FR-010）。
 
     Args:
@@ -40,6 +41,8 @@ def build_prompt(context: str, question: str,
         question: 用户问题。
         memories: 用户已确认长期记忆（v1.7，可选）——追加到 system 条款，
             供个性化参考；与资料冲突时以资料为准（防记忆污染检索事实）。
+        agent_prompt: 智能体人设/回答要求（v1.8 StageB，可选）——追加到
+            system 条款，约束回答风格与范围。
     Returns:
         [SystemMessage(引用条款), HumanMessage(资料 + 问题)]；
         多轮历史由调用方在两者之间插入。
@@ -50,6 +53,8 @@ def build_prompt(context: str, question: str,
             "\n5. 用户长期记忆（供个性化口吻与上下文参考，与参考资料冲突时以资料为准）：\n"
             + "\n".join(f"- {m}" for m in memories)
         )
+    if agent_prompt:
+        system += f"\n6. 当前智能体设定（必须遵循）：{agent_prompt}"
     human = (
         f"【参考资料】\n{context}\n\n"
         f"【问题】\n{question}"

@@ -128,6 +128,7 @@ class State(TypedDict):
     context: list                                    # 检索片段（带距离）
     answer: str                                      # 当前轮回答
     degraded: bool                                   # 检索降级标记（FR-026）
+    mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
 
 
@@ -136,7 +137,7 @@ def _is_casual(question: str) -> bool:
 
 
 def build_graph(config: Config, user: dict | None = None,
-                chat_model=None):
+                chat_model=None, agent: dict | None = None):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
@@ -147,6 +148,11 @@ def build_graph(config: Config, user: dict | None = None,
     chat_model（v1.8 StageA）：外部构建好的对话模型实例（对话内
     模型选择器按 model_config 行构建传入）；None 时按 Config 构建
     （原行为）。
+    agent（v1.8 StageB）：智能体行 dict（db.get_agent 产出，含
+    prompt / bindings）——prompt 注入各回答节点 system；bindings
+    非空时检索 scope 限定为绑定文档（与用户可见性取交集）；
+    None 表示不使用智能体（原行为）。图每请求重建，agent 以闭包
+    注入节点，无需进 State。
     """
     from auth import visible_sources
     from config import get_chat_model, get_embedder
@@ -171,6 +177,16 @@ def build_graph(config: Config, user: dict | None = None,
     # 文档可见性（v0.4.6，FR-029，LLD §2.9）：图构建时算一次，
     # classify_node 检索三通道消费；admin/None → None（不过滤 = 全可见）
     visible = visible_sources(db_path, user)
+    # 智能体绑定 scope（v1.8 StageB）：bindings 非空时把检索范围收窄到
+    # 绑定文档——与用户可见性取交集（None=全可见 → 直接用绑定集），
+    # 交集为空则检索恒空 → refuse（权限口径与 FR-029 一致）
+    agent_prompt = (agent or {}).get("prompt") or None
+    bound = set((agent or {}).get("bindings") or [])
+    if bound:
+        visible = (
+            [s for s in visible if s in bound]
+            if visible is not None else sorted(bound)
+        )
     # 会话归属（v0.4.6，FR-027）：登录用户归属本人；免登录回退 cli_user
     user_id = user["id"] if user else DEFAULT_USER_ID
     # 离线标记（v1.7）：闭包快照供 memory_node 使用——audit_node 的经验表明
@@ -270,7 +286,9 @@ def build_graph(config: Config, user: dict | None = None,
         memories = [
             m["content"] for m in list_memories(db_path, user_id, status="confirmed")
         ][:8]
-        messages = build_prompt(context_str, state["question"], memories=memories)
+        # 智能体设定注入（v1.8 StageB）：追加到 system 条款（build_prompt 内）
+        messages = build_prompt(context_str, state["question"],
+                                memories=memories, agent_prompt=agent_prompt)
         # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）
         history = state.get("messages", [])
         if history:
@@ -288,8 +306,11 @@ def build_graph(config: Config, user: dict | None = None,
 
     def casual_node(state: State) -> dict:
         """闲聊回应（FR-022 casual 分支）：不走检索，直接生成。"""
-        messages = [SystemMessage(content="你是企业知识库智能问答助手，请简短友好地回应闲聊。"),
-                    HumanMessage(content=state["question"])]
+        messages = [SystemMessage(content="你是企业知识库智能问答助手，请简短友好地回应闲聊。")]
+        # 智能体设定注入（v1.8 StageB）：紧跟主 system，先于 human
+        if agent_prompt:
+            messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
+        messages.append(HumanMessage(content=state["question"]))
         answer = stream_answer_safe(chat_model, messages)
         return {"answer": answer,
                 "messages": [HumanMessage(content=state["question"]),
@@ -305,6 +326,9 @@ def build_graph(config: Config, user: dict | None = None,
         OfflineChatModel 的闲聊模板兜底（FR-038 链路不断）。
         """
         messages = [SystemMessage(content=_FALLBACK_SYSTEM)]
+        # 智能体设定注入（v1.8 StageB）
+        if agent_prompt:
+            messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
         history = state.get("messages", [])
         if history:
             messages = messages + list(history)
@@ -341,6 +365,9 @@ def build_graph(config: Config, user: dict | None = None,
                 bound_model, bound = bind_tools(chat_model, tool_set)
             if bound:
                 msgs = [SystemMessage(content=_TOOLS_SYSTEM_PROMPT)]
+                # 智能体设定注入（v1.8 StageB）
+                if agent_prompt:
+                    msgs.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
                 history = state.get("messages", [])
                 if history:
                     msgs = msgs + list(history)

@@ -88,6 +88,17 @@ class ChatBody(BaseModel):
     attachments: list[dict] | None = None      # v1.8 StageD：附件（{id, name}）
 
 
+def _resolve_agent(cfg, agent_id: int | None) -> dict | None:
+    """agent_id → 智能体行（v1.8 StageB）；非法 id 400，None = 不用智能体。"""
+    if agent_id is None:
+        return None
+    from db import get_agent
+    agent = get_agent(cfg.db_path_abs, agent_id)
+    if agent is None:
+        raise HTTPException(400, "智能体不存在")
+    return agent
+
+
 @router.post("/chat")
 def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     question = body.question.strip()
@@ -110,7 +121,7 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         if default_row:
             from config import build_chat_model_from_config
             chat_model = build_chat_model_from_config(cfg, default_row)
-    graph = build_graph(cfg, user, chat_model=chat_model)
+    graph = build_graph(cfg, user, chat_model=chat_model, agent=_resolve_agent(cfg, body.agent_id))
     tid = body.thread_id or str(uuid.uuid4())
     gen, final = stream_answer(graph, question, tid)
 

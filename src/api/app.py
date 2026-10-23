@@ -68,6 +68,7 @@ def create_app() -> FastAPI:
 
     from api import (
         admin,
+        agents,
         artifacts,
         auth,
         chat,
@@ -86,6 +87,7 @@ def create_app() -> FastAPI:
     app.include_router(docs.chunk_router, prefix="/api/chunks", tags=["docs"])
     app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
     app.include_router(memories.router, prefix="/api/memories", tags=["memories"])
+    app.include_router(agents.router, prefix="/api/agents", tags=["agents"])
     app.include_router(models.router, prefix="/api/models", tags=["models"])
     app.include_router(model_configs.router, prefix="/api/model-configs", tags=["models"])
     app.include_router(wiki.router, prefix="/api/wiki", tags=["wiki"])

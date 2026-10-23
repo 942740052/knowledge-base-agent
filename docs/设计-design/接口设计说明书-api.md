@@ -551,7 +551,11 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/model-configs` | POST | Bearer+admin（v1.8） | `{name, base_url, model_name, api_key?, provider?, temperature?, is_default?}` | `{ok, id}`；name/base_url/model_name 必填 400；is_default=true 自动清其他行默认 | 新建模型配置 |
 | `/api/model-configs/{id}` | PATCH | Bearer+admin（v1.8） | `{name?, base_url?, model_name?, api_key?, temperature?, is_default?}` | `{ok}`；api_key 为 None 或 '' 表示**保留旧 Key**；404 无此配置 | 编辑模型配置 |
 | `/api/model-configs/{id}` | DELETE | Bearer+admin（v1.8） | — | `{ok}`；404 无此配置 | 删除模型配置 |
-| `/api/chat`（v1.8 扩展） | POST | Bearer | `{question, thread_id, model_id?, agent_id?, mention_sources?, attachments?}` | SSE（见 8.2）；`model_id` 指定第三方配置（400 不存在），否则非离线时回退**默认行**；离线模式忽略模型配置返回 OfflineChatModel；四附加字段为 B/C/D Stage 预留 | 对话模型切换 |
+| `/api/agents` | GET | Bearer（v1.8 StageB） | — | `[{id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at}]`（内置 4 行在前：快速问答/深度推理/知识库问答/数据分析师；GET 幂等触发内置种子） | 智能体列表 |
+| `/api/agents` | POST | Bearer+admin（v1.8 StageB） | `{name, description?, icon?, prompt?, bindings?}` | 行 dict；name 空 400；bindings=文档 source 数组（非空时该智能体检索限定绑定范围） | 新建智能体 |
+| `/api/agents/{id}` | PATCH | Bearer+admin（v1.8 StageB） | `{name, description?, icon?, prompt?, bindings?}` | `{updated: true}`；内置行**允许编辑**（对齐 WeKnora 内置可改不可删）；404 无此行 | 编辑智能体 |
+| `/api/agents/{id}` | DELETE | Bearer+admin（v1.8 StageB） | — | `{deleted: true}`；内置行 **400**「内置智能体不可删除」；404 无此行 | 删除智能体 |
+| `/api/chat`（v1.8 扩展） | POST | Bearer | `{question, thread_id, model_id?, agent_id?, mention_sources?, attachments?}` | SSE（见 8.2）；`model_id` 指定第三方配置（400 不存在），否则非离线时回退**默认行**；`agent_id`（StageB）注入智能体人设并按 bindings 收窄检索（400 不存在）；`mention_sources`（StageC）/`attachments`（StageD）预留 | 对话模型/智能体切换 |
 | `/api/wiki/pages` | GET | Bearer（v1.7） | — | `[{id, title, slug, status, links, updated_at}]`（全员可读） | Wiki 列表 |
 | `/api/wiki/pages/{id}` | GET | Bearer（v1.7） | — | `{id, title, content_md, status, error, sources}`；404 无此页 | Wiki 阅读 |
 | `/api/wiki/generate` | POST | Bearer+admin（v1.7） | `{sources: [文件名], title?}` | `{id, status: "generating"}`（BackgroundTasks：collect_docs_text→LLM 生成 `[[链接]]`（prompt 注入既有页面标题，v1.7.1 只允许引用真实标题）→parse_wiki_links 建边；失败落 failed+error） | Wiki 生成 |

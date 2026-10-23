@@ -142,6 +142,21 @@ CREATE TABLE IF NOT EXISTS model_config (
     creator_id  INTEGER REFERENCES user(id),
     created_at  TEXT NOT NULL
 );
+-- ===== v1.8 StageB：自定义智能体（对齐 WeKnora 智能体管理）=====
+-- description 用全称避免 SQL 关键字 DESC；bindings 存 JSON 数组
+-- （文档 source 列表，非空时对话检索限定在该范围内）；is_builtin=1
+-- 为内置行（启动种子，禁止删除、允许改 prompt）。
+CREATE TABLE IF NOT EXISTS agent (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    icon        TEXT NOT NULL DEFAULT 'bot',
+    prompt      TEXT NOT NULL DEFAULT '',
+    bindings    TEXT NOT NULL DEFAULT '[]',
+    is_builtin  INTEGER NOT NULL DEFAULT 0,
+    creator_id  INTEGER REFERENCES user(id),
+    created_at  TEXT NOT NULL
+);
 """
 
 
@@ -1173,6 +1188,153 @@ def delete_model_config(db_path: str, config_id: int) -> bool:
     try:
         cur = conn.execute(
             "DELETE FROM model_config WHERE id = ?", (config_id,)
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# ===== v1.8 StageB 自定义智能体（agent 表）=====
+
+def _agent_row(row: sqlite3.Row) -> dict:
+    """行 → dict：bindings 由 JSON 字符串还原为列表，is_builtin 转布尔。"""
+    d = dict(row)
+    try:
+        d["bindings"] = json.loads(d.get("bindings") or "[]")
+    except (TypeError, ValueError):
+        d["bindings"] = []
+    d["is_builtin"] = bool(d["is_builtin"])
+    return d
+
+
+# 内置智能体种子（对齐 WeKnora 命名，prompt 限制回答风格；幂等按 name 跳过）
+_BUILTIN_AGENTS = [
+    {"name": "快速问答", "icon": "zap",
+     "description": "直连知识库检索，秒级返回带引用的回答，适合事实型问题。",
+     "prompt": "回答风格：简明扼要，直接给出答案要点，不做冗长铺垫。"},
+    {"name": "深度推理", "icon": "brain",
+     "description": "多步规划与反思的 Agentic 流程，适合需要拆解分析的复杂问题。",
+     "prompt": "回答风格：先分步骤逐步推理，再给出结论；复杂问题先拆解为子问题逐一分析。"},
+    {"name": "知识库问答", "icon": "library",
+     "description": "锁定知识库范围作答，严格基于库内文档，超出范围明确拒答。",
+     "prompt": "回答风格：严格限定在企业知识库资料范围内作答，资料不足时明确说明「知识库中无相关内容」，不做任何拓展。"},
+    {"name": "数据分析师", "icon": "bar-chart-3",
+     "description": "面向结构化数据的查询与统计，联动工具完成取数与解读。",
+     "prompt": "回答风格：面向数据统计与分析，优先给出结构化的数字结论（表格或列表），并说明数据口径。"},
+]
+
+
+def seed_builtin_agents(db_path: str) -> None:
+    """内置智能体种子（幂等）：按 name 存在即跳过，保证重复启动不重复插入。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            for a in _BUILTIN_AGENTS:
+                exists = conn.execute(
+                    "SELECT 1 FROM agent WHERE name = ? AND is_builtin = 1",
+                    (a["name"],),
+                ).fetchone()
+                if not exists:
+                    conn.execute(
+                        """INSERT INTO agent
+                           (name, description, icon, prompt, bindings,
+                            is_builtin, created_at)
+                           VALUES (?,?,?,?,?,1,?)""",
+                        (a["name"], a["description"], a["icon"],
+                         a["prompt"], "[]", now),
+                    )
+    finally:
+        conn.close()
+
+
+def create_agent(db_path: str, name: str, description: str = "",
+                 icon: str = "bot", prompt: str = "",
+                 bindings: list[str] | None = None,
+                 creator_id: int | None = None) -> dict:
+    """新建自定义智能体（is_builtin=0）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        cur = conn.execute(
+            """INSERT INTO agent
+               (name, description, icon, prompt, bindings,
+                is_builtin, creator_id, created_at)
+               VALUES (?,?,?,?,?,0,?,?)""",
+            (name, description, icon, prompt,
+             json.dumps(bindings or [], ensure_ascii=False),
+             creator_id, now),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM agent WHERE id = ?",
+                           (cur.lastrowid,)).fetchone()
+        return _agent_row(row)
+    finally:
+        conn.close()
+
+
+def list_agents(db_path: str) -> list[dict]:
+    """全部智能体：内置行排最前（按种子顺序），自定义按创建倒序。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM agent ORDER BY is_builtin DESC, id ASC"
+        ).fetchall()
+        return [_agent_row(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_agent(db_path: str, agent_id: int) -> dict | None:
+    """单条智能体（含全部字段，供对话链路注入 prompt / bindings）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute("SELECT * FROM agent WHERE id = ?",
+                           (agent_id,)).fetchone()
+        return _agent_row(row) if row else None
+    finally:
+        conn.close()
+
+
+def update_agent(db_path: str, agent_id: int, name: str | None = None,
+                 description: str | None = None, icon: str | None = None,
+                 prompt: str | None = None,
+                 bindings: list[str] | None = None) -> bool:
+    """更新智能体；内置行仅由路由层放行 prompt 等字段，此处不区分。"""
+    fields: list[str] = []
+    values: list = []
+    if name is not None:
+        fields.append("name = ?"); values.append(name)
+    if description is not None:
+        fields.append("description = ?"); values.append(description)
+    if icon is not None:
+        fields.append("icon = ?"); values.append(icon)
+    if prompt is not None:
+        fields.append("prompt = ?"); values.append(prompt)
+    if bindings is not None:
+        fields.append("bindings = ?")
+        values.append(json.dumps(bindings, ensure_ascii=False))
+    if not fields:
+        return False
+    conn = get_conn(db_path)
+    try:
+        values.append(agent_id)
+        cur = conn.execute(
+            f"UPDATE agent SET {', '.join(fields)} WHERE id = ?", values
+        )
+        conn.commit()
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_agent(db_path: str, agent_id: int) -> bool:
+    """删除智能体；内置行返回 False（保护逻辑内聚数据层，路由层转 400）。"""
+    conn = get_conn(db_path)
+    try:
+        cur = conn.execute(
+            "DELETE FROM agent WHERE id = ? AND is_builtin = 0", (agent_id,)
         )
         conn.commit()
         return cur.rowcount > 0
