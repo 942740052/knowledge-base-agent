@@ -637,6 +637,51 @@ class TestAgents:
         assert "智能体设定" not in msgs2[0].content
 
 
+class TestMentions:
+    """v1.8 StageC：@ 文档限定检索（mention_sources 与可见性取交集）。"""
+
+    @staticmethod
+    def _sources(api_cfg) -> list[str]:
+        from config import get_embedder
+        from document.indexer import list_sources
+        return [r["source"] for r in list_sources(
+            api_cfg.collection_name, api_cfg.persist_dir, get_embedder(api_cfg))]
+
+    def test_mention_narrows_citations(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """mention 指定真实文档：kb 路由 citations source 全部收敛到该文档。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        sources = self._sources(api_cfg)
+        assert sources, "样例知识库应至少有一篇文档"
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "mention_sources": [sources[0]],
+        }, headers=h)
+        assert resp.status_code == 200
+        final = _sse_final(resp.text)
+        if final.get("route") == "kb" and final.get("citations"):
+            assert all(c["source"] == sources[0] for c in final["citations"])
+
+    def test_mention_overreach_filtered(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """越权 mention（不可见/不存在文档）：交集为空 → 检索恒空 → refuse。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        final = _sse_final(client.post("/api/chat", json={
+            "question": "知识库里有什么？", "mention_sources": ["越权文档.md"],
+        }, headers=h).text)
+        assert final.get("route") == "refuse"
+
+    def test_empty_mentions_unchanged(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """空 mentions / 不带 mention_sources：行为与原链路一致（200 + final）。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        for extra in ({}, {"mention_sources": []}):
+            resp = client.post("/api/chat", json={"question": "你好", **extra}, headers=h)
+            assert resp.status_code == 200 and "event: final" in resp.text
+
+
 class TestWiki:
     """v1.7 Stage4：Wiki 生成 / 详情 / 删除 / 图谱数据。"""
 

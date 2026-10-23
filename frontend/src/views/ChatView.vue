@@ -10,10 +10,19 @@
         <p class="pw-sub">基于企业知识库的检索问答，回答附 <span class="pw-cite">[n]</span> 引用，全程可溯源</p>
 
         <div class="pw-input-card">
+          <!-- @ 限定文档 chips（v1.8 StageC）：发送即清空，单发生效 -->
+          <div v-if="mentionDocs.length" class="mention-chips">
+            <span v-for="d in mentionDocs" :key="d.source" class="mention-chip">
+              <AppIcon name="file-text" :size="11" />
+              <span class="mc-name">{{ d.name }}</span>
+              <button type="button" class="mc-x" @click="removeMention(d.source)">×</button>
+            </span>
+          </div>
           <textarea
             v-model="input" rows="2" class="pw-field"
-            placeholder="向知识库提问…" :disabled="streaming"
+            placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
             @keydown.enter.exact.prevent="send"
+            @keydown="onInputKey"
           ></textarea>
           <div class="pw-toolbar">
             <button type="button" class="pw-agent" title="选择智能体" @click="toggleAgentPop">
@@ -24,6 +33,10 @@
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
             </button>
+            <button
+              type="button" class="pw-mention" title="@ 限定知识库检索范围"
+              @click="toggleMentionPop($event)"
+            >@</button>
             <button type="button" class="pw-attach" title="附件解析即将上线" @click="onAttach">
               <AppIcon name="paperclip" :size="14" />
             </button>
@@ -53,6 +66,10 @@
             <div v-if="m.role === 'user'" :id="`q-${i}`" class="msg-user">{{ m.content }}</div>
             <div v-else class="msg-ai" :data-mi="i">
               <div class="ma-ans" v-html="m.html"></div>
+              <div v-if="m.mentions" class="ma-limited" title="本次回答仅在所选文档范围内检索">
+                <AppIcon name="at-sign" :size="11" />
+                已限定 {{ m.mentions }} 篇文档
+              </div>
               <div v-if="showCites && m.citations?.length" class="ma-refs">
                 <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
                 <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
@@ -117,10 +134,19 @@
       <!-- 对话态底部输入区（吸底） -->
       <div class="pgt-input-zone">
         <div class="pgt-input-card">
+          <!-- @ 限定文档 chips（v1.8 StageC）：发送即清空，单发生效 -->
+          <div v-if="mentionDocs.length" class="mention-chips">
+            <span v-for="d in mentionDocs" :key="d.source" class="mention-chip">
+              <AppIcon name="file-text" :size="11" />
+              <span class="mc-name">{{ d.name }}</span>
+              <button type="button" class="mc-x" @click="removeMention(d.source)">×</button>
+            </span>
+          </div>
           <textarea
             v-model="input" rows="1" class="pgt-field"
-            placeholder="向知识库提问…" :disabled="streaming"
+            placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
             @keydown.enter.exact.prevent="send"
+            @keydown="onInputKey"
           ></textarea>
           <div class="pgt-toolbar">
             <button type="button" class="pgt-agent" title="选择智能体" @click="toggleAgentPop">
@@ -131,6 +157,10 @@
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
             </button>
+            <button
+              type="button" class="pgt-mention" title="@ 限定知识库检索范围"
+              @click="toggleMentionPop($event)"
+            >@</button>
             <button type="button" class="pgt-attach" title="附件解析即将上线" @click="onAttach">
               <AppIcon name="paperclip" :size="14" />
             </button>
@@ -247,6 +277,41 @@
         </RouterLink>
       </div>
     </Teleport>
+
+    <!-- @ 限定文档弹层（v1.8 StageC）：搜索 + 多选（点击即勾选），与可见性/智能体绑定取交集 -->
+    <Teleport to="body">
+      <div
+        v-if="mentionPop" class="model-pop mention-pop"
+        :style="{ left: mentionPop.x + 'px', top: mentionPop.y + 'px' }"
+      >
+        <div class="mp-head">限定检索范围（可多选）</div>
+        <input
+          v-model="mentionQuery" class="mn-search" placeholder="搜索文档…"
+          @keydown.enter.prevent
+        />
+        <div v-if="selectedAgent?.bindings?.length" class="mn-hint">
+          当前智能体「{{ selectedAgent.name }}」已绑定 {{ selectedAgent.bindings.length }} 篇文档，@ 选择将与其取交集
+        </div>
+        <div class="mn-list">
+          <button
+            v-for="d in filteredMentionDocs" :key="d.source" type="button"
+            class="mp-item" :class="{ on: isMentioned(d.source) }"
+            :title="d.source" @click="toggleMention(d)"
+          >
+            <AppIcon name="file-text" :size="13" class="mp-ic" />
+            <span class="mp-name">{{ d.name }}</span>
+            <AppIcon v-if="isMentioned(d.source)" name="check" :size="13" class="mp-check" />
+          </button>
+          <div v-if="!filteredMentionDocs.length" class="mp-empty">
+            {{ mentionDocsAll.length ? '无匹配文档' : '暂无已入库文档，先到「知识库」上传' }}
+          </div>
+        </div>
+        <div class="mn-foot">
+          <span>已选 {{ mentionDocs.length }} 篇</span>
+          <button type="button" class="mn-done" @click="mentionPop = null">完成</button>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -264,6 +329,7 @@ interface Msg {
   html?: string
   citations?: Citation[]
   route?: string
+  mentions?: number   // v1.8 StageC：发送时 @ 限定文档数（回答带「已限定」徽标）
 }
 
 const route = useRoute()
@@ -355,6 +421,7 @@ interface AgentRow {
   description: string
   icon: string
   is_builtin: boolean
+  bindings?: string[]   // v1.8 StageC：@ 弹层提示当前智能体已限定范围
 }
 const agents = ref<AgentRow[]>([])
 const agentId = ref(localStorage.getItem('zhiku_agent_id') || '')
@@ -386,6 +453,68 @@ function pickAgent(a: AgentRow | null) {
   if (a) localStorage.setItem('zhiku_agent_id', String(a.id))
   else localStorage.removeItem('zhiku_agent_id')
   agentPop.value = null
+}
+
+// @ 限定文档（v1.8 StageC）：弹层复用 model-pop 交互模式，多选不关闭；
+// 数据源复用 GET /api/docs（已走 FR-029 可见性口径），仅 indexed 可选；
+// 发送时 mention_sources 进 extras，发送即清空（单发生效）
+interface MentionDoc { source: string; name: string }
+const mentionDocs = ref<MentionDoc[]>([])     // 已选
+const mentionDocsAll = ref<MentionDoc[]>([])  // 候选全集
+const mentionPop = ref<{ x: number; y: number } | null>(null)
+const mentionQuery = ref('')
+
+const selectedAgent = computed(() => agents.value.find((a) => String(a.id) === agentId.value))
+const filteredMentionDocs = computed(() => {
+  const q = mentionQuery.value.trim().toLowerCase()
+  return q ? mentionDocsAll.value.filter((d) => d.name.toLowerCase().includes(q)) : mentionDocsAll.value
+})
+
+const isMentioned = (source: string) => mentionDocs.value.some((d) => d.source === source)
+
+function toggleMention(d: MentionDoc) {
+  if (isMentioned(d.source)) mentionDocs.value = mentionDocs.value.filter((x) => x.source !== d.source)
+  else mentionDocs.value.push({ source: d.source, name: d.name })
+}
+
+function removeMention(source: string) {
+  mentionDocs.value = mentionDocs.value.filter((d) => d.source !== source)
+}
+
+async function loadMentionDocs() {
+  if (mentionDocsAll.value.length) return
+  try {
+    const { data } = await api.get('/docs')
+    mentionDocsAll.value = (data || [])
+      .filter((r: any) => r.status === 'indexed')
+      .map((r: any) => ({ source: r.source, name: fileName(r.source) }))
+  } catch { /* 拉取失败时展示空态 */ }
+}
+
+async function toggleMentionPop(e: MouseEvent) {
+  if (mentionPop.value) { mentionPop.value = null; return }
+  await loadMentionDocs()
+  mentionQuery.value = ''
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const W = 300
+  const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
+  // 垂直翻转：底部输入区向上弹，顶部空间不足时回落向下
+  let y = r.top - 336
+  if (y < 12) y = r.bottom + 8
+  mentionPop.value = { x, y }
+}
+
+// 输入 @ 键唤起弹层（锚定 textarea 所在输入卡左缘）
+function onInputKey(e: KeyboardEvent) {
+  if (e.key === '@' && !mentionPop.value) {
+    const r = (e.target as HTMLElement).getBoundingClientRect()
+    const W = 300
+    const x = Math.max(12, Math.min(r.left + 8, window.innerWidth - W - 16))
+    let y = r.top - 336
+    if (y < 12) y = r.bottom + 8
+    mentionPop.value = { x, y }
+    loadMentionDocs()
+  }
 }
 
 const suggestions = [
@@ -479,6 +608,11 @@ function streamQuestion(q: string) {
   stages.value = { rewrite: 'running' }
   if (!threadId.value) threadId.value = crypto.randomUUID()
   let full = ''
+  // @ 限定（v1.8 StageC）：发送前快照，extras 带上后立即清空（单发生效）；
+  // 快照数用于 AI 消息「已限定 N 篇文档」徽标
+  const mentionSources = mentionDocs.value.map((d) => d.source)
+  const usedMentions = mentionSources.length
+  mentionDocs.value = []
   abort = chatStream(
     q,
     threadId.value,
@@ -494,6 +628,7 @@ function streamQuestion(q: string) {
         html: renderAnswer(answer),
         citations: final.citations || [],
         route: final.route,
+        mentions: usedMentions || undefined,
       })
       streaming.value = false
       streamHtml.value = ''
@@ -503,7 +638,8 @@ function streamQuestion(q: string) {
     (stage, status) => {
       stages.value = { ...stages.value, [stage]: status }
     },
-    { model_id: modelId.value || undefined, agent_id: agentId.value || undefined },
+    { model_id: modelId.value || undefined, agent_id: agentId.value || undefined,
+      mention_sources: mentionSources.length ? mentionSources : undefined },
   )
 }
 
@@ -589,6 +725,9 @@ function onDocClick(e: MouseEvent) {
   }
   if (agentPop.value && !t.closest('.model-pop') && !t.closest('.pw-agent') && !t.closest('.pgt-agent')) {
     agentPop.value = null
+  }
+  if (mentionPop.value && !t.closest('.mention-pop') && !t.closest('.pw-mention') && !t.closest('.pgt-mention') && !t.closest('.pgt-field') && !t.closest('.pw-field')) {
+    mentionPop.value = null
   }
 }
 
@@ -999,6 +1138,83 @@ watch(
   text-decoration: none;
 }
 .mp-manage:hover { filter: brightness(0.95); }
+
+/* ============ @ 限定文档（v1.8 StageC） ============ */
+.pw-mention, .pgt-mention {
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--zhiku-border); background: transparent;
+  border-radius: 999px;
+  width: 26px; height: 24px;
+  font-family: var(--zhiku-font-mono); font-size: 12.5px;
+  color: var(--zhiku-ink-2); cursor: pointer;
+}
+.pw-mention:hover, .pgt-mention:hover {
+  color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid);
+}
+.mention-pop { width: 300px; }
+.mn-search {
+  width: calc(100% - 16px);
+  margin: 2px 8px 6px;
+  font-family: inherit; font-size: 12px;
+  color: var(--zhiku-ink);
+  background: var(--zhiku-surface-2);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 6px 9px;
+  outline: none;
+}
+.mn-search:focus { border-color: var(--zhiku-brand-mid); }
+.mn-hint {
+  margin: 0 8px 6px;
+  font-size: 11px; line-height: 1.5;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 5px 8px;
+}
+.mn-list { max-height: 220px; overflow-y: auto; padding: 0 4px; }
+.mn-foot {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 4px; padding: 7px 10px 8px;
+  border-top: 1px solid var(--zhiku-border);
+  font-size: 11.5px; color: var(--zhiku-ink-3);
+}
+.mn-done {
+  font-size: 11.5px; color: #fff;
+  background: var(--zhiku-brand-mid);
+  border: none; border-radius: var(--zhiku-radius-sm, 6px);
+  padding: 4px 12px; cursor: pointer;
+}
+.mn-done:hover { filter: brightness(1.05); }
+.mention-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mention-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: 240px;
+  font-size: 11.5px;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 3px 5px 3px 9px;
+}
+.mc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-x {
+  width: 15px; height: 15px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent;
+  border-radius: 50%;
+  font-size: 13px; line-height: 1;
+  color: inherit; cursor: pointer;
+}
+.mc-x:hover { background: color-mix(in srgb, var(--zhiku-brand-mid) 18%, transparent); }
+.ma-limited {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
 
 .pgt-outline {
   position: fixed; right: 20px; top: 50%; transform: translateY(-50%);

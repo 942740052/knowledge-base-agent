@@ -717,6 +717,17 @@ frontend/
 | 前端选择器 | `ChatView.vue`：欢迎态 `pw-agent` / 对话态 `pgt-agent` 两处智能体角标（复用模型弹层全套交互——Teleport `.model-pop` 同类弹层：默认不用 + agents 列表内置标记 + 选中打勾 + 底部 `mp-manage` RouterLink 管理入口；首次打开拉 `/api/agents`，选中持久化 localStorage `zhiku_agent_id`）；`?agent=` 兼容——数字 id 直接选行，legacy quick/deep/kb/data 按 `LEGACY_AGENT_NAMES` 映射内置行并按 `LEGACY_STARTERS` 预填开场白（ AgentsView v1.6 旧入口不失效）；`streamQuestion` extras 追加 `agent_id: agentId \|\| undefined`；AppIcon 补 `settings` 图标 |
 | 测试 | `test_api.py` 新增 `TestAgents`：`test_crud_and_builtin_protection`（未登录 401 / 内置 4 行种子顺序断言 / employee 403 / name 空 400 / admin 创建带绑定 / PATCH 更新与 404 / 内置禁删 400 可改 200 / 自定义删除后 404）、`test_chat_with_agent_id`（非法 id 400 / 内置行正常 SSE / 绑定不存在文档 → 检索恒空 route=refuse）、`test_chat_agent_bindings_narrow_citations`（绑定真实首篇文档 → kb 路由 citations source 全部收敛）、`test_build_prompt_agent_injection`（agent_prompt 进 system / 缺省不注入）；`api_cfg` patch 列表加 `api.agents`；pytest **106/106** 全绿 + vue-tsc 0 错误 + 构建通过 |
 
+#### v1.8 Stage C @ 知识库 / @ 文档（对话内限定检索，2026-10-23）
+
+> **背景**：WeKnora 支持在提问时 @ 指定知识库文档，让本次回答只在所选范围内检索。Stage C 复用 Stage B 落地的 scope 收窄机制，把「智能体 bindings」的静态限定扩展为「用户按题 @」的动态限定，二者可叠加（取交集）。
+
+| 变更 | 内容 |
+|---|---|
+| 后端链路 | `agent/graph.py` `build_graph(...)` 追加 `mentions: list[str] \| None = None` 参数：在 Stage B bindings 收窄**之后**继续取交集——`mentions` 非空时 `visible = [s for s in visible if s in mset]`（visible=None 即 admin 全可见 → 直接用 mention 集）；越权 source 静默过滤（不泄露存在性），交集为空 → 检索恒空 → refuse，权限口径与 FR-029 一致；None/空列表 = 未限定（原行为）。图每请求重建，无需进 State |
+| 后端路由 | `api/chat.py` `ChatBody.mention_sources`（v1.5 起预置字段）启用：端点透传 `mentions=body.mention_sources or None`（空列表与缺省等价）。**不新增 mentionable 端点**——@ 弹层数据源复用 `GET /api/docs`（已走 FR-029 可见性口径过滤，仅 status=indexed 的行可选），避免重复可见性逻辑 |
+| 前端 | `ChatView.vue`：① 两态输入区工具栏加 `@` 圆形按钮（`pw-mention` / `pgt-mention`）；② `mention-pop` 弹层（Teleport 复用 `.model-pop` 基类）：搜索框（mentionQuery 前端过滤）+ 文档多选列表（点击即勾选不关闭）+ 智能体绑定提示（selectedAgent.bindings 非空时显示「@ 选择将与其取交集」）+ 底部已选计数与完成按钮；弹层垂直翻转定位（底部输入区向上弹，顶部空间不足回落向下）；③ 输入 `@` 键（onInputKey）同样唤起弹层；④ 已选文档渲染为输入卡上方 chips（可单删）；⑤ `streamQuestion` 发送前快照 `mentionSources` → extras 带 `mention_sources` → 立即清空 mentionDocs（单发生效），快照数写入 AI 消息 `mentions` 字段展示「已限定 N 篇文档」徽标（ma-limited）；⑥ loadHistory 重建的历史消息无该字段（不显示徽标） |
+| 测试 | `test_api.py` 新增 `TestMentions`：`test_mention_narrows_citations`（mention 首篇真实文档 → kb citations source 全收敛）、`test_mention_overreach_filtered`（mention 不存在/越权文档 → 交集空 → route=refuse）、`test_empty_mentions_unchanged`（不带/空 mention_sources → 200 + final 行为不变）；pytest **109/109** 全绿 + vue-tsc 0 错误 + 构建通过 |
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

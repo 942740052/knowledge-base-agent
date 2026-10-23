@@ -121,7 +121,9 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         if default_row:
             from config import build_chat_model_from_config
             chat_model = build_chat_model_from_config(cfg, default_row)
-    graph = build_graph(cfg, user, chat_model=chat_model, agent=_resolve_agent(cfg, body.agent_id))
+    graph = build_graph(cfg, user, chat_model=chat_model,
+                        agent=_resolve_agent(cfg, body.agent_id),
+                        mentions=body.mention_sources or None)
     tid = body.thread_id or str(uuid.uuid4())
     gen, final = stream_answer(graph, question, tid)
 

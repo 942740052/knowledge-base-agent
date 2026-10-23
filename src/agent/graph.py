@@ -137,7 +137,8 @@ def _is_casual(question: str) -> bool:
 
 
 def build_graph(config: Config, user: dict | None = None,
-                chat_model=None, agent: dict | None = None):
+                chat_model=None, agent: dict | None = None,
+                mentions: list[str] | None = None):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
@@ -153,6 +154,9 @@ def build_graph(config: Config, user: dict | None = None,
     非空时检索 scope 限定为绑定文档（与用户可见性取交集）；
     None 表示不使用智能体（原行为）。图每请求重建，agent 以闭包
     注入节点，无需进 State。
+    mentions（v1.8 StageC）：@ 文档限定检索——文档 source 列表，
+    与用户可见性（及智能体 bindings）取交集后作为检索 $in 白名单；
+    None / 空列表 = 未限定（原行为）。
     """
     from auth import visible_sources
     from config import get_chat_model, get_embedder
@@ -186,6 +190,15 @@ def build_graph(config: Config, user: dict | None = None,
         visible = (
             [s for s in visible if s in bound]
             if visible is not None else sorted(bound)
+        )
+    # @ 文档限定 scope（v1.8 StageC）：mentions 非空时把检索范围进一步
+    # 收窄到所选文档——与可见性（及智能体 bindings）取交集；越权 source
+    # 在此静默过滤（不泄露存在性），交集为空 → 检索恒空 → refuse
+    if mentions:
+        mset = set(mentions)
+        visible = (
+            [s for s in visible if s in mset]
+            if visible is not None else sorted(mset)
         )
     # 会话归属（v0.4.6，FR-027）：登录用户归属本人；免登录回退 cli_user
     user_id = user["id"] if user else DEFAULT_USER_ID
