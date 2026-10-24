@@ -922,6 +922,51 @@ frontend/
 
 **5）测试**：`test_api.py::TestSpaces`（两空间统计 / 列表 / 上传自动授权 / visibility 移入移出 / 详情 / 下载 / employee 403）+ `TestRetrievalParams`（defaults 同源 / params 生效 / 非白名单键 400 / 越界 400）。
 
+#### v1.9.1 知识库未命中自动联网 + 回答来源可辨（2026-10-24）
+
+> **背景**：用户实测「知识库没有的内容」时系统只走通用知识兜底（`route=fallback`），回答标注「以下内容不由企业知识库，仅供参考」，体感「很笨」。根因是**三重口径叠加**：① 四个内置智能体全部 `agent_type='rag'`、`web_search=0`（v1.8.2 建种子时的默认值，用户从未改过）；② 图路由里只有 `hybrid` 类型且 `web_enabled` 才转 `web_node`；③ `TAVILY_API_KEY` 未配置，`web_search` 工具只能返回「未启用」提示。
+
+**1）种子升级路径（`db.py`，`seed_version` 3 → 4）**
+
+| 智能体 | v1.9.1 前 | v1.9.1 后 |
+|---|---|---|
+| 快速问答 | `rag` / `web_search=0` | **`hybrid` / `web_search=1`** |
+| 深度推理 | `rag` / `web_search=0` | **`hybrid` / `web_search=1`** |
+| 知识库问答 | `rag` / `strict_kb=1` | 不变（严格库仍拒答，不转联网） |
+| 数据分析师 | `rag` | 不变（本地取数工具） |
+
+升级分支两条，**只覆盖行为列、不覆盖用户改过的 name/description/prompt/bindings**：
+- `seed_version < 3`（v1.8.3 之前的行）：补全全部行为列并置 4；
+- `seed_version == 3`（v1.8.3 已升过行为列的行）：仅 `UPDATE agent SET agent_type=?, web_search=?, seed_version=4`。
+
+INSERT 语句同步新增 `web_search` 列并写入 `seed_version=4`（幂等键仍为 `name + is_builtin=1`）。
+
+**2）路由口径（`agent/graph.py::classify_node`，本次未改代码，仅由种子数据激活）**
+
+检索最高分低于阈值时的分支顺序：附件在场 → kb；@ 限定且有结果 → kb；`strict_kb` → refuse；**`agent_type == "hybrid" and web_enabled` → web**；`not scored` → refuse；否则 → fallback。
+`web_enabled = web_search or agent_type in ("web","hybrid")`（v1.8.4 口径，`agent_type` 为唯一事实来源）。
+
+**3）回答来源标识（`frontend/src/views/ChatView.vue`）**
+
+后端 SSE `final` 事件早已下发 `route`，前端此前未展示；本轮新增徽标：
+
+| route | 徽标文案 | 图标 |
+|---|---|---|
+| `kb` | 知识库依据 | `library` |
+| `web` | 联网检索 | `globe` |
+| `fallback` | 通用知识 · 知识库未命中 | `sparkles` |
+| `refuse` | 未作答 · 知识库无相关内容 | `shield-check` |
+| `direct` / `casual` | 通用对话 / 闲聊 | `message-square` |
+| `tools` | 工具调用 | `wrench` |
+
+实现：`SOURCE_META` 常量 + `sourceMeta(route)` 取默认 `direct`；模板 `.ma-source` 徽标（`margin-top: 8px`，胶囊描边），CSS 按 `is-kb / is-web / is-fallback / is-refuse` 分色（品牌绿 / `#2563EB` / `#B45309` / 中性灰）。
+
+**4）密钥与运行前置**
+
+`TAVILY_API_KEY` 走用户环境变量（不入 Git、不入 `.env`）；未配置时 `web_node` 如实返回「网络搜索未启用：服务端未配置 TAVILY_API_KEY」，**不再假装作答**。配置后必须重启后端进程（环境变量只在启动时读取）。
+
+**5）测试**：`test_builtin_agents_differ_in_behavior` 追加类型/联网断言（快速问答 + 深度推理 = hybrid，知识库问答 + 数据分析师 = rag）；新增 `test_builtin_seed_upgrade_to_hybrid_keeps_user_edits`（模拟 v1.8.3 老行 `rag + web_search=0 + 自定义 prompt`，升级后类型与开关变、**prompt 保持用户值**）。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

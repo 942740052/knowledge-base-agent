@@ -605,3 +605,33 @@
 - **默认值同源**：`/api/retrieval/defaults` 直接读 `Config` 字段下发默认值与范围，**前端不硬编码第二份清单**（延续项目铁律「配置项必须同源」）。
 - **下载鉴权靠 fetch + blob**：`<a href>` 直链无法携带 `Authorization` 头，前端改用 `fetch` 取 blob 再触发下载；后端 `resolved.is_file()` 且 `data_dir in resolved.parents` 双重校验，防止任意文件读取。
 - **⚠️【实测教训】浏览器 E2E 会改动真实授权数据**：空间详情页的「移入 / 移出」直接落库，实测后必须**逐条恢复**（本轮已恢复为 shared 4 篇 / private 0）。后续涉及真实数据变更的 E2E，应在独立测试库上执行或在用例末尾自动回滚。
+
+---
+
+## 16. v1.9.1 执行记录：知识库未命中自动联网 + 回答来源可辨（2026-10-24）
+
+### 16.1 新增 / 变更用例结果（pytest）
+
+| 用例 | 结果 | 断言要点 |
+|---|---|---|
+| TC-106 内置智能体联网口径 | PASS | `list_agents` 返回四行：「快速问答」「深度推理」**`agent_type == "hybrid"` 且 `web_search is True`**；「知识库问答」为 `rag` + `strict_kb is True`；「数据分析师」为 `rag`（数据库行逐键断言，避免只测接口表象） |
+| TC-107 种子升级不覆盖用户改动 | PASS | 模拟 v1.8.3 老行（`agent_type='rag'`、`web_search=0`、`seed_version=3`、`prompt='用户自定义提示词'`）→ 再跑 `seed_builtin_agents` → 类型变 `hybrid`、联网变 `True`、`seed_version=4`，而 **`prompt` 仍为「用户自定义提示词」** |
+| **全量回归** | PASS | **pytest 135/135 全绿**（v1.9 存量 134 + 本轮新增 1），全部离线执行 |
+
+### 16.2 真实联网链路实测（非离线，需 `TAVILY_API_KEY`）
+
+| 场景 | 结果 | 实测要点 |
+|---|---|---|
+| Tavily 密钥连通性 | PASS | 直接 POST `https://api.tavily.com/search`（`query="LPL 2025 世界赛 赛程"`）返回 3 条结果且含 `answer` 摘要 |
+| 深度推理 · 知识库外问题 | PASS | `route=web`；回答按推理脚手架展开（一句话结论 → 分步推理 → 不确定性说明），正文带 **`[1][2][3]` 来源编号**，并主动指出「10月24日凌晨1点场次属于 2026 赛季而非 2025 赛季」——未编造 |
+| 快速问答 · 知识库外问题 | PASS | `route=web`；回答为简讯式要点（入围赛 / 瑞士轮日期与赛制），与深度推理形态明显不同 |
+| 知识库问答 · 知识库外问题 | PASS | `route=refuse`，返回严格库专用文案「该智能体设置为仅依据企业知识库作答……」——**strict_kb 仍不转联网**，未被本轮改动影响 |
+| 前端产物 | PASS | `frontend/dist/assets` 内已含「联网检索」徽标文案（构建产物核对），`index.html` 走 `no-cache` 无需强刷 |
+
+### 16.3 关键设计决策留痕
+
+- **改数据不改路由**：`classify_node` 的 hybrid→web 分支 v1.8.2 就已存在，问题在于种子数据从未把内置智能体设为 `hybrid`。因此本轮**零改动图代码**，只升级种子与存量行——少改一处就少一处回归面。
+- **升级只碰行为列**：`seed_version=4` 分支只 UPDATE `agent_type / web_search / seed_version`，用户改过的 `prompt / name / description / bindings` 一律保留，避免「升级把人设洗掉」。
+- **来源可辨优先于「看起来聪明」**：宁可让用户看到「联网检索」徽标（含未命中的负面信息），也不隐藏路由——透明度是 RAG 系统可信度的底线。
+- **密钥不进仓库**：`TAVILY_API_KEY` 只写用户环境变量；未配置时 `web_search` 返回可执行的提示文案（「请在 .env 配置…」），而不是静默降级成幻觉回答。
+- **⚠️【实测教训】环境变量只在进程启动时读取**：写完用户环境变量后必须重启 uvicorn（且不带 `--reload`，否则会被 WatchFiles 杀掉），否则工具读到的仍是空值。

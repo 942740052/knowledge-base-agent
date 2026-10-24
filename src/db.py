@@ -1261,13 +1261,15 @@ def _agent_row(row: sqlite3.Row) -> dict:
 
 
 # 内置智能体种子（对齐 WeKnora 预设：运行模式 / 类型 / 工具 / 问题推荐全配齐）
-# seed_version=3（v1.8.3）：用户实测「深度推理与快速问答回答没差别」——
-# 四个内置智能体必须给出行为可感知的差异：运行模式 / 采样上限 / 严格库模式 /
-# 提示词风格 / 工具技能组合各不相同。老行只覆盖行为列，不动用户改过的
-# name / description / prompt / bindings。
+# seed_version=4（v1.9.1）：用户实测「知识库里没有的东西它不会联网，很笨」——
+# 「快速问答」「深度推理」改为 hybrid（先库后网）：知识库未命中自动转联网搜索，
+# 不再用通用知识硬答；「知识库问答」保持 strict_kb 严格库（连联网都不转），
+# 「数据分析师」保持 rag（依赖本地取数工具）。
+# 老行只覆盖类型 / 联网开关 / 行为列，不动用户改过的 name / description / prompt / bindings。
 _BUILTIN_AGENTS = [
     {
-        "name": "快速问答", "icon": "zap", "mode": "fast", "agent_type": "rag",
+        "name": "快速问答", "icon": "zap", "mode": "fast", "agent_type": "hybrid",
+        "web_search": True,
         "description": "直连知识库检索，秒级返回带引用的回答，适合事实型问题。",
         "prompt": ("回答风格：简明扼要，先给结论再列 2~4 条要点，不做冗长铺垫；"
                    "总长度控制在 150 字以内。"),
@@ -1276,7 +1278,8 @@ _BUILTIN_AGENTS = [
         "tools": [], "skills": [], "max_tokens": 512,
     },
     {
-        "name": "深度推理", "icon": "brain", "mode": "reasoning", "agent_type": "rag",
+        "name": "深度推理", "icon": "brain", "mode": "reasoning", "agent_type": "hybrid",
+        "web_search": True,
         "description": "多步规划与反思的 Agentic 流程，适合需要拆解分析的复杂问题。",
         "prompt": ("回答风格：你是资深分析师。先拆解问题（目标 / 约束 / 子问题），"
                    "再逐步推理并说明每一步依据，最后给出结构化结论与风险提示；"
@@ -1312,10 +1315,11 @@ _BUILTIN_AGENTS = [
 def seed_builtin_agents(db_path: str) -> None:
     """内置智能体种子（幂等）：按 name 存在即跳过插入。
 
-    v1.8.3 升级：老内置行 seed_version<3 时补写行为配置列（运行模式 /
-    模型上限 / 严格库模式 / 工具技能 / 开场白等），让四个预设在真实
-    对话中产生可感知差异；不动用户已编辑的 name / description /
-    prompt / bindings——避免升级覆盖用户改动。
+    v1.8.3（seed_version=3）：老内置行补写行为配置列（运行模式 / 模型上限 /
+    严格库模式 / 工具技能 / 开场白等），让四个预设在真实对话中产生可感知差异。
+    v1.9.1（seed_version=4）：快速问答 / 深度推理改为 hybrid + 开启联网——
+    知识库未命中时自动转联网搜索（此前 rag 类型只会用通用知识兜底）。
+    两级升级都只动行为列，不动用户已编辑的 name / description / prompt / bindings。
     """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -1332,9 +1336,9 @@ def seed_builtin_agents(db_path: str) -> None:
                            (name, description, icon, prompt, bindings,
                             mode, agent_type, temperature, max_tokens,
                             welcome_message, recommended_questions, tools,
-                            skills, strict_kb, is_builtin, seed_version,
-                            created_at)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,3,?)""",
+                            skills, strict_kb, web_search, is_builtin,
+                            seed_version, created_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,4,?)""",
                         (a["name"], a["description"], a["icon"], a["prompt"],
                          "[]", a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -1344,6 +1348,7 @@ def seed_builtin_agents(db_path: str) -> None:
                          json.dumps(a.get("tools") or [], ensure_ascii=False),
                          json.dumps(a.get("skills") or [], ensure_ascii=False),
                          1 if a.get("strict_kb") else 0,
+                         1 if a.get("web_search") else 0,
                          now),
                     )
                 elif (row["seed_version"] or 0) < 3:
@@ -1352,7 +1357,7 @@ def seed_builtin_agents(db_path: str) -> None:
                                temperature = ?, max_tokens = ?,
                                welcome_message = ?, recommended_questions = ?,
                                tools = ?, skills = ?, strict_kb = ?,
-                               seed_version = 3
+                               web_search = ?, seed_version = 4
                            WHERE id = ?""",
                         (a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -1362,6 +1367,16 @@ def seed_builtin_agents(db_path: str) -> None:
                          json.dumps(a.get("tools") or [], ensure_ascii=False),
                          json.dumps(a.get("skills") or [], ensure_ascii=False),
                          1 if a.get("strict_kb") else 0,
+                         1 if a.get("web_search") else 0,
+                         row["id"]),
+                    )
+                elif (row["seed_version"] or 0) < 4:
+                    # v1.8.3 已升过行为列的行：只改「类型 + 联网开关」
+                    conn.execute(
+                        "UPDATE agent SET agent_type = ?, web_search = ?, "
+                        "seed_version = 4 WHERE id = ?",
+                        (a.get("agent_type", "rag"),
+                         1 if a.get("web_search") else 0,
                          row["id"]),
                     )
     finally:

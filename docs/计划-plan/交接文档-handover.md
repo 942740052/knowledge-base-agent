@@ -811,3 +811,56 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 - 三重备份：`backup/v1.8.5` 快照分支（已存在）+ master 提交推送 + tag **v1.9**
 - 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
 - 文档联动：README（版本链）/ TodoList（第十阶段）/ 测试用例说明书 §15 / LLD §1.10.4 / 接口设计说明书 §8.2.1 / 本节 / 经验仓库
+
+---
+
+## 18. v1.9.1 接手章节：知识库未命中自动联网 + 回答来源可辨（2026-10-24）
+
+### 18.1 本轮解决的问题
+
+用户实测：问「LPL 比赛 / 10.24 凌晨一点开始的」这类**知识库外问题**时，系统只回「知识库中暂无相关内容 + 以下内容不由企业知识库，仅供参考」，完全不联网，体感「很笨」。
+
+**根因（三重叠加，缺一不可）**：
+
+| # | 根因 | 证据 |
+|---|---|---|
+| 1 | 四个内置智能体全是 `agent_type='rag'`、`web_search=0` | `db.py` 中 `_BUILTIN_AGENTS`（v1.8.3 口径）从未改为 hybrid |
+| 2 | 图路由只在 `agent_type == "hybrid" and web_enabled` 时转 `web_node` | `agent/graph.py::classify_node` 分支顺序 |
+| 3 | `TAVILY_API_KEY` 未配置 | `agent/tools.py::web_search` 首行判空即返回「未启用」 |
+
+即：**代码能力早已具备（v1.8.2 引入 hybrid 类型），只是默认数据没打开**。
+
+### 18.2 本轮改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/db.py` | 种子 `seed_version` 3 → **4**；「快速问答」「深度推理」改 `hybrid` + `web_search=True`；INSERT 增 `web_search` 列；升级分支两条（`<3` 补全部行为列、`==3` 只改类型与联网），**均不覆盖用户改过的 name/description/prompt/bindings** |
+| `frontend/src/views/ChatView.vue` | 新增回答来源徽标 `SOURCE_META` + `sourceMeta()` + `.ma-source` 样式（kb / web / fallback / refuse / direct / tools / casual 七态分色） |
+| `tests/test_api.py` | `test_builtin_agents_differ_in_behavior` 追加类型与联网断言；新增 `test_builtin_seed_upgrade_to_hybrid_keeps_user_edits` |
+| `app.db`（运行库，不入 Git） | 已跑 `seed_builtin_agents` 幂等迁移，四行逐键核对：快速问答 hybrid/True、深度推理 hybrid/True、知识库问答 rag/True(strict)、数据分析师 rag/False |
+
+### 18.3 接手必读约束
+
+1. **`agent_type` 是唯一事实来源**：`web_enabled = web_search or agent_type in ("web","hybrid")`（v1.8.4 口径）；新增类型必须同时改 `_validate_config`、`build_graph` 归一化、前端 `webForced` 三处。
+2. **种子升级只碰行为列**：新增第 N 版种子时，必须写「`seed_version < N` 只 UPDATE 行为列」的分支，绝不能用 INSERT OR REPLACE 洗掉用户人设。
+3. **`TAVILY_API_KEY` 只走环境变量**：用户环境变量已配置；换机器 / 交付演示前必须重配并**重启后端进程**（环境变量仅在启动时读取）。未配置时 `web_search` 返回「请在 .env 配置该密钥后重启服务」，这是预期行为，不是 bug。
+4. **离线口径不受影响**：`config.offline` 时 `web_node` 返回离线演示文案，不触网；pytest 全离线可跑（135 条）。
+5. **前端徽标数据源是 `final.route`**：若后续新增路由值（如 `graph`），必须在 `SOURCE_META` 补一项，否则回落到 `direct`（通用对话）文案——会误标来源。
+
+### 18.4 当前运行与验证
+
+- 后端：`uvicorn api.app:app --host 127.0.0.1 --port 8000`（cwd = `src`，**不带 `--reload`**），`GET /api/health` → `{"status":"ok","offline":false}`
+- 回归：`pytest tests -q` → **135 passed**；`npm run build` 通过
+- 真实联网实测（已执行）：深度推理 `route=web`（带 `[1][2][3]`，主动指出年份不符）；快速问答 `route=web`（要点式）；知识库问答 `route=refuse`（严格库未被影响）
+
+### 18.5 Git 落点
+
+- 三重备份：`backup/v1.9` 快照分支 + master 提交推送 + tag **v1.9.1**
+- 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
+- 文档联动：README（版本链 v1.9.1）/ TodoList（第十一阶段）/ 测试用例说明书 §16 / LLD §1.10.4 内 v1.9.1 小节 / 本节 / 经验仓库
+
+### 18.6 遗留与下一步（可选）
+
+- `agent_type=web` 与 `web_search` 仍为两套开关（v1.8.4 已做联动校验，行为一致但概念冗余）；如需收敛为单开关，建议在 v1.10 一并处理。
+- 联网结果未落 `citations`（`citations` 仅 `route == "kb"` 计算），当前只靠正文 `[1][2]` 标注来源；若论文需要「联网来源卡片」，需扩展 `final` 事件返回 `web_results` 结构化列表。
+- 搜索结果未入库、未做二次重排，长问题可能带噪声；如演示需要，可加「Tavily `search_depth=advanced` + 结果截断」开关。

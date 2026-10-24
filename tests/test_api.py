@@ -1134,6 +1134,35 @@ class TestAgentDifferentiationV183:
         assert "150 字" in rows["快速问答"]["prompt"]
         assert "逐步推理" in rows["深度推理"]["prompt"]
         assert "150 字" not in rows["深度推理"]["prompt"]
+        # v1.9.1：通用问答类默认 hybrid（库未命中转联网），严格库/数据分析师保持 rag
+        assert rows["快速问答"]["agent_type"] == "hybrid"
+        assert rows["深度推理"]["agent_type"] == "hybrid"
+        assert rows["快速问答"]["web_search"] is True
+        assert rows["深度推理"]["web_search"] is True
+        assert rows["知识库问答"]["agent_type"] == "rag"
+        assert rows["知识库问答"]["strict_kb"] is True
+        assert rows["数据分析师"]["agent_type"] == "rag"
+
+    def test_builtin_seed_upgrade_to_hybrid_keeps_user_edits(self, offline_cfg, api_cfg):
+        """v1.9.1 seed_version=4：老内置行升级类型/联网开关，但不覆盖用户改过的 prompt。"""
+        from db import get_conn, init_db, list_agents, seed_builtin_agents
+        init_db(api_cfg.db_path_abs)
+        seed_builtin_agents(api_cfg.db_path_abs)
+        # 模拟 v1.8.3 老行：rag + 未联网 + 用户自定义 prompt
+        conn = get_conn(api_cfg.db_path_abs)
+        try:
+            with conn:
+                conn.execute(
+                    "UPDATE agent SET agent_type='rag', web_search=0, seed_version=3, "
+                    "prompt='用户自定义提示词' WHERE name='深度推理' AND is_builtin=1"
+                )
+        finally:
+            conn.close()
+        seed_builtin_agents(api_cfg.db_path_abs)
+        row = {r["name"]: r for r in list_agents(api_cfg.db_path_abs)}["深度推理"]
+        assert row["agent_type"] == "hybrid"
+        assert row["web_search"] is True
+        assert row["prompt"] == "用户自定义提示词"
 
     def test_reasoning_scaffold_reaches_system_prompt(self, offline_cfg, sample_data_dir,
                                                       api_cfg):

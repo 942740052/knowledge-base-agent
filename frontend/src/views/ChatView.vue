@@ -89,6 +89,11 @@
                 <AppIcon name="at-sign" :size="11" />
                 已限定 {{ m.mentions }} 篇文档
               </div>
+              <!-- v1.9.1：回答来源标识——让「库内依据 / 联网检索 / 通用知识」一眼可辨 -->
+              <div v-if="m.route" class="ma-source" :class="'is-' + m.route">
+                <AppIcon :name="sourceMeta(m.route).icon" :size="11" />
+                {{ sourceMeta(m.route).label }}
+              </div>
               <div v-if="showCites && m.citations?.length" class="ma-refs">
                 <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
                 <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
@@ -448,6 +453,20 @@ const stages = ref<Record<string, string>>({})
 function stageState(key: string): 'wait' | 'run' | 'done' {
   const s = stages.value[key]
   return s === 'done' ? 'done' : s === 'running' ? 'run' : 'wait'
+}
+
+// 回答来源标识（v1.9.1）：后端 final.route 决定，前端只负责展示
+const SOURCE_META: Record<string, { label: string; icon: string }> = {
+  kb: { label: '知识库依据', icon: 'library' },
+  web: { label: '联网检索', icon: 'globe' },
+  fallback: { label: '通用知识 · 知识库未命中', icon: 'sparkles' },
+  refuse: { label: '未作答 · 知识库无相关内容', icon: 'shield-check' },
+  direct: { label: '通用对话', icon: 'message-square' },
+  tools: { label: '工具调用', icon: 'wrench' },
+  casual: { label: '闲聊', icon: 'message-square' },
+}
+function sourceMeta(route: string) {
+  return SOURCE_META[route] || SOURCE_META.direct
 }
 
 // 引用切片预览浮层（v1.7）：GET /api/docs/chunk 按 (source, chunk_index) 取原文
@@ -1556,6 +1575,22 @@ watch(
   border-radius: 999px;
   padding: 2px 9px;
 }
+
+/* 回答来源标识（v1.9.1）：库内 / 联网 / 通用知识三态一眼可辨 */
+.ma-source {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-top: 8px; margin-right: 6px;
+  font-size: 11px; line-height: 1;
+  color: var(--zhiku-ink-2);
+  background: var(--zhiku-surface-2);
+  border: 1px solid var(--zhiku-border);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+.ma-source.is-kb { color: var(--zhiku-brand-mid); border-color: color-mix(in srgb, var(--zhiku-brand-mid) 30%, transparent); }
+.ma-source.is-web { color: #2563EB; border-color: color-mix(in srgb, #2563EB 28%, transparent); }
+.ma-source.is-fallback { color: #B45309; border-color: color-mix(in srgb, #B45309 28%, transparent); }
+.ma-source.is-refuse { color: var(--zhiku-ink-2); }
 
 .pgt-outline {
   position: fixed; right: 20px; top: 50%; transform: translateY(-50%);

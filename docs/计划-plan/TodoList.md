@@ -195,6 +195,19 @@
 - [x] **测试与实测**——新增 `TestSpaces`（3）+ `TestRetrievalParams`（2）共 5 条用例，pytest **134/134** 全绿；`npm run build`（vue-tsc + vite）通过；浏览器 E2E 全链路 PASS（空间卡统计 / 详情搜索与移交 / 下载 / 参数面板记忆与恢复默认）
 - [x] **文档全联动**——LLD §1.10.4 新增 v1.9 小节（含 `_doc_items/_split_by_space/_apply_visibility` 签名）/ 接口设计说明书（6 个新端点 + §8.2.1 参数白名单表）/ README / TodoList / 测试用例说明书 / 交接文档 §15.1 转正 / 经验仓库
 
+## 第十一阶段：知识库未命中自动联网 + 回答来源可辨（v1.9.1，2026-10-24）✅ 已完成
+
+> 用户实测反馈：「我测试知识库没有的东西，为什么没有联网搜索，感觉就是很笨的感觉」。定位为**默认数据未开联网**（代码能力 v1.8.2 已具备），非功能缺失。
+
+- [x] **种子升级 seed_version 3 → 4**——「快速问答」「深度推理」改 `agent_type="hybrid"` + `web_search=True`；「知识库问答」保持 `strict_kb` 严格拒答、「数据分析师」保持 `rag`（仅本地工具）
+- [x] **升级不覆盖用户改动**——两条升级分支（`<3` 补全部行为列 / `==3` 只改类型与联网），name / description / prompt / bindings 一律保留；新增用例 `test_builtin_seed_upgrade_to_hybrid_keeps_user_edits` 锁定该口径
+- [x] **存量库幂等迁移**——`app.db` 跑 `seed_builtin_agents` 后逐行核对（快速问答 hybrid/True、深度推理 hybrid/True、知识库问答 rag/True+strict、数据分析师 rag/False）
+- [x] **前端回答来源徽标**——`ChatView.vue` 新增 `SOURCE_META` 七态（知识库依据 / 联网检索 / 通用知识 · 知识库未命中 / 未作答 · 知识库无相关内容 / 通用对话 / 工具调用 / 闲聊），数据源 SSE `final.route`；CSS 分色胶囊
+- [x] **Tavily 密钥接入**——`TAVILY_API_KEY` 写入 Windows 用户环境变量（不入 Git / 不入 `.env`）；未配置时 `web_search` 如实返回「未启用」提示
+- [x] **真实联网实测**——Tavily 直连返回 3 条结果；深度推理 `route=web`（推理脚手架 + `[1][2][3]` 来源 + 主动指出年份不符）；快速问答 `route=web`（要点式）；知识库问答 `route=refuse`（严格库未受影响）
+- [x] **回归与产物**——pytest **135/135** 全绿；`npm run build` 通过；`dist/assets` 含「联网检索」徽标文案
+- [x] **文档全联动**——README 版本链 v1.9.1 / 本页第十一阶段 / 测试用例说明书 §16 / LLD §1.10.4 内 v1.9.1 小节 / 交接文档 §18 / 经验仓库
+
 ## 进度追踪
 
 | 里程碑 | 状态 | 完成时间 | 版本 |
