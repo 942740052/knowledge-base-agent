@@ -174,6 +174,29 @@ def _resolve_agent(cfg, agent_id: int | None) -> dict | None:
     return agent
 
 
+def _validate_mentions(cfg, user: dict | None, mentions: list[str] | None) -> None:
+    """@ 引用校验（v1.9.8）：不存在 / 用户不可见的 source 一律 400。
+
+    此前越权与不存在的 source 都在图构建时静默过滤（不泄露存在性），
+    交集为空后默认（hybrid）链路转 web 联网——与用户「只依据 @ 文档
+    回答」的显式意图相悖，且用户得不到任何「文档不存在」的反馈。
+    改为显式 400：统一文案不区分两种原因、不回显具体 source（探测者
+    无法借此区分「不存在」与「无权限」，口径同 v1.9.7 越权 404）。
+    仅在 mentions 非空时才读向量库（常规请求零开销）。
+    """
+    if not mentions:
+        return
+    from auth import visible_sources
+    from config import get_embedder
+    from document.indexer import list_sources
+    existing = {r["source"] for r in list_sources(
+        cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))}
+    visible = visible_sources(cfg.db_path_abs, user)
+    for m in mentions:
+        if m not in existing or (visible is not None and m not in visible):
+            raise HTTPException(400, "引用文档不存在或不可见")
+
+
 # ===== v1.8 StageD 对话附件（临时解析，不入库）=====
 # 进程内临时字典：上传解析全文后暂存，随对话请求消费；TTL 1h 兜底清理
 # （不落库、不进向量库——附件仅作为当轮提问的参考资料拼入 prompt）
@@ -256,6 +279,9 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     if attachments and agent is not None and not agent.get(
             "attachment_enabled", True):
         raise HTTPException(400, "该智能体未开启附件上传")
+    # @ 引用校验（v1.9.8）：不存在 / 不可见的 source 显式 400，
+    # 不再静默过滤（交集空转 web 违背用户显式限定意图）
+    _validate_mentions(cfg, user, body.mention_sources)
     # 模型优先级（v1.8.2）：显式 model_id → 智能体专属 model_config_id →
     # 全局默认行 → .env 全局配置；智能体采样参数（temperature/top_p/
     # max_tokens）覆盖模型行与全局默认

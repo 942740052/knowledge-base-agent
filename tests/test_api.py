@@ -971,15 +971,51 @@ class TestMentions:
         if final.get("route") == "kb" and final.get("citations"):
             assert all(c["source"] == sources[0] for c in final["citations"])
 
-    def test_mention_overreach_filtered(self, offline_cfg, sample_data_dir, client, api_cfg):
-        """越权 mention（不可见/不存在文档）：交集为空 → 检索恒空 → refuse。"""
+    def test_mention_invalid_rejected(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """v1.9.8：不存在 / 越权 mention 显式 400（统一文案，不泄露存在性）。
+
+        修复前两类 source 都被静默过滤，交集为空后默认（hybrid）链路转
+        web 联网——与「只依据 @ 文档回答」的显式意图相悖。
+        """
+        from auth import register
+        from db import remove_visibility
         _seed_employee(api_cfg, sample_data_dir)
+        sources = self._sources(api_cfg)
+        assert sources, "样例知识库应至少有一篇文档"
+        # 撤销一篇对 employee 的授权 → 存在但对该用户不可见
+        remove_visibility(api_cfg.db_path_abs, sources[0], "employee")
         t = _token(client, "zhangsan", "pw123456")
         h = {"Authorization": f"Bearer {t}"}
-        final = _sse_final(client.post("/api/chat", json={
-            "question": "知识库里有什么？", "mention_sources": ["越权文档.md"],
-        }, headers=h).text)
-        assert final.get("route") == "refuse"
+        cases = (
+            ["不存在的文档.md"],                 # 不存在
+            [sources[0]],                        # 存在但不可见（越权）
+            [sources[-1], "不存在的文档.md"],    # 合法与非法混提：任一非法即 400
+        )
+        for bad in cases:
+            resp = client.post("/api/chat", json={
+                "question": "知识库里有什么？", "mention_sources": bad,
+            }, headers=h)
+            assert resp.status_code == 400, bad
+            assert "引用文档" in resp.json()["detail"]
+        # admin（全可见）提不存在的文档同样 400（只校验存在性）；
+        # 文案不区分两种原因、不回显具体 source（防探测存在性）
+        register(api_cfg.db_path_abs, "mtn_admin", "admin123456", role="admin")
+        ah = {"Authorization": f"Bearer {_token(client, 'mtn_admin', 'admin123456')}"}
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "mention_sources": ["不存在.md"],
+        }, headers=ah)
+        assert resp.status_code == 400 and "引用文档" in resp.json()["detail"]
+
+    def test_mention_valid_unchanged(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """v1.9.8 防误伤：合法可见 mention 仍 200，校验不拦截正常链路。"""
+        _seed_employee(api_cfg, sample_data_dir)
+        sources = self._sources(api_cfg)
+        t = _token(client, "zhangsan", "pw123456")
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "mention_sources": [sources[0]],
+        }, headers={"Authorization": f"Bearer {t}"})
+        assert resp.status_code == 200
+        assert "event: final" in resp.text
 
     def test_empty_mentions_unchanged(self, offline_cfg, sample_data_dir, client, api_cfg):
         """空 mentions / 不带 mention_sources：行为与原链路一致（200 + final）。"""
@@ -1065,6 +1101,45 @@ class TestAttachments:
         }, headers={"Authorization": f"Bearer {t}"})
         assert resp.status_code == 400
         assert "附件" in resp.json()["detail"]
+
+    def test_attachment_marked_in_prompt(self):
+        """v1.9.8 纯函数：附件片段带「（用户附件）」标记 + system 附件条款。
+
+        修复「模型答对附件内容却声明并非来自附件」——来源在资料编号与
+        system 条款两层都可辨。
+        """
+        from langchain_core.documents import Document
+        from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
+        kb = Document(page_content="知识库内容",
+                      metadata={"source": "a.md", "section": "概述"})
+        att = Document(page_content="附件内容",
+                       metadata={"source": "note.md", "section": ATTACHMENT_SECTION})
+        ctx = format_docs([kb, att])
+        assert "[1] 知识库内容" in ctx
+        assert "[2] （用户附件）附件内容" in ctx
+        msgs = build_prompt(ctx, "问题", has_attachment=True)
+        assert "（用户附件）" in msgs[0].content
+        assert "用户上传的附件" in msgs[0].content
+        # 缺省不注入附件条款
+        msgs2 = build_prompt(ctx, "问题")
+        assert "用户上传的附件" not in msgs2[0].content
+        # 附加条款从第 5 条起连续编号：附件条款 5、智能体设定 6
+        msgs3 = build_prompt(ctx, "问题", agent_prompt="只输出风险清单",
+                             has_attachment=True)
+        assert "5. 资料中带" in msgs3[0].content
+        assert "6. 当前智能体设定" in msgs3[0].content
+
+    def test_citation_details_attachment_flag(self):
+        """v1.9.8 纯函数：引用明细 attachment 标记——附件 True / 知识库 False。"""
+        from guard.citation import citation_details, number_docs
+        from langchain_core.documents import Document
+        from qa.prompt import ATTACHMENT_SECTION
+        kb = Document(page_content="x", metadata={"source": "a.md", "section": "概述"})
+        att = Document(page_content="y",
+                       metadata={"source": "note.md", "section": ATTACHMENT_SECTION})
+        rows = citation_details(number_docs([kb, att]))
+        assert rows[0]["attachment"] is False
+        assert rows[1]["attachment"] is True
 
 
 class TestWiki:

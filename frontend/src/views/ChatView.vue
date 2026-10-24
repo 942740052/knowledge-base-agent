@@ -100,6 +100,7 @@
                   <div class="mar-doc-row">
                     <AppIcon name="file-text" :size="14" class="mar-ic" />
                     <span class="mar-file">{{ g.file }}</span>
+                    <span v-if="g.attachment" class="mar-att">用户附件</span>
                     <span v-if="g.items.length > 1" class="mar-count">{{ g.items.length }} 处</span>
                   </div>
                   <div class="mar-secs">
@@ -826,17 +827,19 @@ function citeify(text: string): string {
 }
 
 // 来源卡聚合：同一文件多片段合并为一张卡，仅显示文件名（完整路径冗长且重复暴露盘符）
-function groupCites(citations: Array<{ no: number; source: string; section: string }>) {
+// v1.9.8：透传附件标记——组内任一引用来自用户附件即整卡渲染「用户附件」徽标
+function groupCites(citations: Array<{ no: number; source: string; section: string; attachment?: boolean }>) {
   const order: string[] = []
-  const map = new Map<string, { file: string; items: Array<{ no: number; section: string }> }>()
+  const map = new Map<string, { file: string; attachment: boolean; items: Array<{ no: number; section: string }> }>()
   for (const c of citations) {
     const file = c.source.replace(/^.*[\\/]/, '')
     let g = map.get(file)
     if (!g) {
-      g = { file, items: [] }
+      g = { file, attachment: false, items: [] }
       map.set(file, g)
       order.push(file)
     }
+    if (c.attachment) g.attachment = true
     g.items.push({ no: c.no, section: c.section })
   }
   return order.map((f) => map.get(f)!)
@@ -923,6 +926,14 @@ function streamQuestion(q: string) {
       attachments: usedAttach.length ? usedAttach : undefined,
       // v1.9：仅非默认参数才下发，避免每次请求都携带一遍默认值
       params: paramsDirty.value && params.value ? { ...params.value } : undefined },
+    // v1.9.8：请求级 400（@ 引用不存在 / 参数非法 / 智能体停用等）——
+    // 终止生成态并弹出后端文案，不再让流式指示条永远停在「生成中」
+    (msg: string) => {
+      streaming.value = false
+      streamHtml.value = ''
+      stages.value = {}
+      ElMessage.error(msg || '对话请求失败')
+    },
   )
 }
 
@@ -1261,6 +1272,12 @@ watch(
   flex-shrink: 0;
   font-family: var(--zhiku-font-mono); font-size: 10px;
   color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash);
+  border-radius: 999px; padding: 1px 7px;
+}
+.mar-att {
+  flex-shrink: 0;
+  font-size: 10px; font-weight: 600;
+  color: var(--info); background: rgba(2, 132, 199, 0.09);
   border-radius: 999px; padding: 1px 7px;
 }
 .mar-secs { display: flex; flex-wrap: wrap; gap: 6px; }

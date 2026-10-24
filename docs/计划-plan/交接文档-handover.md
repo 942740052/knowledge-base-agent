@@ -1177,3 +1177,53 @@ v1.9.5 收口后用户要求「先不提交，继续测试其他功能」。回�
 
 
 
+
+## 25. v1.9.8 接手章节：无效 @ 引用显式 400 + 附件来源标注（2026-10-25）
+
+### 25.1 本轮解决的问题
+
+按 §24.6 遗留清单继续开发，落地两项遗留修复 + 一项配套缺口：
+
+1. **无效 `mention_sources` 静默转联网（v1.9.6 记录、v1.9.7 复确认）**——传不存在的文件名时静默过滤、交集空后默认（hybrid）链路转 `web` 联网，与「只依据 @ 文档回答」的显式意图相悖。
+2. **附件措辞（v1.9.7 用户选择仅记录，本轮转正修复）**——附件伪文档与知识库切片共用编号体系、提示词未区分来源，模型答对附件内容却声明「内容并非来自附件」。
+3. **附带发现：`chatStream` 错误悬空（既有前端缺口）**——fire-and-forget async 体内 throw（含既有 400：智能体停用 / 附件过期 / 参数非法 / 本轮新增 mention 400）从未被接住 = 未处理 rejection + `streaming` 永远停在「生成中」、无任何错误提示。
+
+### 25.2 本轮改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/api/chat.py` | 新增 `_validate_mentions(cfg, user, mentions)`：向量库 `list_sources`（权威口径）+ `auth.visible_sources` 双重校验，不存在 / 不可见一律 **400「引用文档不存在或不可见」**（统一文案不回显具体 source，防探测；仅 mentions 非空时才读向量库，常规请求零开销）；chat 端点在 `build_graph` 前调用 |
+| `src/qa/prompt.py` | 新增常量 `ATTACHMENT_SECTION = "用户附件"`；`format_docs` 对附件片段输出 `[n] （用户附件）内容`；`build_prompt` 新增第 5 参 `has_attachment=False`——True 时追加来源辨析条款，**附加条款改为 extras 列表从 5 起动态连续编号**（原「5. 记忆 / 6. 智能体设定」写死序号废除） |
+| `src/guard/citation.py` | `citation_details` 每条新增 `attachment: bool`（section 等于 `ATTACHMENT_SECTION`；函数内惰性导入避免环） |
+| `src/agent/graph.py` | 附件伪文档 metadata `section` 改用 `ATTACHMENT_SECTION` 常量（原字面量废除）；`kb_node` 调 `build_prompt` 传入 `has_attachment=bool(attachment_docs)` |
+| `frontend/src/api/chat.ts` | `Citation` 接口新增 `attachment?: boolean`；`chatStream` 新增第 7 参 `onError?: (message: string) => void`——**非 2xx 与流中异常改为回调上抛并终止，不再 throw**（fire-and-forget async 体内 throw 无人接）；`Citation` |
+| `frontend/src/views/ChatView.vue` | `groupCites` 透传 attachment 标记（组内任一引用为附件即整卡标记）；引用卡文件名旁渲染蓝色「用户附件」徽标 `.mar-att`；接入 `onError`（复位 streaming/stages + `ElMessage.error` 弹后端文案） |
+| `tests/test_api.py` | `test_mention_overreach_filtered` **改写**为 `test_mention_invalid_rejected`（不存在 / `remove_visibility` 越权 / 合法混提三分类 400 + admin 分支）；新增 `test_mention_valid_unchanged`（防误伤）、`test_attachment_marked_in_prompt`（纯函数）、`test_citation_details_attachment_flag`（纯函数） |
+| `README.md` / `TodoList.md` / 测试用例说明书 §23 / LLD §1.10.4 / 接口设计说明书 §8.1+§8.2 / 本节 / 经验仓库 | v1.9.8 文档联动 |
+
+### 25.3 接手必读约束
+
+1. **mention 校验口径是「存在 + 可见」双闸、统一文案**：新增类似「按 source 引用」的入参必须复用 `_validate_mentions`（或同构校验），文案不得区分「不存在」与「越权」、不得回显具体失败 source——与 v1.9.7「越权统一 404」同口径，防存在性探测。
+2. **`ATTACHMENT_SECTION` 是附件身份的唯一事实来源**：附件伪文档 metadata、资料编号前缀、引用明细布尔、提示词条款四处共用；新增消费附件来源的代码一律 import 该常量，禁止再写字面量。
+3. **`build_prompt` 附加条款用 extras 动态编号**：新增条款（记忆 / 智能体设定 / 附件之后）追加进 extras 列表即可，编号自动连续——不要再写死「5.」「6.」。
+4. **fire-and-forget async 函数的错误必须经回调上抛**：`chatStream` 形如 `void (async () => …)()`，调用方拿不到 Promise，体内 throw = 未处理 rejection + UI 状态机不恢复。同类「异步消费型」函数新增时一律提供 onError 回调，不得依赖调用方 catch。
+5. ** OfflineChatModel 摘录兼容附件标记**：`_SNIPPET` 正则取 `[n] ` 后全文，附件片段带「（用户附件）」前缀会进入摘录正文——既有断言「Phoenix in answer」不受影响，但新增离线附件用例时注意前缀会出现。
+
+### 25.4 当前运行与验证
+
+- 后端：`uvicorn api.app:app --host 127.0.0.1 --port 8000`（cwd = `src`，**不带 `--reload`**），`GET /api/health` → `{"status":"ok","offline":false}`
+- 回归：`pytest tests -q` → **161 passed**（158 基线 + 3 新增）；`npm run build` 通过（vue-tsc 0 错误）
+- 在线实测：无效 mention 400 / 附件回答声明「来自您上传的附件」+ citations `attachment=True` / 浏览器 E2E 引用卡「用户附件」徽标（DataTransfer 注入附件实测，截图确认）/ 「公司年假有几天？」「报销流程是什么样的？」`route=web` 真实作答（v1.9.6 遗留「空壳推荐问题」随 Tavily key 就位兑现）
+
+### 25.5 Git 落点
+
+- 三重备份：`backup/v1.9.7` 快照分支 + master 提交推送 + tag **v1.9.8**
+- 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
+- `docs/设计-design/登录页美化-design/` 仍按用户此前要求留在工作区未提交
+
+### 25.6 遗留与下一步
+
+- **会话管理 Web 端无入口（本轮核实，未修）**：`PATCH/DELETE /api/sessions/{id}`、置顶接口不存在（实测 405），`db.rename_session` / `delete_session` / `set_session_pinned` 为 CLI 时代遗留无调用方；`SessionsView.vue` 也无对应按钮——v0.6.0 Streamlit 时代的会话管理（重命名/删除/置顶）**未随 Vue SPA 迁移**。如需补齐：三个路由 + SessionsView 操作列 + 测试。
+- **内置推荐问题「知识库都收录了哪些文档？」仍空壳**：列举型提问无对应工具（`get_doc_stats` 是统计口径，非列举）；「帮我概括一下核心制度」依赖知识库内容覆盖。可选补 `list_docs` 工具或把推荐问题改为与能力匹配的问法（注意 v1.9.4 约束：修法是补真实工具，不是改文案掩盖）。
+- **无效 `mention_sources` 已修**（本轮）；`checkpoints` / `writes` 不在 SQL 白名单维持设计取舍。
+- **附件与知识库低分片段同轮编号**：附件在场时检索低分片段也进编号资料（本轮实测同轮 5 条引用里 4 条是低分知识库片段）——可考虑附件在场时收紧知识库片段数量，让来源更聚焦。

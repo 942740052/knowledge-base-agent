@@ -71,7 +71,7 @@ from guard.refuse import (
     should_refuse,
 )
 from qa.generator import stream_answer_safe
-from qa.prompt import build_prompt, format_docs
+from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.rewrite import rewrite_query
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 from utils.logger import get_logger
@@ -331,11 +331,14 @@ def build_graph(config: Config, user: dict | None = None,
             if visible is not None else sorted(mset)
         )
     # 附件伪文档（v1.8 StageD）：把上传附件转成 Document 编入编号资料——
-    # source=附件名（引用照常标注）、section=用户附件；图每请求重建，
-    # 以闭包注入各节点，无需进 State
+    # source=附件名（引用照常标注）、section=用户附件（v1.9.8 起与
+    # format_docs / citation_details 共用 ATTACHMENT_SECTION 常量，
+    # 资料编号带「（用户附件）」标记、引用明细带 attachment 标志）；
+    # 图每请求重建，以闭包注入各节点，无需进 State
     attachment_docs = [
         Document(page_content=a["text"],
-                 metadata={"source": a["name"], "section": "用户附件"})
+                 metadata={"source": a["name"],
+                           "section": ATTACHMENT_SECTION})
         for a in (attachments or []) if a.get("text")
     ]
     # 会话归属（v0.4.6，FR-027）：登录用户归属本人；免登录回退 cli_user
@@ -483,9 +486,12 @@ def build_graph(config: Config, user: dict | None = None,
         memories = [
             m["content"] for m in list_memories(db_path, user_id, status="confirmed")
         ][:8] if use_memory else []
-        # 智能体设定注入（v1.8 StageB）：追加到 system 条款（build_prompt 内）
+        # 智能体设定注入（v1.8 StageB）：追加到 system 条款（build_prompt 内）；
+        # 附件在场（v1.9.8）：追加「（用户附件）」来源辨析条款，模型能正确
+        # 声明内容来自用户附件，不再答对内容却否认「并非来自附件」
         messages = build_prompt(context_str, state["question"],
-                                memories=memories, agent_prompt=agent_prompt)
+                                memories=memories, agent_prompt=agent_prompt,
+                                has_attachment=bool(attachment_docs))
         # 深度推理模式（v1.8.3）：在 system 末尾追加推理脚手架，
         # 让「先拆解 → 分步推理 → 结构化结论」真正进入生成
         if reasoning:

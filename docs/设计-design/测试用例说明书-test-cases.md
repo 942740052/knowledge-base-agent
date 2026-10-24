@@ -942,7 +942,8 @@
 |---|---|---|
 | 联网检索 | 深度推理「今天上海天气」（`.env` 写入 Tavily key） | `route=web`，分点带 [1][5] 真实引用 ✅ |
 | 工具链路 | 快速问答「最近 AI 行业新闻」 | `route=tools`，真实取数 ✅ |
-| 会话 | 多轮追问 / 续聊 / 重命名 / 置顶 / 删除 | 正常 ✅ |
+| 会话 | 多轮追问 / 续聊（列表 / 明细 / 越权 404） | 正常 ✅ |
+| 会话管理 | 重命名 / 置顶 / 删除 | **【记录失真，v1.9.8 更正】Web 端无 API 与前端入口**：`PATCH/DELETE /api/sessions/{id}`、`POST /api/sessions/{id}/pin` 实测 **405**；`db.rename_session` / `delete_session` / `set_session_pinned` 为 CLI 时代遗留函数，当前无调用方（TC-055 仅覆盖 db 层单测，不代表 Web 可用） |
 | 记忆 | 确认 → 编辑 → 删除（跨用户 404） | 正常 ✅ |
 | Wiki | 生成 1796 字 → 图谱 → 删除 | 正常 ✅ |
 | 附件 | 上传解析 → 提问作答；非法 id 400；不支持格式 400 | 正常 ✅（遗留：模型措辞称「并非来自附件」，仅记录） |
@@ -966,3 +967,45 @@
 - **测试夹具要补元数据**：move 依赖 `doc_meta` 行存在，纯向量库文档（CLI 入库）没有该行；用例需先 `upsert_doc_meta`，否则会误报 404。
 
 
+
+## 23 v1.9.8 验证记录：无效 @ 引用显式 400 + 附件来源标注（2026-10-25）
+
+> 依据交接文档 §24.6 遗留清单继续开发：① 无效 `mention_sources` 静默转联网（v1.9.6 记录、v1.9.7 复确认）；② 附件措辞（v1.9.7 用户选择仅记录，本轮转正修复）；③ 复测推荐问题「公司年假 / 报销流程」（Tavily key 已就位）。另随 mention 400 落地，修复 `chatStream` 错误悬空缺口。
+
+### 23.1 修复前后对照
+
+| 用例 | 修复前 | 修复后 |
+|---|---|---|
+| `mention_sources: ["不存在的文档.md"]` | 静默过滤 → 交集空 → 默认（hybrid）链路**转 `web` 联网** | **400「引用文档不存在或不可见」**，不回显具体 source（防探测） |
+| `mention_sources` 含用户不可见文档（越权） | 静默过滤 → 检索恒空 → refuse | 同上 400（统一文案，不区分两种原因） |
+| 附件提问 | 内容答对，但回答声明「内容并非来自附件」 | 回答明确声明「该内容来自您随消息上传的附件《咖啡机使用说明》，不属于企业知识库收录资料 [5]」 |
+| 引用来源卡（附件轮次） | 附件与知识库引用外观完全相同 | 附件引用卡带蓝色「**用户附件**」徽标（`citations[].attachment` 字段驱动） |
+| 发送时请求级 400（@ 引用不存在 / 智能体停用 / 参数非法等） | **未处理 rejection**——`streaming` 永远停在「生成中」，无任何错误提示（既有缺口，随本轮暴露） | `chatStream(onError)` 回调 → `ElMessage.error` 弹后端文案 + 复位生成态 |
+
+### 23.2 自动化用例变更（`tests/test_api.py`）
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `TestMentions.test_mention_invalid_rejected`（改写自 `test_mention_overreach_filtered`） | 单测 | PASS | 不存在 / 越权（先 `remove_visibility`）/ 合法混提三类均 400 且文案含「引用文档」；admin 提不存在文档同样 400 |
+| `TestMentions.test_mention_valid_unchanged`（新增） | 单测 | PASS | 合法可见 mention 仍 200 + final（防校验误伤） |
+| `TestAttachments.test_attachment_marked_in_prompt`（新增） | 单测 | PASS | `format_docs` 附件片段 `[2] （用户附件）附件内容`；`build_prompt(has_attachment=True)` system 含附件条款且编号 5 起连续；缺省不注入 |
+| `TestAttachments.test_citation_details_attachment_flag`（新增） | 单测 | PASS | `citation_details` 附件条 `attachment is True`、知识库条 `False` |
+| 全量回归 | pytest | PASS | **161/161** 全绿（158 基线 + 3 条新增），全部离线 |
+
+### 23.3 在线实测（真实链路）
+
+| 用例 | 结果 |
+|---|---|
+| 无效 mention（httpx 实测） | 400「引用文档不存在或不可见」✅ |
+| 附件问答（咖啡机使用说明.md） | `route=kb`，回答声明附件来源，citations 附件条 `attachment=True` ✅ |
+| 推荐问题「公司年假有几天？」（快速问答） | **`route=web`**：法定 5/10/15 天 + 未休 300% 补偿，带 [1][8] 引用——v1.9.6 遗留「空壳推荐问题」随 Tavily key 就位兑现 ✅ |
+| 推荐问题「报销流程是什么样的？」（快速问答） | **`route=web`**：申请→审批→核算→支付四环节，带 [1] 引用 ✅ |
+| 浏览器 E2E（DataTransfer 注入附件 → 提问 → 截图） | 引用来源卡「咖啡机使用说明.md」带「用户附件」徽标；正文声明附件来源；知识库引用卡不受影响 ✅ |
+
+### 23.4 关键设计决策留痕
+
+- **显式 400 的安全边界**：统一文案「引用文档不存在或不可见」，不区分「不存在」与「越权」、不回显具体失败 source——与 v1.9.7「越权统一 404」同口径，杜绝通过状态码 / 文案差异探测文档存在性；前端 @ 弹层本就只列可见文档，合法流程零影响。
+- **来源标记三处同源**：`ATTACHMENT_SECTION` 常量贯穿「资料编号（format_docs）→ 引用明细（citation_details）→ 提示词条款（build_prompt）」，`graph.py` 附件伪文档 metadata 引用同一常量——杜绝第二份字面量漂移。
+- **fire-and-forget async 体内 throw 无人接**：`chatStream` 是 `void (async () => …)()`，体内 throw = 未处理 rejection，UI 状态机（streaming）永远不恢复——**异步消费型函数的错误必须经回调上抛**，不能依赖调用方 catch（调用方拿不到 Promise）。
+- **附加条款编号动态化**：`build_prompt` 的记忆（原 5）/ 智能体设定（原 6）条款改为 extras 列表从 5 起连续编号——插入新条款（附件来源）不再写死序号，避免后续每次加条款都手动重排。
+- **IAB 无法打开文件选择器时的上传测试法**：页内 `DataTransfer` + `new File(...)` 注入 `input[type=file]` 后派发 `change` 事件——已沉淀经验仓库，供后续浏览器 E2E 复用。

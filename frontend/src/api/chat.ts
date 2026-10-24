@@ -12,6 +12,8 @@ export interface Citation {
   section: string
   /** 切片序号（v1.7）：旧版索引入库的引用为 null，popover 降级为不可预览 */
   chunk_index: number | null
+  /** 用户附件标记（v1.9.8）：true 时引用卡渲染「用户附件」徽标 */
+  attachment?: boolean
 }
 
 export interface ChunkInfo {
@@ -93,6 +95,7 @@ export function chatStream(
   onFinal: (final: FinalEvent) => void,
   onStage?: (stage: string, status: string) => void,
   extras?: ChatExtras,
+  onError?: (message: string) => void,
 ): AbortController {
   const controller = new AbortController()
   const token = localStorage.getItem('zhiku_token')
@@ -109,10 +112,17 @@ export function chatStream(
         signal: controller.signal,
       })
       if (!resp.ok) {
+        // 400/404 等业务错误（参数校验 / @ 引用不存在 / 智能体停用等）：
+        // 交 onError 提示并终止，不 throw——本函数 async 体内 throw 无人接，
+        // 会变成未处理 rejection 且 streaming 永远停在「生成中」
         const j = await resp.json().catch(() => ({}))
-        throw new Error(j.detail || `HTTP ${resp.status}`)
+        onError?.(j.detail || `HTTP ${resp.status}`)
+        return
       }
-      if (!resp.body) throw new Error('浏览器不支持流式响应')
+      if (!resp.body) {
+        onError?.('浏览器不支持流式响应')
+        return
+      }
 
       const reader = resp.body.getReader()
       const decoder = new TextDecoder('utf-8')
@@ -141,7 +151,9 @@ export function chatStream(
       }
       await consume()
     } catch (e: unknown) {
-      if ((e as Error).name !== 'AbortError') throw e
+      if ((e as Error).name === 'AbortError') return
+      // 网络断开 / 流中途异常：同样交 onError，不让 rejection 悬空
+      onError?.((e as Error).message || '对话请求失败')
     }
   })()
 

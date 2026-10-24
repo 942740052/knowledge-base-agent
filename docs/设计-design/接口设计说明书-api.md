@@ -564,7 +564,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/agents` | POST | Bearer+admin（v1.8.4） | `{name, description?, icon?, prompt?, bindings?, mode?, agent_type?, model_config_id?, temperature?, top_p?, max_tokens?, history_rounds?, welcome_message?, recommended_questions?, kb_enabled?, strict_kb?, web_search?, attachment_enabled?, tools?, mcp_servers?, skills?, long_term_memory?, enabled?, sort_order?}` | 行 dict；name 空 400；`mode`/`agent_type` 非法 400；model_config_id 不存在 400；tools/skills 含未注册 id 400；mcp_servers 中 stdio 缺 command 400；`strict_kb`（v1.8.3）严格库模式：检索未达重排阈值 0.50 时直接返回「该智能体仅依据企业知识库作答」的拒答文案，**不做通用知识兜底、也不转全网搜索**；**类型×联网联动（v1.8.4）**：`agent_type=web/hybrid` 必须 `web_search=true`，否则 400 | 新建智能体 |
 | `/api/agents/{id}` | PATCH | Bearer+admin（v1.8.4） | 同 POST，仅传需变更字段 | `{updated: true}`；**空 body 400**（防止误清空配置）；校验口径同 POST，且**用库中现值合并后再校验**（v1.8.4：只改 `agent_type=web` 或只关 `web_search` 均会被拦）；内置行**允许编辑**（对齐 WeKnora 内置可改不可删）；404 无此行 | 编辑智能体 |
 | `/api/agents/{id}` | DELETE | Bearer+admin（v1.8.2） | — | `{deleted: true}`；内置行 **400**「内置智能体不可删除」；404 无此行 | 删除智能体 |
-| `/api/chat`（v1.8 扩展） | POST | Bearer | `{question, thread_id, model_id?, agent_id?, mention_sources?, attachments?}` | SSE（见 8.2）；`model_id` 指定第三方配置（400 不存在），否则非离线时回退**默认行**；`agent_id`（StageB）注入智能体人设并按 bindings 收窄检索（400 不存在）；`mention_sources`（StageC）@ 文档 source 列表，与可见性/智能体绑定取交集后限定检索，越权 source 静默过滤、交集空 → 拒答；`attachments`（StageD）`[{id, name}]` 引用上传附件——编入编号资料（source=附件名，引用照常标注），检索未命中/低分时仍强制 kb 以附件作答；id 失效/过期 400 | 对话模型/智能体/@限定/附件 |
+| `/api/chat`（v1.8 扩展） | POST | Bearer | `{question, thread_id, model_id?, agent_id?, mention_sources?, attachments?, params?}` | SSE（见 8.2）；`model_id` 指定第三方配置（400 不存在），否则非离线时回退**默认行**；`agent_id`（StageB）注入智能体人设并按 bindings 收窄检索（400 不存在）；`mention_sources`（StageC）@ 文档 source 列表，与可见性/智能体绑定取交集后限定检索，**v1.9.8 起不存在 / 用户不可见的 source 显式 400「引用文档不存在或不可见」**（统一文案不回显具体 source，防探测；修复前静默过滤、交集空后默认链路转联网）；`attachments`（StageD）`[{id, name}]` 引用上传附件——编入编号资料（source=附件名，引用照常标注，**v1.9.8 起附件片段带「（用户附件）」标记 + 引用明细 `attachment` 字段**），检索未命中/低分时仍强制 kb 以附件作答；id 失效/过期 400；`params`（v1.9）检索参数白名单校验（违规 400） | 对话模型/智能体/@限定/附件/检索参数 |
 | `/api/chat/attachments` | POST | Bearer（v1.8 StageD） | multipart `file`（.md/.txt/.pdf/.docx） | `{id, name, chars, preview}`；不支持格式 400；**进程内存态 1 小时过期**（不入库、重启即清），上传后以返回 id 引用于 `/api/chat` 的 attachments | 对话附件上传解析 |
 | `/api/wiki/pages` | GET | Bearer（v1.7） | — | `[{id, title, slug, status, links, updated_at}]`（全员可读） | Wiki 列表 |
 | `/api/wiki/pages/{id}` | GET | Bearer（v1.7） | — | `{id, title, content_md, status, error, sources}`；404 无此页 | Wiki 阅读 |
@@ -590,13 +590,13 @@ data: {"stage": "retrieve", "status": "running"}
 
 event: final
 data: {"route": "kb", "answer": "…", "score": 0.9993,
-       "citations": [{"no": 1, "source": "…", "section": "…", "chunk_index": 6}]}
+       "citations": [{"no": 1, "source": "…", "section": "…", "chunk_index": 6, "attachment": false}]}
 ```
 
 - 逐块：`event: token`，`data: {delta}`（来自 `stream_answer` 的 messages 通道流式增量）；
 - **阶段（v1.7）**：`event: stage`，`data: {stage, status}`——stage ∈ `rewrite / retrieve / generate`，status ∈ `running / done`；由 SSE 三通道（messages/values/updates）捕获 LangGraph 节点生命周期映射（`_NODE_STAGES`：rewrite_node→(rewrite,retrieve)、classify_node→(retrieve,generate)、回答节点→(generate,None)），前端渲染三步指示条；
-- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示）；
-- 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录。
+- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示；**v1.9.8 起 citations 项透传 `attachment` 布尔**——true 为用户上传附件的引用，前端引用卡渲染「用户附件」徽标，来源与知识库文档可辨）；
+- 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录；**v1.9.8 起业务 400（@ 引用不存在 / 参数非法 / 智能体停用等）由 `chatStream` 的 `onError` 回调上抛**——`ElMessage.error` 弹后端文案并复位生成态（修复前 throw 悬空为未处理 rejection，界面永远停在「生成中」）。
 
 **8.2.1 检索参数 `params` 白名单（v1.9）**
 

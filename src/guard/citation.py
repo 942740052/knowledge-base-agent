@@ -41,13 +41,17 @@ def citation_details(numbered: list[tuple[int, Document]]) -> list[dict]:
     与 qa_record.citations 字段（数据库设计说明书 §3.2，JSON 数组）对齐。
     v1.7 增加 chunk_index：引用 popover 按此定位切片原文；旧索引文档
     （v1.7 前入库）缺失时为 None，前端降级为不可预览。
+    v1.9.8 增加 attachment：附件伪文档（section == 用户附件）标记为
+    True，前端引用卡据此渲染「用户附件」徽标，来源可辨。
     """
+    from qa.prompt import ATTACHMENT_SECTION
     return [
         {
             "no": no,
             "source": doc.metadata.get("source", ""),
             "section": doc.metadata.get("section", ""),
             "chunk_index": doc.metadata.get("chunk_index"),
+            "attachment": doc.metadata.get("section") == ATTACHMENT_SECTION,
         }
         for no, doc in numbered
     ]

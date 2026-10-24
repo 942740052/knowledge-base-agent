@@ -1256,6 +1256,74 @@ DB 路径经 `_doc_stats_db_path()` **延迟导入 `config.load_config`**，避�
 
 **结论**：两处均为「路由层有鉴权、数据层缺约束」的典型漏洞；修复把权限口径下沉到 db 层可复用函数，并在测试中固化，避免后续新增接口重复踩坑。
 
+#### v1.9.8 无效 @ 引用显式 400 + 附件来源标注（2026-10-25）
+
+> **触发**：v1.9.7 收口后按交接文档 §24.6 遗留清单继续开发，落地两项遗留修复：① 无效 `mention_sources` 静默转联网（v1.9.6 遗留记录、v1.9.7 再次确认）；② 附件措辞（v1.9.7 用户原选择仅记录，本轮转正修复）。另按计划复测「公司年假 / 报销流程」推荐问题（Tavily key 已可用）。
+
+**1）缺陷一：无效 `mention_sources` 静默转联网**
+
+| 证据 | 结论 |
+|---|---|
+| 传不存在的文件名（如「不存在的文档.md」）作为 `mention_sources` | 后端不校验存在性，静默过滤后交集为空 → 默认（hybrid）链路检索恒空 → **转 `web` 联网搜索** |
+| 用户意图是「只依据我 @ 的这篇文档回答」 | 转联网 = 完全违背用户显式限定意图，且用户得不到任何「文档不存在」的反馈 |
+
+修复（`src/api/chat.py`）：`_validate_mentions(cfg, user, mentions)` 在 `build_graph` **之前**校验——
+
+| 校验维度 | 数据源 | 失败处理 |
+|---|---|---|
+| source 是否真实入库 | 向量库 `list_sources`（权威口径，v1.9.6 约束：`doc_meta` 只是补充表） | 统一 **400「引用文档不存在或不可见」** |
+| 当前用户是否可见 | `auth.visible_sources`（admin/CLI=None 全可见；employee=授权列表） | 同上，**不区分两种原因、不回显具体哪个 source 失败**（防探测） |
+
+**语义口径变化**：越权（不可见）mention 从「静默过滤 → refuse」改为 **400**——越权探测者得不到「文档是否存在」的任何信息（统一文案），而前端 @ 弹层本就只列可见文档，合法流程不受影响。
+
+**2）缺陷二：附件与知识库来源不分，模型否认「来自附件」**
+
+| 证据 | 结论 |
+|---|---|
+| 附件问答内容正确，但回答声明「内容并非来自附件」 | 附件伪文档与知识库切片共用编号体系 + system 条款只说「依据【参考资料】」，模型把附件内容误判为「不是资料本身」 |
+
+修复（三处同步，来源标记贯穿「提示词 → 引用明细 → 前端」）：
+
+| 层 | 文件 | 改动 |
+|---|---|---|
+| 资料编号 | `qa/prompt.py` `format_docs` | `section == ATTACHMENT_SECTION`（常量 `ATTACHMENT_SECTION = "用户附件"`）的片段渲染为 `[n] （用户附件）内容` |
+| system 条款 | `qa/prompt.py` `build_prompt(..., has_attachment=False)` | `has_attachment=True` 时追加第 5 条「带『（用户附件）』标记的内容来自用户随消息上传的附件……引用时同样标注编号，但需说明该内容来自用户附件」；既有 5（记忆）/ 6（智能体设定）条款示编号**顺延为动态编号**（extras 从 5 起连续编号，不再写死） |
+| 引用明细 | `guard/citation.py` `citation_details` | 每条新增 `attachment: bool` 字段（section 等于附件标记） |
+| 前端徽标 | `ChatView.vue` 引用来源卡 | `c.attachment` 为真时文件名旁渲染「用户附件」徽标（浅蓝底），`groupCites` 透传该字段 |
+
+**3）签名变更汇总**
+
+| 函数 | 签名 | 说明 |
+|---|---|---|
+| `_validate_mentions` | `(cfg, user: dict \| None, mentions: list[str]) -> None`（新增，`api/chat.py`） | 逐个校验存在性 + 可见性；任一失败 `HTTPException(400, "引用文档不存在或不可见")`；`mentions` 为空直接返回 |
+| `format_docs` | `(docs) -> str`（行为扩展，签名不变） | 附件片段加「（用户附件）」前缀标记 |
+| `build_prompt` | `(context, question, memories=None, agent_prompt=None, has_attachment=False) -> list[BaseMessage]` | 新增第 5 参（可选，默认 False 向后兼容）；附加条款从第 5 条起动态连续编号 |
+| `citation_details` | `(numbered) -> list[dict]`（行为扩展，签名不变） | 每条引用新增 `attachment` 布尔字段 |
+| `ATTACHMENT_SECTION` | `= "用户附件"`（新增常量，`qa/prompt.py`） | 与 `graph.py` 附件伪文档的 `metadata.section` 同源，杜绝第二份字面量 |
+| `chatStream` | `(question, threadId, onDelta, onFinal, onStage?, extras?, onError?) -> AbortController`（前端扩展，`api/chat.ts`） | 新增第 7 参 `onError`（可选）：非 2xx 响应与流中异常改为回调上抛并终止——**fire-and-forget async 体内 throw 无人接**，原实现 400 会变成未处理 rejection，`streaming` 永远停在「生成中」；`ChatView` 接入后 `ElMessage.error` 弹后端文案并复位生成态 |
+
+**4）测试（`tests/test_api.py`）**
+
+| 用例 | 断言 |
+|---|---|
+| `TestMentions.test_mention_overreach_filtered` **改写** | 越权/不存在 mention 由「refuse」反转为 **400**，文案含「引用文档」；admin mention 任意不存在文档同样 400 |
+| `TestMentions.test_mention_valid_unchanged`（新增） | 合法可见 mention 仍 200 且行为不变（防校验误伤合法链路） |
+| `TestAttachments.test_attachment_marked_in_prompt`（新增，纯函数） | `format_docs` 对附件片段输出「（用户附件）」标记、知识库片段无标记；`build_prompt(has_attachment=True)` system 含附件条款、`False` 不含 |
+| `TestAttachments.test_citation_details_attachment_flag`（新增，纯函数） | `citation_details` 附件条目 `attachment is True`、知识库条目 `False` |
+
+**5）实测与复测（在线，全部 PASS）**
+
+| 用例 | 结果 |
+|---|---|
+| 无效 `mention_sources: ["不存在的文档.md"]` | **400「引用文档不存在或不可见」** ✅（修复前静默转 `web`） |
+| 附件提问「使用咖啡机的第一步是什么？」 | `route=kb`，回答明确声明「该内容来自您随消息上传的附件《咖啡机使用说明》，不属于企业知识库收录资料 [5]」；引用明细附件条 `attachment=True`、知识库条 `False` ✅ |
+| 浏览器 E2E（DataTransfer 注入附件 → 提问） | 引用来源卡「咖啡机使用说明.md」带蓝色**用户附件**徽标，知识库引用卡不受影响；回答正文声明附件来源 ✅ |
+| 推荐问题「公司年假有几天？」（快速问答） | **`route=web`** 真实作答（5/10/15 天 + 300% 未休补偿，带 [1][8] 引用）——v1.9.6 遗留的「空壳推荐问题」随 Tavily key 就位兑现 ✅ |
+| 推荐问题「报销流程是什么样的？」（快速问答） | **`route=web`** 真实作答（申请→审批→核算→支付四环节，带 [1] 引用）✅ |
+
+- 回归：pytest **161/161**（158 基线 + 新增 3 条）；`npm run build` + vue-tsc 通过。
+- 附带发现并修复：`chatStream` 的 fire-and-forget async 体内 throw（含既有 400：智能体停用 / 附件过期 / 参数非法）从未被任何人接住——未处理 rejection + `streaming` 永远停在「生成中」；本轮随 mention 400 落地一并补 `onError` 回调。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。
