@@ -27,6 +27,7 @@ from agent.tools import (
     is_tool_intent,
     load_mcp_tools,
     query_employee,
+    query_db,
     run_tool_calls,
     select_tool_by_rule,
 )
@@ -81,7 +82,10 @@ def test_get_local_tools_registry():
     ("国庆放假公告是什么", True),
     ("统计一下知识库里各类文档的数量", True),
     ("按文件类型分别统计一下", True),
+    ("那 markdown 文件一共有多少个分块", True),
+    ("用 SQL 查一下 qa_record 表有多少条记录", True),
     ("知识库都收录了哪些文档？", False),
+    ("把简历结构整理成表格", False),
     ("系统的拒答阈值是多少？", False),
     ("什么是大模型幻觉？", False),
 ])
@@ -136,9 +140,11 @@ def test_doc_stats_reads_doc_meta(tmp_path, monkeypatch):
 
     out = tools_mod.get_doc_stats.invoke({})
     assert "共 3 个文档" in out and "5 个分块" in out
-    assert "制度规范 2 篇" in out and "未归类 1 篇" in out
-    assert ".md 1 篇" in out and ".docx 1 篇" in out and ".txt 1 篇" in out
-    assert "indexed 2 篇" in out and "failed 1 篇" in out
+    # v1.9.5：每个维度同时给篇数与分块数（制度规范 = a.md 3 + c.txt 2 = 5）
+    assert "制度规范 2 篇 / 5 分块" in out and "未归类 1 篇 / 0 分块" in out
+    assert ".md 1 篇 / 3 分块" in out and ".docx 1 篇 / 0 分块" in out
+    assert ".txt 1 篇 / 2 分块" in out
+    assert "indexed 2 篇 / 5 分块" in out and "failed 1 篇 / 0 分块" in out
 
     only_type = tools_mod.get_doc_stats.invoke({"group_by": "type"})
     assert "按文件类型" in only_type and "按文件夹" not in only_type
@@ -159,8 +165,8 @@ def test_tool_catalog_matches_registry():
             assert tool_id in TOOL_REGISTRY, f"{agent['name']} -> {tool_id}"
 
 
-def test_seed_v5_backfills_doc_stats_tool(tmp_path):
-    """v1.9.4：老库（seed_version=4）升到 5 时补入 get_doc_stats。"""
+def test_seed_v6_backfills_query_db_tool(tmp_path):
+    """v1.9.5：老库（seed_version=4）升到 6 时补入 get_doc_stats + query_db。"""
     import json as _json
 
     from db import get_conn, init_db, seed_builtin_agents
@@ -183,8 +189,123 @@ def test_seed_v5_backfills_doc_stats_tool(tmp_path):
         "SELECT tools, seed_version FROM agent WHERE name = '数据分析师'"
     ).fetchone()
     conn.close()
-    assert row["seed_version"] == 5
-    assert "get_doc_stats" in _json.loads(row["tools"])
+    assert row["seed_version"] == 6
+    tools = _json.loads(row["tools"])
+    assert "get_doc_stats" in tools and "query_db" in tools
+
+
+def test_seed_v3_jump_backfills_tools(tmp_path):
+    """v1.9.5：从 v1.8.3（seed_version=3）跨版本升级也不丢新增工具。"""
+    import json as _json
+
+    from db import get_conn, init_db, seed_builtin_agents
+
+    db = str(tmp_path / "seed3.db")
+    init_db(db)
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    with conn:
+        conn.execute(
+            "UPDATE agent SET seed_version = 3, tools = ? "
+            "WHERE name = '数据分析师'",
+            (_json.dumps(["get_current_time"]),),
+        )
+    conn.close()
+
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    row = conn.execute(
+        "SELECT tools, seed_version FROM agent WHERE name = '数据分析师'"
+    ).fetchone()
+    conn.close()
+    assert row["seed_version"] == 6
+    assert "query_db" in _json.loads(row["tools"])
+
+
+@pytest.mark.parametrize("sql,keyword", [
+    ("DELETE FROM user", "仅允许 SELECT"),
+    ("SELECT * FROM user; DROP TABLE user", "不允许多条"),
+    ("SELECT * FROM user -- 注释", "不允许 SQL 注释"),
+    ("SELECT password_hash FROM user", "敏感列"),
+    ("SELECT * FROM secret_table", "白名单"),
+])
+def test_query_db_rejects_unsafe_sql(sql, keyword):
+    """v1.9.5：只读 SQL 四层安全闸（写操作 / 多语句 / 注释 / 敏感列 / 表白名单）。"""
+    out = query_db.invoke({"sql": sql})
+    assert "未执行" in out and keyword in out
+
+
+def test_query_db_readonly_execution(tmp_path, monkeypatch):
+    """v1.9.5：只读查询真实执行 + 自动补 LIMIT + 敏感列不输出。"""
+    from agent import tools as tools_mod
+    from db import get_conn, init_db, seed_builtin_agents
+
+    db = str(tmp_path / "sql.db")
+    init_db(db)
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    with conn:
+        for i in range(3):
+            conn.execute(
+                "INSERT INTO user(username, password_hash, role, created_at) "
+                "VALUES(?,?,?, '2026-01-01')",
+                (f"probe{i}", "hash", "employee"),
+            )
+    conn.close()
+    monkeypatch.setattr(tools_mod, "_doc_stats_db_path", lambda: db)
+
+    out = tools_mod.query_db.invoke(
+        {"sql": "SELECT role, COUNT(*) AS n FROM user GROUP BY role"})
+    assert "查询结果" in out and "employee" in out
+
+    no_limit = tools_mod.query_db.invoke({"sql": "SELECT id FROM user"})
+    assert "查询结果" in no_limit
+
+    bad = tools_mod.query_db.invoke({"sql": "SELECT nope FROM user"})
+    assert "执行失败" in bad and "可查表" in bad
+
+
+def test_select_tool_by_rule_chunk_followup():
+    """v1.9.5：多轮追问「markdown 文件多少个分块」命中文档统计。"""
+    tools = get_tools_by_ids(["get_doc_stats"])
+    fn, kwargs = select_tool_by_rule("那 markdown 文件一共有多少个分块", tools)
+    assert fn.name == "get_doc_stats"
+
+
+def test_react_with_tools_multiround():
+    """v1.9.5：有界多轮 ReAct——两步取数（查表清单 → 逐表计数）可完成。"""
+    from agent.graph import _react_with_tools
+
+    class FakeBound:
+        def __init__(self, replies):
+            self.replies = list(replies)
+
+        def invoke(self, _msgs):
+            return self.replies.pop(0)
+
+    replies = [
+        AIMessage(content="先查表清单", tool_calls=[
+            {"name": "get_current_time", "args": {}, "id": "r1"}]),
+        AIMessage(content="再逐表计数", tool_calls=[
+            {"name": "get_weather", "args": {"city": "北京"}, "id": "r2"}]),
+        AIMessage(content="最终清单：共 2 张表"),
+    ]
+    ai, called = _react_with_tools(FakeBound(replies), [], get_local_tools())
+    assert ai.content == "最终清单：共 2 张表"
+    assert called == ["get_current_time", "get_weather"]
+
+
+def test_react_with_tools_caps_rounds():
+    """v1.9.5：轮次上限生效，模型持续要工具也不会无限循环。"""
+    from agent.graph import _react_with_tools
+
+    class LoopBound:
+        def invoke(self, _msgs):
+            return AIMessage(content="", tool_calls=[
+                {"name": "get_current_time", "args": {}, "id": uuid.uuid4().hex}])
+
+    ai, called = _react_with_tools(LoopBound(), [], get_local_tools(), max_rounds=2)
+    assert len(called) == 2 and ai.content == ""
 
 
 # ---------- TC-026：工具调用执行与降级（FR-024/026） ----------

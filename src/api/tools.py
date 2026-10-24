@@ -22,7 +22,8 @@ def tool_registry(user: dict = Depends(get_current_user)):
         {
             "key": "local",
             "name": "本地演示工具",
-            "desc": "时间 / 天气 / 员工 / 文档统计 / 网络搜索（agent/tools.py 注册）",
+            "desc": "时间 / 天气 / 员工 / 文档统计 / 数据库查询 / 网络搜索"
+                    "（agent/tools.py 注册）",
             "enabled": local_enabled,
             "tools": [
                 {"name": t["id"], "desc": t["desc"]}

@@ -1307,7 +1307,7 @@ _BUILTIN_AGENTS = [
         "welcome_message": "我是数据分析师，可以帮你查数据、做统计、给结论。",
         "recommended_questions": ["统计一下知识库里各类文档的数量", "把结果整理成表格"],
         "tools": ["get_current_time", "get_weather", "query_employee",
-                  "get_doc_stats"],
+                  "get_doc_stats", "query_db"],
         "skills": ["table"], "temperature": 0.1, "max_tokens": 2048,
     },
 ]
@@ -1322,7 +1322,9 @@ def seed_builtin_agents(db_path: str) -> None:
     知识库未命中时自动转联网搜索（此前 rag 类型只会用通用知识兜底）。
     v1.9.4（seed_version=5）：数据分析师补 get_doc_stats 工具——推荐问题
     「统计知识库里各类文档的数量」此前无对应取数工具，必然落兜底。
-    两级升级都只动行为列，不动用户已编辑的 name / description / prompt / bindings。
+    v1.9.5（seed_version=6）：数据分析师补 query_db 只读 SQL 工具，并把
+    文档统计升级为按维度输出分块数；同样只补「预设有 tools」的智能体。
+    所有升级分支都只动行为列，不动用户已编辑的 name / description / prompt / bindings。
     """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -1341,7 +1343,7 @@ def seed_builtin_agents(db_path: str) -> None:
                             welcome_message, recommended_questions, tools,
                             skills, strict_kb, web_search, is_builtin,
                             seed_version, created_at)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,5,?)""",
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,6,?)""",
                         (a["name"], a["description"], a["icon"], a["prompt"],
                          "[]", a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -1360,7 +1362,7 @@ def seed_builtin_agents(db_path: str) -> None:
                                temperature = ?, max_tokens = ?,
                                welcome_message = ?, recommended_questions = ?,
                                tools = ?, skills = ?, strict_kb = ?,
-                               web_search = ?, seed_version = 5
+                               web_search = ?, seed_version = 6
                            WHERE id = ?""",
                         (a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -1374,27 +1376,39 @@ def seed_builtin_agents(db_path: str) -> None:
                          row["id"]),
                     )
                 elif (row["seed_version"] or 0) < 4:
-                    # v1.8.3 已升过行为列的行：只改「类型 + 联网开关」
-                    conn.execute(
-                        """UPDATE agent SET agent_type = ?, web_search = ?,
-                               seed_version = 5 WHERE id = ?""",
-                        (a.get("agent_type", "rag"),
-                         1 if a.get("web_search") else 0,
-                         row["id"]),
-                    )
-                elif (row["seed_version"] or 0) < 5:
-                    # v1.9.4：只给「预设有工具」的内置智能体补工具清单
+                    # v1.8.3 已升过行为列的行：改「类型 + 联网开关」；
+                    # v1.9.5：同一分支顺带补预设有工具的智能体清单，
+                    # 避免从 v1.8.3 跨版本升级时漏掉新增工具
+                    if a.get("tools"):
+                        conn.execute(
+                            """UPDATE agent SET agent_type = ?, web_search = ?,
+                                   tools = ?, seed_version = 6 WHERE id = ?""",
+                            (a.get("agent_type", "rag"),
+                             1 if a.get("web_search") else 0,
+                             json.dumps(a["tools"], ensure_ascii=False),
+                             row["id"]),
+                        )
+                    else:
+                        conn.execute(
+                            """UPDATE agent SET agent_type = ?, web_search = ?,
+                                   seed_version = 6 WHERE id = ?""",
+                            (a.get("agent_type", "rag"),
+                             1 if a.get("web_search") else 0,
+                             row["id"]),
+                        )
+                elif (row["seed_version"] or 0) < 6:
+                    # v1.9.4/v1.9.5：只给「预设有工具」的内置智能体补工具清单
                     # （数据分析师）；其余智能体仅推进版本号，避免清空
                     # 用户给它们自选的工具
                     if a.get("tools"):
                         conn.execute(
-                            "UPDATE agent SET tools = ?, seed_version = 5 "
+                            "UPDATE agent SET tools = ?, seed_version = 6 "
                             "WHERE id = ?",
                             (json.dumps(a["tools"], ensure_ascii=False), row["id"]),
                         )
                     else:
                         conn.execute(
-                            "UPDATE agent SET seed_version = 5 WHERE id = ?",
+                            "UPDATE agent SET seed_version = 6 WHERE id = ?",
                             (row["id"],),
                         )
     finally:

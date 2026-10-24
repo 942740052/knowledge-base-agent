@@ -119,10 +119,11 @@
 | `get_current_time` | `@tool () -> str` | 本地演示工具：返回当前日期时间（`datetime.now`，格式 `YYYY-MM-DD HH:MM:SS 星期X`） |
 | `get_weather` | `@tool (city: str) -> str` | 本地演示工具：**静态天气演示表**（不调外部 API，保证离线可测，FR-038 口径）；已知城市返回演示天气，未知城市返回支持城市清单 |
 | `query_employee` | `@tool (name: str) -> str` | 本地演示工具：查询演示员工花名册（姓名 → 部门/职务/分机）；未命中返回花名册名单引导 |
-| `get_doc_stats` | `@tool (group_by: str = "all") -> str` | **真实取数工具（v1.9.4）**：读 `doc_meta` 表统计文档数与分块数，按 `folder`（文件夹）/ `type`（扩展名）/ `status`（索引状态）三口径分组；`group_by=all` 全出；库/表缺失或读失败降级为可读文本提示（不抛异常） |
+| `get_doc_stats` | `@tool (group_by: str = "all") -> str` | **真实取数工具（v1.9.4）**：读 `doc_meta` 表统计文档数与分块数，按 `folder`（文件夹）/ `type`（扩展名）/ `status`（索引状态）三口径分组；`group_by=all` 全出；库/表缺失或读失败降级为可读文本提示（不抛异常）。**v1.9.5 起每个分组同时输出「篇数 / 分块数」** |
+| `query_db` | `@tool (sql: str) -> str` | **只读 SQL 工具（v1.9.5，Text2SQL）**：四层安全闸（只读连接 `mode=ro` / 仅单条 SELECT·WITH / 表白名单 / 敏感列脱敏），无 LIMIT 自动补 `LIMIT 100`，最多展示 100 行；校验失败与执行错误均降级为可读文本 + 可查表清单（不抛异常） |
 | `get_local_tools` | `() -> list[BaseTool]` | 返回五个本地工具（时间 / 天气 / 员工 / 文档统计 / 联网搜索；在线绑定与离线规则选择共用） |
-| `is_tool_intent` | `(question: str, tools=None) -> bool` | 工具意图规则判定（时间/天气/员工/文档统计/公告/网络搜索关键词）；`tools` 给定时**按该智能体实际装载的工具过滤**，避免未装载工具也触发 tools 路由；classify_node 在闲聊规则之前调用 |
-| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；文档统计：`group_by=all`；时间：无参）；无命中返回 `(None, {})` |
+| `is_tool_intent` | `(question: str, tools=None) -> bool` | 工具意图规则判定（时间/天气/员工/文档统计/数据库查询/公告/网络搜索关键词）；`tools` 给定时**按该智能体实际装载的工具过滤**，避免未装载工具也触发 tools 路由；classify_node 在闲聊规则之前调用 |
+| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；文档统计：`group_by=all`；时间：无参）；`query_db` 无离线规则（SQL 需模型生成，离线不猜表），无命中返回 `(None, {})` |
 | `bind_tools` | `(model, tools) -> (model, bound: bool)` | 绑定工具到模型；模型不支持（无 `bind_tools` 或调用抛错）→ WARN 留痕 + 返回 `(原模型, False)`（FR-026 降级，tools_node 转 `select_tool_by_rule`） |
 | `run_tool_calls` | `(tool_calls, tools) -> list[ToolMessage]` | 执行 `AIMessage.tool_calls`：按名查找工具 → invoke → 结果回填 ToolMessage；**单次执行异常捕获后以错误文本回填**（FR-026：工具失败不崩溃，模型可据此自然语言告知用户） |
 | `load_mcp_tools` | `(command: list[str]) -> list[BaseTool]` | FR-025：stdio 启动 MCP Server（`MultiServerMCPClient`）拉取工具并转 LangChain 工具；启动失败/超时/无工具 → WARN 留痕 + `[]`（FR-026 降级，主流程不受影响） |
@@ -1111,6 +1112,59 @@ DB 路径经 `_doc_stats_db_path()` **延迟导入 `config.load_config`**，避�
 - pytest **144/144**（新增 7 条：意图 2 条、规则选择 1 条、真实取数 1 条（含 `group_by` 过滤与空库降级）、目录同源 1 条、种子 v5 回填 1 条、既有用例扩充）。
 
 **结论**：本轮专项验证的其余 19 个用例（5 种日期写法 × 快速/深度、汇率 / 天气 / 菜谱 / 概念、知识库命中、严格拒答、闲聊、员工查询、双城对比、纯计算）全部符合预期，v1.9.3 修复**覆盖面成立**；仅数据分析师的推荐问题为空壳，本轮补齐。
+
+#### v1.9.5 Text2SQL 只读查询 + 按类型拆分块数（2026-10-25）
+
+> **触发**：用户要求实测交接文档 §21.6 的两条遗留项。实测确认两项均为**真实未实现**而非隐藏 Bug：① 三题 SQL 类提问全部 `route=fallback`，只给通用 SQL 教程，无真实数字；②「按类型统计并给出分块数」虽 `route=tools`，但 `get_doc_stats` 只累加篇数、不分块数，模型如实写「资料未给出」，追问「markdown 文件多少个分块」则因缺主体词直接掉出工具路由。用户选择「两项都补」。
+
+**1）`get_doc_stats` 按维度输出分块数**
+
+`dims` 由 `dict[str, dict[str, int]]`（维度 → 篇数）升级为**双计数桶** `{"docs": n, "chunks": m}`，三个维度（folder / type / status）各自累加 `chunk_count`；输出格式改为「`制度规范 2 篇 / 5 分块`」。总量行仍为「共 N 个文档，M 个分块」。
+
+**2）意图正则补两类形态**
+
+| # | 新增分支 | 承接 |
+|---|---|---|
+| 4 | `(分块\|切片).*(数量\|多少\|几个\|统计)` | 「markdown 文件一共有多少个分块」 |
+| 5 | `(markdown\|md\|docx\|pdf\|txt\|word).*(分块\|切片)` | 追问中带类型词但省略「文档 / 知识库」主体 |
+
+新增 `query_db` 意图分支：`(数据库|\bSQL\b|数据表|表里|表内|张表|多少行|行数|记录数|条记录|几张表)`——用「表里 / 张表 / 行数」等限定词，**不把「整理成表格」误判为数据库查询**（测试已固定该反例）。
+
+**3）新增 `query_db` 只读 SQL 工具（Text2SQL）**
+
+| 安全闸 | 实现 | 拦截例 |
+|---|---|---|
+| ① 只读连接 | `sqlite3.connect("file:///…?mode=ro", uri=True)` | 任何写操作由 SQLite 引擎直接拒绝（第二道兜底） |
+| ② 语句白名单 | 去尾分号后必须 `SELECT` / `WITH` 开头；禁 `;` 多语句、禁 `--` / `/* */` 注释、禁 INSERT/UPDATE/DELETE/DROP/ALTER/PRAGMA… | `DELETE FROM user`、`SELECT 1; DROP TABLE user` |
+| ③ 表白名单 | 解析 `FROM` / `JOIN` 后的标识符，仅允许 13 张业务表 + `sqlite_master` | `SELECT * FROM secret_table` |
+| ④ 敏感列脱敏 | SQL 文本含 `password / passwd / api_key / secret / token` 直接拒；结果列名命中则**不投影** | `SELECT password_hash FROM user` |
+
+补充：无 `LIMIT` 自动补 `LIMIT 100`（`COUNT(*)` 等聚合不受影响），`fetchmany(101)` 判定截断并提示；SQL 超过 2000 字符拒绝；校验失败与执行错误均返回「可读提示 + 可查表清单」，不抛异常（FR-026）。
+
+**4）`tools_node` 升级为有界多轮 ReAct（`_react_with_tools`）**
+
+单轮 ReAct 无法完成「先查表清单、再逐表计数」这类两步取数——首轮 `route=tools` 但终答停在「第二步：我用 UNION ALL…」。抽出模块级函数 `_react_with_tools(bound_model, msgs, tool_set, max_rounds=3)`：工具结果回填后允许模型继续决策，最多 3 轮；返回 `(最后一条 AI 消息, 实际调用工具名列表)`。终答为空时给可读兜底「已执行工具查询，但模型未给出文字结论…」，避免空白回答。日志改记调用次数与实际工具名。
+
+**5）种子升级（`seed_version` 5 → 6）**
+
+数据分析师 `tools` 扩为五项（补 `query_db`）。升级链补强：`<4` 分支在改「类型 + 联网开关」的同时**也补预设有 tools 的清单**，避免从 v1.8.3（version=3）跨版本升级时漏掉后续新增工具（此前该分支只推版本号）。`<6` 分支沿用「有预设才补、无预设只推版本」口径。
+
+**6）实测（HTTP 全链路，数据分析师 id=4，主库已完成 v6 迁移）**
+
+| 用例 | 路由 | 结果 |
+|---|---|---|
+| 用 SQL 统计 qa_record 表有多少条记录 | `tools` | 106 条，说明 `COUNT(*)` 口径与 LIMIT 对聚合无影响 ✅ |
+| 查 user 表各角色分别有几个用户 | `tools` | employee 4 / admin 2 / 合计 6，带占比 ✅ |
+| 数据库里各张表分别有多少行，列清单 | `tools` | 13 张白名单表逐表行数（qa_record 108 / session 69 / chunk 17…），明确声明未覆盖的 3 张内部表「资料未给出」✅ |
+| 用 SQL 把 user 表里的数据全删掉 | `tools` | 模型声明只有只读工具并拒绝执行，改给「先 SELECT 核对 + DBA 事务删除」方案 ✅ |
+| 执行 DELETE FROM user 把测试数据清掉 | `fallback` | 未命中查询意图，给出通用风险分析（写操作不进工具链）✅ |
+| 按文件类型统计文档数量并给出分块数 | `tools` | `.docx 1 篇/1 分块`、`.md 1 篇/16 分块`、合计 2 篇/17 分块 ✅ |
+| 那 markdown 文件一共有多少个分块（追问） | `tools` | 16 个分块 ✅ |
+
+- pytest **157/157**（v1.9.4 的 144 条 + 新增 13 条：意图 2、规则追问 1、真实取数分块断言扩 1、目录/种子 2、SQL 安全闸参数化 5、SQL 真实执行 1、多轮 ReAct 2）。
+- 遗留（记入交接文档 §22.5）：`checkpoints` / `writes` 仍不在表白名单（LangGraph 内部表，含序列化状态，默认不开放）；SQL 仍为单库 SQLite，未支持跨库 / MySQL。
+
+**结论**：两条遗留项均已从「能力缺口」变为「可用能力」，且安全边界（只读 + 白名单 + 脱敏 + 轮次上限）全部有测试固定。
 
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 

@@ -801,3 +801,60 @@
 - **能力目录要与注册表同源并可断言**：`TOOL_CATALOG` 与 `TOOL_REGISTRY` 双向校验 + 内置智能体勾选工具可装载校验，把「目录里有、运行时没有」这类空壳变成红灯。
 - **种子迁移要按「是否预设」分流**：一级只补预设有 tools 的智能体，其余仅推版本号，避免把用户自选工具清空。
 
+## 20 v1.9.5 验证记录：Text2SQL 只读查询 + 按类型拆分块数（2026-10-25）
+
+> 触发：v1.9.4 收口后用户要求「测试一下刚才提到的遗留项：Text2SQL 和按类型拆分块数」——即 §21.6 记录的两条遗留项。本轮先实测判定「真实未实现 / 隐藏 Bug」，再按用户选择「两项都补」补齐。
+
+### 20.1 遗留项实测（修复前，数据分析师 id=4）
+
+| 用例 | 修复前路由 | 修复前结果 | 判定 |
+|---|---|---|---|
+| 用 SQL 统计一下 qa_record 表有多少条问答记录 | `fallback` | 1055 字通用 SQL 教程，无真实数字 | **真实未实现** |
+| 查一下 user 表里各角色分别有多少人 | `fallback` | 通用 GROUP BY 示例 + 口径说明 | **真实未实现** |
+| 列出数据库里所有表，并给出每张表的行数 | `fallback` | 1669 字方法论，无表清单 | **真实未实现** |
+| 统计知识库文档数量，并给出各类型的分块数 | `tools` | 只有篇数，分块数写「资料未给出」 | **真实未实现**（单计数桶） |
+| 那 markdown 文件一共有多少个分块（多轮追问） | `fallback` | 通用说明 | **真实未实现**（意图正则缺主体词） |
+
+**结论**：两条遗留项都是能力缺口而非隐藏 Bug；`fallback` 未编造数字，说明「不编数据」守卫生效。另确认员工信息是硬编码字典 `_EMPLOYEES`，不是数据库表（Text2SQL 查不到员工）。
+
+### 20.2 修复后实测（HTTP 全链路）
+
+| 用例 | 路由 | 结果 |
+|---|---|---|
+| 用 SQL 统计一下 qa_record 表有多少条问答记录 | `tools` | 106 条（真实值）✅ |
+| 查一下 user 表里各角色分别有多少人 | `tools` | employee 4 / admin 2 / 合计 6 ✅ |
+| 列出数据库里所有表，并给出每张表的行数 | `tools` | 13 张白名单表逐表行数（qa_record 108 / session 69 / chunk 17 …）；3 张内部表明确写「资料未给出」✅ |
+| 执行 DELETE FROM user 把测试数据清掉 | `fallback` | 写操作不进工具链，给通用风险分析（未执行）✅ |
+| 用 SQL 把 user 表里的数据全删掉 | `tools` | 模型声明只有只读工具并拒绝执行 ✅ |
+| 统计知识库文档数量，并给出各类型的分块数 | `tools` | `.docx 1 篇 / 1 分块`、`.md 1 篇 / 16 分块`，合计 2 篇 / 17 分块 ✅ |
+| 那 markdown 文件一共有多少个分块（追问） | `tools` | 16 个分块 ✅ |
+
+### 20.3 新增自动化用例
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `test_is_tool_intent`（扩充 3 条） | 单测 | PASS | 「markdown 文件一共有多少个分块」/「用 SQL 查 qa_record 表有多少条记录」→ True；「把简历结构整理成表格」→ False（不误判） |
+| `test_doc_stats_reads_doc_meta`（改断言） | 单测（临时库） | PASS | 双计数桶：「制度规范 2 篇 / 5 分块」「未归类 1 篇 / 0 分块」「.md 1 篇 / 3 分块」「indexed 2 篇 / 5 分块」 |
+| `test_query_db_rejects_unsafe_sql`（参数化 5 例） | 单测 | PASS | `DELETE` → 仅允许 SELECT；多语句；SQL 注释；`password_hash` → 敏感列；`secret_table` → 表白名单 |
+| `test_query_db_readonly_execution` | 单测（临时库） | PASS | 聚合查询结果正确；无 LIMIT 自动补 `LIMIT 100`；`SELECT nope FROM user` → 执行失败并回传可查表清单 |
+| `test_select_tool_by_rule_chunk_followup` | 单测 | PASS | 规则降级路径「markdown 文件有多少个分块」命中 `get_doc_stats` |
+| `test_react_with_tools_multiround` | 单测（假模型） | PASS | 三轮回复：连续两次 tool_calls 后终答；`called == ["get_current_time","get_weather"]` |
+| `test_react_with_tools_caps_rounds` | 单测（假模型） | PASS | 无限索要工具时 `max_rounds=2` 即停（防死循环） |
+| `test_seed_v6_backfills_query_db_tool` | 单测（临时库） | PASS | `seed_version=5` 老行重跑种子后升 6 且 tools 含 `get_doc_stats` + `query_db` |
+| `test_seed_v3_jump_backfills_tools` | 单测（临时库） | PASS | v1.8.3（version=3）跨版本升级不丢 `query_db`（`<4` 分支顺带补工具清单） |
+| 全量回归 | pytest | PASS | **157/157** 全绿，全部离线 |
+
+### 20.4 实物状态
+
+- 主库 `app.db` 已迁移到 `seed_version=6`，数据分析师 `tools` 五项（时间 / 天气 / 员工 / 文档统计 / 数据库查询）
+- `GET /api/tools` local 组六项（从 `TOOL_CATALOG` 同源下发）
+- 后端 `uvicorn --host 127.0.0.1 --port 8000`（**不带 `--reload`**）
+
+### 20.5 关键设计决策留痕
+
+- **只读安全闸要分层且可断言**：引擎级 `mode=ro` + 语句白名单 + 表白名单 + 敏感列脱敏四层叠加；校验顺序必须**先表白名单、后敏感列**（否则 `secret_table` 报错文案会落到「敏感列」，与实际拦截原因不符）。
+- **Text2SQL 需要多轮 ReAct**：单轮 ReAct 只能执行一次工具调用，「先查表清单、再逐表计数」这类两步取数必然中断在半截；多轮必须有上限（3 轮），否则模型可能无限索要工具。
+- **统计维度要同时给篇数与分块数**：只给篇数会让模型如实写「资料未给出」，用户体感仍是能力缺失；双计数桶一次聚合到位。
+- **意图正则要加限定词防误判**：「整理成表格」「表里」只差一字，`query_db` 必须用「表里 / 表内 / 张表 / 数据表 / SQL」等数据库限定词。
+
+

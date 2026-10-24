@@ -5,6 +5,8 @@
 三层能力：
 1. 本地演示工具（get_current_time / get_weather / query_employee）——静态数据，
    不调外部 API，离线可测（FR-038 口径），联机/离线行为一致；
+   v1.9.4 新增 get_doc_stats（读 doc_meta 真实统计），v1.9.5 新增 query_db
+   （只读 SQL，四层安全闸）——两者也注册在 TOOL_REGISTRY，按智能体装载生效；
 2. 工具调用循环（FR-024）：在线 bind_tools 单轮 ReAct（模型决策 tool_calls →
    执行 → 回填 → 二次 invoke 终答）；离线降级 select_tool_by_rule 规则选工具；
 3. MCP 集成（FR-025）：langchain-mcp-adapters 经 stdio 拉起外部 Server，
@@ -59,7 +61,16 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
     "get_doc_stats": re.compile(
         r"((知识库|文档|资料).*(数量|统计|多少|几个|几篇|总数)|"
         r"(数量|统计|多少|几个|几篇|总数).*(知识库|文档|资料)|"
-        r"(文件类型|索引状态|文件夹).*(统计|数量|多少|几篇))"
+        r"(文件类型|索引状态|文件夹).*(统计|数量|多少|几篇)|"
+        r"(分块|切片).*(数量|多少|几个|统计)|"
+        r"(markdown|md|docx|pdf|txt|word).*(分块|切片))",
+        re.IGNORECASE,
+    ),
+    # v1.9.5 Text2SQL：数据库 / SQL / 表清单类诉求。用「表里 / 表内 / 张表 /
+    # 数据表」等限定词，避免把「整理成表格」误判为数据库查询
+    "query_db": re.compile(
+        r"(数据库|\bSQL\b|数据表|表里|表内|张表|多少行|行数|记录数|条记录|几张表)",
+        re.IGNORECASE,
     ),
     "get_notice": re.compile(r"(公告|通知)"),
     # v1.8.2 网络搜索：显式搜索诉求（资讯/新闻/最新），与知识库检索区分
@@ -132,14 +143,19 @@ def get_doc_stats(group_by: str = "all") -> str:
 
     total = len(rows)
     chunks = sum(int(r["chunk_count"] or 0) for r in rows)
-    dims: dict[str, dict[str, int]] = {"folder": {}, "type": {}, "status": {}}
+    # v1.9.5：每个维度同时累计「篇数 + 分块数」，支持按类型看分块明细
+    dims: dict[str, dict[str, dict[str, int]]] = {
+        "folder": {}, "type": {}, "status": {},
+    }
     for r in rows:
         folder = folders.get(r["folder_id"]) or "未归类"
         ext = (_Path(r["source"]).suffix or "无扩展名").lower()
         status = r["status"] or "unknown"
-        dims["folder"][folder] = dims["folder"].get(folder, 0) + 1
-        dims["type"][ext] = dims["type"].get(ext, 0) + 1
-        dims["status"][status] = dims["status"].get(status, 0) + 1
+        n = int(r["chunk_count"] or 0)
+        for key, group in (("folder", folder), ("type", ext), ("status", status)):
+            bucket = dims[key].setdefault(group, {"docs": 0, "chunks": 0})
+            bucket["docs"] += 1
+            bucket["chunks"] += n
 
     labels = {"folder": "按文件夹", "type": "按文件类型", "status": "按索引状态"}
     wanted = list(labels) if (group_by or "all") == "all" else [group_by]
@@ -147,11 +163,128 @@ def get_doc_stats(group_by: str = "all") -> str:
     for key in wanted:
         if key not in dims:
             continue
-        items = "；".join(f"{k} {v} 篇" for k, v in
-                          sorted(dims[key].items(), key=lambda x: (-x[1], x[0])))
-        lines.append(f"{labels[key]}：{items}")
+        items = "；".join(
+            f"{k} {v['docs']} 篇 / {v['chunks']} 分块" for k, v in
+            sorted(dims[key].items(), key=lambda x: (-x[1]["docs"], x[0]))
+        )
+        lines.append(f"{labels[key]}：{items}" if items else f"{labels[key]}：无")
     if len(lines) == 1:
         lines.append("（group_by 仅支持 all / folder / type / status）")
+    return "\n".join(lines)
+
+
+# ---------------- v1.9.5 Text2SQL：只读 SQL 查询 ----------------
+# 四层安全闸：① 只读连接（SQLite mode=ro，写操作由引擎直接拒绝）；
+# ② 语句白名单（仅单条 SELECT/WITH，禁多语句 / 注释 / DDL / DML）；
+# ③ 表白名单（只允许查询下列业务表与表清单，其他库/系统表不可见）；
+# ④ 敏感列脱敏（结果集中 password / api_key / token 等列不输出）。
+_SQL_ALLOWED_TABLES = (
+    "user", "doc_visibility", "session", "qa_record", "folder", "doc_meta",
+    "chunk", "ingest_task", "memory", "wiki_page", "wiki_edge",
+    "agent", "model_config", "sqlite_master",
+)
+_SQL_WRITE_WORDS = re.compile(
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH|"
+    r"PRAGMA|VACUUM|TRUNCATE|EXEC|GRANT|REVOKE)\b", re.IGNORECASE)
+_SQL_SENSITIVE = re.compile(
+    r"(password|passwd|api_key|secret|token)", re.IGNORECASE)
+_SQL_TABLE_REF = re.compile(
+    r"\b(?:FROM|JOIN)\s+([A-Za-z_][A-Za-z0-9_.]*)", re.IGNORECASE)
+
+
+def _sqlite_ro_uri(db_path: str) -> str:
+    """SQLite 只读 URI（Windows/POSIX 通用，写操作由引擎拒绝）。"""
+    from pathlib import Path as _Path
+    posix = _Path(db_path).resolve().as_posix()
+    return f"file:///{posix.lstrip('/')}?mode=ro"
+
+
+def _sql_table_hint() -> str:
+    return "、".join(t for t in _SQL_ALLOWED_TABLES if t != "sqlite_master")
+
+
+def _validate_readonly_sql(sql: str) -> str | None:
+    """只读 SQL 预校验（返回错误文案；None = 通过）。"""
+    text = (sql or "").strip()
+    if not text:
+        return "SQL 为空"
+    if len(text) > 2000:
+        return "SQL 过长（上限 2000 字符）"
+    body = text.rstrip(";").strip()
+    if ";" in body:
+        return "不允许多条语句"
+    if "--" in body or "/*" in body or "*/" in body:
+        return "不允许 SQL 注释"
+    if not re.match(r"^(SELECT|WITH)\b", body, re.IGNORECASE):
+        return "仅允许 SELECT / WITH 查询"
+    bad_word = _SQL_WRITE_WORDS.search(body)
+    if bad_word:
+        return f"包含禁止的写操作关键字：{bad_word.group(1).upper()}"
+    refs = {m.group(1).split(".")[-1].lower()
+            for m in _SQL_TABLE_REF.finditer(body)}
+    if re.search(r"\bFROM\b", body, re.IGNORECASE) and not refs:
+        return "无法解析查询表名"
+    bad_tables = sorted(r for r in refs if r not in _SQL_ALLOWED_TABLES)
+    if bad_tables:
+        return f"表不在白名单：{'、'.join(bad_tables)}"
+    if _SQL_SENSITIVE.search(body):
+        return "不允许直接引用敏感列（password / api_key / token 等）"
+    return None
+
+
+@tool
+def query_db(sql: str) -> str:
+    """执行只读 SQL 查询企业数据库（SQLite；仅 SELECT/WITH，自动补 LIMIT 100）。
+
+    可查表：user(id,username,role,created_at)、doc_meta(source,folder_id,status,
+    chunk_count,created_at)、chunk(doc_source,chunk_index,content,section)、
+    folder(id,name,parent_id)、session(id,user_id,title,created_at,updated_at)、
+    qa_record(session_id,question,answer,refused,created_at)、agent(name,mode,
+    agent_type)、model_config(name,provider,model_name)、memory、wiki_page、
+    wiki_edge、ingest_task、doc_visibility；sqlite_master 可用来列现有表名。
+    禁止写操作 / 多语句 / 注释 / 敏感列。
+
+    Args:
+        sql: 单条 SELECT 查询语句
+    """
+    import sqlite3
+    from pathlib import Path as _Path
+
+    err = _validate_readonly_sql(sql)
+    if err:
+        return f"SQL 未执行（安全校验）：{err}。可查表：{_sql_table_hint()}。"
+    db_path = _doc_stats_db_path()
+    if not _Path(db_path).exists():
+        return "数据库文件不存在，无法执行查询。"
+    stmt = sql.strip().rstrip(";").strip()
+    if not re.search(r"\bLIMIT\b", stmt, re.IGNORECASE):
+        stmt += " LIMIT 100"
+    try:
+        conn = sqlite3.connect(_sqlite_ro_uri(db_path), uri=True)
+    except sqlite3.Error as e:  # noqa: BLE001 —— 连接失败降级为文本提示
+        logger.warning("只读查询连接失败（降级提示）：%s", e)
+        return f"数据库连接失败：{e}"
+    try:
+        cur = conn.execute(stmt)
+        cols = [d[0] for d in (cur.description or [])]
+        visible = [(i, c) for i, c in enumerate(cols)
+                   if not _SQL_SENSITIVE.search(c)]
+        rows = cur.fetchmany(101)
+    except sqlite3.Error as e:  # noqa: BLE001 —— SQL 错误降级并给出表清单
+        logger.warning("只读查询失败（降级提示）：%s", e)
+        return f"SQL 执行失败：{e}。可查表：{_sql_table_hint()}。"
+    finally:
+        conn.close()
+
+    if not visible:
+        return "查询成功，但结果列均为敏感字段，已按安全策略隐藏。"
+    truncated = len(rows) > 100
+    lines = [f"查询结果：{min(len(rows), 100)} 行"
+             + ("（已截断，最多展示 100 行）" if truncated else "")]
+    lines.append(" | ".join(c for _, c in visible))
+    for r in rows[:100]:
+        lines.append(" | ".join(
+            "NULL" if r[i] is None else str(r[i])[:200] for i, _ in visible))
     return "\n".join(lines)
 
 
@@ -253,6 +386,7 @@ TOOL_REGISTRY: dict[str, BaseTool] = {
     "get_weather": get_weather,
     "query_employee": query_employee,
     "get_doc_stats": get_doc_stats,
+    "query_db": query_db,
     "web_search": web_search,
 }
 
@@ -262,6 +396,8 @@ TOOL_CATALOG = [
     {"id": "query_employee", "name": "员工查询", "desc": "按姓名查部门、职务、分机"},
     {"id": "get_doc_stats", "name": "文档统计",
      "desc": "统计知识库文档数量与分块数（按文件夹 / 类型 / 索引状态）"},
+    {"id": "query_db", "name": "数据库查询",
+     "desc": "执行只读 SQL（SELECT-only + 表白名单 + 自动 LIMIT 100）"},
     {"id": "web_search", "name": "网络搜索", "desc": "联网检索最新资讯（需 TAVILY_API_KEY）"},
 ]
 

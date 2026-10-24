@@ -1026,3 +1026,55 @@ v1.9.3 收口后用户要求「测试一下其他的，看修复的是片面还�
 - `get_doc_stats` 只统计文档数与分块数，不含各类型的分块数拆分（实测模型会如实标注「资料未给出」）；如需可按 type 再聚合一次。
 - 建议后续把「智能体推荐问题 ↔ 工具装载」做成启动期校验（推荐问题命中不到任何工具时 WARN 留痕），从机制上防空壳，而不只靠单测。
 
+## 22. v1.9.5 接手章节：Text2SQL 只读查询 + 按类型拆分块数（2026-10-25）
+
+### 22.1 本轮解决的问题
+
+v1.9.4 收口后用户要求「测试一下刚才提到的遗留项：Text2SQL 和按类型拆分块数」。本轮先做**实测判定**，再按用户选择「两项都补」补齐：
+
+1. **Text2SQL 实测（3 题）**——`route=fallback`，输出 1055~1669 字通用 SQL 教程，无任何真实数字。优点是「不编数据」守卫生效，但确实是**真实未实现**，不是隐藏 Bug。
+2. **按类型分块数实测（2 题）**——B1 `route=tools` 但只给篇数，分块数写「资料未给出」；B2 追问「那 markdown 文件一共有多少个分块」`route=fallback`（意图正则缺主体词）。同为**真实未实现**。
+3. 顺带确认：员工信息是硬编码字典 `_EMPLOYEES`，**不是数据库表**，Text2SQL 查不到员工属预期。
+
+### 22.2 本轮改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/agent/tools.py` | 新增 `query_db(sql)` 只读 SQL 工具，四层安全闸：① `_sqlite_ro_uri()` 以 `mode=ro` URI 连接（写操作引擎级拒绝）；② `_validate_readonly_sql()` 语句白名单（仅单条 SELECT/WITH，禁多语句 / 注释 / DDL / DML / 长度 >2000）；③ `_SQL_ALLOWED_TABLES` 13 张业务表 + `sqlite_master`；④ `_SQL_SENSITIVE` 敏感列脱敏（结果列过滤 + 语句直接引用拦截）。无 LIMIT 自动补 `LIMIT 100`。**校验顺序：先表白名单、后敏感列**（否则 `secret_table` 的文案会错位到「敏感列」）。`get_doc_stats` 三维改双计数桶（篇数 + 分块数）。`_TOOL_PATTERNS["get_doc_stats"]` 补「分块/切片 + 数量词」「markdown/md/docx/pdf/txt/word + 分块」；新增 `_TOOL_PATTERNS["query_db"]`（表里 / 表内 / 张表 / 数据表 / SQL / 记录数）。`TOOL_REGISTRY` / `TOOL_CATALOG` 各补 `query_db` |
+| `src/agent/graph.py` | 新增模块级 `_react_with_tools(bound_model, msgs, tool_set, max_rounds=3)`：有界多轮 ReAct，工具结果回填后允许模型继续决策，超限即停；`tools_node` 在线分支改用它，终答为空时给可读兜底文案，并记录调用工具名 |
+| `src/db.py` | 数据分析师 `tools` 补 `query_db`（四项 → 五项）；种子 `seed_version` 5→6；`<4` 分支顺带补「预设有 tools」的智能体清单（修复 v1.8.3 跨版本升级漏工具） |
+| `src/api/tools.py` | local 组 desc 补「文档统计 / 数据库查询」；工具列表仍从 `TOOL_CATALOG` 同源下发（现 6 项） |
+| `tests/test_agent_tools.py` | 新增 13 条：意图 3 条、`get_doc_stats` 双桶断言、SQL 安全闸参数化 5 例、只读执行 1 条、规则降级分块追问 1 条、多轮 ReAct 2 条、种子 v6 + 跨版本 2 条；pytest **157/157** |
+| `README.md` / `TodoList.md` / 测试用例说明书 §20 / LLD §1.5 + §1.10.4 / 本节 / 经验仓库 | v1.9.5 文档联动 |
+
+### 22.3 接手必读约束
+
+1. **安全闸顺序不能颠倒**：必须先检查表白名单、再检查敏感列。`_SQL_SENSITIVE` 含 `secret` 等词，若先跑敏感列检查，`secret_table` 会被报成「敏感列」而非「表不在白名单」，测试与用户提示都会误导。
+2. **Text2SQL 必须多轮 ReAct**：单轮 ReAct 只能执行一轮工具调用，「先查表清单、再逐表计数」必然断在半截（首轮实测终答停在「第二步：我用 UNION ALL…」）。多轮**必须有上限**（本项目 3 轮），否则模型可能无限索要工具。
+3. **只读闸是四层叠加，不是单层**：`mode=ro` 只挡写；语句白名单挡 DDL/多语句/注释；表白名单挡系统表与跨库；敏感列脱敏挡结果泄露。任何一层都不能省。`sqlite_master` 放开是为了让模型能自发现表清单，但它也受语句白名单约束。
+4. **自动 LIMIT 100 是防爆而不是分页**：模型没写 LIMIT 时追加；已有 LIMIT 不覆盖。超过 100 行明确告知「已截断」，不要静默截断。
+5. **`get_doc_stats` 双计数桶**：folder / type / status 每个分组都要同时给 `docs` 与 `chunks`。只给篇数会让模型如实写「资料未给出」，用户体感仍是能力缺失。
+6. **`query_db` 意图正则要带数据库限定词**：「整理成表格」与「表里」只差一字，必须用「表里 / 表内 / 张表 / 数据表 / SQL / 记录数」等词，否则会把普通制表诉求误路由到 SQL。
+7. **种子 v6 迁移两处都已补**：`<4` 分支顺带补预设有 tools 的清单（v1.8.3 跨版本升级场景），`<6` 分支只补预设有 tools 的智能体、其余仅推版本号（不覆盖用户自选工具）。
+
+### 22.4 当前运行与验证
+
+- 后端：`uvicorn api.app:app --host 127.0.0.1 --port 8000`（cwd = `src`，**不带 `--reload`**）
+- 回归：`pytest tests -q` → **157 passed**（全离线）
+- 主库 `app.db`：`seed_version=6`，数据分析师 `tools` 五项；`GET /api/tools` local 组六项
+- 实测 7 例（数据分析师 id=4）：qa_record 106 条 / user 角色 4+2 / 13 张表行数清单 / 写操作 `fallback` 不进工具链 / 显式删库被模型只读拒绝 / `.docx 1 篇·1 分块` + `.md 1 篇·16 分块` / 追问 markdown 16 分块
+
+### 22.5 Git 落点
+
+- 三重备份：`backup/v1.9.4` 快照分支 + master 提交推送 + tag **v1.9.5**
+- 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
+- 文档联动：README（版本链 v1.9.5 + 工具调用行）/ TodoList（第十五阶段）/ 测试用例说明书 §20 / LLD §1.5 工具表 + §1.10.4 v1.9.5 小节 / 本节 / 经验仓库 Text2SQL 条目补充
+
+### 22.6 遗留与下一步（可选）
+
+- **`checkpoints` / `writes` 两张 LangGraph 内部表仍未开放**：实测模型会如实写「资料未给出」；如需开放，应只暴露行数计数（文案字段可能含完整对话与工具回填内容，直接输出会绕过脱敏）。
+- **仅支持 SQLite 单库**：`query_db` 固定读 `config.db_path_abs`，不跨库 / 不连 MySQL。若后续接 MySQL，需另设连接串白名单与超时控制，不能复用 `mode=ro` URI 方案。
+- **无查询超时**：当前只靠「单条 SELECT + 自动 LIMIT 100 + 2000 字符」控成本，若后续开放复杂聚合，建议补 `sqlite3` progress handler 或线程超时。
+- 建议后续把「智能体推荐问题 ↔ 工具装载」做成启动期校验（推荐问题命中不到任何工具时 WARN 留痕），从机制上防空壳。
+
+

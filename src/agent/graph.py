@@ -192,6 +192,28 @@ def _is_casual(question: str) -> bool:
     return any(p.search(question) for p in _CASUAL_PATTERNS)
 
 
+def _react_with_tools(bound_model, msgs: list, tool_set: list,
+                      max_rounds: int = 3):
+    """有界多轮 ReAct（v1.9.5）：工具结果回填后允许模型继续决策。
+
+    单轮 ReAct 无法完成「先查表清单、再逐表计数」这类两步取数（Text2SQL
+    典型场景）。此处最多 max_rounds 轮，超限即停，避免无限循环。
+
+    Returns:
+        (最后一条 AI 消息, 实际执行的工具名列表)
+    """
+    called: list[str] = []
+    ai = bound_model.invoke(msgs)
+    rounds = 0
+    while getattr(ai, "tool_calls", None) and rounds < max_rounds:
+        calls = list(ai.tool_calls)
+        called.extend(c.get("name", "?") for c in calls)
+        msgs = msgs + [ai] + run_tool_calls(calls, tool_set)
+        ai = bound_model.invoke(msgs)
+        rounds += 1
+    return ai, called
+
+
 def build_graph(config: Config, user: dict | None = None,
                 chat_model=None, agent: dict | None = None,
                 mentions: list[str] | None = None,
@@ -570,15 +592,17 @@ def build_graph(config: Config, user: dict | None = None,
                 if history:
                     msgs = msgs + list(history)
                 msgs.append(HumanMessage(content=question))
-                ai = bound_model.invoke(msgs)
-                if getattr(ai, "tool_calls", None):
-                    tool_msgs = run_tool_calls(ai.tool_calls, tool_set)
-                    final = bound_model.invoke(msgs + [ai] + tool_msgs)
-                    answer = final.content
-                    logger.info("工具调用完成：%s",
-                                ", ".join(c.get("name", "?") for c in ai.tool_calls))
+                ai, called = _react_with_tools(bound_model, msgs, tool_set)
+                answer = (ai.content or "").strip()
+                if not answer:
+                    answer = (
+                        "已执行工具查询，但模型未给出文字结论；"
+                        "请缩小问题范围（例如先问单张表）后重试。"
+                    )
+                if called:
+                    logger.info("工具调用完成：%s（%d 次调用）",
+                                ", ".join(called), len(called))
                 else:
-                    answer = ai.content  # 模型判断无需工具，直接回答
                     logger.info("模型未发起工具调用，直接回答")
             else:
                 answer = _rule_tool_answer(question)
