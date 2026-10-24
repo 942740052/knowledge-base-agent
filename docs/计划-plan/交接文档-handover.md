@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.8.5（2026-10-24）
+> 交接版本：v1.9（2026-10-24）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -13,14 +13,16 @@
 | 维度 | 状态 |
 |---|---|
 | 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成）；v1.8.x 另交付 4 项平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件），不占 FR 编号 |
-| 当前版本 | **v1.8.5（模型配置字段校验 + 生效来源可观测）** ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 |
-| 测试 | pytest **129/129 全绿**（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块） |
+| 当前版本 | **v1.9（知识库空间文档管理 + 问答检索参数面板）** ← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
+| 测试 | pytest **134/134 全绿**（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块；v1.9 覆盖空间详情 / 下载 / 参数面板） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
 | 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）**；v1.8.2 起认证响应白名单脱敏（id / username / role / created_at），不再返回 `password_hash` |
 | 系统管理 | 参数三级优先级（CLI > JSON > 默认值，密钥不可注入）+ `--collection` 多空间隔离 + 日志全链路落文件可追踪（FR-035/036/037） |
 | 模型配置（v1.8） | `model_config` 表 + `/api/model-configs` CRUD（admin 写 / 全员读 / Key 只回 `key_configured` 布尔）；对话按「显式 `model_id` → 智能体专属 → DB 默认行 → `.env`」四级回落；v1.8.5 起写入侧字段校验 + `GET /api/model-configs/effective` 暴露当前生效来源（db/env/none/offline） |
 | 自定义智能体（v1.8.2） | `agent` 表 19 项扩展列（运行模式 / 类型 / 专属模型 / 采样参数 / 历史上限 / 欢迎语 / 推荐问题 / 检索绑定 / 严格库 / 联网 / 附件 / 工具 / MCP / 技能 / 长期记忆 / 启停），均被对话链路真实消费；`GET /api/agents/catalog` 能力目录同源下发 |
+| 知识库空间（v1.9） | 空间 = **授权口径的业务域视图**（物理共用同一 Chroma collection，检索内核零改动）：`shared` = 已授权 employee 的 source，`private` = 其余；`GET /api/spaces` 返回文档数 / 内容块 / 内容节 / 最近索引；空间内列表与上传（上传即按空间自动授权）+ 移入移出 + 文档详情 + 原文下载（路径限定 `data_dir`） |
+| 检索参数面板（v1.9） | 问答页可调 `top_k` / `hybrid_candidate_k` / 双拒答阈值 / `chat_temperature` / `retrieval_mode`；`dataclasses.replace` 生成**请求级 Config 快照**（每请求重建图，全局零污染）；`GET /api/retrieval/defaults` 与 Config 同源下发默认值与范围；非法键 / 越界值 400；localStorage 记忆 + 恢复默认 |
 | 前端 | **Vue 3 + TypeScript + Vite + Element Plus**（`frontend/`）：纯侧栏应用壳（260px，可收起 72px）+ 登录注册 / 问答（SSE 流式 + stage 指示条 + 引用切片浮层 + @知识库 + 附件 + 智能体/模型弹层）/ 会话 / 知识库（文件夹树 + 切片抽屉 + 任务中心）/ 智能体（双栏 19 项配置）/ 产物 / 工具箱 / Wiki 图谱 / 管理（模型管理 + 用户权限 + 运行日志）/ 个人中心；`npm run build` 产物由 FastAPI 静态托管（HTML `no-cache` + assets `immutable`） |
 | 论文 | 素材已备齐，**等学校模板**（用户后续提供后再启动） |
 
@@ -93,7 +95,7 @@
 
 1. **论文（等学校模板，用户会提供）**：正文等模板到位后再写；素材已备齐（测试用例说明书执行记录最新为 v1.8.5，历史见 §14 / §13 / §12 + 幻觉实验 §5.3 + 调优留痕 §4.3）。
 2. **前后端分离演进（v1.1，✅ 已完成，以下仅作历史存档）**：框架文档已全部入框（架构说明书 v1.1 双端形态 / HLD §1.11~1.12 / LLD §1.10.4 / 接口说明书 §8 / README），蓝本见《前后端分离演进方案-architecture-evolution.md》。按阶段推进：**阶段 1 后端 API 化 ✅ 已完成**（`src/api/` FastAPI 网关：auth/chat SSE/sessions/docs/admin + JWT `Authorization` 头鉴权中间件，Streamlit 双轨并存、令牌互认；pytest 197/197 含 `tests/test_api.py` 10 条）→ **阶段 2 前端 SPA ✅ 已完成**（`frontend/` **Vue 3 + Vite + Element Plus**（用户拍板）：登录注册 / SSE 流式问答 + 引用卡 / 会话列表 / 管理端四页；axios 拦截器 + 路由守卫；`npm run build` 产出 dist 由 FastAPI 静态托管；Playwright 浏览器全链路验证通过）→ **阶段 3 收尾 ✅ 已完成**（CORS：dev 经 Vite 代理同源、生产静态托管无需 CORS；**静态托管** `frontend/dist` 实测 `:8000/` 返回 SPA；**Playwright 前后端联调**：SPA 登录 → SSE 流式问答 + 引用卡 → 会话列表全链路打通；Streamlit 保留 SSR 兼容形态，JWT 令牌互认）。铁律：签名先行 → 代码 → 测试 → 文档联动。
-3. **v1.8.x 收尾与可选项**：① 清理 3 条标题/问题为 `????` 的测试会话（v1.8.5 排查发现的 PowerShell 编码残留，回答内容正常）；② 可选——按 `.env.example` 生成一份本机 `.env` 兜底（当前无 `.env`，两个 Key 全在系统环境变量）；③ 暂缓方案「知识库空间文档管理 + 检索参数面板」见 §15.1，代码调研结论仍有效，可直接接续。
+3. **v1.8.x 收尾与可选项**：① 清理 3 条标题/问题为 `????` 的测试会话（v1.8.5 排查发现的 PowerShell 编码残留，回答内容正常）；② 可选——按 `.env.example` 生成一份本机 `.env` 兜底（当前无 `.env`，两个 Key 全在系统环境变量）；③ ~~暂缓方案「知识库空间文档管理 + 检索参数面板」~~ **已于 v1.9 落地（见 §17）**。
 4. **可选补齐 FR-013 追问与澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
 
 > a7（v0.4.6）、a8（v0.4.7）、a9（v0.5.0 Web 前端）均已收口完成：CLI 层 + Web 层功能全部落地，pytest 85/85。
@@ -623,7 +625,7 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 
 ## 15 v1.7 交付记录 +「空间文档管理 + 检索参数面板」暂缓方案存档
 
-> **⚠️ 状态变更（v1.7 收尾时更新）**：本轮 v1.7 实际执行的是用户批准的**「全面对齐 WeKnora 第二期」四 Stage 迭代**（计划文件 `.trae/documents/v1.7全面对齐WeKnora迭代计划.md`），本节原定的「空间文档管理 + 检索参数面板」方案**暂缓未实施**——15.1 定稿方案与 15.2 代码调研结论仍然有效（调研零浪费），后续轮次可直接复用。
+> **⚠️ 状态变更（v1.7 收尾时更新；v1.9 已转正）**：本轮 v1.7 实际执行的是用户批准的**「全面对齐 WeKnora 第二期」四 Stage 迭代**（计划文件 `.trae/documents/v1.7全面对齐WeKnora迭代计划.md`），本节原定的「空间文档管理 + 检索参数面板」方案**暂缓未实施**；**v1.9 已按 §15.1 定稿方案全部落地**（交接记录见 §17，本节保留为方案存档与调研结论）。
 
 ### 15.0 v1.7 实际交付（四 Stage，全部完成并实测）
 
@@ -746,19 +748,66 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 
 - 后端：`python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000`（项目根目录，用 `.venv\Scripts\python.exe`）
 - 前端：`cd frontend && npm run build`（产物由 8000 托管）；开发态 `npm run dev`
-- 回归：`pytest tests -q` → **129 passed**；`npm run build` 通过（chunk >500kB 警告为既有，不影响交付）
+- 回归：`pytest tests -q` → **134 passed**；`npm run build` 通过（chunk >500kB 警告为既有，不影响交付）
 - 端口清理（Windows）：`Get-NetTCPConnection -LocalPort 8000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`
 - 测试账号：`boss/admin123456`（admin）、`demo/demo123456`（employee）
 
 ### 16.5 下一步建议
 
-1. **论文**（等学校模板）：素材见测试用例说明书执行记录（最新 v1.8.5）+ 幻觉实验 §5.3 + 调优留痕 §4.3。
+1. **论文**（等学校模板）：素材见测试用例说明书执行记录（最新 v1.9 §15）+ 幻觉实验 §5.3 + 调优留痕 §4.3。
 2. **可选清理**：3 条标题 / 问题为 `????` 的测试会话（v1.8.5 排查时发现的 PowerShell 编码残留，回答内容正常）。
 3. **可选兜底**：基于当前系统环境变量生成一份本机 `.env`（`.gitignore` 已排除，不会入库）。
-4. **暂缓方案**：「知识库空间文档管理 + 检索参数面板」见 §15.1，代码调研结论仍有效，可直接接续。
+4. **暂缓方案**：「知识库空间文档管理 + 检索参数面板」**已于 v1.9 落地**（见 §17），§15.1 保留为方案存档。
 
 ### 16.6 Git 落点
 
 - v1.8 系列：每版均 `backup/vX.Y.Z` 快照分支 + master 提交 + `vX.Y.Z` tag 三重备份，最新 tag 为 **v1.8.5**（代码提交 `3bb071c`）
 - 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
 - 当前工作区应保持干净；`master` 永远保留最新版本
+
+---
+
+## 17 本轮（v1.9）交接章节：知识库空间文档管理 + 问答检索参数面板
+
+> 状态：**全部完成并实测**，master 最新为 v1.9。本节是 v1.9 接手入口；方案来源见 §15.1（已转正），评分与实测记录见测试用例说明书 §15。
+
+### 17.1 交付一览
+
+| 模块 | 交付内容 | 关键落点 |
+|---|---|---|
+| 空间统计 | `GET /api/spaces` 返回 shared / private 两空间 `{key, name, desc, is_default, doc_count, chunk_count, section_count, updated_at}`；`_doc_items` 由 `list_sources` + `list_doc_meta` + `get_visibility` 聚合，旧索引缺 `indexed_at` 用文件 mtime 兜底 | `src/api/spaces.py` |
+| 空间文档管理 | `GET|POST /api/spaces/{key}/docs` 列表 / 上传；上传成功 `_sync_chunks` + `upsert_doc_meta(indexed)` + `finish_task(done)` 后按空间 `_apply_visibility`（shared → `set_visibility(source,'employee')` 返回 True；private → `remove_visibility` 返回 False） | `src/api/spaces.py` |
+| 移入 / 移出 | `POST|DELETE /api/spaces/{key}/docs/{source}/visibility`；source 不在索引 404、非法 key 400、`_source_exists` 先校验 | `src/api/spaces.py` |
+| 文档详情 / 下载 | `GET /api/docs/{source}/detail` 返回 `{source,name,ext,size,chunks,section_count,section_titles,visible,status,folder_id,indexed_at,error}`；`GET /api/docs/{source}/file` 仅 admin，`resolved.is_file()` 且 `data_dir in resolved.parents` 才返回 `FileResponse` | `src/api/docs.py` |
+| 检索参数 | `ChatBody.params` 白名单 `top_k` / `hybrid_candidate_k` / `refuse_threshold` / `rerank_refuse_threshold` / `chat_temperature` / `retrieval_mode`；`_clean_params` 做类型 + 范围校验（违规 400）；`dataclasses.replace(cfg, **params)` 请求级快照；温度并入模型 `overrides["temperature"]`（请求级 > 智能体 > 模型行 > 全局） | `src/api/chat.py` |
+| 默认值同源 | `GET /api/retrieval/defaults` → `{defaults, ranges, offline, mode_locked}`，直接读 `Config` 字段；离线 `mode_locked=True` | `src/api/chat.py` |
+| 前端 | `SpacesView.vue` 接真数据；新增 `SpaceDetailView.vue`（统计带 + 搜索 / 类型筛选 + 上传 + 文档表 + 详情面板 + 移入移出 + fetch blob 下载）；`ChatView.vue` 检索参数面板（向上展开 / 5 滑杆 + 模式分段 / localStorage `zhiku_retrieval_params` / 改动标记点 / 恢复默认） | `frontend/src/views/admin/SpacesView.vue`、`SpaceDetailView.vue`、`ChatView.vue`、`api/chat.ts`、`router/index.ts` |
+
+### 17.2 关键机制（接手必读）
+
+1. **空间不是独立向量集合**：物理共用同一 Chroma collection，`shared` = `get_visibility('employee')` 命中的 source，`private` = 其余全部 source。改空间逻辑只动授权，别动检索内核。
+2. **上传即授权**：空间内上传必须调 `_apply_visibility`，否则会出现「传了员工看不到 / 该私有却全员可见」。
+3. **参数校验三层**：白名单键 → 类型（`bool` 不算 int）→ 范围；新增参数必须同时改 `_INT_RANGES` / `_FLOAT_RANGES` / `_RETRIEVAL_MODES` 与 LLD、接口说明书、前端面板。
+4. **下载走 fetch + blob**：`<a>` 直链不带 `Authorization` 头；后端路径校验是安全边界，不能放宽到 `data_dir` 之外。
+5. **E2E 会改真实数据**：空间「移入 / 移出」直接落库，实测后必须逐条恢复（本轮已恢复 shared 4 / private 0）。
+
+### 17.3 本节坑位
+
+| 坑 | 现象 | 根因与解法 |
+|---|---|---|
+| 误判路由前缀 | 以为 `/api/retrieval/defaults` 要单独 router | `chat.router` 挂载前缀是 `/api` 而非 `/api/chat`，`@router.get("/retrieval/defaults")` 实际就是目标路径；OpenAPI 可实证 |
+| 测试温度参数无法证明生效 | `retrieval_mode="vector"` 断言无意义 | 离线默认也是 vector；改用 `hybrid` 并断言全局 cfg 不等于 hybrid |
+| PowerShell 相对路径调 Python | `module .venv could not be loaded` | 必须绝对路径 + `&` 调用；多行 `-c` 双引号会被吞，改临时 `.py` 文件执行后删除 |
+| E2E 误改真实空间授权 | shared 0 / private 4，员工全部不可见 | 用 httpx + `quote(source, safe="")` 逐篇 POST 恢复；后续 E2E 用独立测试库或末尾回滚 |
+
+### 17.4 当前运行与验证
+
+- 后端当前后台运行：`uvicorn api.app:app --host 127.0.0.1 --port 8000`（不带 `--reload`，避免被 WatchFiles 杀进程）
+- 回归：`pytest tests -q` → **134 passed**
+- 前端：`npm run build` 通过；浏览器 E2E 全 PASS（空间卡统计 / 详情搜索与移交 / 下载 / 参数面板记忆与恢复默认）
+
+### 17.5 Git 落点
+
+- 三重备份：`backup/v1.8.5` 快照分支（已存在）+ master 提交推送 + tag **v1.9**
+- 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
+- 文档联动：README（版本链）/ TodoList（第十阶段）/ 测试用例说明书 §15 / LLD §1.10.4 / 接口设计说明书 §8.2.1 / 本节 / 经验仓库

@@ -42,6 +42,13 @@
               <span>{{ modelLabel }}</span>
             </button>
             <button
+              type="button" class="pw-param" :class="{ 'is-dirty': paramsDirty }"
+              title="检索参数（本次会话生效）" @click="toggleParamPop"
+            >
+              <AppIcon name="sliders-horizontal" :size="12" />
+              <span>参数</span>
+            </button>
+            <button
               type="button" class="pw-mention" title="@ 限定知识库检索范围"
               @click="toggleMentionPop($event)"
             >@</button>
@@ -176,6 +183,13 @@
             <button type="button" class="pgt-model" title="切换对话模型" @click="toggleModelPop">
               <AppIcon name="zap" :size="12" />
               <span>{{ modelLabel }}</span>
+            </button>
+            <button
+              type="button" class="pgt-param" :class="{ 'is-dirty': paramsDirty }"
+              title="检索参数（本次会话生效）" @click="toggleParamPop"
+            >
+              <AppIcon name="sliders-horizontal" :size="12" />
+              <span>参数</span>
             </button>
             <button
               type="button" class="pgt-mention" title="@ 限定知识库检索范围"
@@ -338,6 +352,56 @@
       </div>
     </Teleport>
 
+    <!-- 检索参数面板（v1.9）：默认值与范围由 /retrieval/defaults 同源下发，
+         改动持久化到 localStorage，仅随本机会话请求生效 -->
+    <Teleport to="body">
+      <div
+        v-if="paramPop" class="model-pop param-pop is-up"
+        :style="{ left: paramPop.x + 'px', top: paramPop.y + 'px' }"
+      >
+        <div class="pp-head">
+          <span>检索参数</span>
+          <button
+            type="button" class="pp-reset" :disabled="!paramsDirty"
+            title="恢复服务端默认值" @click="resetParams"
+          >恢复默认</button>
+        </div>
+        <div class="pp-body">
+          <div class="pp-row">
+            <div class="pp-label">
+              <span>检索模式</span>
+              <span class="pp-val">{{ params?.retrieval_mode === 'vector' ? '纯向量' : '混合检索' }}</span>
+            </div>
+            <div class="pp-seg" :class="{ 'is-locked': modeLocked }">
+              <button
+                type="button" :class="{ on: params?.retrieval_mode === 'hybrid' }"
+                :disabled="modeLocked" @click="setMode('hybrid')"
+              >混合</button>
+              <button
+                type="button" :class="{ on: params?.retrieval_mode === 'vector' }"
+                :disabled="modeLocked" @click="setMode('vector')"
+              >向量</button>
+            </div>
+            <p v-if="modeLocked" class="pp-hint">离线模式固定为纯向量检索</p>
+          </div>
+
+          <div class="pp-row" v-for="s in PARAM_SLIDERS" :key="s.key">
+            <div class="pp-label">
+              <span>{{ s.label }}</span>
+              <span class="pp-val">{{ fmtParam(s.key) }}</span>
+            </div>
+            <input
+              class="pp-range" type="range"
+              :min="ranges[s.key]?.[0] ?? s.min" :max="ranges[s.key]?.[1] ?? s.max"
+              :step="s.step" :value="params?.[s.key]" @input="onParamInput(s.key, $event)"
+            >
+            <p class="pp-hint">{{ s.hint }}</p>
+          </div>
+        </div>
+        <div class="pp-foot">参数随每次提问下发，不修改服务端配置</div>
+      </div>
+    </Teleport>
+
     <!-- 附件选择（v1.8 StageD）：隐藏 file input，欢迎态 / 对话态两个回形针按钮共用 -->
     <input
       ref="attachInput" type="file" class="attach-input"
@@ -352,7 +416,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
-import { chatStream, uploadChatAttachment, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
+import { chatStream, fetchRetrievalDefaults, uploadChatAttachment, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
 
 interface Msg {
   role: 'user' | 'assistant'
@@ -516,6 +580,85 @@ function pickAgent(a: AgentRow | null) {
   if (a) localStorage.setItem('zhiku_agent_id', String(a.id))
   else localStorage.removeItem('zhiku_agent_id')
   agentPop.value = null
+}
+
+// 检索参数面板（v1.9）：默认值/范围来自 GET /retrieval/defaults（后端 Config 同源），
+// 用户改动持久化到 localStorage，发送时仅在「非默认」才随请求下发 params
+const PARAM_SLIDERS = [
+  { key: 'top_k', label: '召回条数 top_k', hint: '最终注入提示词的切片数', step: 1, min: 1, max: 10 },
+  { key: 'hybrid_candidate_k', label: '单路候选 hybrid_k', hint: '向量/BM25 各自召回数量', step: 1, min: 4, max: 16 },
+  { key: 'refuse_threshold', label: '拒答阈值（cosine）', hint: '低于该相似度直接拒答', step: 0.01, min: 0, max: 1 },
+  { key: 'rerank_refuse_threshold', label: '拒答阈值（rerank）', hint: '重排分数低于该值拒答', step: 0.01, min: 0, max: 1 },
+  { key: 'chat_temperature', label: '回答温度', hint: '越低越稳定，越高越发散', step: 0.05, min: 0, max: 1 },
+] as const
+
+const paramDefaults = ref<Record<string, any> | null>(null)
+const params = ref<Record<string, any> | null>(null)
+const ranges = ref<Record<string, [number, number]>>({})
+const modeLocked = ref(false)
+const paramPop = ref<{ x: number; y: number } | null>(null)
+const PARAM_STORAGE_KEY = 'zhiku_retrieval_params'
+
+const paramsDirty = computed(() => {
+  if (!params.value || !paramDefaults.value) return false
+  return Object.keys(paramDefaults.value).some(
+    (k) => JSON.stringify(params.value?.[k]) !== JSON.stringify(paramDefaults.value?.[k]),
+  )
+})
+
+async function loadRetrievalDefaults() {
+  try {
+    const r = await fetchRetrievalDefaults()
+    paramDefaults.value = r.defaults
+    ranges.value = r.ranges || {}
+    modeLocked.value = !!r.mode_locked
+    // 本机记忆优先，但只接受服务端仍存在的键，避免旧版本脏键混入请求
+    const saved = JSON.parse(localStorage.getItem(PARAM_STORAGE_KEY) || '{}')
+    const merged: Record<string, any> = { ...r.defaults }
+    for (const k of Object.keys(merged)) {
+      if (saved[k] !== undefined) merged[k] = saved[k]
+    }
+    if (r.mode_locked) merged.retrieval_mode = 'vector'
+    params.value = merged
+  } catch { /* 未登录/离线异常时不显示参数面板 */ }
+}
+
+function persistParams() {
+  if (params.value) localStorage.setItem(PARAM_STORAGE_KEY, JSON.stringify(params.value))
+}
+
+function fmtParam(key: string) {
+  const v = params.value?.[key]
+  if (v === undefined || v === null) return '—'
+  return typeof v === 'number' && !Number.isInteger(v) ? Number(v).toFixed(2) : String(v)
+}
+
+function onParamInput(key: string, e: Event) {
+  if (!params.value) return
+  params.value[key] = Number((e.target as HTMLInputElement).value)
+  persistParams()
+}
+
+function setMode(mode: 'hybrid' | 'vector') {
+  if (!params.value || modeLocked.value) return
+  params.value.retrieval_mode = mode
+  persistParams()
+}
+
+function resetParams() {
+  if (!paramDefaults.value) return
+  params.value = { ...paramDefaults.value }
+  localStorage.removeItem(PARAM_STORAGE_KEY)
+}
+
+async function toggleParamPop(e: MouseEvent) {
+  if (paramPop.value) { paramPop.value = null; return }
+  // await 之后 currentTarget 置空，先取位置（同模型/智能体弹层口径）
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  if (!params.value) await loadRetrievalDefaults()
+  const W = 320
+  const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
+  paramPop.value = { x, y: r.top - 8 }
 }
 
 // @ 限定文档（v1.8 StageC）：弹层复用 model-pop 交互模式，多选不关闭；
@@ -756,7 +899,9 @@ function streamQuestion(q: string) {
     },
     { model_id: modelId.value || undefined, agent_id: agentId.value || undefined,
       mention_sources: mentionSources.length ? mentionSources : undefined,
-      attachments: usedAttach.length ? usedAttach : undefined },
+      attachments: usedAttach.length ? usedAttach : undefined,
+      // v1.9：仅非默认参数才下发，避免每次请求都携带一遍默认值
+      params: paramsDirty.value && params.value ? { ...params.value } : undefined },
   )
 }
 
@@ -845,6 +990,9 @@ function onDocClick(e: MouseEvent) {
   }
   if (mentionPop.value && !t.closest('.mention-pop') && !t.closest('.pw-mention') && !t.closest('.pgt-mention') && !t.closest('.pgt-field') && !t.closest('.pw-field')) {
     mentionPop.value = null
+  }
+  if (paramPop.value && !t.closest('.param-pop') && !t.closest('.pw-param') && !t.closest('.pgt-param')) {
+    paramPop.value = null
   }
 }
 
@@ -990,6 +1138,22 @@ watch(
 }
 .pw-agent { cursor: pointer; }
 .pw-agent:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
+/* v1.9 检索参数：按钮同智能体样式，非默认时右上角状态点 */
+.pw-param, .pgt-param {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--zhiku-border); background: transparent;
+  border-radius: 999px; padding: 4px 10px;
+  font-family: var(--zhiku-font-mono); font-size: 11px;
+  color: var(--zhiku-ink-2); cursor: pointer;
+}
+.pw-param:hover, .pgt-param:hover { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
+.pw-param.is-dirty, .pgt-param.is-dirty { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-mid); }
+.pw-param.is-dirty::after, .pgt-param.is-dirty::after {
+  content: ''; position: absolute; top: -2px; right: -2px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--zhiku-brand-mid);
+}
 .pw-attach, .pgt-attach {
   width: 28px; height: 28px; margin-left: auto;
   display: inline-flex; align-items: center; justify-content: center;
@@ -1230,6 +1394,55 @@ watch(
 }
 /* 向上展开变体（v1.8 收口）：输入卡贴近视口底部，弹层从按钮上缘向上翻出 */
 .model-pop.is-up { transform: translateY(-100%); }
+/* ============ 检索参数面板（v1.9） ============ */
+.param-pop { width: 320px; padding: 0; gap: 0; cursor: default; }
+.pp-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px 8px;
+  font-size: 12px; font-weight: 600; color: var(--zhiku-ink);
+  border-bottom: 1px solid var(--zhiku-border);
+}
+.pp-reset {
+  border: none; background: transparent; padding: 2px 4px;
+  font-family: inherit; font-size: 11px; color: var(--zhiku-brand-mid); cursor: pointer;
+}
+.pp-reset:disabled { color: var(--zhiku-ink-3); cursor: default; opacity: .6; }
+.pp-body { display: flex; flex-direction: column; gap: 12px; padding: 10px 12px 8px; }
+.pp-row { display: flex; flex-direction: column; gap: 5px; }
+.pp-label {
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-size: 11.5px; color: var(--zhiku-ink-2);
+}
+.pp-val {
+  font-family: var(--zhiku-font-mono); font-size: 11.5px; font-weight: 600;
+  color: var(--zhiku-ink);
+}
+.pp-hint { margin: 0; font-size: 10.5px; line-height: 1.4; color: var(--zhiku-ink-3); }
+.pp-seg {
+  display: inline-flex; padding: 2px; gap: 2px;
+  background: var(--zhiku-surface-2); border-radius: 8px;
+}
+.pp-seg button {
+  flex: 1; border: none; background: transparent; border-radius: 6px;
+  padding: 4px 0; font-family: inherit; font-size: 11.5px;
+  color: var(--zhiku-ink-2); cursor: pointer;
+}
+.pp-seg button.on { background: var(--zhiku-card); color: var(--zhiku-brand-mid); font-weight: 600; }
+.pp-seg.is-locked button { cursor: not-allowed; opacity: .6; }
+.pp-range {
+  width: 100%; height: 4px; margin: 2px 0;
+  appearance: none; -webkit-appearance: none;
+  background: var(--zhiku-surface-2); border-radius: 999px; outline: none;
+}
+.pp-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--zhiku-brand-mid); cursor: pointer;
+}
+.pp-foot {
+  padding: 7px 12px 9px; border-top: 1px solid var(--zhiku-border);
+  font-size: 10.5px; color: var(--zhiku-ink-3);
+}
 .mp-head {
   padding: 6px 8px 4px;
   font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em;

@@ -4,6 +4,8 @@
      event: stage  → data: {stage, status}   RAG 管线阶段进度（v1.7）
      event: final  → data: {route, answer, score, citations}
    用 fetch + ReadableStream 解析（axios 不适合 SSE 长连接）。 */
+import api from './client'
+
 export interface Citation {
   no: number
   source: string
@@ -34,12 +36,36 @@ export interface ChatAttachment {
   preview: string
 }
 
+/** 检索参数（v1.9）：随请求下发，服务端白名单校验后生成请求级配置快照 */
+export interface ChatRetrievalParams {
+  retrieval_mode?: 'hybrid' | 'vector'
+  top_k?: number
+  hybrid_candidate_k?: number
+  refuse_threshold?: number
+  rerank_refuse_threshold?: number
+  chat_temperature?: number
+}
+
 /** 问答请求附加参数（v1.8）：指定模型 / 智能体 / @ 限定知识库 / 附件，均可选 */
 export interface ChatExtras {
   model_id?: string
   agent_id?: string
   mention_sources?: string[]
   attachments?: Array<{ id: string; name: string }>
+  params?: ChatRetrievalParams
+}
+
+/** 检索参数默认值与范围：GET /api/retrieval/defaults（v1.9，与后端 Config 同源） */
+export interface RetrievalDefaults {
+  defaults: Required<ChatRetrievalParams>
+  ranges: Record<string, [number, number]>
+  offline: boolean
+  mode_locked: boolean
+}
+
+export async function fetchRetrievalDefaults(): Promise<RetrievalDefaults> {
+  const { data } = await api.get('/retrieval/defaults')
+  return data
 }
 
 /** 上传对话附件：POST /api/chat/attachments（FormData），服务端解析为临时全文并返回 {id,name,chars,preview} */

@@ -1,8 +1,8 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-10-22（v1.2：Streamlit 表示层彻底移除——src/web 删除 + auth_jwt/stream_answer 内聚归一 src/api + pytest 86/86）
-> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（v0.8.0 前端第三轮精修完成，40/42 项已实现）；第七阶段（前端第三轮精修 v0.8.0）✅ 完成；**第八阶段（前后端分离演进 v1.1）✅ 三阶段全部落地**（API 化 + Vue 3 SPA + 收尾）；**第九阶段（前后端分离收尾）✅ v1.1.1 登录页改版 + v1.2 Streamlit 移除全部完成**（主入口唯一为 FastAPI :8000，pytest 86/86）
+> 最后更新：2026-10-24（v1.9：知识库空间文档管理 + 问答检索参数面板 + pytest 134/134）
+> 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（v0.8.0 前端第三轮精修完成，40/42 项已实现）；第七阶段（前端第三轮精修 v0.8.0）✅ 完成；**第八阶段（前后端分离演进 v1.1）✅ 三阶段全部落地**（API 化 + Vue 3 SPA + 收尾）；**第九阶段（前后端分离收尾）✅ v1.1.1 登录页改版 + v1.2 Streamlit 移除全部完成**（主入口唯一为 FastAPI :8000，pytest 86/86）；**第十阶段（v1.3 → v1.8.5 连续迭代）✅ 完成**（WeKnora 对齐七期：模型管理 / 智能体 / @知识库 / 附件 / 文件夹与切片 / 任务中心 / Wiki 图谱 / 企业级配置 / 行为差异化 / 配置联动 / 模型配置校验）；**v1.9 知识库空间文档管理 + 检索参数面板 ✅ 完成**（空间真实统计与文档域管理 + 请求级检索参数，pytest 134/134）
 
 ---
 
@@ -182,6 +182,19 @@
 
 ---
 
+## 第十阶段：知识库空间文档管理 + 检索参数面板（v1.9，2026-10-24）✅ 已完成
+
+> 依据交接文档 §15.1「暂缓方案」定稿转正。口径：空间 = **授权口径的业务域视图**（物理共用同一 Chroma collection，检索内核零改动）。
+
+- [x] **空间真实统计**——`GET /api/spaces` 返回 shared/private 两空间的文档数 / 内容块 / 内容节 / 最近索引时间；`_doc_items` 由 `list_sources` + `list_doc_meta` + `get_visibility` 聚合，旧索引缺 `indexed_at` 用文件 mtime 兜底
+- [x] **空间内文档管理**——`GET|POST /api/spaces/{key}/docs` 列表与上传（上传按空间自动授权：shared → `set_visibility(employee)`，private → `remove_visibility`）；`POST|DELETE /api/spaces/{key}/docs/{source}/visibility` 移入 / 移出；非法 key 400、不在索引 404、非管理员 403
+- [x] **文档详情与原文下载**——`GET /api/docs/{source}/detail`（分节标题 / 切片数 / 索引时间 / 授权状态）；`GET /api/docs/{source}/file` 返回 `FileResponse`，路径严格限定 `data_dir` 内；上传与重索引成功补写 `doc_meta(indexed)` 修复统计空值
+- [x] **请求级检索参数**——`POST /api/chat` 新增 `params` 白名单（top_k / hybrid_candidate_k / refuse_threshold / rerank_refuse_threshold / chat_temperature / retrieval_mode），`dataclasses.replace(cfg, **params)` 生成请求级 Config 快照后重建图，全局配置零污染；非白名单键 / 越界值 / 类型错误 400；温度并入模型 overrides（请求级 > 智能体 > 模型行 > 全局）
+- [x] **默认值同源下发**——`GET /api/retrieval/defaults` 返回 `{defaults, ranges, offline, mode_locked}`，直接读 Config 字段，离线强制 vector 且前端锁定模式切换
+- [x] **前端三处落地**——`SpacesView` 接真数据（两空间卡统计 + 点击进入）；新增 `SpaceDetailView`（统计带 + 搜索/类型筛选 + 上传 + 文档表 + 详情面板 + 移入移出 + fetch blob 下载）；`ChatView` 检索参数面板（向上展开、5 滑杆 + 模式分段、localStorage `zhiku_retrieval_params` 记忆、改动标记点、恢复默认）
+- [x] **测试与实测**——新增 `TestSpaces`（3）+ `TestRetrievalParams`（2）共 5 条用例，pytest **134/134** 全绿；`npm run build`（vue-tsc + vite）通过；浏览器 E2E 全链路 PASS（空间卡统计 / 详情搜索与移交 / 下载 / 参数面板记忆与恢复默认）
+- [x] **文档全联动**——LLD §1.10.4 新增 v1.9 小节（含 `_doc_items/_split_by_space/_apply_visibility` 签名）/ 接口设计说明书（6 个新端点 + §8.2.1 参数白名单表）/ README / TodoList / 测试用例说明书 / 交接文档 §15.1 转正 / 经验仓库
+
 ## 进度追踪
 
 | 里程碑 | 状态 | 完成时间 | 版本 |
@@ -200,6 +213,8 @@
 | **前端企业级改版（设计系统 + 统一侧边栏 + 浅色主题 + 注册安全 + 会话管理）** | ✅ | 10-22 | **v0.6.0** |
 | **前端精修（设计令牌统一 + 全局布局框架 + 逐页精修 + 操作反馈）** | ✅ | 10-22 | **v0.7.0** |
 | **前端第三轮精修（组件风格统一 + 信息层级 + 卡片化 + 文字可读性 + JWT 登录态）** | ✅ | 10-22 | **v0.8.0** |
+| **WeKnora 对齐连续迭代（模型管理 / 智能体 / @知识库 / 附件 / 文件夹与切片 / 任务中心 / Wiki 图谱 / 企业级配置 / 行为差异化 / 配置联动 / 模型配置校验）** | ✅ | 10-24 | v1.3 → v1.8.5 |
+| **知识库空间文档管理 + 问答检索参数面板** | ✅ | 10-24 | **v1.9** |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
 
 ---

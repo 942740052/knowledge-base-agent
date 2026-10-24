@@ -65,6 +65,12 @@ const router = createRouter({
           meta: { admin: true },
         },
         {
+          path: 'admin/spaces/:key',
+          name: 'admin-space-detail',
+          component: () => import('../views/admin/SpaceDetailView.vue'),
+          meta: { admin: true },
+        },
+        {
           path: 'admin/logs',
           name: 'admin-logs',
           component: () => import('../views/admin/LogsView.vue'),

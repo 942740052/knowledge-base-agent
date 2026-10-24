@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from langchain_core.documents import Document
 from pydantic import BaseModel
 
@@ -153,6 +154,7 @@ def _reindex_one(cfg, req_source: str, task_id: int) -> None:
             raise FileNotFoundError(f"源文件不存在：{path}")
         chunks = _split_and_add(cfg, str(path), stages)
         _sync_chunks(cfg, chunks)
+        upsert_doc_meta(cfg.db_path_abs, str(path), "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
     except Exception as e:  # noqa: BLE001 —— 后台任务失败落任务与元数据，不炸进程
         upsert_doc_meta(cfg.db_path_abs, str(path), "failed", error=str(e))
@@ -189,6 +191,7 @@ def upload(file: UploadFile, user: dict = Depends(require_admin)):
     try:
         chunks = _split_and_add(cfg, str(dest), stages)
         _sync_chunks(cfg, chunks)
+        upsert_doc_meta(cfg.db_path_abs, str(dest), "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
     except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
         upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
@@ -251,6 +254,66 @@ def chunk(source: str, chunk_index: int, user: dict = Depends(get_current_user))
     if got is None:
         raise HTTPException(404, "切片不存在或为旧版索引，请重新入库")
     return got
+
+
+@router.get("/{source}/detail")
+def doc_detail(source: str, user: dict = Depends(get_current_user)):
+    """文档详情（v1.9，知识库空间详情面板）：元数据 + 节标题清单 + 索引状态。
+
+    可见性闸复用 `_visible_source_or_404`（员工越权按不存在 404）；
+    section_titles 供前端渲染「内容节」chips。
+    """
+    cfg = get_cfg()
+    _visible_source_or_404(cfg, user, source)
+    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    row = next((r for r in rows if r["source"] == source), None)
+    if row is None:
+        raise HTTPException(404, "文档不在索引中")
+    meta = list_doc_meta(cfg.db_path_abs).get(source) or {}
+    path = Path(source)
+    if not path.is_file():
+        fallback = Path(cfg.data_dir_abs) / path.name
+        path = fallback if fallback.is_file() else path
+    visible = source in set(get_visibility(cfg.db_path_abs, "employee"))
+    if user["role"] != "admin":
+        visible = True  # 员工只看得到已授权文档，口径统一为可见
+    indexed_at = meta.get("indexed_at")
+    if not indexed_at and path.is_file():  # CLI 旧文档无元数据 → 文件 mtime 兜底
+        indexed_at = datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
+    return {
+        "source": source,
+        "name": path.name,
+        "ext": path.suffix.lstrip(".").lower(),
+        "size": path.stat().st_size if path.is_file() else None,
+        "chunks": row["chunks"],
+        "section_count": len(row["sections"]),
+        "section_titles": row["sections"],
+        "visible": visible,
+        "status": meta.get("status", "indexed"),
+        "folder_id": meta.get("folder_id"),
+        "indexed_at": indexed_at,
+        "error": meta.get("error"),
+    }
+
+
+@router.get("/{source}/file")
+def doc_file(source: str, user: dict = Depends(require_admin)):
+    """原文下载（v1.9）：仅 `data_dir` 内文件，防任意路径读取。
+
+    source 通常为绝对路径；文件已移动/删除时回退 `data_dir/<文件名>`。
+    """
+    cfg = get_cfg()
+    path = Path(source)
+    if not path.is_file():
+        path = Path(cfg.data_dir_abs) / path.name
+    data_dir = Path(cfg.data_dir_abs).resolve()
+    try:
+        resolved = path.resolve()
+    except OSError:
+        raise HTTPException(404, "源文件不存在")
+    if not resolved.is_file() or data_dir not in resolved.parents:
+        raise HTTPException(404, "源文件不存在")
+    return FileResponse(str(resolved), filename=resolved.name)
 
 
 @router.get("/{source}/chunks")

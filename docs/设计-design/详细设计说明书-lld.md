@@ -879,6 +879,49 @@ frontend/
 
 **4）测试**：`test_api.py::TestModelConfigs::test_field_validation_and_effective_source`（问号名 / 问号模型名 / 无协议 URL / 密钥内空白各 400；合法 200；离线环境 `source=offline`；直测 `_resolve_effective` 的 db / env / none 三分支与告警）；pytest **129/129**。
 
+#### v1.9 知识库空间文档管理 + 检索参数面板（2026-10-24）
+
+> **背景**：v1.7「知识库空间」页只有 chroma collection 名单（假空间），管理端无法按业务域查看/整理文档；问答页检索参数只能改 `.env` 重启。本轮按 §15.1 定稿方案落地：**空间域模型**（物理仍是同一 collection，仅以 `doc_visibility` 划分）+ **per-request 检索参数**。
+
+**1）空间域模型（不改检索内核）**
+
+| 空间 key | 名称 | 判定口径 |
+|---|---|---|
+| `shared` | 全员共享空间 | `get_visibility(db_path, 'employee')` 命中的 source（员工问答可见） |
+| `private` | 管理员专用空间 | 其余全部 source（仅 admin 可见） |
+
+**2）后端新增（`src/api/spaces.py` 新模块 + `src/api/docs.py` 追加）**
+
+| 函数 / 端点 | 签名 | 逻辑 |
+|---|---|---|
+| `spaces.py::_doc_items` | `(cfg) -> list[dict]` | 全部已入库文档 → 空间视图条目：`list_sources` 的 source/chunks/sections 补 `name/ext/size/visible/status/indexed_at`（`list_doc_meta` 补状态，`get_visibility` 补授权，doc_meta 缺失时用文件 mtime 兜底） |
+| `spaces.py::_split_by_space` | `(items: list[dict], key: str) -> tuple[list[dict], list[dict]]` | 返回 (空间内 items, 另一空间 items)；`shared` 口径 = `visible is True`，`private` = 其余 |
+| `spaces.py::_apply_visibility` | `(cfg, source: str, key: str) -> bool` | 按空间落授权：`shared` → `set_visibility(source,'employee')` 返回 True；`private` → `remove_visibility` 返回 False |
+| `GET /api/spaces` | `(user=require_admin) -> list[dict]` | 两空间统计 `{key, name, desc, doc_count, chunk_count, section_count, updated_at, is_default}`（chunk/section 求和，updated_at 取 doc_meta 最大 indexed_at） |
+| `GET /api/spaces/{key}/docs` | `(key, user=require_admin) -> list[dict]` | 空间内文档列表；key 非 shared/private → 400 |
+| `POST /api/spaces/{key}/docs` | `(key, file: UploadFile, user=require_admin)` | 复用 `docs._split_and_add` 入库 → `shared` 自动 `set_visibility(source,'employee')`，`private` 自动 `remove_visibility`；失败落 doc_meta/task 后原样抛 |
+| `POST /api/spaces/{key}/docs/{source}/visibility` | `(key, source, user=require_admin)` | 移入空间：shared → `set_visibility`，private → `remove_visibility`；source 不在索引 → 404 |
+| `DELETE /api/spaces/{key}/docs/{source}/visibility` | 同上 | 移出空间：shared → `remove_visibility`，private → `set_visibility` |
+| `docs.py::doc_detail` | `GET /api/docs/{source}/detail` | `{source, name, ext, size, chunks, section_count, section_titles, visible, status, folder_id, indexed_at, error}`；可见性闸复用 `_visible_source_or_404`，employee 统一 `visible=True` |
+| `docs.py::doc_file` | `GET /api/docs/{source}/file` | admin 下载原文：`FileResponse`，路径限定 `data_dir` 内（绝对路径不存在时回退 `data_dir/<文件名>`），否则 404 |
+| `chat.py::_clean_params` | `(params: dict \| None) -> dict` | 检索参数白名单 + 范围校验：`retrieval_mode∈{hybrid,vector}`、`top_k 1-10`、`hybrid_candidate_k 4-16`、`refuse_threshold 0-1`、`rerank_refuse_threshold 0-1`、`chat_temperature 0-1`；**非白名单键 / 越界 → 400** |
+| `GET /api/retrieval/defaults` | `(user=get_current_user) -> dict` | `{defaults, ranges, offline, mode_locked}`（默认值即 `Config` 字段值，前端不硬编码第二份） |
+
+**3）检索参数生效链路（`api/chat.py`）**
+
+`ChatBody` 加 `params: dict | None` → `_clean_params` 校验 → `dataclasses.replace(cfg, **params)` 得到请求级 Config 快照 → 传 `build_graph`。`chat_temperature` 额外并入模型 `overrides['temperature']`（请求级 > 智能体 > 模型行 > 全局），其余字段由 `classify_node` 闭包经 `cfg.top_k / hybrid_candidate_k / refuse_threshold / rerank_refuse_threshold` 直接消费，图每请求重建，**无全局状态污染**。
+
+**4）前端**
+
+| 文件 | 改动 |
+|---|---|
+| `SpacesView.vue` | 数据源 `/admin/spaces` → `/spaces`；两空间卡带文档/内容块/内容节统计，点击进入 `/admin/spaces/:key` |
+| `SpaceDetailView.vue`（新增） | 统计带 + 搜索/类型筛选 + 上传 + 文档表（详情/下载/移入移出）+ 右侧详情面板（节标题 chips） |
+| `ChatView.vue` | 工具行新增「参数」按钮（欢迎态 / 对话态同款）：面板 5 项（模式分段 + 4 滑杆），localStorage `zhiku_retrieval_params` 记忆，参数≠默认时按钮显状态点 |
+| `api/chat.ts` | `chatStream(..., params?)` body 透传 `params` |
+
+**5）测试**：`test_api.py::TestSpaces`（两空间统计 / 列表 / 上传自动授权 / visibility 移入移出 / 详情 / 下载 / employee 403）+ `TestRetrievalParams`（defaults 同源 / params 生效 / 非白名单键 400 / 越界 400）。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

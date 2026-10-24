@@ -18,6 +18,7 @@ import json
 import tempfile
 import time
 import uuid
+from dataclasses import replace
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -93,6 +94,73 @@ class ChatBody(BaseModel):
     agent_id: int | None = None          # v1.8 StageB：指定智能体
     mention_sources: list[str] | None = None   # v1.8 StageC：@ 文档限定检索
     attachments: list[dict] | None = None      # v1.8 StageD：附件（{id, name}）
+    params: dict | None = None           # v1.9：检索参数（白名单校验，见 _clean_params）
+
+
+# ===== v1.9 检索参数（per-request，不写回配置）=====
+# 白名单 + 范围：非白名单键 / 类型不符 / 越界一律 400，避免任意配置注入。
+_INT_RANGES = {"top_k": (1, 10), "hybrid_candidate_k": (4, 16)}
+_FLOAT_RANGES = {
+    "refuse_threshold": (0.0, 1.0),
+    "rerank_refuse_threshold": (0.0, 1.0),
+    "chat_temperature": (0.0, 1.0),
+}
+_RETRIEVAL_MODES = ("hybrid", "vector")
+
+
+def _clean_params(params: dict | None) -> dict:
+    """检索参数白名单校验（v1.9）：返回可 `dataclasses.replace` 的干净快照。"""
+    if not params:
+        return {}
+    cleaned: dict = {}
+    for key, value in params.items():
+        if key == "retrieval_mode":
+            if value not in _RETRIEVAL_MODES:
+                raise HTTPException(400, "retrieval_mode 仅支持 hybrid / vector")
+            cleaned[key] = value
+        elif key in _INT_RANGES:
+            lo, hi = _INT_RANGES[key]
+            if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+                raise HTTPException(400, f"{key} 需为 {lo}-{hi} 的整数")
+            cleaned[key] = value
+        elif key in _FLOAT_RANGES:
+            lo, hi = _FLOAT_RANGES[key]
+            if isinstance(value, bool) or not isinstance(value, (int, float)) \
+                    or not lo <= float(value) <= hi:
+                raise HTTPException(400, f"{key} 需为 {lo}-{hi} 的数值")
+            cleaned[key] = float(value)
+        else:
+            raise HTTPException(400, f"不支持的检索参数：{key}")
+    return cleaned
+
+
+@router.get("/retrieval/defaults")
+def retrieval_defaults(user: dict = Depends(get_current_user)):
+    """检索参数面板默认值（v1.9）：与 Config 同源下发，前端不硬编码。
+
+    离线模式下 `retrieval_mode` 恒为 vector（混合检索依赖 BM25 + 重排），
+    故 `mode_locked=True` 由前端禁用分段控件。
+    """
+    cfg = get_cfg()
+    return {
+        "defaults": {
+            "retrieval_mode": cfg.retrieval_mode,
+            "top_k": cfg.top_k,
+            "hybrid_candidate_k": cfg.hybrid_candidate_k,
+            "refuse_threshold": cfg.refuse_threshold,
+            "rerank_refuse_threshold": cfg.rerank_refuse_threshold,
+            "chat_temperature": cfg.chat_temperature,
+        },
+        "ranges": {
+            "top_k": list(_INT_RANGES["top_k"]),
+            "hybrid_candidate_k": list(_INT_RANGES["hybrid_candidate_k"]),
+            "refuse_threshold": list(_FLOAT_RANGES["refuse_threshold"]),
+            "rerank_refuse_threshold": list(_FLOAT_RANGES["rerank_refuse_threshold"]),
+            "chat_temperature": list(_FLOAT_RANGES["chat_temperature"]),
+        },
+        "offline": cfg.offline,
+        "mode_locked": cfg.offline,
+    }
 
 
 def _resolve_agent(cfg, agent_id: int | None) -> dict | None:
@@ -170,6 +238,11 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     if not question:
         raise HTTPException(400, "问题不能为空")
     cfg = get_cfg()
+    # v1.9 检索参数：先校验再生成请求级配置快照（dataclasses.replace），
+    # 图每请求重建，参数以闭包进 classify_node / 混合检索，无全局污染
+    params = _clean_params(body.params)
+    if params:
+        cfg = replace(cfg, **params)
     # 老库兼容（v1.8 收口实测发现）：chat 端点在 build_graph 之前就要读
     # model_config / agent 表，而建表原本只在图构建时执行——老库直接
     # OperationalError。此处幂等 init_db（CREATE TABLE IF NOT EXISTS）兜底
@@ -195,6 +268,9 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     # 避免分步推理的长答案被模型默认上限截断
     if agent and agent.get("mode") == "reasoning" and "max_tokens" not in overrides:
         overrides["max_tokens"] = 2048
+    # 请求级温度（v1.9）：优先级 请求参数 > 智能体 > 模型行 > 全局默认
+    if "chat_temperature" in params:
+        overrides["temperature"] = params["chat_temperature"]
     model_id = body.model_id
     if model_id is None and agent is not None:
         model_id = agent.get("model_config_id")

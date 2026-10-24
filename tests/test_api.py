@@ -32,7 +32,7 @@ def api_cfg(offline_cfg, monkeypatch):
     monkeypatch.setattr(api_deps, "get_cfg", lambda: offline_cfg)
     for mod in ("api.auth", "api.chat", "api.sessions", "api.docs", "api.admin",
                 "api.memories", "api.models", "api.wiki", "api.model_configs",
-                "api.agents"):
+                "api.agents", "api.spaces"):
         m = importlib.import_module(mod)
         monkeypatch.setattr(m, "get_cfg", lambda: offline_cfg)
     return offline_cfg
@@ -1243,3 +1243,195 @@ class TestAgentDifferentiationV183:
         client.post("/api/chat", json={"question": "什么是大模型幻觉？",
                                        "agent_id": fast["id"]}, headers=h)
         assert "max_tokens" not in seen
+
+
+# ---------- v1.9：知识库空间（shared / private）----------
+
+class TestSpaces:
+    """v1.9：空间域视图（物理同库，仅以 doc_visibility 划分）。"""
+
+    @staticmethod
+    def _admin_headers(client, api_cfg, sample_data_dir):
+        from auth import register
+
+        _seed_employee(api_cfg, sample_data_dir)  # 建库 + zhangsan 全量授权
+        register(api_cfg.db_path_abs, "sp_admin", "admin123456", role="admin")
+        return {"Authorization": f"Bearer {_token(client, 'sp_admin', 'admin123456')}"}
+
+    @staticmethod
+    def _isolate_data_dir(api_cfg, tmp_path):
+        """测试上传隔离：避免写进项目真实 data/（offline_cfg 未覆盖 data_dir）。"""
+        data = tmp_path / "data"
+        data.mkdir(parents=True, exist_ok=True)
+        api_cfg.data_dir = str(data)
+        return data
+
+    def test_space_stats_and_admin_gate(self, offline_cfg, sample_data_dir, client, api_cfg):
+        """两空间统计 + 权限闸 + 非法 key 400。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        rows = client.get("/api/spaces", headers=ah)
+        assert rows.status_code == 200
+        data = {r["key"]: r for r in rows.json()}
+        assert set(data) == {"shared", "private"}
+        shared, private = data["shared"], data["private"]
+        assert shared["doc_count"] == 1, "样例文档已被 _seed_employee 授权给员工"
+        assert shared["chunk_count"] > 0 and shared["section_count"] >= 1
+        assert shared["updated_at"], "doc_meta 缺失时用文件 mtime 兜底"
+        assert shared["is_default"] is True
+        assert private["doc_count"] == 0 and private["is_default"] is False
+        # 权限：employee 403 / 未登录 401
+        et = _token(client, "zhangsan", "pw123456")
+        eh = {"Authorization": f"Bearer {et}"}
+        assert client.get("/api/spaces", headers=eh).status_code == 403
+        assert client.get("/api/spaces/private/docs", headers=eh).status_code == 403
+        assert client.get("/api/spaces").status_code == 401
+        # 非法空间 key
+        assert client.get("/api/spaces/ghost/docs", headers=ah).status_code == 400
+
+    def test_upload_auto_visibility(self, offline_cfg, sample_data_dir, client, api_cfg,
+                                    tmp_path):
+        """空间内上传按空间自动授权：private 收紧 / shared 放开。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        self._isolate_data_dir(api_cfg, tmp_path)
+        body = "# 机密\n仅管理员可见的内部资料".encode()
+        priv = client.post(
+            "/api/spaces/private/docs",
+            files={"file": ("secret.md", body, "text/markdown")}, headers=ah,
+        )
+        assert priv.status_code == 200
+        pdata = priv.json()
+        assert pdata["visible"] is False and pdata["chunks"] >= 1
+        src = pdata["source"]
+        assert any(r["source"] == src for r in client.get(
+            "/api/spaces/private/docs", headers=ah).json())
+        assert all(r["source"] != src for r in client.get(
+            "/api/spaces/shared/docs", headers=ah).json())
+        # 员工文档列表 / 检索均不可见
+        eh = {"Authorization": f"Bearer {_token(client, 'zhangsan', 'pw123456')}"}
+        assert src not in {r["source"] for r in client.get("/api/docs", headers=eh).json()}
+        # shared 上传 → employee 可见
+        shared = client.post(
+            "/api/spaces/shared/docs",
+            files={"file": ("open.md", "# 公开\n全员可查".encode(), "text/markdown")},
+            headers=ah,
+        )
+        assert shared.status_code == 200 and shared.json()["visible"] is True
+        osrc = shared.json()["source"]
+        assert osrc in {r["source"] for r in client.get("/api/docs", headers=eh).json()}
+
+    def test_move_visibility_detail_and_download(self, offline_cfg, sample_data_dir, client,
+                                                  api_cfg, tmp_path):
+        """移入 / 移出空间 + 文档详情 + 原文下载（路径限定 data_dir）。"""
+        from urllib.parse import quote
+
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        self._isolate_data_dir(api_cfg, tmp_path)
+        body = "# 迁移\n这段内容用于验证空间迁移".encode()
+        up = client.post(
+            "/api/spaces/private/docs",
+            files={"file": ("move.md", body, "text/markdown")}, headers=ah,
+        ).json()
+        src = up["source"]
+        q = quote(src, safe="")
+        # 移入 shared
+        moved = client.post(f"/api/spaces/shared/docs/{q}/visibility", headers=ah)
+        assert moved.status_code == 200 and moved.json()["visible"] is True
+        assert any(r["source"] == src for r in client.get(
+            "/api/spaces/shared/docs", headers=ah).json())
+        # 详情（管理员 + 员工）
+        detail = client.get(f"/api/docs/{q}/detail", headers=ah)
+        assert detail.status_code == 200
+        dd = detail.json()
+        assert dd["source"] == src and dd["chunks"] >= 1
+        assert dd["section_titles"] and dd["visible"] is True
+        assert dd["size"] == len(body)
+        et = _token(client, "zhangsan", "pw123456")
+        assert client.get(f"/api/docs/{q}/detail",
+                          headers={"Authorization": f"Bearer {et}"}).status_code == 200
+        # 下载原文：字节完全一致；employee 403
+        f = client.get(f"/api/docs/{q}/file", headers=ah)
+        assert f.status_code == 200 and f.content == body
+        assert client.get(f"/api/docs/{q}/file",
+                          headers={"Authorization": f"Bearer {et}"}).status_code == 403
+        # 移出 shared → 回落 private
+        out = client.delete(f"/api/spaces/shared/docs/{q}/visibility", headers=ah)
+        assert out.status_code == 200 and out.json()["visible"] is False
+        assert all(r["source"] != src for r in client.get(
+            "/api/spaces/shared/docs", headers=ah).json())
+        # 不在索引中的 source → 404
+        ghost = quote(str(tmp_path / "data" / "ghost.md"), safe="")
+        assert client.post(f"/api/spaces/shared/docs/{ghost}/visibility",
+                           headers=ah).status_code == 404
+
+
+# ---------- v1.9：检索参数（per-request）----------
+
+class TestRetrievalParams:
+    """v1.9：默认值同源下发 + 白名单校验 + 请求级生效（不污染全局配置）。"""
+
+    def test_defaults_same_source(self, offline_cfg, sample_data_dir, client, api_cfg):
+        _seed_employee(api_cfg, sample_data_dir)
+        h = {"Authorization": f"Bearer {_token(client, 'zhangsan', 'pw123456')}"}
+        resp = client.get("/api/retrieval/defaults", headers=h)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["defaults"] == {
+            "retrieval_mode": api_cfg.retrieval_mode,
+            "top_k": api_cfg.top_k,
+            "hybrid_candidate_k": api_cfg.hybrid_candidate_k,
+            "refuse_threshold": api_cfg.refuse_threshold,
+            "rerank_refuse_threshold": api_cfg.rerank_refuse_threshold,
+            "chat_temperature": api_cfg.chat_temperature,
+        }
+        assert data["ranges"]["top_k"] == [1, 10]
+        assert data["ranges"]["hybrid_candidate_k"] == [4, 16]
+        # 离线：混合检索不可用 → 模式锁定
+        assert data["offline"] is True and data["mode_locked"] is True
+        assert client.get("/api/retrieval/defaults").status_code == 401
+
+    def test_params_applied_and_rejected(self, offline_cfg, sample_data_dir, client,
+                                          api_cfg, monkeypatch):
+        _seed_employee(api_cfg, sample_data_dir)
+        h = {"Authorization": f"Bearer {_token(client, 'zhangsan', 'pw123456')}"}
+        import api.chat as CH
+        import agent.graph as G
+        import config as C
+
+        real_graph, real_model = G.build_graph, C.get_chat_model
+        seen: dict = {}
+        sampled: dict = {}
+
+        def fake_graph(cfg, user, **kwargs):
+            seen.update(top_k=cfg.top_k, candidate=cfg.hybrid_candidate_k,
+                        threshold=cfg.refuse_threshold, mode=cfg.retrieval_mode)
+            return real_graph(cfg, user, **kwargs)
+
+        def fake_model(cfg, overrides=None):
+            sampled.update(overrides or {})
+            return real_model(cfg, None)
+
+        monkeypatch.setattr(CH, "build_graph", fake_graph)
+        monkeypatch.setattr(C, "get_chat_model", fake_model)
+        ok = client.post("/api/chat", json={
+            "question": "什么是大模型幻觉？",
+            "params": {"top_k": 3, "hybrid_candidate_k": 8,
+                       "refuse_threshold": 0.42, "retrieval_mode": "hybrid",
+                       "chat_temperature": 0.2},
+        }, headers=h)
+        assert ok.status_code == 200
+        assert seen == {"top_k": 3, "candidate": 8, "threshold": 0.42, "mode": "hybrid"}
+        assert sampled.get("temperature") == 0.2
+        # 请求级快照不写回全局配置（离线默认 vector / top_k 4）
+        assert api_cfg.top_k != 3 and api_cfg.retrieval_mode != "hybrid"
+        # 非白名单键 / 越界 / 类型不符 / 非法模式 → 400
+        for bad in ({"unknown": 1}, {"top_k": 0}, {"top_k": 11},
+                    {"top_k": True}, {"refuse_threshold": 1.5},
+                    {"retrieval_mode": "bm25"}):
+            resp = client.post("/api/chat", json={"question": "你好", "params": bad},
+                               headers=h)
+            assert resp.status_code == 400, bad
+        # 不带 params → 走全局默认
+        seen.clear()
+        assert client.post("/api/chat", json={"question": "什么是大模型幻觉？"},
+                           headers=h).status_code == 200
+        assert seen["top_k"] == api_cfg.top_k

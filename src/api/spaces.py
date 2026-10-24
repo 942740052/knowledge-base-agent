@@ -1,0 +1,187 @@
+"""知识库空间路由（v1.9，LLD §1.10.4 v1.9 小节）。
+
+空间是**业务域视图**而非独立向量库：物理上仍是同一 Chroma collection，
+仅以 `doc_visibility`（员工可见授权，FR-029）划分——
+  - shared  全员共享空间 = 已授权 employee 的 source（员工问答可直接引用）
+  - private 管理员专用空间 = 其余全部 source（仅 admin 可见）
+
+端点：`GET /api/spaces` 两空间统计；`GET /api/spaces/{key}/docs` 空间内文档；
+`POST /api/spaces/{key}/docs` 空间内上传（按空间自动授权/收权）；
+`POST|DELETE /api/spaces/{key}/docs/{source}/visibility` 文档移入/移出空间。
+"""
+
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
+
+from api.deps import get_cfg, require_admin
+from api.docs import _now, _split_and_add, _sync_chunks
+from config import get_embedder
+from db import (
+    create_task,
+    finish_task,
+    get_visibility,
+    list_doc_meta,
+    remove_visibility,
+    set_visibility,
+    upsert_doc_meta,
+)
+from document.indexer import list_sources
+
+router = APIRouter()
+
+# 空间定义（key → 名称/描述/是否默认空间），前端空间卡文案与后端同源
+SPACES: dict[str, dict] = {
+    "shared": {
+        "name": "全员共享空间",
+        "desc": "全员可见 · 员工问答可直接引用",
+        "is_default": True,
+    },
+    "private": {
+        "name": "管理员专用空间",
+        "desc": "仅管理员可见 · 不进入员工检索",
+        "is_default": False,
+    },
+}
+
+
+def _check_key(key: str) -> None:
+    """空间 key 校验：仅 shared / private，其余 400（防任意空间注入）。"""
+    if key not in SPACES:
+        raise HTTPException(400, f"空间不存在：{key}")
+
+
+def _file_time(path: Path) -> str | None:
+    """索引时间兜底（v1.9）：CLI 入库的旧文档无 doc_meta，用文件 mtime 近似。"""
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds")
+    except OSError:
+        return None
+
+
+def _doc_items(cfg) -> list[dict]:
+    """全部已入库文档 → 空间视图条目（含可见性 / 文件体积 / 索引时间）。"""
+    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    metas = list_doc_meta(cfg.db_path_abs)
+    visible = set(get_visibility(cfg.db_path_abs, "employee"))
+    data_dir = Path(cfg.data_dir_abs)
+    items = []
+    for r in rows:
+        src = r["source"]
+        m = metas.get(src) or {}
+        path = Path(src)
+        if not path.is_file():  # source 为绝对路径；失效时回退 data_dir 内同名文件
+            fallback = data_dir / path.name
+            path = fallback if fallback.is_file() else path
+        size = path.stat().st_size if path.is_file() else None
+        items.append({
+            "source": src,
+            "name": path.name,
+            "ext": path.suffix.lstrip(".").lower(),
+            "size": size,
+            "chunks": r["chunks"],
+            "section_count": len(r["sections"]),
+            "sections": r["sections"],
+            "visible": src in visible,
+            "status": m.get("status", "indexed"),
+            "indexed_at": m.get("indexed_at") or _file_time(path),
+        })
+    return items
+
+
+def _split_by_space(items: list[dict], key: str) -> tuple[list[dict], list[dict]]:
+    """按空间口径拆分：(空间内, 另一空间)；shared 口径 = 员工可见。"""
+    want = key == "shared"
+    mine = [i for i in items if i["visible"] == want]
+    other = [i for i in items if i["visible"] != want]
+    return mine, other
+
+
+@router.get("")
+def list_spaces(user: dict = Depends(require_admin)):
+    """空间列表 + 统计（v1.9）：文档数 / 内容块 / 内容节 / 最近索引时间。"""
+    cfg = get_cfg()
+    items = _doc_items(cfg)
+    out = []
+    for key, meta in SPACES.items():
+        mine, _ = _split_by_space(items, key)
+        stamps = [i["indexed_at"] for i in mine if i["indexed_at"]]
+        out.append({
+            "key": key,
+            "name": meta["name"],
+            "desc": meta["desc"],
+            "is_default": meta["is_default"],
+            "doc_count": len(mine),
+            "chunk_count": sum(i["chunks"] for i in mine),
+            "section_count": sum(i["section_count"] for i in mine),
+            "updated_at": max(stamps) if stamps else None,
+        })
+    return out
+
+
+@router.get("/{key}/docs")
+def space_docs(key: str, user: dict = Depends(require_admin)):
+    """空间内文档列表（v1.9）：shared = 员工已授权，private = 其余。"""
+    _check_key(key)
+    mine, _ = _split_by_space(_doc_items(get_cfg()), key)
+    return mine
+
+
+@router.post("/{key}/docs")
+def upload_to_space(key: str, file: UploadFile, user: dict = Depends(require_admin)):
+    """空间内上传（v1.9）：入库后按空间自动授权——shared 授权 employee，
+    private 收回授权；失败落元数据/任务后原样抛出（与 docs.upload 同口径）。"""
+    _check_key(key)
+    cfg = get_cfg()
+    name = Path(file.filename or "").name or "unnamed"
+    dest = Path(cfg.data_dir_abs) / name
+    dest.write_bytes(file.file.read())
+    task_id = create_task(cfg.db_path_abs, str(dest), "upload")
+    stages = [{"stage": "load", "at": _now()}]
+    try:
+        chunks = _split_and_add(cfg, str(dest), stages)
+        _sync_chunks(cfg, chunks)
+        upsert_doc_meta(cfg.db_path_abs, str(dest), "indexed", chunk_count=len(chunks))
+        finish_task(cfg.db_path_abs, task_id, "done", stages)
+    except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
+        upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
+        finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
+        raise
+    visible = _apply_visibility(cfg, str(dest), key)
+    return {"added": len(chunks), "chunks": len(chunks), "source": str(dest),
+            "visible": visible}
+
+
+def _apply_visibility(cfg, source: str, key: str) -> bool:
+    """按空间落授权：shared → 授权 employees；private → 收回。返回员工可见性。"""
+    if key == "shared":
+        set_visibility(cfg.db_path_abs, source, "employee")
+        return True
+    remove_visibility(cfg.db_path_abs, source, "employee")
+    return False
+
+
+def _source_exists(cfg, source: str) -> bool:
+    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    return any(r["source"] == source for r in rows)
+
+
+@router.post("/{key}/docs/{source:path}/visibility")
+def move_in(key: str, source: str, user: dict = Depends(require_admin)):
+    """移入空间（v1.9）：shared 授权 employee / private 收回授权。"""
+    _check_key(key)
+    cfg = get_cfg()
+    if not _source_exists(cfg, source):
+        raise HTTPException(404, "文档不在索引中")
+    return {"visible": _apply_visibility(cfg, source, key)}
+
+
+@router.delete("/{key}/docs/{source:path}/visibility")
+def move_out(key: str, source: str, user: dict = Depends(require_admin)):
+    """移出空间（v1.9）：与移入相反——shared 收回 / private 授权。"""
+    _check_key(key)
+    cfg = get_cfg()
+    if not _source_exists(cfg, source):
+        raise HTTPException(404, "文档不在索引中")
+    return {"visible": _apply_visibility(cfg, source, "private" if key == "shared" else "shared")}

@@ -543,6 +543,13 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/docs/{source}/chunks` | GET | Bearer（v1.7） | — | `{origin: "sqlite"\|"legacy", items: [{id, chunk_index, section, content, content_hash, chroma_id}]}`（优先 SQLite chunk 表，无则 Chroma 回读） | 切片抽屉 |
 | `/api/chunks/{id}` | PUT | Bearer+admin（v1.7） | `{content}` | `{ok, changed}`（内容未变 changed=false 跳过重嵌入；变更则 SQLite 更新 + Chroma delete/add 同 chroma_id） | 切片编辑重嵌入 |
 | `/api/tasks` | GET | Bearer+admin（v1.7） | — | `[{id, action, status, error, stages, created_at, finished_at}]`（stages 时间线 JSON 反序列化） | 任务中心 |
+| `/api/spaces` | GET | Bearer+admin（v1.9） | — | `[{key: shared\|private, name, desc, doc_count, chunk_count, section_count, updated_at, is_default}]` | 知识库空间统计 |
+| `/api/spaces/{key}/docs` | GET | Bearer+admin（v1.9） | key ∈ `shared`\|`private`，非此 400 | `[{source, name, ext, size, chunks, sections, visible, indexed_at}]`（shared=已授权员工可见；private=其余） | 空间内文档列表 |
+| `/api/spaces/{key}/docs` | POST | Bearer+admin（v1.9） | multipart `file` | `{added, chunks, source, visible}`；shared 上传后自动授权 employees，private 自动收回授权 | 空间内上传 |
+| `/api/spaces/{key}/docs/{source}/visibility` | POST/DELETE | Bearer+admin（v1.9） | — | `{visible}`；source 不在索引 404；POST=移入该空间，DELETE=移出该空间 | 空间授权移入/移出 |
+| `/api/docs/{source}/detail` | GET | Bearer（v1.9） | — | `{source, name, ext, size, chunks, sections, visible, status, indexed_at, error}`；员工越权 404 | 文档详情面板 |
+| `/api/docs/{source}/file` | GET | Bearer+admin（v1.9） | — | 原文下载（`FileResponse`）；仅 `data_dir` 内文件，否则 404 | 文档下载 |
+| `/api/retrieval/defaults` | GET | Bearer（v1.9） | — | `{defaults: {retrieval_mode, top_k, hybrid_candidate_k, refuse_threshold, rerank_refuse_threshold, chat_temperature}, ranges, offline, mode_locked}`（与 `Config` 同源下发，前端不硬编码） | 检索参数面板默认值 |
 | `/api/memories` | GET | Bearer（v1.7） | — | `[{id, content, status, source_session_id, created_at}]`（仅本人） | 长期记忆 |
 | `/api/memories/{id}/confirm` | POST | Bearer（v1.7） | — | `{ok}`（pending→confirmed，归属隔离） | 记忆确认流 |
 | `/api/memories/{id}` | PATCH/DELETE | Bearer（v1.7） | PATCH `{content?}` 或 `{status?}` | `{ok, status?}`（越权 404） | 记忆编辑/删除 |
@@ -590,6 +597,21 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 - **阶段（v1.7）**：`event: stage`，`data: {stage, status}`——stage ∈ `rewrite / retrieve / generate`，status ∈ `running / done`；由 SSE 三通道（messages/values/updates）捕获 LangGraph 节点生命周期映射（`_NODE_STAGES`：rewrite_node→(rewrite,retrieve)、classify_node→(retrieve,generate)、回答节点→(generate,None)），前端渲染三步指示条；
 - 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示）；
 - 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录。
+
+**8.2.1 检索参数 `params` 白名单（v1.9）**
+
+`POST /api/chat` 请求体可带 `params: {…}`，服务端**逐键校验后**以 `dataclasses.replace(cfg, **params)` 生成请求级配置快照（不影响其他请求）：
+
+| 键 | 类型 / 范围 | 默认 | 消费点 |
+|---|---|---|---|
+| `retrieval_mode` | `hybrid` \| `vector` | `hybrid` | `hybrid.build_hybrid_ctx` / `hybrid_retrieve` 链路选择 |
+| `top_k` | int 1–10 | 4 | 向量召回数 / 重排 `top_n` |
+| `hybrid_candidate_k` | int 4–16 | 8 | 双通道单侧召回数 |
+| `refuse_threshold` | float 0–1 | 0.39 | cosine 口径拒答阈值 |
+| `rerank_refuse_threshold` | float 0–1 | 0.50 | rerank 口径拒答阈值 |
+| `chat_temperature` | float 0–1 | 0.1 | 对话模型温度（并入模型 overrides，请求级 > 智能体 > 模型行 > 全局） |
+
+**非白名单键、类型不符或越界 → 400**（`detail` 指明键名），避免任意配置注入；离线模式下 `retrieval_mode` 恒为 vector（`mode_locked=true`）。
 
 ### 8.3 鉴权与错误约定
 

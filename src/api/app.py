@@ -77,6 +77,7 @@ def create_app() -> FastAPI:
         model_configs,
         models,
         sessions,
+        spaces,
         tools as toolsreg,
         wiki,
     )
@@ -86,6 +87,7 @@ def create_app() -> FastAPI:
     app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
     app.include_router(docs.chunk_router, prefix="/api/chunks", tags=["docs"])
     app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
+    app.include_router(spaces.router, prefix="/api/spaces", tags=["docs"])
     app.include_router(memories.router, prefix="/api/memories", tags=["memories"])
     app.include_router(agents.router, prefix="/api/agents", tags=["agents"])
     app.include_router(models.router, prefix="/api/models", tags=["models"])

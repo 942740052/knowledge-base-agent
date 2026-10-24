@@ -570,3 +570,38 @@
 - **【暂缓】快捷键 Ctrl+N / Ctrl+F**：Streamlit **无全局键盘监听 API** + `<script>` 不执行 → **不可能实现**；已改为**空实现 + 明确标注暂缓**，待 v1.1 前后端分离后由前端 SPA 统一提供。
 - **【暂缓】3D 翻转在极低宽度下未做降级**：`@media (max-width: 900px)` **只隐藏左侧品牌区**，**翻转动画仍在**——小屏上可能出现两面叠放不理想。
 - **【暂缓】上传精确百分比进度 / 检索平均耗时**：沿用 v0.6.0 遗留缺口——`st.file_uploader` 无逐文件进度回调，只呈现**阶段状态**；概览卡「检索平均耗时」显示「—」+「暂无埋点」。
+
+---
+
+## 15 执行记录（v1.9，2026-10-24：知识库空间文档管理 + 问答检索参数面板）
+
+### 15.1 新增功能测试用例结果（pytest）
+
+| 用例 | 结果 | 断言要点 |
+|---|---|---|
+| TC-101 空间统计与权限闸门 | PASS | `GET /api/spaces` 返回 shared/private **顺序稳定**；shared `doc_count=1`、`chunk_count>0`、`section_count>=1`、`updated_at` 非空；private `doc_count=0`；**employee 403 / 未登录 401 / 非法 key 400** |
+| TC-102 上传按空间自动授权 | PASS | 隔离 `data_dir` 到 tmp 后：private 上传 `visible=False` 且员工 `GET /api/docs` 不含该 source；shared 上传 `visible=True` 且员工可见——**授权口径随空间自动落库** |
+| TC-103 移入 / 移出 / 详情 / 下载 | PASS | `POST /api/spaces/shared/docs/{source}/visibility` 后 `GET /api/docs/{source}/detail` 返回 `section_titles` 与 `size`；`GET /api/docs/{source}/file` **下载字节与源文件一致**、员工 403；`DELETE` 移出后 employee 不可见；**不在索引的 source 404** |
+| TC-104 检索参数默认值同源 | PASS | `GET /api/retrieval/defaults` 的 `defaults` 与 `Config` 字段**逐项相等**；`ranges` 为 `top_k [1,10]` / `hybrid_candidate_k [4,16]`；离线 `offline=True` 且 `mode_locked=True`；未登录 401 |
+| TC-105 参数生效与非法值拒绝 | PASS | monkeypatch `build_graph` 捕获 cfg：`top_k` / `hybrid_candidate_k` / `refuse_threshold` / `retrieval_mode="hybrid"` 均**落到请求级快照**且**全局 cfg 未被污染**；`chat_temperature` 进入模型 `overrides["temperature"]`；`{"unknown":1}` / `top_k=0` / `top_k=11` / `top_k=True` / `refuse_threshold=1.5` / `retrieval_mode="bm25"` **全部 400**；不带 `params` 回落全局默认 |
+| **全量回归** | PASS | **pytest 134/134 全绿**（v1.8.5 存量 129 + 本轮新增 5：`TestSpaces` 3 + `TestRetrievalParams` 2），全部离线执行；`npm run build`（vue-tsc + vite）通过 |
+
+### 15.2 浏览器 E2E 实测（v1.9）
+
+| 场景 | 结果 | 实测要点 |
+|---|---|---|
+| 知识库空间页真实数据 | PASS | 两空间卡显示文档数 / 内容块 / 内容节 / 最近索引时间；点击卡片进入 `/admin/spaces/{key}` |
+| 空间详情页 | PASS | 统计带数值与卡片一致；搜索与类型筛选生效；文档详情面板展示分节标题 / 切片数 / 授权状态；「移入共享」「移回专用」即时刷新两侧统计 |
+| 原文下载 | PASS | `fetch` + `blob` 下载文件名与内容正确（`<a>` 直链不带 Bearer，故必须走 fetch） |
+| 检索参数面板 | PASS | 面板**向上展开**不溢出视口；滑杆改动后刷新页面 **localStorage 记忆生效**；「恢复默认」回到同源默认值；离线模式下模式分段**锁定为向量** |
+| 控制台 | PASS | 无 404 / 500；仅 3 条导航中断 `ERR_ABORTED`（页面跳转正常现象） |
+
+### 15.3 关键设计决策留痕
+
+- **空间 = 授权口径视图，不是独立向量集合**：物理上 shared/private 共用同一 Chroma collection，仅以 `doc_visibility` 区分——`shared` = 已授权 `employee` 的 source，`private` = 其余全部 source。这样**检索内核零改动**，也不会出现「同名文档双份索引」的一致性问题。
+- **上传即授权**：空间内上传成功后按空间自动调用 `set_visibility` / `remove_visibility`，避免「传了但员工看不到 / 该私有却全员可见」的口径漂移。
+- **旧索引兼容**：`doc_meta` 缺失 `indexed_at` 的存量文档用**文件 mtime 兜底**，空间统计不会出现空时间。
+- **per-request 参数不污染全局**：`dataclasses.replace(cfg, **params)` 生成请求级 Config 快照，图每请求重建；参数白名单 + 类型 + 范围三重校验，非法值一律 400，避免「一个请求改坏所有会话的检索行为」。
+- **默认值同源**：`/api/retrieval/defaults` 直接读 `Config` 字段下发默认值与范围，**前端不硬编码第二份清单**（延续项目铁律「配置项必须同源」）。
+- **下载鉴权靠 fetch + blob**：`<a href>` 直链无法携带 `Authorization` 头，前端改用 `fetch` 取 blob 再触发下载；后端 `resolved.is_file()` 且 `data_dir in resolved.parents` 双重校验，防止任意文件读取。
+- **⚠️【实测教训】浏览器 E2E 会改动真实授权数据**：空间详情页的「移入 / 移出」直接落库，实测后必须**逐条恢复**（本轮已恢复为 shared 4 篇 / private 0）。后续涉及真实数据变更的 E2E，应在独立测试库上执行或在用例末尾自动回滚。
