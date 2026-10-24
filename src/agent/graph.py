@@ -255,15 +255,19 @@ def build_graph(config: Config, user: dict | None = None,
     if skill_prompt:
         agent_prompt = "\n".join(p for p in (agent_prompt, skill_prompt) if p)
     mode = (agent.get("mode") or "fast") if has_agent else "reasoning"
-    agent_type = (agent.get("agent_type") or "rag") if has_agent else "rag"
+    # v1.9.2：「默认（不用智能体）」也具备联网能力（先库后网）——用户实测
+    # 期望「知识库没有就上网查」，不再只做兜底闲聊。离线模式无真实网络，
+    # 仍按 rag 处理（未命中走兜底），保证离线演示与既有测试口径不变。
+    agent_type = (
+        (agent.get("agent_type") or "rag") if has_agent
+        else ("rag" if config.offline else "hybrid")
+    )
     kb_enabled = bool(agent.get("kb_enabled", True)) if has_agent else True
     strict_kb = bool(agent.get("strict_kb", False)) if has_agent else False
     # v1.8.4：agent_type 是唯一事实来源——web/hybrid 隐含联网能力。
     # 老库若存在「类型选了混合但开关关闭」的脏数据（v1.8.4 前可保存），
     # 运行时也按启用处理，避免「选了 hybrid 却是 rag」「选了 web 却不联网」。
-    web_enabled = (
-        bool(agent.get("web_search", False)) or agent_type in ("web", "hybrid")
-    ) if has_agent else False
+    web_enabled = bool(agent.get("web_search", False)) or agent_type in ("web", "hybrid")
     use_memory = bool(agent.get("long_term_memory", True)) if has_agent else True
     history_rounds = int(agent.get("history_rounds") or 0) if has_agent else -1
     # 推理脚手架只对显式 reasoning 智能体生效：无智能体（CLI/旧前端）

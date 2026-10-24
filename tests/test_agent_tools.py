@@ -266,6 +266,21 @@ def test_graph_hybrid_agent_without_web_switch_still_web(offline_cfg, sample_dat
     assert state["route"] == "web"
 
 
+def test_normalize_web_query_date_colloquialism():
+    """v1.9.2：口语日期连写规范化——避免搜索引擎把「202610月24号」当普通
+    字符串，召回到赛前预告稿而非赛后结果稿（纯函数，离线可测）。"""
+    from agent.tools import normalize_web_query
+
+    assert (normalize_web_query("英雄联盟202610月24号的S赛第一轮瑞士轮赛果")
+            == "英雄联盟2026年10月24日的S赛第一轮瑞士轮赛果")
+    assert normalize_web_query("10月24号赛果") == "10月24日赛果"
+    # 已规范表述、无日期、越界值均不误改
+    assert normalize_web_query("2026年10月24日赛果") == "2026年10月24日赛果"
+    assert normalize_web_query("红烧肉怎么做") == "红烧肉怎么做"
+    assert normalize_web_query("型号202613月45号") == "型号202613月45号"
+    assert normalize_web_query("") == ""
+
+
 # ---------- TC-027：MCP 集成（FR-025，本地 stdio 无网络） ----------
 
 def test_load_mcp_tools_degrades_on_bogus_command():

@@ -967,6 +967,47 @@ INSERT 语句同步新增 `web_search` 列并写入 `seed_version=4`（幂等键
 
 **5）测试**：`test_builtin_agents_differ_in_behavior` 追加类型/联网断言（快速问答 + 深度推理 = hybrid，知识库问答 + 数据分析师 = rag）；新增 `test_builtin_seed_upgrade_to_hybrid_keeps_user_edits`（模拟 v1.8.3 老行 `rag + web_search=0 + 自定义 prompt`，升级后类型与开关变、**prompt 保持用户值**）。
 
+#### v1.9.2 口语日期检索规范化 + 默认链路联网（2026-10-24）
+
+> **触发**：用户实测同一句「英雄联盟202610月24号的S赛第一轮瑞士轮赛果」在三个入口结果不一致——深度推理 / 快速问答答「只查到赛程」，默认答通用知识。复现确认**均已联网**（前两者 `route=web`），差异来自两条独立原因。
+
+**1）查询规范化（`src/agent/tools.py`，新增纯函数）**
+
+```python
+DATE_JOIN = re.compile(r"(\d{4})(\d{1,2})月(\d{1,2})[号日]")   # 202610月24号 / 202610月24日
+DATE_MD   = re.compile(r"(?<!\d)(\d{1,2})月(\d{1,2})号")        # 10月24号
+
+def normalize_web_query(query: str) -> str: ...
+```
+
+| 输入 | 输出 | 说明 |
+|---|---|---|
+| `英雄联盟202610月24号的S赛第一轮瑞士轮赛果` | `英雄联盟2026年10月24日的S赛…` | 补「年」+ 统一「日」，修复召回 |
+| `10月24号赛果` | `10月24日赛果` | 同月内口语写法 |
+| `2026年10月24日赛果` | 原样 | 已规范，不重复改 |
+| `202613月45号` | 原样 | **月份/日越界不改**，防误改型号编号 |
+| `红烧肉怎么做` / `""` | 原样 | 无日期 |
+
+调用点：`web_search` 收到 `query` 后**先规范化再构造 Tavily payload**（`query = normalize_web_query(query)`）。放在工具内部而非路由层，CLI / API / 智能体三条路径自动同享。
+
+**2）默认链路口径（`agent/graph.py::build_graph`）**
+
+```python
+agent_type = ((agent.get("agent_type") or "rag") if has_agent
+              else ("rag" if config.offline else "hybrid"))
+web_enabled = bool(agent.get("web_search", False)) or agent_type in ("web", "hybrid")
+```
+
+- 在线 + `agent=None`（前端「默认」）：`agent_type="hybrid"` → 未命中自动联网（先库后网）。
+- 离线 + `agent=None`：仍 `rag` → 未命中走 fallback，保证离线演示与 136 条离线用例口径不变。
+- `web_enabled` 去掉原先的 `if has_agent else False` 短路——`agent_type` 仍是唯一事实来源。
+
+**3）前端文案（`ChatView.vue` 智能体弹层首项）**
+
+「默认（不用智能体）」→ **「默认」+ 元信息「先库后网」**，`title="不指定智能体：先检索知识库，未命中自动联网搜索"`。行为变了文案必须跟着变，否则用户仍按旧名字理解成不联网。
+
+**4）测试**：新增 `test_normalize_web_query_date_colloquialism`（规范化 / 越界不误改 / 空串）；pytest 136/136。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

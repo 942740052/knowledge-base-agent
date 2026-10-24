@@ -85,6 +85,37 @@ def query_employee(name: str) -> str:
     return f"花名册中未找到「{name}」，现有成员：{roster}。"
 
 
+# v1.9.2 联网查询规范化：用户口语里「202610月24号」这类年月日连写（缺「年」
+# 且数字粘连）会让搜索引擎把它当普通字符串，召回到赛前预告稿而非赛后结果稿，
+# 表现为「明明有赛果却答没有」。检索前统一补成「2026年10月24日」。
+_DATE_JOIN = re.compile(r"(\d{4})(\d{1,2})月(\d{1,2})[号日]")
+_DATE_MD = re.compile(r"(?<!\d)(\d{1,2})月(\d{1,2})号")
+
+
+def _norm_join(m: re.Match) -> str:
+    month, day = int(m.group(2)), int(m.group(3))
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return m.group(0)
+    return f"{m.group(1)}年{month}月{day}日"
+
+
+def _norm_md(m: re.Match) -> str:
+    month, day = int(m.group(1)), int(m.group(2))
+    if not (1 <= month <= 12 and 1 <= day <= 31):
+        return m.group(0)
+    return f"{month}月{day}日"
+
+
+def normalize_web_query(query: str) -> str:
+    """规范化联网检索查询词（v1.9.2，纯函数、离线可测）。
+
+    「英雄联盟202610月24号的S赛赛果」→「英雄联盟2026年10月24日的S赛赛果」；
+    「10月24号」→「10月24日」。月份/日越界时原样保留，避免误改编号类文本。
+    """
+    q = _DATE_JOIN.sub(_norm_join, (query or "").strip())
+    return _DATE_MD.sub(_norm_md, q)
+
+
 @tool
 def web_search(query: str) -> str:
     """联网搜索最新信息（网络搜索工具，需服务端配置 TAVILY_API_KEY）。"""
@@ -95,6 +126,8 @@ def web_search(query: str) -> str:
     import json as _json
     import urllib.request
 
+    # v1.9.2：日期口语写法先规范化，再送 Tavily（召回口径修复）
+    query = normalize_web_query(query)
     payload = _json.dumps({
         "api_key": key, "query": query, "max_results": 5,
         "search_depth": "basic", "include_answer": True,

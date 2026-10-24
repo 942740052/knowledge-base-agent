@@ -296,10 +296,12 @@
         <div class="mp-head">选择智能体</div>
         <button
           type="button" class="mp-item" :class="{ on: !agentId }"
+          title="不指定智能体：先检索知识库，未命中自动联网搜索"
           @click="pickAgent(null)"
         >
           <AppIcon name="message-square" :size="13" class="mp-ic" />
-          <span class="mp-name">默认（不用智能体）</span>
+          <span class="mp-name">默认</span>
+          <span class="mp-meta">先库后网</span>
           <AppIcon v-if="!agentId" name="check" :size="13" class="mp-check" />
         </button>
         <button
