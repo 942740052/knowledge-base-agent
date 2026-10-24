@@ -10,10 +10,84 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user, require_admin
-from db import (create_model_config, delete_model_config, get_model_config,
-                init_db, list_model_configs, update_model_config)
+from db import (create_model_config, delete_model_config, get_default_model_config,
+                get_model_config, init_db, list_model_configs, update_model_config)
 
 router = APIRouter()
+
+_CTRL_CHARS = {chr(i) for i in range(32)}
+
+
+def _clean_text(label: str, value: str, max_len: int = 200) -> str:
+    """字段清洗 + 乱码拦截（v1.8.5）。
+
+    `?` 是编码损坏的典型特征：非 UTF-8 客户端（如 PowerShell 默认编码）
+    写中文时每个汉字会被替换成一个问号，落库后就是「DeepSeek ??」。
+    名称 / 模型名出现问号一律拒绝，避免脏数据再次入库。
+    """
+    v = (value or "").strip()
+    if not v:
+        raise HTTPException(400, f"{label} 不能为空")
+    if "?" in v:
+        raise HTTPException(
+            400, f"{label}包含「?」，疑似编码损坏（中文被替换为问号），请重新输入")
+    if any(ch in _CTRL_CHARS for ch in v):
+        raise HTTPException(400, f"{label}包含不可见控制字符")
+    if len(v) > max_len:
+        raise HTTPException(400, f"{label}长度不能超过 {max_len} 字符")
+    return v
+
+
+def _clean_base_url(value: str) -> str:
+    v = (value or "").strip().rstrip("/")
+    if not v:
+        raise HTTPException(400, "base_url 不能为空")
+    if not v.startswith(("http://", "https://")):
+        raise HTTPException(400, "base_url 必须以 http:// 或 https:// 开头")
+    if any(ch.isspace() for ch in v):
+        raise HTTPException(400, "base_url 不能包含空白字符")
+    return v
+
+
+def _clean_api_key(value: str) -> str:
+    """密钥清洗：首尾空白去掉；内部空白多为误粘贴（换行/空格），直接拒绝。"""
+    v = (value or "").strip()
+    if v and any(ch.isspace() for ch in v):
+        raise HTTPException(400, "api_key 不能包含空白字符（检查是否误粘贴了空格或换行）")
+    return v
+
+
+def _resolve_effective(cfg, row: dict | None) -> dict:
+    """生效模型解析（v1.8.5）：与 chat.py 的优先级链同口径。
+
+    对话模型优先级：显式 model_id → 智能体专属 → DB 默认行 → .env。
+    这里只解析「未显式指定时」的最终来源，并把隐患变成可读告警：
+    默认行缺密钥、无默认行且 .env 无密钥（此时对话必然失败）。
+    """
+    env = {
+        "model": cfg.chat_model,
+        "base_url": cfg.deepseek_base_url,
+        "key_configured": bool(cfg.deepseek_api_key),
+    }
+    if getattr(cfg, "offline", False):
+        return {"source": "offline", "config": None, "env": env, "warnings": []}
+    if row:
+        config = {
+            "id": row["id"],
+            "name": row["name"],
+            "model_name": row["model_name"],
+            "base_url": row["base_url"],
+            "key_configured": bool(row.get("api_key")),
+        }
+        warnings = [] if config["key_configured"] else [
+            "默认模型未配置 API Key，对话调用会失败——请编辑该配置补全密钥"]
+        return {"source": "db", "config": config, "env": env,
+                "warnings": warnings}
+    if not env["key_configured"]:
+        return {"source": "none", "config": None, "env": env, "warnings": [
+            "未设置默认模型，且 .env / 环境变量未配置 DEEPSEEK_API_KEY，"
+            "对话将无法调用模型"]}
+    return {"source": "env", "config": None, "env": env, "warnings": []}
 
 
 class ModelConfigBody(BaseModel):
@@ -34,15 +108,29 @@ def list_configs(user: dict = Depends(get_current_user)):
     return list_model_configs(cfg.db_path_abs)
 
 
+@router.get("/effective")
+def effective(user: dict = Depends(get_current_user)):
+    """当前实际生效的对话模型（v1.8.5）：来源 DB 默认行 / .env / 离线。
+
+    只回 base_url、model_name 与 key_configured，不回显密钥；warnings 供
+    前端直接提示（如默认行缺 Key、无默认行且无 .env 密钥）。
+    """
+    cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：model_config 表可能尚未建（幂等）
+    return _resolve_effective(cfg, get_default_model_config(cfg.db_path_abs))
+
+
 @router.post("")
 def create_config(body: ModelConfigBody, user: dict = Depends(require_admin)):
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
-    if not body.name.strip() or not body.base_url.strip() or not body.model_name.strip():
-        raise HTTPException(400, "name / base_url / model_name 均不能为空")
+    name = _clean_text("name", body.name)
+    base_url = _clean_base_url(body.base_url)
+    model_name = _clean_text("model_name", body.model_name, max_len=120)
+    api_key = _clean_api_key(body.api_key)
     return create_model_config(
-        cfg.db_path_abs, name=body.name.strip(), base_url=body.base_url.strip(),
-        model_name=body.model_name.strip(), api_key=body.api_key,
+        cfg.db_path_abs, name=name, base_url=base_url,
+        model_name=model_name, api_key=api_key,
         provider=body.provider, temperature=body.temperature,
         is_default=body.is_default, creator_id=user["id"],
     )
@@ -110,11 +198,13 @@ def patch_config(config_id: int, body: ModelConfigBody,
                  user: dict = Depends(require_admin)):
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
+    name = _clean_text("name", body.name)
+    base_url = _clean_base_url(body.base_url)
+    model_name = _clean_text("model_name", body.model_name, max_len=120)
+    api_key = _clean_api_key(body.api_key)
     ok = update_model_config(
-        cfg.db_path_abs, config_id, name=body.name.strip() or None,
-        base_url=body.base_url.strip() or None,
-        model_name=body.model_name.strip() or None,
-        api_key=body.api_key if body.api_key != "" else None,
+        cfg.db_path_abs, config_id, name=name, base_url=base_url,
+        model_name=model_name, api_key=api_key or None,
         temperature=body.temperature, is_default=body.is_default,
     )
     if not ok:

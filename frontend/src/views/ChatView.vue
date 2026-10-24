@@ -249,6 +249,7 @@
         >
           <AppIcon name="zap" :size="13" class="mp-ic" />
           <span class="mp-name">默认（内置）</span>
+          <span class="mp-meta">{{ builtinMeta }}</span>
           <AppIcon v-if="!modelId" name="check" :size="13" class="mp-check" />
         </button>
         <button
@@ -424,6 +425,17 @@ const modelLabel = computed(() => {
   const def = modelConfigs.value.find((c) => c.is_default)
   if (def) return def.name
   return '默认（内置）'
+})
+
+// v1.8.5：「默认（内置）」不是某个内置模型，而是按优先级链回落——
+// 这里把它的实际落点写出来，避免用户误以为是另一个模型
+const builtinMeta = computed(() => {
+  const agent = agents.value.find((a) => String(a.id) === agentId.value)
+  const agentCfg = modelConfigs.value.find((c) => c.id === agent?.model_config_id)
+  if (agentCfg) return `智能体专属：${agentCfg.model_name}`
+  const def = modelConfigs.value.find((c) => c.is_default)
+  if (def) return def.model_name
+  return '未配置默认行'
 })
 
 async function loadModelConfigs() {

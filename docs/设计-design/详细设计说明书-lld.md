@@ -852,6 +852,33 @@ frontend/
 
 **3）测试**：`test_api.py::TestAgentConfigV182::test_web_type_requires_web_search`（POST 两种类型缺联网各 400 / 带联网 200 / PATCH 只改类型 400 / 同时改类型与开关 200 / 已联网再关开关 400）；`test_agent_tools.py::test_graph_hybrid_agent_without_web_switch_still_web`（hybrid + `web_search=False` 低分仍路由 web）；pytest **128/128**。
 
+#### v1.8.5 模型配置字段校验与生效来源可观测（2026-10-24）
+
+> **背景**：模型选择器出现名称为「DeepSeek ??」的配置——非 UTF-8 客户端（PowerShell 默认编码）用 `Invoke-RestMethod` POST 中文名时，汉字逐字被替换为 `?`，服务端原样落库。同时用户对「默认（内置）」产生困惑：它不显示任何模型名，看起来像另一个内置模型，实际是按优先级链回落。项目根目录无 `.env`，一旦删除默认行会静默退化为空密钥。
+
+**1）写入侧字段校验**（`api/model_configs.py`，POST / PATCH 同口径）
+
+| 校验器 | 规则 |
+|---|---|
+| `_clean_text` | 非空；**含 `?` 直接 400**（编码损坏特征）；拒绝不可见控制字符；长度上限（name 200 / model_name 120） |
+| `_clean_base_url` | 必须 `http://` 或 `https://` 开头；不允许空白；去掉尾部 `/` |
+| `_clean_api_key` | 允许为空（= 保留旧 Key）；**内部出现空白即 400**（多为误粘贴换行/空格） |
+
+**2）读侧可观测：`GET /api/model-configs/effective`**
+
+返回 `{source, config?, env, warnings[]}`，与 `chat.py` 的模型优先级链同口径：
+
+| source | 含义 | warnings |
+|---|---|---|
+| `db` | DB 默认行（`is_default=1`）生效 | 该行未配置 API Key → 提示补全 |
+| `env` | 无默认行，回落 `.env` / 环境变量 | 无 |
+| `none` | 无默认行且无 `DEEPSEEK_API_KEY` | **对话必然失败**，提示补默认行或 `.env` |
+| `offline` | 离线自检模式 | 无 |
+
+**3）前端**：模型管理页配置卡顶部「当前生效」条（来源 + `base_url` + 告警变色）；对话页「默认（内置）」副标题显示实际落点（智能体专属模型 / DB 默认行 `model_name` / 未配置）；表单保存前按同口径预校验并回显后端 400 文案。
+
+**4）测试**：`test_api.py::TestModelConfigs::test_field_validation_and_effective_source`（问号名 / 问号模型名 / 无协议 URL / 密钥内空白各 400；合法 200；离线环境 `source=offline`；直测 `_resolve_effective` 的 db / env / none 三分支与告警）；pytest **129/129**。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

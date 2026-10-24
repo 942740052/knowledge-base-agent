@@ -69,6 +69,17 @@
             <span class="md-card-sub">OpenAI 兼容接入；在对话页输入区可切换，默认行全局生效</span>
           </div>
         </div>
+        <div v-if="effective" class="md-eff" :class="{ 'is-warn': effective.warnings?.length }">
+          <div class="md-eff-main">
+            <span class="md-eff-k">当前生效</span>
+            <b class="md-eff-v">{{ effectiveLabel }}</b>
+            <span class="md-eff-src">{{ effectiveSource }}</span>
+          </div>
+          <span v-if="effective.warnings?.length" class="md-eff-warn">
+            <AppIcon name="alert-circle" :size="12" />
+            {{ effective.warnings[0] }}
+          </span>
+        </div>
         <div v-if="configs.length" class="md-cfg-list">
           <div v-for="c in configs" :key="c.id" class="md-cfg" :data-default="c.is_default">
             <div class="md-cfg-main">
@@ -164,6 +175,24 @@ import PageHeader from '../components/PageHeader.vue'
 
 const cat = ref<any>(null)
 const configs = ref<any[]>([])
+// 当前实际生效的对话模型（v1.8.5）：来源 + 告警，与后端优先级链同口径
+const effective = ref<any>(null)
+const effectiveLabel = computed(() => {
+  const e = effective.value
+  if (!e) return '—'
+  if (e.source === 'db') return `${e.config.name} · ${e.config.model_name}`
+  if (e.source === 'env') return `${e.env.model}（.env / 环境变量）`
+  if (e.source === 'offline') return '离线演示模型'
+  return '未配置（对话不可用）'
+})
+const effectiveSource = computed(() => {
+  const e = effective.value
+  if (!e) return ''
+  if (e.source === 'db') return `数据库默认行 · ${e.config.base_url}`
+  if (e.source === 'env') return `全局配置 · ${e.env.base_url}`
+  if (e.source === 'offline') return '离线模式，不调用外部模型'
+  return ''
+})
 const isAdmin = (() => {
   try { return JSON.parse(localStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
   catch { return false }
@@ -192,9 +221,13 @@ const paramItems = computed(() => {
 })
 
 async function loadAll() {
-  const { data } = await api.get('/models')
-  cat.value = data
-  configs.value = data.configs || []
+  const [catalog, eff] = await Promise.all([
+    api.get('/models'),
+    api.get('/model-configs/effective').catch(() => ({ data: null })),
+  ])
+  cat.value = catalog.data
+  configs.value = catalog.data.configs || []
+  effective.value = eff.data
 }
 
 function openForm(cfg?: any) {
@@ -245,20 +278,32 @@ async function testConn() {
 }
 
 async function save() {
-  if (!form.value.name || !form.value.base_url || !form.value.model_name) {
+  const f = form.value
+  if (!f.name || !f.base_url || !f.model_name) {
     ElMessage.warning('名称 / Base URL / 模型名 均必填')
+    return
+  }
+  // v1.8.5 表单预校验：与后端 400 口径一致，提前拦住脏数据
+  if (String(f.name).includes('?') || String(f.model_name).includes('?')) {
+    ElMessage.warning('名称 / 模型名包含「?」，疑似编码损坏，请重新输入')
+    return
+  }
+  if (!/^https?:\/\//i.test(String(f.base_url).trim())) {
+    ElMessage.warning('Base URL 必须以 http:// 或 https:// 开头')
     return
   }
   saving.value = true
   try {
     if (editing.value) {
-      await api.patch(`/model-configs/${editing.value.id}`, form.value)
+      await api.patch(`/model-configs/${editing.value.id}`, f)
     } else {
-      await api.post('/model-configs', form.value)
+      await api.post('/model-configs', f)
     }
     ElMessage.success('已保存')
     formOpen.value = false
     await loadAll()
+  } catch (e: any) {
+    ElMessage.error(String(e?.response?.data?.detail || e?.message || '保存失败'))
   } finally {
     saving.value = false
   }
@@ -416,6 +461,36 @@ onMounted(loadAll)
   cursor: pointer;
 }
 .md-add-btn:hover { filter: brightness(0.97); }
+/* ---- v1.8.5 生效模型来源与告警 ---- */
+.md-eff {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--zhiku-radius-md);
+  background: var(--zhiku-brand-wash);
+}
+.md-eff.is-warn { background: #fdf1f1; border: 1px solid #ecc8c8; }
+.md-eff-main { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.md-eff-k { font-size: 11px; color: var(--zhiku-ink-3); }
+.md-eff-v { font-size: 12.5px; color: var(--zhiku-brand-mid); }
+.md-eff.is-warn .md-eff-v { color: #b91c1c; }
+.md-eff-src {
+  font-family: var(--zhiku-font-mono);
+  font-size: 11px;
+  color: var(--zhiku-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-eff-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #b91c1c;
+}
 .md-cfg-list { display: flex; flex-direction: column; gap: 8px; }
 .md-cfg {
   display: flex;

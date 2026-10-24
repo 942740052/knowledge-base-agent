@@ -494,6 +494,62 @@ class TestModelConfigs:
         assert client.delete(f"/api/model-configs/{row['id']}", headers=ah).status_code == 200
         assert client.delete(f"/api/model-configs/{row['id']}", headers=ah).status_code == 404
 
+    def test_field_validation_and_effective_source(self, offline_cfg, sample_data_dir,
+                                                   client, api_cfg):
+        """v1.8.5：模型配置字段校验 + 生效来源解析。
+
+        校验针对「问号乱码名 / 非 http(s) URL / 密钥内空白」三类脏数据；
+        生效解析覆盖 数据库默认行 → .env → 无配置 三种回落与对应告警。
+        """
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        ok = {"name": "DeepSeek 对话", "base_url": "https://api.deepseek.com/v1",
+              "model_name": "deepseek-chat", "api_key": "sk-abc"}
+        # 中文被替换成问号（非 UTF-8 客户端写库的典型特征）
+        r = client.post("/api/model-configs", json={**ok, "name": "DeepSeek ?? "},
+                        headers=ah)
+        assert r.status_code == 400 and "编码" in r.json()["detail"]
+        r = client.post("/api/model-configs", json={**ok, "model_name": "deepseek??"},
+                        headers=ah)
+        assert r.status_code == 400 and "编码" in r.json()["detail"]
+        # URL 必须带协议
+        r = client.post("/api/model-configs", json={**ok, "base_url": "api.deepseek.com/v1"},
+                        headers=ah)
+        assert r.status_code == 400 and "http" in r.json()["detail"]
+        # 密钥内部空白（误粘贴换行/空格）
+        r = client.post("/api/model-configs", json={**ok, "api_key": "sk-ab c"}, headers=ah)
+        assert r.status_code == 400 and "空白" in r.json()["detail"]
+        # 合法配置可入库
+        assert client.post("/api/model-configs", json=ok, headers=ah).status_code == 200
+
+        # 离线测试环境：生效来源固定 offline，不产生告警
+        eff = client.get("/api/model-configs/effective", headers=ah)
+        assert eff.status_code == 200 and eff.json()["source"] == "offline"
+        assert eff.json()["warnings"] == []
+
+        # 直测解析函数（离线环境拿不到 db/env 分支）：三种回落 + 告警
+        from types import SimpleNamespace
+
+        from api.model_configs import _resolve_effective
+
+        cfg = SimpleNamespace(chat_model="deepseek-chat",
+                              deepseek_base_url="https://api.deepseek.com/v1",
+                              deepseek_api_key="", offline=False)
+        # 无默认行 + 无 env key → none（对话必然失败）
+        none = _resolve_effective(cfg, None)
+        assert none["source"] == "none" and none["warnings"]
+        # 有 env key → env，无告警
+        cfg.deepseek_api_key = "sk-env"
+        env = _resolve_effective(cfg, None)
+        assert env["source"] == "env" and env["warnings"] == []
+        # 默认行缺 Key → db + 告警；补齐后无告警
+        row = {"id": 1, "name": "DeepSeek 对话", "model_name": "deepseek-chat",
+               "base_url": "https://api.deepseek.com/v1", "api_key": ""}
+        db_nokey = _resolve_effective(cfg, row)
+        assert db_nokey["source"] == "db" and db_nokey["warnings"]
+        assert db_nokey["config"]["key_configured"] is False
+        db_ok = _resolve_effective(cfg, {**row, "api_key": "sk-row"})
+        assert db_ok["source"] == "db" and db_ok["warnings"] == []
+
     def test_chat_with_model_id(self, offline_cfg, sample_data_dir, client, api_cfg):
         """对话选模型：离线模式按行构建回落 OfflineChatModel 正常问答；非法 id 400。"""
         ah = self._admin_headers(client, api_cfg, sample_data_dir)
