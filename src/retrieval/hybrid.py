@@ -23,8 +23,10 @@ from utils.retry import with_retry
 
 logger = get_logger("retrieval.hybrid")
 
-# RRF 融合去重后进入重排的候选上限（LLD §2.4：取前 10 进重排）
-RERANK_CANDIDATES = 10
+# RRF 融合去重后进入重排的候选倍数（v1.9.6）：上限 = hybrid_candidate_k × 2。
+# 不再固定取前 10——固定截断会把只在单通道靠前、双通道融合后排名 11+ 的
+# 正确块挡在重排之外，导致答案缺章漏节（实测：简历结构题只答出第 6/7 部分）。
+RERANK_CANDIDATE_FACTOR = 2
 
 
 def _jieba_tokenize(text: str) -> list[str]:
@@ -180,7 +182,8 @@ def hybrid_retrieve(query, collection, cfg,
         else:
             retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
         bm25_hits = retriever.invoke(query)
-        fused = rrf_fuse(vec_hits, bm25_hits, k=cfg.rrf_k)[:RERANK_CANDIDATES]
+        fused = rrf_fuse(vec_hits, bm25_hits, k=cfg.rrf_k)[
+            :cfg.hybrid_candidate_k * RERANK_CANDIDATE_FACTOR]
         ranked = rerank(query, fused, cfg.top_k, cfg)
         return ranked, "rerank"
     except Exception as e:  # noqa: BLE001 —— FR-026 降级：重排失败回退纯向量

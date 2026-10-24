@@ -51,7 +51,7 @@
 | `bm25_search` | `(query, docs, top_k) -> list[Document]` | BM25Retriever + jieba 中文分词，关键词通道召回（补向量通道对措辞不敏感的精确词匹配） |
 | `rrf_fuse` | `(vec_hits, bm25_hits, k=60) -> list[Document]` | 倒数排名融合：`score = Σ 1/(k + rank)`，按排名融合规避两通道分数量纲差异；同块去重合并 |
 | `rerank` | `(query, docs, top_k, cfg) -> list[tuple[Document, float]]` | 调硅基流动 `POST /v1/rerank`（bge-reranker-v2-m3，Cross-Encoder 交叉编码器）对候选精排，返回 0~1 相关性分数 |
-| `hybrid_retrieve` | `(query, collection, all_docs, cfg) -> (list[tuple[Document, float]], str)` | 完整混合管道：向量+BM25 双通道各召回 `hybrid_candidate_k` → RRF 融合取前 10 → rerank 精排取 `top_k`。返回（带分片段, 分数口径 `"rerank"`）。**降级（FR-026 预演）**：rerank API 失败 / 离线模式 / `retrieval_mode=vector` 时回退纯向量 `search_with_score` 链路，分数口径 `"cosine"`，阈值随口径切换（见 §2.5） |
+| `hybrid_retrieve` | `(query, collection, all_docs, cfg) -> (list[tuple[Document, float]], str)` | 完整混合管道：向量+BM25 双通道各召回 `hybrid_candidate_k` → RRF 融合取前 `hybrid_candidate_k × 2`（v1.9.6，原固定 10）→ rerank 精排取 `top_k`。返回（带分片段, 分数口径 `"rerank"`）。**降级（FR-026 预演）**：rerank API 失败 / 离线模式 / `retrieval_mode=vector` 时回退纯向量 `search_with_score` 链路，分数口径 `"cosine"`，阈值随口径切换（见 §2.5） |
 
 ### 1.3 qa 模块
 
@@ -119,9 +119,9 @@
 | `get_current_time` | `@tool () -> str` | 本地演示工具：返回当前日期时间（`datetime.now`，格式 `YYYY-MM-DD HH:MM:SS 星期X`） |
 | `get_weather` | `@tool (city: str) -> str` | 本地演示工具：**静态天气演示表**（不调外部 API，保证离线可测，FR-038 口径）；已知城市返回演示天气，未知城市返回支持城市清单 |
 | `query_employee` | `@tool (name: str) -> str` | 本地演示工具：查询演示员工花名册（姓名 → 部门/职务/分机）；未命中返回花名册名单引导 |
-| `get_doc_stats` | `@tool (group_by: str = "all") -> str` | **真实取数工具（v1.9.4）**：读 `doc_meta` 表统计文档数与分块数，按 `folder`（文件夹）/ `type`（扩展名）/ `status`（索引状态）三口径分组；`group_by=all` 全出；库/表缺失或读失败降级为可读文本提示（不抛异常）。**v1.9.5 起每个分组同时输出「篇数 / 分块数」** |
+| `get_doc_stats` | `@tool (group_by: str = "all") -> str` | **真实取数工具（v1.9.4；v1.9.6 改口径）**：以**向量库 `list_sources` 为主表**统计文档数与分块数，`doc_meta` 仅补索引状态与文件夹归属（CLI 入库 / v1.7 前老文档不写 `doc_meta`，只读元数据表会漏计）；按 `folder` / `type` / `status` 三口径分组；`group_by=all` 全出；库/表缺失或读失败降级为可读文本提示（不抛异常）。**v1.9.5 起每个分组同时输出「篇数 / 分块数」** |
 | `query_db` | `@tool (sql: str) -> str` | **只读 SQL 工具（v1.9.5，Text2SQL）**：四层安全闸（只读连接 `mode=ro` / 仅单条 SELECT·WITH / 表白名单 / 敏感列脱敏），无 LIMIT 自动补 `LIMIT 100`，最多展示 100 行；校验失败与执行错误均降级为可读文本 + 可查表清单（不抛异常） |
-| `get_local_tools` | `() -> list[BaseTool]` | 返回五个本地工具（时间 / 天气 / 员工 / 文档统计 / 联网搜索；在线绑定与离线规则选择共用） |
+| `get_local_tools` | `() -> list[BaseTool]` | 返回三个本地演示工具（时间 / 天气 / 员工；在线绑定与离线规则选择共用）；文档统计、只读 SQL 与联网搜索按智能体勾选从 `TOOL_REGISTRY` / Tavily 另行装载 |
 | `is_tool_intent` | `(question: str, tools=None) -> bool` | 工具意图规则判定（时间/天气/员工/文档统计/数据库查询/公告/网络搜索关键词）；`tools` 给定时**按该智能体实际装载的工具过滤**，避免未装载工具也触发 tools 路由；classify_node 在闲聊规则之前调用 |
 | `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；文档统计：`group_by=all`；时间：无参）；`query_db` 无离线规则（SQL 需模型生成，离线不猜表），无命中返回 `(None, {})` |
 | `bind_tools` | `(model, tools) -> (model, bound: bool)` | 绑定工具到模型；模型不支持（无 `bind_tools` 或调用抛错）→ WARN 留痕 + 返回 `(原模型, False)`（FR-026 降级，tools_node 转 `select_tool_by_rule`） |
@@ -603,7 +603,8 @@
 |---|---|---|
 | `GET/POST /api/docs` | `(user=Depends(get_current_user))` | GET `list_sources`（按可见性）；POST 上传 → `load_document` → `split_documents` → `add_documents` → 清图缓存 |
 | `DELETE /api/docs/{source}` | `(user=Depends(require_admin))` | `delete_by_source` + 清图缓存 |
-| `GET /api/sessions` `/api/sessions/{id}/history` | `(user=Depends(get_current_user))` | `list_sessions`（user_id 过滤）/ `get_history` |
+| `POST /api/docs/move` | `(body: MoveBody, user=Depends(require_admin))` | 文档归类：`folder_id=None` 移出；**v1.9.7 目标校验**：`folder_exists` 为假 → 400「目标文件夹不存在」，杜绝悬空外键 |
+| `GET /api/sessions` `/api/sessions/{id}/history` | `(user=Depends(get_current_user))` | `list_sessions`（user_id 过滤）/ `get_history`；**v1.9.7 明细归属校验**：先 `get_session_user` 取归属，会话不存在或非 admin 且非本人 → 404（防猜 thread_id 越权读他人问答） |
 | `GET /api/admin/users` `/spaces` `/logs` | `(user=Depends(require_admin))` | 复用 `bootstrap.log_lines` / chromadb 列举 / 用户表（与 SSR 管理端同源） |
 
 #### src/api/auth_jwt.py（JWT 签发/校验）
@@ -1166,6 +1167,95 @@ DB 路径经 `_doc_stats_db_path()` **延迟导入 `config.load_config`**，避�
 
 **结论**：两条遗留项均已从「能力缺口」变为「可用能力」，且安全边界（只读 + 白名单 + 脱敏 + 轮次上限）全部有测试固定。
 
+#### v1.9.6 检索召回宽度修正 + 文档统计口径对齐（2026-10-25）
+
+> **触发**：用户要求「先不提交，继续测试其他功能」。对 v1.9.5 改动做全智能体 × 全路由回归（4 智能体 × 7 路由 + 19 个 GET 接口巡检 + 鉴权/边界 + 附件链路 + 推荐问题逐条）。结论：v1.9.5 多轮 ReAct 无副作用（简单单轮工具仍 1.6s 返回、同 thread 城市追问改写正常），但挖出两处真缺陷。
+
+**1）缺陷一：固定 10 的重排候选截断导致答案缺章漏节**
+
+| 证据 | 结论 |
+|---|---|
+| 「简历写作规范里推荐的简历结构是什么」只答第 6、7 部分，并声明前 5 部分「知识库无相关内容」 | 正确块 idx=2（557 字完整 1–7 结构）未被采信 |
+| 纯向量余弦排序中 idx=2 仅排第 10（0.5754），背景块 idx=1（0.6824）、迭代记录 idx=15（0.6357）反而靠前 | **非 embedding 失配**：同文本 stored vs fresh 余弦 0.9998，库内 1024 维 bge-m3 与当前模型一致 |
+| RRF 融合后 idx=2 落至**第 18 位**，被 `RERANK_CANDIDATES=10` 截断 | rerank 根本没拿到正确块 |
+| 深度推理「对比应届生 vs 1-3 年」误走 `web`：BM25 仅把 1-3 年块排到 b7，应届生块未进榜；RRF 后两块分别落 f13 / f16 | **与缺章同根因**：正确块全部在截断线外，最高分低 → 低于拒答阈值转联网 |
+
+修复（`src/retrieval/hybrid.py` / `src/config.py` / `src/api/chat.py`）：
+
+- `hybrid_candidate_k` 默认 **8 → 16**（单通道召回翻倍）；
+- `RERANK_CANDIDATES` 固定 10 → `RERANK_CANDIDATE_FACTOR = 2`，进重排上限 = `hybrid_candidate_k × 2`，不再截掉单通道靠前块；
+- 请求级参数范围 `4–16 → 4–32`，避免默认值顶在范围上限、保留继续加宽空间。
+
+对照实验（修复前，仅请求级传参不改代码）：`candidate_k=16` 时 Q1 正确块 rerank **0.9214 第一**；Q2 两块分别 **0.9714 / 0.9606**，一次拿全两阶段。修复后默认参数实测：Q1 返回完整 1–7 结构（快速问答 408 字 / 严格库 564 字，score **0.9214**、引用 4 条）；Q2 由 `web` 回落 `kb`（score **0.9584**，含结论 / 问题拆解 / 分步对比）。
+
+**2）缺陷二：`get_doc_stats` 统计口径漂移**
+
+数据分析师报「2 篇 / 17 分块」，而 `/api/spaces` 与向量库均为 **4 篇 / 28 分块**。根因：`get_doc_stats` 只读 `doc_meta`，CLI 批量入库的 `AI产品知识库.md`、`产品发布说明.txt` 从不写该表；把前者重新入库一次后统计变为 3/27，直接验证根因。
+
+修复（`src/agent/tools.py`）：抽出 `_doc_stats_rows()` / `_merge_doc_rows()`——以向量库 `list_sources` 为主表，`doc_meta` 仅补状态与文件夹；文件夹表读取异常降级为「未归类」。实测输出 **4 篇 / 28 分块**（`.md 2 篇 / 26 分块`、`.docx 1 / 1`、`.txt 1 / 1`），与 `/api/spaces` 完全对齐，模型还会主动说明「文档数以向量库实际入库结果为准」。
+
+**3）测试与回归**
+
+- 改写 `test_doc_stats_reads_vector_sources`（改为 patch `_doc_stats_rows`，保留三维分组 / `group_by` / 空库断言）；
+- 新增 `test_doc_stats_counts_cli_docs_without_meta`（无 `doc_meta` 的 CLI 文档仍计入、状态回退 `indexed`）；
+- 参数范围断言同步 `[4, 32]`；pytest **158/158**。
+
+**结论**：两处缺陷都不是"模型不行"，而是检索候选宽度与统计主表选错；修复后同题答案完整度、路由准确率与统计一致性同时恢复。
+
+#### v1.9.7 会话明细归属校验 + 文档归类目标校验（2026-10-25）
+
+> **触发**：延续「先不提交，继续测试其他功能」。在回归会话 / 记忆 / 文件夹 / Wiki / 附件 / 空间 / 任务中心时对鉴权边界做越权探针，挖出两处**数据层约束缺失**：① 会话明细接口只按 id 查、不校验归属；② 文档归类接受任意 `folder_id`，库里可落悬空引用。
+
+**1）缺陷一：`GET /api/sessions/{id}/history` 存在 IDOR（越权读他人问答）**
+
+| 证据 | 结论 |
+|---|---|
+| 会话**列表** `GET /api/sessions` 已按 `user_id` 过滤（employee 只见自己的） | 列表侧权限正确 |
+| 但**明细** `get_history(db, session_id)` 仅 `WHERE session_id = ?` | 员工若拿到/猜到他人 `thread_id`（前端 localStorage 与 URL 可见），可直接读出完整问答原文 |
+| demo 账号请求 admin 登录创建的会话 history | 修复前 **200 + 他人问答原文** |
+
+修复（`src/db.py` + `src/api/sessions.py`）：
+
+- `db.get_session_user(db_path, session_id) -> int | None`：`SELECT user_id FROM session WHERE id = ?`，会话不存在返回 `None`；
+- history 路由先取归属再判权：`owner is None` 或（`role != "admin"` 且 `owner != user["id"]`）→ **404「会话不存在或无问答记录」**（与可见性闸同口径：不泄露存在性，不区分「不存在」与「无权限」）；
+- admin 保留全量查看（管理端审计需要），普通用户仅本人会话。
+
+**2）缺陷二：`POST /api/docs/move` 不校验目标文件夹存在性**
+
+| 证据 | 结论 |
+|---|---|
+| move 到 `folder_id=999999` | 修复前 **200 落库**，`doc_meta.folder_id` 留下悬空值 |
+| 前端列表 | 悬空 folder_id 匹配不到任何 folder 行，文档显示为「未归类」但数据已脏；后续按文件夹统计/筛选口径失真 |
+
+修复（`src/db.py` + `src/api/docs.py`）：
+
+- `db.folder_exists(db_path, folder_id) -> bool`：`SELECT 1 FROM folder WHERE id = ?`；
+- `move_doc` 前置校验：`folder_id is not None` 且不存在 → **400「目标文件夹不存在」**；`folder_id=None`（移出）不受影响；
+- 与 `delete_folder` 的既有口径互补——删除文件夹时子文件夹上提、文档 `folder_id` 归 NULL，两侧都不会产生悬空引用。
+
+**3）测试（`tests/test_api.py`）**
+
+| 用例 | 断言 |
+|---|---|
+| `TestSessions.test_list_and_history` 扩充 | 注册 `sess_peer` 读 admin 会话 → **404**；admin 读自己会话 → 200 且 rows 非空 |
+| `TestKBManage.test_folder_crud_and_admin_gate` 扩充 | 先 `upsert_doc_meta(chunk_count=1)` 建元数据 → move 到 `999999` → **400**；move 到真实 `fid` → 200；`doc_count == 1`；删除文件夹后该文档 `folder_id is None` |
+
+- pytest **158/158**（v1.9.6 的 158 条基线内扩充既有用例，无新增条数）。
+
+**4）实测（HTTP 全链路 + 其余模块回归）**
+
+| 用例 | 结果 |
+|---|---|
+| demo 读 admin 会话 history | 修复后 **404**；admin 读同一会话 200 ✅ |
+| move 到 `folder_id=999999` | 修复后 **400**，库中该文档 `folder_id=None` ✅ |
+| 深度推理「今天上海天气」（`.env` 写入 Tavily key 后） | **route=web**，分点带 [1][5] 真实检索引用 ✅ |
+| 快速问答「最近 AI 行业新闻」 | **route=tools** 真实取数 ✅ |
+| 会话多轮 / 记忆确认→编辑→删除 / Wiki 生成 1796 字→删除 / 附件上传与非法 id 400 / 空间上传下载删除（4 篇 28 块）/ 任务中心 13 条全 done / `/api/tasks` demo 403 | 全部正常 ✅ |
+
+- 遗留（仅记录、用户选择不修）：附件能正确作答但模型声明「内容并非来自附件」——附件与知识库引用共用编号体系，提示词未区分来源。
+
+**结论**：两处均为「路由层有鉴权、数据层缺约束」的典型漏洞；修复把权限口径下沉到 db 层可复用函数，并在测试中固化，避免后续新增接口重复踩坑。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。
@@ -1346,7 +1436,7 @@ DB 路径经 `_doc_stats_db_path()` **延迟导入 `config.load_config`**，避�
 
 动机（v0.3.0 实测教训，见测试用例说明书 §4.3）：bge-m3 纯向量检索对域外问题存在 0.36~0.40 基础相似度底噪，正负分数带混叠，纯阈值不可分；且向量通道对措辞敏感（用户用词与知识库用词不一致时召回劣化）。BM25 关键词通道补精确词匹配，两通道互补。
 
-流程：query → 向量通道 `search_with_score`（`hybrid_candidate_k`）+ BM25 通道（jieba 分词，`hybrid_candidate_k`）→ RRF 倒数排名融合（`score(d) = Σ_通道 1/(k + rank(d))`，k=60 业界标准值；**按排名融合而非按分数**，规避两通道分数量纲差异）→ 同块（page_content 一致）去重合并 → 取前 10 进重排。
+流程：query → 向量通道 `search_with_score`（`hybrid_candidate_k`）+ BM25 通道（jieba 分词，`hybrid_candidate_k`）→ RRF 倒数排名融合（`score(d) = Σ_通道 1/(k + rank(d))`，k=60 业界标准值；**按排名融合而非按分数**，规避两通道分数量纲差异）→ 同块（page_content 一致）去重合并 → 取前 `hybrid_candidate_k × 2` 进重排（v1.9.6：不再固定取前 10，避免单通道靠前的正确块被截掉）。
 
 ### 2.5 Cross-Encoder 重排与拒答口径切换（FR-017，v0.4.0 新增）
 
@@ -1461,7 +1551,7 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 | `DEEPSEEK_API_KEY` | 环境变量 | — | 仅从 `.env`/环境变量读取，不入库不进 Git（FR-034） | FR-034 |
 | `SILICONFLOW_API_KEY` | 环境变量 | — | 同上（embedding 与 rerank 共用） | FR-034 |
 | `retrieval_mode` | `hybrid` | `vector` / `hybrid` | 检索模式：hybrid = BM25+向量 RRF 融合 + 重排（FR-016/017）；vector = 纯向量对照链路（论文对照组）；离线自检强制 vector | FR-016/017 |
-| `hybrid_candidate_k` | 8 | 4 ~ 16 | 混合检索单通道召回数（RRF 融合去重后取前 10 进重排） | FR-016 |
+| `hybrid_candidate_k` | 16 | 4 ~ 32 | 混合检索单通道召回数（RRF 融合去重后取前 `候选 × 2` 进重排；v1.9.6 默认 8→16、范围 4–16→4–32） | FR-016 |
 | `rrf_k` | 60 | — | RRF 融合常数（业界标准值） | FR-016 |
 | `rerank_model` | `BAAI/bge-reranker-v2-m3` | — | Cross-Encoder 重排模型（硅基流动 `/v1/rerank` 端点） | FR-017 |
 | `rerank_refuse_threshold` | 0.50 | 0.10 ~ 0.60 | rerank 分数口径拒答阈值（v0.4.0 评测定稿：正向题分数带 [0.9995, 0.9999]、拒答题 [0.0005, 0.0009]，分隔带中点 0.50。Cross-Encoder 分隔带宽度近 1.0，对比纯向量口径的 0.014，域外底噪问题根治） | FR-017/018 |

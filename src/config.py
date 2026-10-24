@@ -42,7 +42,7 @@ class Config:
 
     # --- 混合检索与重排（FR-016 / FR-017，v0.4.0，LLD §2.4/§2.5） ---
     retrieval_mode: str = "hybrid"     # hybrid = BM25+向量 RRF 融合 + 重排；vector = 纯向量对照链路
-    hybrid_candidate_k: int = 8       # 混合检索单通道召回数（RRF 融合去重后取前 10 进重排）
+    hybrid_candidate_k: int = 16      # 混合检索单通道召回数（RRF 融合后取前 2 倍进重排，v1.9.6 由 8 上调）
     rrf_k: int = 60                   # RRF 融合常数（业界标准值）
     rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 重排模型（硅基流动 /v1/rerank）
     rerank_refuse_threshold: float = 0.50  # rerank 分数口径拒答阈值（v0.4.0 评测分隔带中点定稿：正向最低 0.9995 / 域外最高 0.0009）

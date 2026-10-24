@@ -259,6 +259,21 @@ def create_session(
         conn.close()
 
 
+def get_session_user(db_path: str, session_id: str) -> int | None:
+    """会话归属（v1.9.7）：返回 user_id；会话不存在返回 None。
+
+    history 接口用它做归属校验，避免员工按 thread_id 读到他人问答历史。
+    """
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT user_id FROM session WHERE id = ?", (session_id,)
+        ).fetchone()
+        return row["user_id"] if row else None
+    finally:
+        conn.close()
+
+
 def rename_session(db_path: str, session_id: str, title: str) -> bool:
     """重命名会话（v0.6.0 会话管理，规格 §二 P0-3）。
 
@@ -667,6 +682,16 @@ def set_doc_folder(db_path: str, source: str, folder_id: int | None) -> bool:
                 (folder_id, source),
             )
         return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def folder_exists(db_path: str, folder_id: int) -> bool:
+    """文件夹是否存在（v1.9.7）：文档归类前校验，防止悬空 folder_id。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute("SELECT 1 FROM folder WHERE id = ?", (folder_id,)).fetchone()
+        return row is not None
     finally:
         conn.close()
 

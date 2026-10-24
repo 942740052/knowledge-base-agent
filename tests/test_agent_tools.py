@@ -112,8 +112,8 @@ def test_select_tool_by_rule_doc_stats():
     assert fn.name == "get_doc_stats" and kwargs == {"group_by": "all"}
 
 
-def test_doc_stats_reads_doc_meta(tmp_path, monkeypatch):
-    """v1.9.4：文档统计读 doc_meta 真实计数（三口径分组 + group_by 过滤 + 空库）。"""
+def test_doc_stats_reads_vector_sources(tmp_path, monkeypatch):
+    """v1.9.6：统计以向量库为主表（三口径分组 + group_by 过滤 + 空库）。"""
     from agent import tools as tools_mod
     from db import get_conn, init_db
 
@@ -125,18 +125,13 @@ def test_doc_stats_reads_doc_meta(tmp_path, monkeypatch):
             "INSERT INTO folder(name, created_at) VALUES('制度规范', '2026-01-01')")
         fid = conn.execute(
             "SELECT id FROM folder WHERE name = '制度规范'").fetchone()["id"]
-        for source, folder_id, status, chunks in [
-            ("data/a.md", fid, "indexed", 3),
-            ("data/b.docx", None, "failed", 0),
-            ("data/c.txt", fid, "indexed", 2),
-        ]:
-            conn.execute(
-                "INSERT INTO doc_meta(source, folder_id, status, chunk_count, "
-                "created_at) VALUES(?,?,?,?,'2026-01-01')",
-                (source, folder_id, status, chunks),
-            )
     conn.close()
     monkeypatch.setattr(tools_mod, "_doc_stats_db_path", lambda: db)
+    monkeypatch.setattr(tools_mod, "_doc_stats_rows", lambda: [
+        {"source": "data/a.md", "chunks": 3, "status": "indexed", "folder_id": fid},
+        {"source": "data/b.docx", "chunks": 0, "status": "failed", "folder_id": None},
+        {"source": "data/c.txt", "chunks": 2, "status": "indexed", "folder_id": fid},
+    ])
 
     out = tools_mod.get_doc_stats.invoke({})
     assert "共 3 个文档" in out and "5 个分块" in out
@@ -152,7 +147,20 @@ def test_doc_stats_reads_doc_meta(tmp_path, monkeypatch):
     empty = str(tmp_path / "empty.db")
     init_db(empty)
     monkeypatch.setattr(tools_mod, "_doc_stats_db_path", lambda: empty)
+    monkeypatch.setattr(tools_mod, "_doc_stats_rows", lambda: [])
     assert "暂无文档" in tools_mod.get_doc_stats.invoke({})
+
+
+def test_doc_stats_counts_cli_docs_without_meta():
+    """v1.9.6：CLI 入库（无 doc_meta 行）的文档仍计入统计，状态回退 indexed。"""
+    from agent.tools import _merge_doc_rows
+
+    rows = _merge_doc_rows(
+        [{"source": "data/cli.md", "chunks": 9}],
+        {"data/other.md": {"status": "indexed", "folder_id": 1}},
+    )
+    assert rows == [{"source": "data/cli.md", "chunks": 9,
+                     "status": "indexed", "folder_id": None}]
 
 
 def test_tool_catalog_matches_registry():

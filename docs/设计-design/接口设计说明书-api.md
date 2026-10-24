@@ -526,7 +526,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/auth/register` | POST | 无 | `{username, password}` | `{token, user}`（角色固定 employee） | FR-027 |
 | `/api/chat` | POST | Bearer | `{question, thread_id}` | **SSE 流式**（见 8.2） | FR-030/011 |
 | `/api/sessions` | GET | Bearer | `?limit=`（默认 20，钳制 1..500；v1.5） | `[{id, title, turns, updated_at}]`（user_id 过滤） | FR-033/014 |
-| `/api/sessions/{id}/history` | GET | Bearer | — | `[{question, answer, refused, citations}]` | FR-014/021 |
+| `/api/sessions/{id}/history` | GET | Bearer | — | `[{question, answer, refused, citations}]`；**v1.9.7 归属校验**：会话不存在，或 employee 请求他人会话 → **404「会话不存在或无问答记录」**（与列表 user_id 过滤同口径，不泄露存在性）；admin 可读全量 | FR-014/021 |
 | `/api/docs` | GET | Bearer | — | `[{source, chunks, mtime, visible}]`（按可见性） | FR-031/008 |
 | `/api/docs` | POST | Bearer+admin | multipart 文件 | `{added, updated, created}` | FR-031/006 |
 | `/api/docs/{source}` | DELETE | Bearer+admin | — | `{deleted}` | FR-031/007 |
@@ -539,7 +539,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/docs/reindex` | POST | Bearer+admin（v1.7） | `{source}` | `{ok, task_id}`（BackgroundTasks 重索引，原路径优先回退 data_dir/文件名） | 文档重索引队列 |
 | `/api/docs/folders` | GET/POST | Bearer / Bearer+admin（v1.7） | POST `{name, parent_id?}` | GET `[{id, name, parent_id, doc_count}]`；POST `{id, name, parent_id}` | 文件夹树 |
 | `/api/docs/folders/{id}` | PATCH/DELETE | Bearer+admin（v1.7） | PATCH `{name?}` | PATCH `{ok}`；DELETE `{ok}`（子文件夹上提 + 文档归 NULL） | 文件夹树管理 |
-| `/api/docs/move` | POST | Bearer+admin（v1.7） | `{source, folder_id}` | `{ok}`（folder_id=null 归未分类） | 文档归类 |
+| `/api/docs/move` | POST | Bearer+admin（v1.7） | `{source, folder_id}` | `{ok}`（folder_id=null 归未分类）；**v1.9.7 目标校验**：folder_id 非空但文件夹不存在 → **400「目标文件夹不存在」**；source 无 doc_meta 行 → 404 | 文档归类 |
 | `/api/docs/{source}/chunks` | GET | Bearer（v1.7） | — | `{origin: "sqlite"\|"legacy", items: [{id, chunk_index, section, content, content_hash, chroma_id}]}`（优先 SQLite chunk 表，无则 Chroma 回读） | 切片抽屉 |
 | `/api/chunks/{id}` | PUT | Bearer+admin（v1.7） | `{content}` | `{ok, changed}`（内容未变 changed=false 跳过重嵌入；变更则 SQLite 更新 + Chroma delete/add 同 chroma_id） | 切片编辑重嵌入 |
 | `/api/tasks` | GET | Bearer+admin（v1.7） | — | `[{id, action, status, error, stages, created_at, finished_at}]`（stages 时间线 JSON 反序列化） | 任务中心 |
@@ -606,7 +606,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 |---|---|---|---|
 | `retrieval_mode` | `hybrid` \| `vector` | `hybrid` | `hybrid.build_hybrid_ctx` / `hybrid_retrieve` 链路选择 |
 | `top_k` | int 1–10 | 4 | 向量召回数 / 重排 `top_n` |
-| `hybrid_candidate_k` | int 4–16 | 8 | 双通道单侧召回数 |
+| `hybrid_candidate_k` | int 4–32 | 16 | 双通道单侧召回数；RRF 融合后取 `候选 × 2` 进重排（v1.9.6：默认 8→16、范围 4–16→4–32） |
 | `refuse_threshold` | float 0–1 | 0.39 | cosine 口径拒答阈值 |
 | `rerank_refuse_threshold` | float 0–1 | 0.50 | rerank 口径拒答阈值 |
 | `chat_temperature` | float 0–1 | 0.1 | 对话模型温度（并入模型 overrides，请求级 > 智能体 > 模型行 > 全局） |
@@ -621,6 +621,8 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | token 缺失 / 过期 / 篡改 | 401 | `get_current_user` 统一抛出，前端跳登录 |
 | 非 admin 访问管理接口 | 403 | `require_admin` 拦截 |
 | 业务异常（检索/落库） | 500 + `{detail}` | 沿用 FR-026 降级语义（WARN 留痕，不崩溃） |
+| 会话明细越权（v1.9.7） | 404 | employee 请求非本人会话（含不存在 id）统一 404，不区分「无权限/不存在」 |
+| 文档归类目标缺失（v1.9.7） | 400 | `folder_id` 非空但 `folder` 表无此行，拒绝写入悬空引用 |
 
 ## 9 Web 表示层 v0.8.0 增量接口
 

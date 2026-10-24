@@ -175,6 +175,22 @@ class TestSessions:
         )
         assert hist.status_code == 200
         assert hist.json()[0]["question"] == "什么是大模型幻觉？"
+        # v1.9.7 归属校验：其他员工不能按 thread_id 读他人问答（越权 404）
+        from auth import register
+        register(api_cfg.db_path_abs, "sess_peer", "pw123456")
+        peer = _token(client, "sess_peer", "pw123456")
+        denied = client.get(
+            "/api/sessions/api-sess-1/history",
+            headers={"Authorization": f"Bearer {peer}"},
+        )
+        assert denied.status_code == 404
+        # admin 保留全量查看
+        register(api_cfg.db_path_abs, "sess_admin", "admin123456", role="admin")
+        adm = _token(client, "sess_admin", "admin123456")
+        assert client.get(
+            "/api/sessions/api-sess-1/history",
+            headers={"Authorization": f"Bearer {adm}"},
+        ).status_code == 200
 
 
 # ---------- 文档 ----------
@@ -298,10 +314,20 @@ class TestKBManage:
 
     def test_folder_crud_and_admin_gate(self, offline_cfg, sample_data_dir, client, api_cfg):
         """文件夹 CRUD：admin 可增改删，employee 403，删除后文档归未分类。"""
-        headers, _ = self._admin_headers(client, api_cfg, sample_data_dir)
+        headers, src = self._admin_headers(client, api_cfg, sample_data_dir)
+        # 归类依赖 doc_meta 行（旁路建库不写元数据，这里补一条）
+        from db import upsert_doc_meta
+        upsert_doc_meta(api_cfg.db_path_abs, src, "indexed", chunk_count=1)
         made = client.post("/api/docs/folders", json={"name": "产品资料"}, headers=headers)
         assert made.status_code == 200
         fid = made.json()["id"]
+        # v1.9.7 归类校验：不存在的目标文件夹 400，存在则写入成功
+        assert client.post(
+            "/api/docs/move", json={"source": src, "folder_id": 999999}, headers=headers
+        ).status_code == 400
+        assert client.post(
+            "/api/docs/move", json={"source": src, "folder_id": fid}, headers=headers
+        ).status_code == 200
         child = client.post(
             "/api/docs/folders", json={"name": "子目录", "parent_id": fid}, headers=headers
         )
@@ -312,12 +338,14 @@ class TestKBManage:
         ).status_code == 200
         listed = client.get("/api/docs/folders", headers=headers).json()
         names = {f["name"]: f for f in listed}
-        assert names["产品文档"]["doc_count"] == 0
+        assert names["产品文档"]["doc_count"] == 1
         assert names["子目录"]["parent_id"] == fid
         # 删除父目录：子目录上提为根，不连带删除
         assert client.delete(f"/api/docs/folders/{fid}", headers=headers).status_code == 200
         after = {f["name"]: f for f in client.get("/api/docs/folders", headers=headers).json()}
         assert "产品文档" not in after and after["子目录"]["parent_id"] is None
+        from db import list_doc_meta
+        assert list_doc_meta(api_cfg.db_path_abs)[src]["folder_id"] is None
         # employee 无管理权限
         et = _token(client, "zhangsan", "pw123456")
         assert client.post(
@@ -1413,7 +1441,7 @@ class TestRetrievalParams:
             "chat_temperature": api_cfg.chat_temperature,
         }
         assert data["ranges"]["top_k"] == [1, 10]
-        assert data["ranges"]["hybrid_candidate_k"] == [4, 16]
+        assert data["ranges"]["hybrid_candidate_k"] == [4, 32]
         # 离线：混合检索不可用 → 模式锁定
         assert data["offline"] is True and data["mode_locked"] is True
         assert client.get("/api/retrieval/defaults").status_code == 401

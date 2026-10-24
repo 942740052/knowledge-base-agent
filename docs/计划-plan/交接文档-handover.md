@@ -654,9 +654,9 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 - `GET /api/docs/{source}/file`（下载原文，FileResponse from data_dir，仅 admin）
 - `GET /api/retrieval/defaults`（返回检索参数默认值 + 范围）
 
-**检索参数 per-request**：`ChatBody` 加 `params: dict|None`，白名单过滤后 `dataclasses.replace(cfg, **params)`（config 是 dataclass，`chat.py` 每请求本就 `build_graph(cfg,user)`，零额外成本）。可调参数：`retrieval_mode(hybrid|vector)`、`top_k 1-10`、`hybrid_candidate_k 4-16`、拒答阈值（`rerank_refuse_threshold` 与 `refuse_threshold`，0-1，按口径展示）、`chat_temperature 0-1`。全员可用，`localStorage zhiku_retrieval_params` 记忆，params≠默认时按钮显状态点。
+**检索参数 per-request**：`ChatBody` 加 `params: dict|None`，白名单过滤后 `dataclasses.replace(cfg, **params)`（config 是 dataclass，`chat.py` 每请求本就 `build_graph(cfg,user)`，零额外成本）。可调参数：`retrieval_mode(hybrid|vector)`、`top_k 1-10`、`hybrid_candidate_k 4-32`（v1.9.6 由 4-16 放宽）、拒答阈值（`rerank_refuse_threshold` 与 `refuse_threshold`，0-1，按口径展示）、`chat_temperature 0-1`。全员可用，`localStorage zhiku_retrieval_params` 记忆，params≠默认时按钮显状态点。
 
-**默认值基准**（`src/config.py`）：`top_k=4`、`refuse_threshold=0.39`、`retrieval_mode='hybrid'`、`hybrid_candidate_k=8`、`rerank_refuse_threshold=0.50`、`chat_temperature=0.1`。
+**默认值基准**（`src/config.py`）：`top_k=4`、`refuse_threshold=0.39`、`retrieval_mode='hybrid'`、`hybrid_candidate_k=16`（v1.9.6 由 8 上调）、`rerank_refuse_threshold=0.50`、`chat_temperature=0.1`。
 
 ### 15.2 关键代码调研结论（文件:行为，已核实）
 
@@ -1076,5 +1076,98 @@ v1.9.4 收口后用户要求「测试一下刚才提到的遗留项：Text2SQL �
 - **仅支持 SQLite 单库**：`query_db` 固定读 `config.db_path_abs`，不跨库 / 不连 MySQL。若后续接 MySQL，需另设连接串白名单与超时控制，不能复用 `mode=ro` URI 方案。
 - **无查询超时**：当前只靠「单条 SELECT + 自动 LIMIT 100 + 2000 字符」控成本，若后续开放复杂聚合，建议补 `sqlite3` progress handler 或线程超时。
 - 建议后续把「智能体推荐问题 ↔ 工具装载」做成启动期校验（推荐问题命中不到任何工具时 WARN 留痕），从机制上防空壳。
+
+## 23. v1.9.6 接手章节：检索召回宽度修正 + 文档统计口径对齐（2026-10-25）
+
+### 23.1 本轮解决的问题
+
+v1.9.5 收口后用户要求「先不提交，继续测试其他功能」。回归扫描用知识库真实题目作对照，挖出两处**真实缺陷**（非环境问题、非设计口径），用户选择「修检索召回参数 + 修文档统计口径」：
+
+1. **召回固定截断（答案缺章漏节）**——「简历写作规范里推荐的简历结构是什么？」只答出第 6、7 部分，score 0.8087；同题在深度推理下直接 `web` 回落「资料未给出」。定位：`hybrid_retrieve` 把 RRF 融合结果**硬编码取前 10**，而正确切片在向量通道排第 10、融合后排第 18（`rrf_k=60` 下双通道名次差异被放大），根本没进重排。
+2. **文档统计口径漂移**——数据分析师答「2 篇 / 17 分块」，实际 `/api/spaces` 是 4 篇 / 28 分块。根因：`get_doc_stats` 只读 `doc_meta`，而 CLI 入库（`main.py`）不写该表；把 `AI产品知识库.md` 经 API 重新入库后数字变 3/27，进一步坐实。
+
+### 23.2 本轮改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/config.py` | `hybrid_candidate_k` 默认 **8 → 16**（单通道召回数，RRF 融合后取 2 倍进重排） |
+| `src/retrieval/hybrid.py` | 新增 `RERANK_CANDIDATE_FACTOR = 2`，融合后切片改为 `[:cfg.hybrid_candidate_k * RERANK_CANDIDATE_FACTOR]`，删除硬编码 `[:10]`；注释留痕实测现象（结构题只答 6/7 部分） |
+| `src/agent/tools.py` | 拆出 `_merge_doc_rows(sources, metas)` 纯函数 + `_doc_stats_rows()`：**以向量库 `list_sources` 为主表**，`doc_meta` 仅补 `status` / `folder_id`（缺失回退 `indexed` / `None`）；`get_doc_stats` 循环体字段 `chunk_count` → `chunks` |
+| `src/api/chat.py` | `_INT_RANGES["hybrid_candidate_k"]` **4–16 → 4–32** |
+| `tests/test_agent_tools.py` | `test_doc_stats_reads_doc_meta` 重写为 `test_doc_stats_reads_vector_sources`（patch `_doc_stats_rows`，避免打到真实 Chroma）；新增 `test_doc_stats_counts_cli_docs_without_meta`（无 `doc_meta` 的 CLI 文档仍计入、状态回退 `indexed`） |
+| `tests/test_api.py` | `/api/retrieval/defaults` 范围断言改 `[4, 32]` |
+| `README.md` / `TodoList.md` / LLD §1.5 + §1.10.6 / 接口设计说明书 / 测试用例说明书 §21 / 本节 / 经验仓库 | v1.9.6 文档联动 |
+
+### 23.3 接手必读约束
+
+1. **进重排的候选上限必须 ≥ 单通道召回数**：固定 10 会在「向量排第 10、BM25 未中」这类单通道命中场景直接丢块。当前口径是「双通道各 `k` 条 → RRF → 取 `2k`」，改动时三处必须同步：`config.py` 默认值、`hybrid.py` 的 `RERANK_CANDIDATE_FACTOR`、`api/chat.py` 的 `_INT_RANGES` 上限（否则前端调到 32 会被 400 拦）。
+2. **文档统计口径以向量库为准**：`doc_meta` 只是**索引元数据补充表**，CLI 入库 / 旧版本入库都可能没有行。任何「知识库有多少文档 / 多少分块」的口径都必须先 `list_sources`，再合并 `doc_meta`，才能与 `/api/docs`、`/api/spaces` 对齐。
+3. **`get_doc_stats` 测试不要 patch DB 路径**：旧测试 patch `_doc_stats_db_path` 的前提是「只读 SQLite」；改实现后会打通真实 Chroma，导致测试变慢且受本地库状态影响。应 patch `_doc_stats_rows` 或用 `_merge_doc_rows` 做纯函数单测。
+4. **参数面板默认值仍与 Config 同源**：`GET /api/retrieval/defaults` 直接读 `Config`，本轮只改了默认值与上限，没有新增前端硬编码。
+
+### 23.4 当前运行与验证
+
+- 后端：`uvicorn src.api.app:app --host 127.0.0.1 --port 8000`（**不带 `--reload`**，工具宿主后台任务会被 WatchFiles 重载事件杀掉）
+- 回归：`pytest tests -q` → **158 passed**（全离线）
+- 实测 8 例：结构题 **0.9214**（1–7 完整，引用 4）/ 同题严格库 0.9214（含占比）/ 对照题 `web`→**`kb` 0.9584** / 统计 **4 篇 28 分块** / 严格库「今天天气」仍 `refuse` / 数据分析师「现在几点」`tools` / 「你好」`casual` / `/api/tools` 六项齐全 / `/api/retrieval/defaults` 候选 16、范围 `[4,32]`
+
+### 23.5 Git 落点
+
+**本轮按用户要求「先不提交」——尚未产生任何新提交**。收口时补：`backup/v1.9.5` 快照分支 + master 提交推送 + tag **v1.9.6**（提交身份固定 `git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`）。
+
+### 23.6 遗留与下一步
+
+- ~~**TAVILY_API_KEY 仍缺**~~ → **v1.9.7 已解决**：用户提供 key 后写入项目根 `.env`（已被 `.gitignore` 排除），重启后端生效，联网实测通过（见 §24.4）。
+- **内置推荐问题空壳（未修）**：快速问答的「知识库都收录了哪些文档？」「帮我概括一下核心制度」加宽候选后仍拒答/无法兑现；「公司年假有几天？」「报销流程是什么样的」需联网但 key 缺失。属 v1.9.4 已记录的「推荐问题 ↔ 工具装载」机制缺陷延伸。
+- **附件采信对措辞敏感**：「附件里的咖啡机第一步」拒答，「根据我上传的附件内容…」正常，后续可统一附件在场时的分类置信度。
+- **无效 `mention_sources` 静默转联网**：传一个不存在的文件名时未返回 400，而是过滤为空后转 `web`，建议改为显式 400 或提示「引用文档不存在」。
+- 用户原意「继续测试其他功能」尚未走完：会话历史 / 长期记忆 / 文件夹 / Wiki / 产物 / 任务中心等模块待覆盖。
+  → **v1.9.7 已走完**（见 §24），并顺带修掉两处鉴权/约束缺陷、补齐 Tavily 联网验证。
+
+## 24. v1.9.7 接手章节：会话明细归属校验 + 文档归类目标校验（2026-10-25）
+
+### 24.1 本轮解决的问题
+
+延续「先不提交，继续测试其他功能」。在回归**会话历史 / 长期记忆 / 文件夹 / Wiki / 产物 / 空间 / 任务中心 / 附件 / 联网**时，对鉴权边界做越权探针，挖出两处**数据层约束缺失**（路由层有鉴权，数据层没兜住），用户选择「修会话越权 + 修文件夹校验」：
+
+1. **会话明细 IDOR**——`GET /api/sessions/{id}/history` 只按 `session_id` 查 `qa_record`，不校验归属；employee 拿到/猜到 admin 的 `thread_id` 即可读出完整问答原文（修复前实测 200 + 原文）。列表接口 `GET /api/sessions` 已按 `user_id` 过滤，故问题只在明细侧。
+2. **文档归类可写悬空引用**——`POST /api/docs/move` 接受任意 `folder_id`，传 `999999` 修复前 200 落库；前端匹配不到文件夹显示「未归类」，但 `doc_meta.folder_id` 已脏，后续按文件夹统计/筛选口径失真。
+
+### 24.2 本轮改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/db.py` | 新增 `get_session_user(db_path, session_id) -> int \| None`（会话归属，不存在返回 None）；新增 `folder_exists(db_path, folder_id) -> bool`（目标文件夹存在性） |
+| `src/api/sessions.py` | history 前置归属校验：`owner is None` 或（`role != "admin"` 且 `owner != user["id"]`）→ 404「会话不存在或无问答记录」（不泄露存在性）；admin 保留全量 |
+| `src/api/docs.py` | `move_doc` 前置校验：`folder_id` 非空且 `folder_exists` 为假 → **400「目标文件夹不存在」**；`folder_id=None`（移出）不受影响 |
+| `tests/test_api.py` | `TestSessions.test_list_and_history` 扩充（注册 peer 读 admin 会话 → 404；admin 读自己 → 200）；`TestKBManage.test_folder_crud_and_admin_gate` 扩充（先 `upsert_doc_meta(chunk_count=1)`，move 999999 → 400，move 真实 fid → 200，删文件夹后 `folder_id=None`） |
+| `.env`（本地新建，**不入 Git**） | 写入用户提供的 `TAVILY_API_KEY`，联网链路启用 |
+| `README.md` / `TodoList.md` / LLD §1.10.6 / 接口设计说明书 §8.1+§8.3 / 测试用例说明书 §22 / 本节 / 经验仓库 | v1.9.7 文档联动 |
+
+### 24.3 接手必读约束
+
+1. **权限校验要下沉到 db 层函数**：`get_session_user` / `folder_exists` 是可复用原语；新增「按 id 取明细」的接口必须先取归属再判权，禁止只按主键查。
+2. **越权统一 404，不用 403**：与 `_visible_source_or_404` 同口径——不区分「不存在」与「无权限」，防止通过状态码差异探测资源存在性。
+3. **外键列写入前必须校验目标存在**：SQLite 默认不启用 `PRAGMA foreign_keys`，`REFERENCES` 仅是声明；任何可写 `folder_id` / `user_id` 等引用列的入口都要显式 `*_exists` 校验。
+4. **`.env` 已存在且被忽略**：`.gitignore` 第 13–15 行（`.env` / `.env.*` / `!.env.example`）；换机器需重建 `.env` 并**重启后端**（环境变量仅启动时读取），`GET /api/models` 的 `key_configured` 可核对。
+5. **测试夹具补元数据**：move 依赖 `doc_meta` 行存在，纯向量库文档（CLI 入库）没有该行；用例需先 `upsert_doc_meta`，否则误报 404。
+
+### 24.4 当前运行与验证
+
+- 后端：`uvicorn src.api.app:app --host 127.0.0.1 --port 8000`（**不带 `--reload`**）；前端 `http://127.0.0.1:5173`（改版后需 Ctrl+F5）
+- 回归：`pytest tests -q` → **158 passed**（全离线；无新增条数，扩充既有用例）
+- 实测：demo 读 admin 会话 → **404** / admin 读同会话 200 / move 999999 → **400** 且库中 `folder_id=None` / move 真实文件夹 200 / 深度推理「今天上海天气」→ **`route=web`**（Tavily 真实检索，带 [1][5] 引用）/ 快速问答「最近 AI 行业新闻」→ **`route=tools`** / 会话多轮、记忆确认编辑删除、Wiki 生成 1796 字与删除、附件上传与非法 id 400、空间 4 篇 28 块、任务中心 13 条 done、`/api/tasks` demo 403 全部正常
+
+### 24.5 Git 落点
+
+**本轮按用户要求「先不提交」——尚未产生任何新提交**。收口时补：`backup/v1.9.6` 快照分支 + master 提交推送 + tag **v1.9.7**（提交身份固定 `git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`）。注意工作区另有用户暂存未提交的 `docs/设计-design/登录页美化-design/` 产物，提交时需分开处理。
+
+### 24.6 遗留与下一步
+
+- **附件措辞遗留（未修，用户选择仅记录）**：附件能正确作答，但模型在回答里声明「内容并非来自附件」——附件伪造成 Document 后与知识库引用共用编号体系，提示词未区分来源；后续可在 `format_docs` 为附件段加「（用户附件）」标记并同步引用卡标签。
+- **内置推荐问题空壳（未修）**：「知识库都收录了哪些文档？」「帮我概括一下核心制度」仍不可兑现；「公司年假 / 报销流程」现在 Tavily 可用，需复测。
+- **无效 `mention_sources` 静默转联网**：传不存在的文件名未 400，而是过滤为空后转 `web`，建议显式 400 或提示「引用文档不存在」。
+- **`checkpoints` / `writes` 不在 SQL 白名单**：LangGraph 内部表含序列化状态，默认不开放，属设计取舍。
+
 
 

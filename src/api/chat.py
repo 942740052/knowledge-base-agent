@@ -99,7 +99,7 @@ class ChatBody(BaseModel):
 
 # ===== v1.9 检索参数（per-request，不写回配置）=====
 # 白名单 + 范围：非白名单键 / 类型不符 / 越界一律 400，避免任意配置注入。
-_INT_RANGES = {"top_k": (1, 10), "hybrid_candidate_k": (4, 16)}
+_INT_RANGES = {"top_k": (1, 10), "hybrid_candidate_k": (4, 32)}
 _FLOAT_RANGES = {
     "refuse_threshold": (0.0, 1.0),
     "rerank_refuse_threshold": (0.0, 1.0),

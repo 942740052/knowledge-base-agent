@@ -111,9 +111,38 @@ def _doc_stats_db_path() -> str:
     return load_config().db_path_abs
 
 
+def _merge_doc_rows(sources: list[dict], metas: dict[str, dict]) -> list[dict]:
+    """向量库文档清单 + doc_meta 元数据 → 统计行（v1.9.6）。
+
+    CLI 批量入库的文档、v1.7 以前入库的老文档都不会写 doc_meta，
+    只读元数据表会漏计；故以向量库为主表，元数据仅补状态与归属文件夹。
+    """
+    rows = []
+    for r in sources:
+        m = metas.get(r["source"]) or {}
+        rows.append({
+            "source": r["source"],
+            "chunks": int(r.get("chunks") or 0),
+            "status": m.get("status") or "indexed",
+            "folder_id": m.get("folder_id"),
+        })
+    return rows
+
+
+def _doc_stats_rows() -> list[dict]:
+    """知识库全量文档统计行（v1.9.6）：向量库为准，口径与 /api/docs、/api/spaces 一致。"""
+    from config import get_embedder, load_config
+    from db import list_doc_meta
+    from document.indexer import list_sources
+    cfg = load_config()
+    sources = list_sources(cfg.collection_name, cfg.persist_dir_abs,
+                           get_embedder(cfg))
+    return _merge_doc_rows(sources, list_doc_meta(cfg.db_path_abs))
+
+
 @tool
 def get_doc_stats(group_by: str = "all") -> str:
-    """统计知识库文档数量与分块数（数据来自 doc_meta 表，非演示数据）。
+    """统计知识库文档数量与分块数（数据来自向量库，doc_meta 仅补状态/文件夹）。
 
     Args:
         group_by: all（默认，三个维度全出）/ folder（按文件夹）/
@@ -125,24 +154,26 @@ def get_doc_stats(group_by: str = "all") -> str:
     db_path = _doc_stats_db_path()
     if not _Path(db_path).exists():
         return "知识库暂无文档：数据库文件不存在，请先入库文档。"
+    try:
+        rows = _doc_stats_rows()
+    except Exception as e:  # noqa: BLE001 —— 向量库不可用时降级为文本提示
+        logger.warning("文档统计失败（降级提示）：%s", e)
+        return f"文档统计失败：{e}"
+    if not rows:
+        return "知识库暂无文档：向量库为空，请先入库文档。"
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     try:
-        rows = conn.execute(
-            "SELECT source, folder_id, status, chunk_count FROM doc_meta"
-        ).fetchall()
-        if not rows:
-            return "知识库暂无文档：文档元数据表为空，请先入库文档。"
         folders = {r["id"]: r["name"] for r in
                    conn.execute("SELECT id, name FROM folder").fetchall()}
-    except sqlite3.Error as e:  # noqa: BLE001 —— 表未建/库损坏降级为文本提示
-        logger.warning("文档统计失败（降级提示）：%s", e)
-        return f"文档统计失败：{e}"
+    except sqlite3.Error as e:  # noqa: BLE001 —— 文件夹表异常时降级为「未归类」
+        logger.warning("文件夹表读取失败（降级为未归类）：%s", e)
+        folders = {}
     finally:
         conn.close()
 
     total = len(rows)
-    chunks = sum(int(r["chunk_count"] or 0) for r in rows)
+    chunks = sum(int(r["chunks"] or 0) for r in rows)
     # v1.9.5：每个维度同时累计「篇数 + 分块数」，支持按类型看分块明细
     dims: dict[str, dict[str, dict[str, int]]] = {
         "folder": {}, "type": {}, "status": {},
@@ -151,7 +182,7 @@ def get_doc_stats(group_by: str = "all") -> str:
         folder = folders.get(r["folder_id"]) or "未归类"
         ext = (_Path(r["source"]).suffix or "无扩展名").lower()
         status = r["status"] or "unknown"
-        n = int(r["chunk_count"] or 0)
+        n = int(r["chunks"] or 0)
         for key, group in (("folder", folder), ("type", ext), ("status", status)):
             bucket = dims[key].setdefault(group, {"docs": 0, "chunks": 0})
             bucket["docs"] += 1

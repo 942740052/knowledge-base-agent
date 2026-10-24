@@ -30,6 +30,7 @@ from db import (
     delete_doc_meta,
     delete_folder,
     finish_task,
+    folder_exists,
     get_chunk,
     get_chunks,
     get_visibility,
@@ -351,7 +352,14 @@ def delete(source: str, user: dict = Depends(require_admin)):
 
 @router.post("/move")
 def move_doc(body: MoveBody, user: dict = Depends(require_admin)):
-    """文档归类（v1.7）：设置 / 清除所属文件夹（folder_id=None 移出）。"""
+    """文档归类（v1.7）：设置 / 清除所属文件夹（folder_id=None 移出）。
+
+    v1.9.7：目标文件夹必须存在，否则 400——此前任意 id 都写入成功，
+    库里会留下悬空 folder_id（前端显示为未归类但数据脏）。
+    """
+    if body.folder_id is not None and not folder_exists(
+            get_cfg().db_path_abs, body.folder_id):
+        raise HTTPException(400, "目标文件夹不存在")
     ok = set_doc_folder(get_cfg().db_path_abs, body.source, body.folder_id)
     if not ok:
         raise HTTPException(404, "文档不存在（请先重新入库生成元数据）")
