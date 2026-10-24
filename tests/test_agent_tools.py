@@ -281,6 +281,29 @@ def test_normalize_web_query_date_colloquialism():
     assert normalize_web_query("") == ""
 
 
+def test_normalize_web_query_mixed_separators():
+    """v1.9.2 补：用户实测写法「202610.24日年」（年份粘连 + 点分隔 + 尾巴
+    年份错位）——首版正则只认「月」字，这类写法漏过规范化，导致深度推理
+    与快速问答召回集不同（快速答出赛果、深度只答赛程）。"""
+    from agent.tools import normalize_web_query
+
+    # 用户原句（截图里的写法）
+    assert (normalize_web_query("英雄联盟202610.24日年S赛瑞士轮LPL的成绩都是什么")
+            == "英雄联盟2026年10月24日S赛瑞士轮LPL的成绩都是什么")
+    # 标准点/斜杠/短横分隔
+    assert normalize_web_query("2026.10.24赛果") == "2026年10月24日赛果"
+    assert normalize_web_query("2026/10/24赛果") == "2026年10月24日赛果"
+    assert normalize_web_query("2026-10-24赛果") == "2026年10月24日赛果"
+    # 年份与月份粘连 + 单分隔符
+    assert normalize_web_query("2026-10.24赛果") == "2026年10月24日赛果"
+    # 结尾口语「号」与错位「年」
+    assert normalize_web_query("2026.10.24号赛果") == "2026年10月24日赛果"
+    assert normalize_web_query("2026.10.24年赛果") == "2026年10月24日赛果"
+    # 越界仍不误改（13 月 / 45 日）
+    assert normalize_web_query("2026.13.45赛果") == "2026.13.45赛果"
+    assert normalize_web_query("版本2026.10.24发布") == "版本2026年10月24日发布"
+
+
 # ---------- TC-027：MCP 集成（FR-025，本地 stdio 无网络） ----------
 
 def test_load_mcp_tools_degrades_on_bogus_command():

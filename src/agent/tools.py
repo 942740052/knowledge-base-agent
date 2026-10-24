@@ -85,14 +85,24 @@ def query_employee(name: str) -> str:
     return f"花名册中未找到「{name}」，现有成员：{roster}。"
 
 
-# v1.9.2 联网查询规范化：用户口语里「202610月24号」这类年月日连写（缺「年」
-# 且数字粘连）会让搜索引擎把它当普通字符串，召回到赛前预告稿而非赛后结果稿，
-# 表现为「明明有赛果却答没有」。检索前统一补成「2026年10月24日」。
-_DATE_JOIN = re.compile(r"(\d{4})(\d{1,2})月(\d{1,2})[号日]")
+# v1.9.2 联网查询规范化：用户口语里「202610月24号」「202610.24日年」这类年月日
+# 混写（缺「年」、分隔符乱、数字粘连）会让搜索引擎把它当普通字符串，召回到
+# 赛前预告稿而非赛后结果稿，表现为「明明有赛果却答没有」。检索前统一收敛成
+# 「2026年10月24日」。按「先严后宽」顺序匹配，越界月份/日原样保留。
+_DATE_FORMS = (
+    # 2026.10.24 / 2026-10-24 / 2026/10/24（可带尾巴「日/号/年」）
+    re.compile(r"(\d{4})\s*[.\-/]\s*(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*[日号]?\s*年?"),
+    # 202610.24日年 / 2026-10.24（年份与月份粘连，中间单分隔符）
+    re.compile(r"(\d{4})(\d{1,2})\s*[.\-/]\s*(\d{1,2})\s*[日号]?\s*年?"),
+    # 202610月24号 / 202610月24日（年月连写）
+    re.compile(r"(\d{4})(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]"),
+    # 2026年10月24号（年份正确但结尾口语「号」）
+    re.compile(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]"),
+)
 _DATE_MD = re.compile(r"(?<!\d)(\d{1,2})月(\d{1,2})号")
 
 
-def _norm_join(m: re.Match) -> str:
+def _norm_ymd(m: re.Match) -> str:
     month, day = int(m.group(2)), int(m.group(3))
     if not (1 <= month <= 12 and 1 <= day <= 31):
         return m.group(0)
@@ -109,10 +119,14 @@ def _norm_md(m: re.Match) -> str:
 def normalize_web_query(query: str) -> str:
     """规范化联网检索查询词（v1.9.2，纯函数、离线可测）。
 
-    「英雄联盟202610月24号的S赛赛果」→「英雄联盟2026年10月24日的S赛赛果」；
-    「10月24号」→「10月24日」。月份/日越界时原样保留，避免误改编号类文本。
+    覆盖常见口语/混写日期形态，统一成「YYYY年M月D日」：
+    「英雄联盟202610月24号的赛果」/「202610.24日年」/「2026.10.24」/「2026/10/24」
+    →「2026年10月24日」；「10月24号」→「10月24日」。
+    月份/日越界时原样保留，避免把型号编号当日期改写。
     """
-    q = _DATE_JOIN.sub(_norm_join, (query or "").strip())
+    q = (query or "").strip()
+    for pattern in _DATE_FORMS:
+        q = pattern.sub(_norm_ymd, q)
     return _DATE_MD.sub(_norm_md, q)
 
 
@@ -128,27 +142,31 @@ def web_search(query: str) -> str:
 
     # v1.9.2：日期口语写法先规范化，再送 Tavily（召回口径修复）
     query = normalize_web_query(query)
+    # v1.9.3：basic/5 召回的是赛程前瞻稿，answer 里只有对阵没有结果（实测
+    # 「四队全败」的比分完全不在结果集内）；advanced/8 能召回战报稿，且
+    # Tavily 自生成的 answer 会给出完整赛果（AL lost to KC、BLG to MKOI…）。
     payload = _json.dumps({
-        "api_key": key, "query": query, "max_results": 5,
-        "search_depth": "basic", "include_answer": True,
+        "api_key": key, "query": query, "max_results": 8,
+        "search_depth": "advanced", "include_answer": True,
     }).encode("utf-8")
     req = urllib.request.Request(
         "https://api.tavily.com/search", data=payload,
         headers={"Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=25) as resp:
             data = _json.loads(resp.read().decode("utf-8"))
     except Exception as e:  # noqa: BLE001 —— 网络故障降级为文本提示
         logger.warning("网络搜索失败（降级提示）：%s", e)
         return f"网络搜索请求失败：{e}"
     lines: list[str] = []
     if data.get("answer"):
-        lines.append(f"摘要：{data['answer']}")
+        # 摘要已整合多来源、信息密度最高（含逐场结果），单独标注让模型优先采用
+        lines.append(f"【联网搜索摘要（多来源整合）】{data['answer']}")
     for i, r in enumerate(data.get("results") or [], 1):
         lines.append(
             f"{i}. {r.get('title', '')}（{r.get('url', '')}）\n"
-            f"   {(r.get('content') or '')[:300]}"
+            f"   {(r.get('content') or '')[:1000]}"
         )
     return "\n".join(lines) or "网络搜索没有返回结果。"
 
