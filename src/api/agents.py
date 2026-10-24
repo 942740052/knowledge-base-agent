@@ -118,11 +118,21 @@ class AgentPatchBody(AgentConfigBody):
     sort_order: int | None = None
 
 
-def _validate_config(cfg, data: dict) -> None:
+def _validate_config(cfg, data: dict, current: dict | None = None) -> None:
     """配置校验（v1.8.2）：模型配置存在性 / 工具与技能 id 合法性。
 
     400 直接返回可读原因——避免前端勾了不存在的工具却「静默无效」。
+    v1.8.4：类型与网络搜索联动校验。PATCH 时用 current（库中现值）合并
+    生效值再判定，避免「只改 web_search=false」绕过校验。
     """
+    effective = {**(current or {}), **data}
+    agent_type = effective.get("agent_type")
+    if agent_type in ("web", "hybrid") and not effective.get("web_search"):
+        raise HTTPException(
+            400,
+            "智能体类型为「全网搜索 / 混合检索」时必须启用网络搜索"
+            "（web_search=true），否则混合检索行为等同知识库问答、全网搜索无法检索",
+        )
     mid = data.get("model_config_id")
     if mid is not None and get_model_config(cfg.db_path_abs, mid) is None:
         raise HTTPException(400, "模型配置不存在")
@@ -204,7 +214,8 @@ def patch(agent_id: int, body: AgentPatchBody,
     """更新智能体：未传字段保持原值；内置行允许改（可编辑不可删）。"""
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
-    if get_agent(cfg.db_path_abs, agent_id) is None:
+    existing = get_agent(cfg.db_path_abs, agent_id)
+    if existing is None:
         raise HTTPException(404, "智能体不存在")
     data = body.model_dump(exclude_unset=True)
     if "name" in data and not (data["name"] or "").strip():
@@ -212,7 +223,7 @@ def patch(agent_id: int, body: AgentPatchBody,
     null_keys = [k for k in _NON_NULL_KEYS if k in data and data[k] is None]
     if null_keys:
         raise HTTPException(400, f"字段不可置空：{'、'.join(null_keys)}")
-    _validate_config(cfg, data)
+    _validate_config(cfg, data, current=existing)
     basic = {k: data[k] for k in _BASIC_KEYS if k in data}
     if "name" in basic:
         basic["name"] = basic["name"].strip()

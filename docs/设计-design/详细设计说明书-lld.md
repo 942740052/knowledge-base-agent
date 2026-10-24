@@ -836,6 +836,22 @@ frontend/
 
 **4）测试**：`tests/test_api.py` 新增 `TestAgentDifferentiationV183`（种子行为列差异、推理脚手架进入 system、fallback 提示词互斥、strict/loose 同题不同文案、reasoning 默认 max_tokens）；`tests/test_agent_tools.py` 新增空响应重试与连续空响应兜底 2 例；pytest **126/126**。
 
+#### v1.8.4 智能体类型与网络搜索联动校验（2026-10-24）
+
+> **背景**：v1.8.2 引入 `agent_type`（rag/web/hybrid）与 `web_search`（布尔开关）后，两项各自独立读取，可组合出自相矛盾的状态——`agent_type=web` + `web_search=false` 仍会走 `web_node` 直接调 `web_search()`（该节点不看工具集），开关「关不掉」；`agent_type=hybrid` + `web_search=false` 时「未命中转网」永不触发，行为等同 rag；`agent_type=rag` + `web_search=true` 仅工具意图可联网，低分不自动转网。
+
+**1）统一口径：`agent_type` 是唯一事实来源**
+
+| 层 | 落地 |
+|---|---|
+| 校验（写入侧） | `api/agents.py::_validate_config`：`effective = {**current, **data}` 后判定，`agent_type in (web, hybrid) and not web_search` → **400**（可读原因）；PATCH 传入库中现值，防止「只关开关」或「只改类型」绕过 |
+| 运行时（读侧归一化） | `agent/graph.py::build_graph`：`web_enabled = web_search or agent_type in (web, hybrid)`——历史脏数据（v1.8.4 前保存的矛盾组合）也按联网处理，不出现「选了 hybrid 却是 rag」 |
+| 前端（交互侧） | `AgentsView.vue`：新增 `webForced` 计算属性，`agent_type` 切到 web/hybrid 时 `watch` 强制置 `web_search=true`，开关置 `disabled` + 行半透明，副文案改为「联网能力已强制启用」 |
+
+**2）三处口径一致**：前端只读强制开 → 后端 400 兜底 → 运行时归一化兼容旧数据；任一层单独失效都不会产生矛盾状态。
+
+**3）测试**：`test_api.py::TestAgentConfigV182::test_web_type_requires_web_search`（POST 两种类型缺联网各 400 / 带联网 200 / PATCH 只改类型 400 / 同时改类型与开关 200 / 已联网再关开关 400）；`test_agent_tools.py::test_graph_hybrid_agent_without_web_switch_still_web`（hybrid + `web_search=False` 低分仍路由 web）；pytest **128/128**。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

@@ -271,16 +271,18 @@
             <section v-show="active === 'web'" class="agv-sec">
               <div class="agv-sec-head">
                 <h3>网络搜索</h3>
-                <p>联网检索最新资讯；全网搜索 / 混合检索类型依赖此开关</p>
+                <p>联网检索最新资讯；全网搜索 / 混合检索类型强制启用此开关</p>
               </div>
-              <div class="agv-row-toggle">
+              <div class="agv-row-toggle" :class="{ 'is-disabled': webForced }">
                 <div>
                   <b>启用网络搜索</b>
-                  <small>服务端需配置 TAVILY_API_KEY；未配置时会在回答中明确提示</small>
+                  <small v-if="webForced">当前类型为「全网搜索 / 混合检索」，联网能力已强制启用</small>
+                  <small v-else>服务端需配置 TAVILY_API_KEY；未配置时会在回答中明确提示</small>
                 </div>
                 <button
                   type="button" class="agv-switch" :class="{ on: form.web_search }"
                   role="switch" :aria-checked="form.web_search"
+                  :disabled="webForced"
                   @click="form.web_search = !form.web_search"
                 ><i /></button>
               </div>
@@ -395,7 +397,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
@@ -481,6 +483,13 @@ const questionsText = ref('')
 
 const typeDesc = computed(() =>
   catalog.value.agent_types?.find((t: any) => t.id === form.value.agent_type)?.desc || '')
+
+// v1.8.4：类型与网络搜索联动——web/hybrid 隐含联网，开关置为只读并强制开启，
+// 与后端 400 校验、运行时归一化三处口径一致
+const webForced = computed(() => ['web', 'hybrid'].includes(form.value.agent_type))
+watch(() => form.value.agent_type, (t: string) => {
+  if (t === 'web' || t === 'hybrid') form.value.web_search = true
+})
 const modeName = (m: string) => catalog.value.modes?.find((x: any) => x.id === m)?.name || m
 const typeName = (t: string) => catalog.value.agent_types?.find((x: any) => x.id === t)?.name || t
 const fileName = (s: string) => s.replace(/^.*[\\/]/, '')
@@ -736,6 +745,7 @@ onMounted(async () => {
 .agv-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--zhiku-ink-2); }
 .agv-field em { color: #b91c1c; font-style: normal; }
 .agv-field.is-disabled { opacity: 0.5; pointer-events: none; }
+.agv-row-toggle.is-disabled { opacity: 0.55; }
 .agv-input {
   font-family: inherit; font-size: 13px; color: var(--zhiku-ink);
   background: var(--zhiku-surface-2); border: 1px solid var(--zhiku-border);

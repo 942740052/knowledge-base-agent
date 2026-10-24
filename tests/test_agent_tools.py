@@ -251,6 +251,21 @@ def test_graph_fallback_for_offtopic(offline_cfg, sample_data_dir):
     assert row is not None and row[0] == 1
 
 
+def test_graph_hybrid_agent_without_web_switch_still_web(offline_cfg, sample_data_dir):
+    """v1.8.4：类型是唯一事实来源——hybrid/web 即便库里 web_search=0（历史脏数据），
+    运行时也按联网处理，未命中转 web 而不是 fallback。"""
+    _build_kb(offline_cfg, sample_data_dir)
+    graph = build_graph(offline_cfg, agent={
+        "mode": "fast", "agent_type": "hybrid", "kb_enabled": True,
+        "web_search": False,
+    })
+    state = graph.invoke(
+        {"question": "红烧肉怎么做才好吃？"},
+        {"configurable": {"thread_id": str(uuid.uuid4())}},
+    )
+    assert state["route"] == "web"
+
+
 # ---------- TC-027：MCP 集成（FR-025，本地 stdio 无网络） ----------
 
 def test_load_mcp_tools_degrades_on_bogus_command():

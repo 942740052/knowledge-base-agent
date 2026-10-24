@@ -258,7 +258,12 @@ def build_graph(config: Config, user: dict | None = None,
     agent_type = (agent.get("agent_type") or "rag") if has_agent else "rag"
     kb_enabled = bool(agent.get("kb_enabled", True)) if has_agent else True
     strict_kb = bool(agent.get("strict_kb", False)) if has_agent else False
-    web_enabled = bool(agent.get("web_search", False)) if has_agent else False
+    # v1.8.4：agent_type 是唯一事实来源——web/hybrid 隐含联网能力。
+    # 老库若存在「类型选了混合但开关关闭」的脏数据（v1.8.4 前可保存），
+    # 运行时也按启用处理，避免「选了 hybrid 却是 rag」「选了 web 却不联网」。
+    web_enabled = (
+        bool(agent.get("web_search", False)) or agent_type in ("web", "hybrid")
+    ) if has_agent else False
     use_memory = bool(agent.get("long_term_memory", True)) if has_agent else True
     history_rounds = int(agent.get("history_rounds") or 0) if has_agent else -1
     # 推理脚手架只对显式 reasoning 智能体生效：无智能体（CLI/旧前端）

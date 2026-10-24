@@ -831,6 +831,36 @@ class TestAgentConfigV182:
         assert is_tool_intent("现在几点了", get_tools_by_ids(["get_current_time"]))
         assert not is_tool_intent("现在几点了", get_tools_by_ids(["get_weather"]))
 
+    def test_web_type_requires_web_search(self, offline_cfg, sample_data_dir,
+                                          client, api_cfg):
+        """v1.8.4：类型与网络搜索联动——web/hybrid 必须开启网络搜索。
+
+        否则 hybrid 未命中转网永不触发（等同 rag）、web 直连无法检索。
+        PATCH 只改类型时也要用库中现值合并后校验，不能绕过。
+        """
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        for t in ("web", "hybrid"):
+            r = client.post("/api/agents", json={
+                "name": f"{t}缺联网", "agent_type": t, "web_search": False}, headers=ah)
+            assert r.status_code == 400 and "网络搜索" in r.json()["detail"]
+
+        ok = client.post("/api/agents", json={
+            "name": "混合带联网", "agent_type": "hybrid", "web_search": True}, headers=ah)
+        assert ok.status_code == 200
+
+        rag = client.post("/api/agents", json={"name": "纯库"}, headers=ah).json()
+        r = client.patch(f"/api/agents/{rag['id']}",
+                         json={"agent_type": "web"}, headers=ah)
+        assert r.status_code == 400 and "网络搜索" in r.json()["detail"]
+        # 同时开联网即可通过
+        r = client.patch(f"/api/agents/{rag['id']}",
+                         json={"agent_type": "web", "web_search": True}, headers=ah)
+        assert r.status_code == 200
+        # 已联通的 web 智能体再单关开关也要被拦（PATCH 合并现值）
+        r = client.patch(f"/api/agents/{rag['id']}",
+                         json={"web_search": False}, headers=ah)
+        assert r.status_code == 400 and "网络搜索" in r.json()["detail"]
+
 
 class TestMentions:
     """v1.8 StageC：@ 文档限定检索（mention_sources 与可见性取交集）。"""
