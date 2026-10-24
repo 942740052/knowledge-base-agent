@@ -1,8 +1,9 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v0.8.0（2026-10-22）
+> 交接版本：v1.8.5（2026-10-24）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
+> 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
 
 ---
@@ -11,14 +12,16 @@
 
 | 维度 | 状态 |
 |---|---|
-| 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成） |
-| 当前版本 | **v1.7**（全面对齐 WeKnora 第二期 · 四 Stage：问答体验深化——SSE stage 三步指示条 + 引用切片浮层 + 重新生成 / 知识库管理深化——文件夹树 + 切片编辑重嵌入 + 任务中心 / 平台能力——长期记忆确认流 + 模型目录 + ⌘K 命令面板 / Wiki 与知识图谱——LLM 生成 [[]] 互链页 + 自绘力导向 SVG；前一版本 v1.6 对齐 WeKnora 企业级形态）——详见 §14 速览与 README §六版本链 |
-| 测试 | pytest **99/99 全绿**（全离线可跑，无网络无密钥可复现；v1.2 移除 Streamlit 111 条用例后的基数，v1.7 新增 9 条）+ 浏览器逐页实测（v1.7 四 Stage 全项 PASS） |
+| 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成）；v1.8.x 另交付 4 项平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件），不占 FR 编号 |
+| 当前版本 | **v1.8.5（模型配置字段校验 + 生效来源可观测）** ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 |
+| 测试 | pytest **129/129 全绿**（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
-| 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）** |
+| 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）**；v1.8.2 起认证响应白名单脱敏（id / username / role / created_at），不再返回 `password_hash` |
 | 系统管理 | 参数三级优先级（CLI > JSON > 默认值，密钥不可注入）+ `--collection` 多空间隔离 + 日志全链路落文件可追踪（FR-035/036/037） |
-| 前端 | **v0.8.0 前端第三轮精修**：**登录页单卡片 3D 翻转**（45:55 分栏 + ≥80px 安全边距，`perspective: 1200px` + `rotateY(180deg)`）+ **组件风格统一**（设计系统 v3：分段控件 / 绿色文字按钮 / 四级文字体系 / 文件类型标签 / 统计卡 tone / 空间卡角标 / 危险红按钮通用态 / 输入框外壳浅色化 / 自定义复选框 / 会话条目状态）+ **信息层级分层**（问答页顶部分层 / 2×2 引导卡 / 输入框 48px）+ **卡片化** + **文字可读性治理**（辅助文案统一收敛到次级灰）+ **JWT 无状态登录态**（`auth_jwt.py`）；v0.7.0 的设计令牌统一 / 48px 顶栏 / 240px 侧栏 / Toast 与二次确认 / 空状态插画与 v0.6.0 的统一设计系统 / 统一侧边栏 / 浅色默认主题 / 注册安全修复 / 会话管理 / RBAC 三级页**全部保留** |
+| 模型配置（v1.8） | `model_config` 表 + `/api/model-configs` CRUD（admin 写 / 全员读 / Key 只回 `key_configured` 布尔）；对话按「显式 `model_id` → 智能体专属 → DB 默认行 → `.env`」四级回落；v1.8.5 起写入侧字段校验 + `GET /api/model-configs/effective` 暴露当前生效来源（db/env/none/offline） |
+| 自定义智能体（v1.8.2） | `agent` 表 19 项扩展列（运行模式 / 类型 / 专属模型 / 采样参数 / 历史上限 / 欢迎语 / 推荐问题 / 检索绑定 / 严格库 / 联网 / 附件 / 工具 / MCP / 技能 / 长期记忆 / 启停），均被对话链路真实消费；`GET /api/agents/catalog` 能力目录同源下发 |
+| 前端 | **Vue 3 + TypeScript + Vite + Element Plus**（`frontend/`）：纯侧栏应用壳（260px，可收起 72px）+ 登录注册 / 问答（SSE 流式 + stage 指示条 + 引用切片浮层 + @知识库 + 附件 + 智能体/模型弹层）/ 会话 / 知识库（文件夹树 + 切片抽屉 + 任务中心）/ 智能体（双栏 19 项配置）/ 产物 / 工具箱 / Wiki 图谱 / 管理（模型管理 + 用户权限 + 运行日志）/ 个人中心；`npm run build` 产物由 FastAPI 静态托管（HTML `no-cache` + assets `immutable`） |
 | 论文 | 素材已备齐，**等学校模板**（用户后续提供后再启动） |
 
 ## 2. 技术栈与架构要点
@@ -52,6 +55,7 @@
 未实现 2 项：FR-013（追问澄清，可选独立小功能）/ FR-039（评测集管理，已随评测流程使用，仅缺独立管理界面）。
 
 > **v0.6.0 / v0.7.0 均未新增功能编号**——42 项功能清单与「已实现 40 项」口径不变；v0.7.0 是 FR-027 / FR-028 / FR-030 / FR-031 / FR-033 的**能力扩充与口径修订**（详见功能规格说明书 §6）。
+> **v1.1 起进入「前后端分离 + 平台形态演进」，同样不新增 FR 编号**；v1.8.x 的平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件）见 §16。
 
 ## 4. 开发铁律（违反即返工）
 
@@ -70,26 +74,26 @@
 ## 5. 环境与命令速查
 
 - **解释器**：项目 venv `d:\学习\企业知识库Agent-knowledge-base-agent\.venv\Scripts\python.exe`（手敲命令必须用它或先激活，系统 Python 缺依赖）
-- **密钥**：项目根 `.env`（DEEPSEEK_API_KEY / SILICONFLOW_API_KEY，不入 Git）；在线启动密钥缺失会被启动前检查拦截并引导 `--offline`（user 模式纯 db 操作，跳过检查）
+- **密钥（v1.8.5 口径）**：代码读 `DEEPSEEK_API_KEY` / `SILICONFLOW_API_KEY`（必需）+ `TAVILY_API_KEY`（联网搜索，可选）+ `JWT_SECRET`（令牌签名，可选）。来源二选一：① **系统环境变量**（本机现状——两个 Key 均在 Windows 用户环境变量，进程直接继承）；② 项目根 `.env`——**复制模板再改**：`Copy-Item .env.example .env`，把 `sk-xxxx` 换成真实 Key；**模板本身严禁填真实 Key**（会随 Git 提交）。`load_dotenv` 不覆盖同名系统变量，两边填不同值以系统变量为准。
+- **模型优先级链（v1.8 起）**：请求显式 `model_id` → 智能体 `model_config_id` → DB `model_config.is_default=1` → `.env` 全局配置；`GET /api/model-configs/effective` 可查实际生效来源（`db` / `env` / `none` / `offline`）与告警。
 - **PowerShell 5.1 坑**：不支持 `&&`；中文管道输入需 `$env:PYTHONIOENCODING='utf-8'` + `$OutputEncoding = New-Object System.Text.UTF8Encoding $false` + 文件中转；配置文件读取统一 `utf-8-sig`（详见经验仓库 PowerShell5编码坑全集）
 - **常用命令**（详见 README §五）：`build --rebuild` / `chat --thread-id x` / `sessions [--thread-id x]` / `eval` / `experiment` / `pytest tests -q`
 - **用户与权限（v0.4.6）**：`user --register 用户名 [--role]` / `user --list-users` / `user --grant 来源 --role` / `user --revoke 来源 --role`；登录态注入 `chat/sessions/build --user 用户名`（getpass 输密码）
 - **知识库空间（v0.4.7）**：`build/chat/eval --collection 空间名`（默认 kb_collection，多空间完全隔离；显式指定优先于 --config JSON）
 - **MCP 演示**：`--config` JSON 传 `{"mcp_command": "python mcp_demo_server.py"}`（路径正斜杠）
-- **Web 前端（v0.8.0）**：`streamlit run src/web/app.py`（项目根目录；缺密钥自动降级离线自检）
-  - 路由：`/login` `/chat` `/sessions`（问答端）+ `/admin_docs` `/admin_users` `/admin_spaces` `/admin_logs`（管理端，仅 admin 注册）
-  - **url_path 必须单段**（`admin/docs` 会白屏，GitHub #8971）——管理端用 `admin_` 前缀
-  - **全局布局（v0.7.0，v0.8.0 未改）**：**48px 顶部栏**（Logo + 搜索占位 + 空间切换 / 主题切换 / 用户头像）→ **240px 侧边栏**（问答区 / 管理区分组，当前页左侧 **2px 绿条**高亮，可一键收起）→ **流体内容区**（问答 **900px** / 管理 **1200px** 限宽，左右边距 24px）
-  - **统一侧边栏**（v0.6.0）：问答端与管理端**共用同一套侧边栏**——「问答区」→ 分割线 → 「管理区」（仅 admin 可见）+ 最近会话；**活动栏已删除**；**用户信息 v0.7.0 起已迁至顶部栏**
-  - **默认浅色主题**（v0.6.0）：底 `#F8FAFC` + 白卡片 + 翡翠绿 `#10B981`（v0.7.0 新灰阶）；顶栏按钮切换深 / 浅，状态存 session（`st.session_state["theme"]`）；**深浅两主题主色相同**（品牌统一）
-  - **登录页（v0.8.0）**：**单卡片 3D 翻转**——正面登录 / 背面注册，**45:55 分栏**（左 45% 品牌价值区）+ **上下 ≥80px 安全边距**；朝向存 `st.session_state["login_face"]`，切换入口为原生 `st.button`
-  - **登录态（v0.8.0）**：**JWT 无状态**——`session_state["jwt_token"]`（HS256，24h 过期），`bootstrap.current_user()` **JWT 优先 + 无令牌回退** `session_state["user"]`
+- **运行方式（v1.2 起唯一形态：FastAPI + Vue 3 SPA；Streamlit 已删除）**：
+  - 后端：`uvicorn src.api.app:app --port 8000`（项目根目录、项目 venv）→ `http://localhost:8000`（同时静态托管 `frontend/dist`，生产单端口即可用）
+  - 前端开发：`cd frontend && npm run dev` → `http://localhost:5173`（`/api` 代理到 8000）；**改完前端必须 `npm run build`**，8000 托管的才是新产物
+  - 缓存策略（v1.5.1）：HTML 入口 `Cache-Control: no-cache`、`/assets/` 长 hash 资源 `immutable` 一年；若仍见旧界面先 Ctrl+F5
+  - 路由：登录 / 问答 / 会话 / 知识库 / 智能体 / 产物 / 工具箱 / Wiki / 管理（总览·用户·模型·日志）/ 个人中心；admin 路由由 `meta:{admin:true}` 守卫
+  - 测试账号：`boss/admin123456`（admin）、`demo/demo123456`（employee）
+  - **勿加 `--reload` 跑验证**：后台任务里 WatchFiles 的重载事件会把整个 job 杀掉（exit -1 / ERR_CONNECTION_REFUSED），改动后手动重启即可
 
 ## 6. 下一步开发路线（按序执行）
 
-1. **论文（等学校模板，用户会提供）**：正文等模板到位后再写；素材已备齐（测试用例说明书 §14 执行记录（v0.8.0）/ §13（v0.7.0）/ §12（v0.6.0）+ 幻觉实验 §5.3 + 调优留痕 §4.3）。
-2. **前后端分离演进（v1.1，用户已拍板）**：框架文档已全部入框（架构说明书 v1.1 双端形态 / HLD §1.11~1.12 / LLD §1.10.4 / 接口说明书 §8 / README），蓝本见《前后端分离演进方案-architecture-evolution.md》。按阶段推进：**阶段 1 后端 API 化 ✅ 已完成**（`src/api/` FastAPI 网关：auth/chat SSE/sessions/docs/admin + JWT `Authorization` 头鉴权中间件，Streamlit 双轨并存、令牌互认；pytest 197/197 含 `tests/test_api.py` 10 条）→ **阶段 2 前端 SPA ✅ 已完成**（`frontend/` **Vue 3 + Vite + Element Plus**（用户拍板）：登录注册 / SSE 流式问答 + 引用卡 / 会话列表 / 管理端四页；axios 拦截器 + 路由守卫；`npm run build` 产出 dist 由 FastAPI 静态托管；Playwright 浏览器全链路验证通过）→ **阶段 3 收尾 ✅ 已完成**（CORS：dev 经 Vite 代理同源、生产静态托管无需 CORS；**静态托管** `frontend/dist` 实测 `:8000/` 返回 SPA；**Playwright 前后端联调**：SPA 登录 → SSE 流式问答 + 引用卡 → 会话列表全链路打通；Streamlit 保留 SSR 兼容形态，JWT 令牌互认）。铁律：签名先行 → 代码 → 测试 → 文档联动。
-3. **v0.8.0 遗留补齐**（按性价比排序，详见 §12.5）：**核实并统一遗留的 `<script>` 用法**（`chat.py` 的快捷键 / 查看原文跳转 / `shell.py` 的 `data-collapsed`——按实测这些 JS **可能根本没生效**）→ 统计卡补传 `tone` → 检索耗时埋点（概览卡唯一功能缺口）→ 消息操作条接实际逻辑 → 顶栏全局搜索 → 输入框附件上传。
+1. **论文（等学校模板，用户会提供）**：正文等模板到位后再写；素材已备齐（测试用例说明书执行记录最新为 v1.8.5，历史见 §14 / §13 / §12 + 幻觉实验 §5.3 + 调优留痕 §4.3）。
+2. **前后端分离演进（v1.1，✅ 已完成，以下仅作历史存档）**：框架文档已全部入框（架构说明书 v1.1 双端形态 / HLD §1.11~1.12 / LLD §1.10.4 / 接口说明书 §8 / README），蓝本见《前后端分离演进方案-architecture-evolution.md》。按阶段推进：**阶段 1 后端 API 化 ✅ 已完成**（`src/api/` FastAPI 网关：auth/chat SSE/sessions/docs/admin + JWT `Authorization` 头鉴权中间件，Streamlit 双轨并存、令牌互认；pytest 197/197 含 `tests/test_api.py` 10 条）→ **阶段 2 前端 SPA ✅ 已完成**（`frontend/` **Vue 3 + Vite + Element Plus**（用户拍板）：登录注册 / SSE 流式问答 + 引用卡 / 会话列表 / 管理端四页；axios 拦截器 + 路由守卫；`npm run build` 产出 dist 由 FastAPI 静态托管；Playwright 浏览器全链路验证通过）→ **阶段 3 收尾 ✅ 已完成**（CORS：dev 经 Vite 代理同源、生产静态托管无需 CORS；**静态托管** `frontend/dist` 实测 `:8000/` 返回 SPA；**Playwright 前后端联调**：SPA 登录 → SSE 流式问答 + 引用卡 → 会话列表全链路打通；Streamlit 保留 SSR 兼容形态，JWT 令牌互认）。铁律：签名先行 → 代码 → 测试 → 文档联动。
+3. **v1.8.x 收尾与可选项**：① 清理 3 条标题/问题为 `????` 的测试会话（v1.8.5 排查发现的 PowerShell 编码残留，回答内容正常）；② 可选——按 `.env.example` 生成一份本机 `.env` 兜底（当前无 `.env`，两个 Key 全在系统环境变量）；③ 暂缓方案「知识库空间文档管理 + 检索参数面板」见 §15.1，代码调研结论仍有效，可直接接续。
 4. **可选补齐 FR-013 追问与澄清**：LLM 提示词层独立小功能（纯规则模糊判定 + LLM 生成澄清话术，离线模板兜底），非答辩必需。
 
 > a7（v0.4.6）、a8（v0.4.7）、a9（v0.5.0 Web 前端）均已收口完成：CLI 层 + Web 层功能全部落地，pytest 85/85。
@@ -702,3 +706,59 @@ Streamlit 的输入框外壳 `stTextInputRootElement` **自带深色底 `rgb(22,
 - **v7-7 实测**：`npm run build` + 重启 uvicorn（cwd=src：`& "d:\学习\企业知识库Agent-knowledge-base-agent\.venv\Scripts\python.exe" -m uvicorn api.app:app --port 8000`）+ Puppeteer 全链路 + pytest 90+ 回归
 - **v7-8 文档+Git**：LLD/接口设计说明书/README 升 v1.7 + TodoList.md 追加 v7 任务链 + 本文档 §15 转正为已交付口径；Git：backup/v1.6 快照分支 → master 提交 → tag v1.7 → 推 Gitee（commit 用 `git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`；PowerShell 用 here-string 非 heredoc）
 - 测试账号：boss/admin123456（admin）、demo/demo123456（employee）；pytest 基线 90 例
+
+---
+
+## 16 v1.8 → v1.8.5 交接章节：对齐 WeKnora 二期 + 五轮收尾（当前版本）
+
+> 状态：**全部完成并实测**，master 最新为 v1.8.5（另有一条仅文档的 `.env.example` 完善提交 `7b9a0ce`）。本节是接手入口，逐版本细节见 README §六版本链与 LLD 各版本小节。
+
+### 16.1 版本交付一览
+
+| 版本 | 交付内容 | 关键落点 | pytest |
+|---|---|---|---|
+| v1.8 | **对齐 WeKnora 二期四能力**：A 模型管理（`model_config` 表 + `/api/model-configs` CRUD，Key 只回 `key_configured` 布尔）/ B 自定义智能体（`agent` 表 + 4 内置种子 + CRUD，`agent_id` 注入人设、`bindings` 收窄检索）/ C @知识库（`mention_sources` 与可见性、绑定取交集后限定检索）/ D 对话附件（`POST /api/chat/attachments`，md/txt/pdf/docx，内存态 1 小时） | `src/api/model_configs.py`、`src/api/agents.py`、`src/api/chat.py`、`db.py` 两新表、`ModelsView.vue` / `AgentsView.vue` / `ChatView.vue` | 113 |
+| v1.8.1 | **用户实测四项修复**：@ 限定低分仍强制作答 / 智能体·模型弹层向上展开（坐标在 `await` 前提取）/ `POST /api/model-configs/test` 真实连通性测试（404 自动补 `/v1` 重试）/ 侧栏拖拽 200–420px + localStorage 持久化 | 同上 + `MainLayout.vue` | 113 |
+| v1.8.2 | **智能体企业级配置 19 项全量落库且逐项被对话链路消费**（模式 / 类型 / 专属模型 / temperature / top_p / max_tokens / history_rounds / 欢迎语 / 推荐问题 / bindings / kb_enabled / web_search / 附件闸 / tools / MCP / skills / 长期记忆 / enabled / strict_kb）+ `GET /api/agents/catalog` 能力目录同源下发 + 非法工具/技能/MCP 400 + 前端双栏配置对话框 + **全功能 E2E**（同轮修复登录响应泄露 `password_hash`、删除文档 `data/` 源文件残留等 5 处） | `db.py` `_AGENT_EXTRA_COLUMNS`、`api/agents.py`、`agent/graph.py`、`AgentsView.vue` | 119 |
+| v1.8.3 | **智能体行为真正差异化**：`strict_kb` 严格库模式（未达重排阈值即拒答，不兜底、不转网）+ 推理脚手架 `_REASONING_DIRECTIVE` 注入 kb / fallback / web / direct / tools 全部作答节点 + 兜底分支 reasoning 专用展开提示词 + 内置 4 种子按行为重写（`seed_version=3` 只补行为列）+ 生成空响应重试护栏 + 默认模型由 `kimi-k3-free` 换 `deepseek-chat`；同题实测 121 / 1624 / 70（严格拒答）/ 1903 字 | `agent/graph.py`、`agent/seed_agents.py`、`db.py` | 126 |
+| v1.8.4 | **`agent_type` × `web_search` 联动校验**：以 `agent_type` 为唯一事实来源——`web` / `hybrid` 未开联网时 POST/PATCH 直接 400（库中现值 + 本次改动合并判定）+ 运行时 `web_enabled = web_search or agent_type in (web, hybrid)` 归一化兼容旧脏数据 + 前端类型切换自动置开并锁定开关（`webForced`） | `api/agents.py` `_validate_config`、`agent/graph.py` `build_graph`、`AgentsView.vue` | 128 |
+| v1.8.5 | **模型配置字段校验 + 生效来源可观测**：`_clean_text / _clean_base_url / _clean_api_key`（名称、模型名含 `?`＝编码损坏特征 / 控制字符 / 超长 400；URL 必须 `http(s)://` 且无空白；Key 内部空白 400；POST 与 PATCH 同口径）+ `GET /api/model-configs/effective` 返回 `{source: db/env/none/offline, config, env, warnings}` + 模型管理页「当前生效」条（来源 + base_url + 告警变色）+ 表单预校验并回显后端 400 文案 + 对话页「默认（内置）」副标题显示实际落点 | `api/model_configs.py`、`ModelsView.vue`、`ChatView.vue` `builtinMeta` | 129 |
+
+### 16.2 关键机制（接手必读）
+
+1. **模型四级回落**：请求显式 `model_id` → 智能体 `model_config_id` → DB `model_config.is_default=1` → `.env`；改完模型先查 `GET /api/model-configs/effective` 的 `source` 是否符合预期，别直接猜。
+2. **智能体配置消费点**：19 项配置均在 `build_graph` / `chat.py` 运行时真实读取；新增字段必须同时落「存储 → 消费点 → 行为断言」三处，并同步 `GET /api/agents/catalog`——**前端选项只能来自该接口，禁止硬编码第二份清单**。
+3. **`agent_type` 是联网唯一事实来源**：`web` / `hybrid` 必须 `web_search=1`；读侧归一化只为兼容历史脏数据，不作为绕过校验的理由。
+4. **密钥来源**：本机**无 `.env`**，`DEEPSEEK_API_KEY`（35 位）/ `SILICONFLOW_API_KEY`（51 位）在 Windows 用户环境变量；交接方按 `.env.example` 复制为 `.env` 再填，**模板内严禁填真实 Key**（`.gitignore` 已排除 `.env`、`.env.*`，放行 `.env.example`）。
+5. **建表幂等**：所有访问 `model_config` / `agent` 的接口入口都调 `init_db()`；老库缺列由 `_migrate_agent` 用 `PRAGMA table_info` 幂等补齐——新增列必须登记进 `_AGENT_EXTRA_COLUMNS`。
+
+### 16.3 本轮坑位（均已沉淀经验仓库）
+
+| 坑 | 现象 | 根因与解法 |
+|---|---|---|
+| PowerShell POST 中文变 `?` | 模型名显示 `DeepSeek ??` | `Invoke-RestMethod` 字符串体未声明 charset，汉字被不可逆替换成 `?`；改用 UTF-8 字节 + `charset=utf-8`，或 `curl.exe --data-binary @body.json`；v1.8.5 服务端「含 `?` 即 400」兜底（详见《PowerShell5编码坑全集》坑五） |
+| 免费模型间歇空响应 | 智能体偶发空答 / 断流 | 免费 `kimi-k3-free` 不稳定；v1.8.3 默认切 `deepseek-chat` + 生成空响应自动重试一次 |
+| 弹层首次点不开 | @知识库 / 智能体 / 模型弹层第一次点击无反应 | 浏览器在 `await` 后 `currentTarget` 置空；定位坐标必须在 `await` 之前提取 |
+| 旧库缺表 500 | 线上旧 DB 调新接口直接 500 | 访问新表的接口入口统一 `init_db()` 幂等建表 |
+| 删除文档源文件残留 | 删后又被 CLI 批量入库扫回 | 删库记录时同步清理 `data_dir` 内源文件（范围严格限定 `data_dir`，防误删） |
+
+### 16.4 当前运行与验证
+
+- 后端：`python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000`（项目根目录，用 `.venv\Scripts\python.exe`）
+- 前端：`cd frontend && npm run build`（产物由 8000 托管）；开发态 `npm run dev`
+- 回归：`pytest tests -q` → **129 passed**；`npm run build` 通过（chunk >500kB 警告为既有，不影响交付）
+- 端口清理（Windows）：`Get-NetTCPConnection -LocalPort 8000 -State Listen | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`
+- 测试账号：`boss/admin123456`（admin）、`demo/demo123456`（employee）
+
+### 16.5 下一步建议
+
+1. **论文**（等学校模板）：素材见测试用例说明书执行记录（最新 v1.8.5）+ 幻觉实验 §5.3 + 调优留痕 §4.3。
+2. **可选清理**：3 条标题 / 问题为 `????` 的测试会话（v1.8.5 排查时发现的 PowerShell 编码残留，回答内容正常）。
+3. **可选兜底**：基于当前系统环境变量生成一份本机 `.env`（`.gitignore` 已排除，不会入库）。
+4. **暂缓方案**：「知识库空间文档管理 + 检索参数面板」见 §15.1，代码调研结论仍有效，可直接接续。
+
+### 16.6 Git 落点
+
+- v1.8 系列：每版均 `backup/vX.Y.Z` 快照分支 + master 提交 + `vX.Y.Z` tag 三重备份，最新 tag 为 **v1.8.5**（代码提交 `3bb071c`）
+- 提交身份固定：`git -c user.name="纸鹞石" -c user.email="942740052@qq.com"`
+- 当前工作区应保持干净；`master` 永远保留最新版本
