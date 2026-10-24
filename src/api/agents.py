@@ -31,14 +31,14 @@ _BASIC_KEYS = ("name", "description", "icon", "prompt", "bindings")
 # v1.8.2 配置字段（走 update_agent(config=...)）
 _CONFIG_KEYS = ("mode", "agent_type", "model_config_id", "temperature",
                 "top_p", "max_tokens", "history_rounds", "welcome_message",
-                "recommended_questions", "kb_enabled", "web_search",
+                "recommended_questions", "kb_enabled", "strict_kb", "web_search",
                 "attachment_enabled", "tools", "mcp_servers", "skills",
                 "long_term_memory", "enabled", "sort_order")
 # 数据库 NOT NULL 配置列：PATCH 显式传 null 时拒绝（否则 SQLite 约束 500）
 _NON_NULL_KEYS = {"mode", "agent_type", "history_rounds", "welcome_message",
-                  "recommended_questions", "kb_enabled", "web_search",
-                  "attachment_enabled", "tools", "mcp_servers", "skills",
-                  "long_term_memory", "enabled", "sort_order"}
+                  "recommended_questions", "kb_enabled", "strict_kb",
+                  "web_search", "attachment_enabled", "tools", "mcp_servers",
+                  "skills", "long_term_memory", "enabled", "sort_order"}
 
 
 class McpServerBody(BaseModel):
@@ -70,6 +70,7 @@ class AgentConfigBody(BaseModel):
     recommended_questions: list[str] = []
     # —— 知识检索 ——
     kb_enabled: bool = True
+    strict_kb: bool = False     # 严格库模式：未命中直接拒答，不做通用知识兜底
     web_search: bool = False
     # —— 能力扩展 ——
     attachment_enabled: bool = True
@@ -106,6 +107,7 @@ class AgentPatchBody(AgentConfigBody):
     welcome_message: str | None = None
     recommended_questions: list[str] | None = None
     kb_enabled: bool | None = None
+    strict_kb: bool | None = None
     web_search: bool | None = None
     attachment_enabled: bool | None = None
     tools: list[str] | None = None

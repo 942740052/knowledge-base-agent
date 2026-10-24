@@ -64,7 +64,7 @@ chroma_db/
 | `memory` | 用户长期记忆（pending→confirmed，v1.7） | FR-023 |
 | `wiki_page` / `wiki_edge` | Wiki 页面与关联边（知识图谱，v1.7） | FR-031 |
 | `model_config` | 第三方 OpenAI 兼容模型配置（v1.8 StageA） | FR-034 |
-| `agent` | 自定义智能体（v1.8.2 扩至 19 项配置列） | FR-030 |
+| `agent` | 自定义智能体（v1.8.3 扩至 19 个扩展列 / 20 项配置） | FR-030 |
 
 ### 3.2 表结构
 
@@ -137,9 +137,9 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `wiki_page` | `id, title, slug(UNIQUE), content_md, status, sources, error, created_at` | status ∈ generating/ready/failed；`sources` 存来源文档 JSON |
 | `wiki_edge` | `id, src_page_id, dst_page_id, label`，`UNIQUE(src,dst)` | 图谱边；生成前注入既有标题列表避免悬空引用（v1.7.1） |
 | `model_config` | `id, name, provider, base_url, api_key, model_name, temperature, is_default, creator_id, created_at` | **api_key 只在服务端使用，列表接口永不回显**；is_default 唯一默认行 |
-| `agent` | `id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at` + 18 个扩展列 | 扩展列见下表；`is_builtin=1` 内置种子禁删可改 |
+| `agent` | `id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at` + 19 个扩展列 | 扩展列见下表；`is_builtin=1` 内置种子禁删可改 |
 
-`agent` 表 v1.8.2 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
+`agent` 表 v1.8.2/v1.8.3 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
 
 | 列 | 类型/默认 | 含义 |
 |---|---|---|
@@ -152,6 +152,7 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `welcome_message` | TEXT DEFAULT '' | 欢迎语（问答页空态展示） |
 | `recommended_questions` | TEXT DEFAULT '[]' | 推荐问题 JSON 数组（空态展示） |
 | `kb_enabled` | INTEGER DEFAULT 1 | 知识库检索开关（0 纯对话） |
+| `strict_kb` | INTEGER NOT NULL DEFAULT 0 | 严格库模式（v1.8.3）：未达重排阈值直接拒答并说明设计边界，不做通用知识兜底、也不转全网搜索 |
 | `web_search` | INTEGER DEFAULT 0 | 网络搜索工具装载 |
 | `attachment_enabled` | INTEGER DEFAULT 1 | 对话附件开关（0 时上传/引用 400） |
 | `tools` | TEXT DEFAULT '[]' | 工具 id JSON 数组（按 `TOOL_CATALOG` 过滤） |

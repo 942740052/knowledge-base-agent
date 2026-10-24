@@ -763,7 +763,7 @@ frontend/
 
 > **背景**：v1.8 StageB 的智能体只有「名称/描述/提示词/绑定文档」四字段，与 WeKnora「创建智能体」的三大分区（基础 / 知识检索 / 能力扩展）差距明显。v1.8.2 把配置面补齐到 19 项，并逐项打通对话运行时消费链路——**不存在只存储不生效的字段**。
 
-**1）配置字段 → 存储 → 运行时消费（`agent` 表 18 个扩展列，老库 `_migrate_agent` 幂等 ALTER）**
+**1）配置字段 → 存储 → 运行时消费（`agent` 表 19 个扩展列（v1.8.3 新增 `strict_kb`），老库 `_migrate_agent` 幂等 ALTER）**
 
 | 分区 | 字段 | 运行时消费点（agent/graph.py、api/chat.py） |
 |---|---|---|
@@ -775,7 +775,7 @@ frontend/
 | | `temperature` / `top_p` / `max_tokens` | `build_chat_model_from_config(overrides=)` 覆盖模型行与全局默认 |
 | 多轮对话 | `history_rounds` | `_history()` 按轮数裁剪（0=不带历史，-1=不限；普通对话默认全量） |
 | 问题推荐 | `welcome_message` / `recommended_questions` | 问答页欢迎态渲染 + 点击直发 |
-| 知识检索 | `kb_enabled` / `web_search` / `bindings` | 检索开关；web 工具装载与路由；bindings 与用户可见性取交集收窄检索 |
+| 知识检索 | `kb_enabled` / `strict_kb` / `web_search` / `bindings` | 检索开关；`strict_kb`（v1.8.3）未达重排阈值直接拒答（不兜底、不转网）；web 工具装载与路由；bindings 与用户可见性取交集收窄检索 |
 | 能力扩展 | `attachment_enabled` | 附件上传开关（关闭时 `/api/chat` 带附件 400） |
 | | `tools` / `mcp_servers` | `get_tools_by_ids` 过滤本地工具；`load_mcp_servers` stdio/sse/streamable_http 拉起，失败降级为空工具集 |
 | | `skills` | `build_skill_prompt` 合并技能段落注入 system（不改检索链路） |
@@ -800,6 +800,41 @@ frontend/
 | 工具箱「技能管理」空壳 | `/api/tools` 补 skills 分组 + 前端真实渲染（同源 SKILLS） |
 
 **7）测试**：`tests/test_api.py` 覆盖 catalog 全量、19 字段创建/回填/PATCH 局部更新、非法工具/技能/MCP 400、attachment 开关 400、web/direct/hybrid 路由、skills 注入、采样参数覆盖；pytest **119/119**；浏览器 E2E 覆盖智能体创建/编辑回填/停用、Toolbox 技能、文档上传→切块→删除、模型测试连接、其余管理页。
+
+#### v1.8.3 智能体行为差异化（2026-10-24）
+
+> **背景**：用户实测「深度推理」智能体，提问后只得到「知识库暂无相关内容 + 一句结论 + 提醒」的短三段式回答，质疑「这不像深度推理，其余几个是不是也一样」。排查确认 4 个内置智能体确实只差名字与提示词，运行时行为几乎相同。
+
+**1）三条根因**
+
+| # | 根因 | 位置 |
+|---|---|---|
+| ① | 兜底提示词硬编码「不超过 150 字」——知识库未命中时所有智能体都走 fallback，被统一压成短答 | `agent/graph.py` `_FALLBACK_SYSTEM` |
+| ② | `mode=reasoning` 此前只决定「是否走改写节点」，生成层没有任何深度要求 | `agent/graph.py` `build_graph` |
+| ③ | 内置 4 种子只差 name/icon/prompt，`max_tokens`、严格库模式等行为列完全一致 | `db.py` `_BUILTIN_AGENTS` |
+
+**2）修复点（代码级）**
+
+| 修复 | 实现 |
+|---|---|
+| 推理脚手架 | 新增 `_REASONING_DIRECTIVE`（先拆解问题（目标/约束/子问题）→ 分步推理并逐步给依据 → 结构化结论 → 标注假设），在 `build_graph` 内以 `_sys()` 注入 **kb / fallback / web / direct / tools** 全部分支的 system；`kb_node` 在 `build_prompt` 之后追加到 `messages[0]` |
+| 兜底分支单独提示词 | reasoning 用 `_FALLBACK_SYSTEM_REASONING`（「允许充分展开，不要为了简短牺牲分析过程」），fast 保留 150 字口径 |
+| 长答不被截断 | `api/chat.py`：`agent.mode == "reasoning"` 且未显式设 `max_tokens` 时补默认 **2048** |
+| `strict_kb` 严格库模式 | `agent` 表第 19 扩展列（`INTEGER NOT NULL DEFAULT 0`）；`classify_node` 在低分分支的「hybrid 转全网」判断**之前**短路 → `route=refuse` + `strict_refuse=True`；`refuse_node` 三分支文案（降级 / 严格拒答 `STRICT_KB_MESSAGE` / 通用拒答） |
+| 种子按行为重写 | `seed_version=3`：快速问答 `fast + 512 tokens`、深度推理 `reasoning + 2048 + skills(summarize,outline)`、知识库问答 `strict_kb=1`、数据分析师 `reasoning + 3 个取数工具 + table 技能 + temperature 0.1`；升级分支 `< 3` **只 UPDATE 行为列**，不覆盖用户改过的人设/绑定 |
+| 空响应护栏 | `qa/generator.py` 新增 `stream_answer_safe`：上游返回 0 token 重试 1 次，仍空返回 `EMPTY_ANSWER_MESSAGE`（可感知提示而非空白回答） |
+| 默认模型 | DB 默认行由免费 `moonshotai/kimi-k3-free` 换成 `deepseek-chat`（K3 保留为非默认可选）——实测免费模型间歇返回 0 token/断流 |
+
+**3）验收实测（同一问题「量子纠缠的基本原理是什么，企业里怎么用得上」，知识库未命中）**
+
+| 智能体 | route | 字数 | 回答形态 |
+|---|---|---|---|
+| 快速问答 | fallback | 121 | 一句结论 + 一句要点 |
+| 深度推理 | fallback | 1624 | 结论 → 问题拆解 → 分步分析（含依据）→ 表格 |
+| 知识库问答 | refuse | 70 | 严格拒答文案（`STRICT_KB_MESSAGE`） |
+| 数据分析师 | fallback | 1903 | 问题拆解 + 口径/表格化分析 |
+
+**4）测试**：`tests/test_api.py` 新增 `TestAgentDifferentiationV183`（种子行为列差异、推理脚手架进入 system、fallback 提示词互斥、strict/loose 同题不同文案、reasoning 默认 max_tokens）；`tests/test_agent_tools.py` 新增空响应重试与连续空响应兜底 2 例；pytest **126/126**。
 
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 

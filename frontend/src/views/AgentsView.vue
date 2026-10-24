@@ -36,6 +36,7 @@
             </span>
             <span v-if="a.skills.length" class="agv-cap">{{ a.skills.length }} 项技能</span>
             <span v-if="a.web_search" class="agv-cap">网络搜索</span>
+            <span v-if="a.strict_kb" class="agv-cap">仅知识库</span>
             <span v-if="!a.kb_enabled" class="agv-cap">不检索知识库</span>
           </div>
           <div class="agv-cta">
@@ -239,6 +240,18 @@
                   @click="form.kb_enabled = !form.kb_enabled"
                 ><i /></button>
               </div>
+              <div class="agv-row-toggle" :class="{ 'is-disabled': !form.kb_enabled }">
+                <div>
+                  <b>仅使用知识库作答（严格模式）</b>
+                  <small>未命中时直接说明，不用通用知识兜底，也不转全网搜索</small>
+                </div>
+                <button
+                  type="button" class="agv-switch" :class="{ on: form.strict_kb }"
+                  role="switch" :aria-checked="form.strict_kb"
+                  :disabled="!form.kb_enabled"
+                  @click="form.strict_kb = !form.strict_kb"
+                ><i /></button>
+              </div>
               <div class="agv-field" :class="{ 'is-disabled': !form.kb_enabled }">
                 <span>绑定文档（不选 = 全库检索）</span>
                 <div class="agv-bind-list">
@@ -418,6 +431,7 @@ interface AgentRow {
   welcome_message: string
   recommended_questions: string[]
   kb_enabled: boolean
+  strict_kb: boolean
   web_search: boolean
   attachment_enabled: boolean
   tools: string[]
@@ -477,7 +491,7 @@ function defaults() {
     mode: 'fast', agent_type: 'rag', model_config_id: null,
     temperature: null, top_p: null, max_tokens: null,
     history_rounds: 6, welcome_message: '', recommended_questions: [],
-    kb_enabled: true, web_search: false, attachment_enabled: true,
+    kb_enabled: true, strict_kb: false, web_search: false, attachment_enabled: true,
     tools: [], mcp_servers: [], skills: [],
     long_term_memory: true, enabled: true,
   }
@@ -500,7 +514,7 @@ function sectionDirty(id: string): boolean {
     basic: ['mode', 'agent_type', 'name', 'description', 'icon', 'long_term_memory', 'enabled'],
     prompt: ['prompt'], model: ['model_config_id', 'temperature', 'top_p', 'max_tokens'],
     history: ['history_rounds'], recommended: ['welcome_message', 'recommended_questions'],
-    kb: ['kb_enabled', 'bindings'], web: ['web_search'], attachment: ['attachment_enabled'],
+    kb: ['kb_enabled', 'strict_kb', 'bindings'], web: ['web_search'], attachment: ['attachment_enabled'],
     tools: ['tools'], mcp: ['mcp_servers'], skills: ['skills'],
   }
   return (map[id] || []).some((k) =>
@@ -537,7 +551,8 @@ function openForm(a?: AgentRow) {
       max_tokens: a.max_tokens ?? null, history_rounds: a.history_rounds ?? 6,
       welcome_message: a.welcome_message || '',
       recommended_questions: [...(a.recommended_questions || [])],
-      kb_enabled: a.kb_enabled !== false, web_search: !!a.web_search,
+      kb_enabled: a.kb_enabled !== false, strict_kb: !!a.strict_kb,
+      web_search: !!a.web_search,
       attachment_enabled: a.attachment_enabled !== false,
       tools: [...(a.tools || [])], mcp_servers: toMcpRows(a.mcp_servers),
       skills: [...(a.skills || [])], long_term_memory: a.long_term_memory !== false,

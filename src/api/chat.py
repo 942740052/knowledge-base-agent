@@ -191,6 +191,10 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         k: agent[k] for k in ("temperature", "top_p", "max_tokens")
         if agent.get(k) is not None
     } if agent else {}
+    # 深度推理模式（v1.8.3）：未显式设 max_tokens 时补默认 2048，
+    # 避免分步推理的长答案被模型默认上限截断
+    if agent and agent.get("mode") == "reasoning" and "max_tokens" not in overrides:
+        overrides["max_tokens"] = 2048
     model_id = body.model_id
     if model_id is None and agent is not None:
         model_id = agent.get("model_config_id")

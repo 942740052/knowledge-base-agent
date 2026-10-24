@@ -189,6 +189,7 @@ _AGENT_EXTRA_COLUMNS: list[tuple[str, str]] = [
     ("welcome_message", "TEXT NOT NULL DEFAULT ''"),
     ("recommended_questions", "TEXT NOT NULL DEFAULT '[]'"),
     ("kb_enabled", "INTEGER NOT NULL DEFAULT 1"),
+    ("strict_kb", "INTEGER NOT NULL DEFAULT 0"),
     ("web_search", "INTEGER NOT NULL DEFAULT 0"),
     ("attachment_enabled", "INTEGER NOT NULL DEFAULT 1"),
     ("tools", "TEXT NOT NULL DEFAULT '[]'"),
@@ -1253,51 +1254,57 @@ def _agent_row(row: sqlite3.Row) -> dict:
             d[key] = json.loads(d.get(key) or "[]")
         except (TypeError, ValueError):
             d[key] = []
-    for key in ("is_builtin", "kb_enabled", "web_search",
+    for key in ("is_builtin", "kb_enabled", "strict_kb", "web_search",
                 "attachment_enabled", "long_term_memory", "enabled"):
         d[key] = bool(d.get(key))
     return d
 
 
 # 内置智能体种子（对齐 WeKnora 预设：运行模式 / 类型 / 工具 / 问题推荐全配齐）
-# seed_version=2 的行会覆盖 v1.8 StageB 只写 name/desc/prompt/bindings 的老行
-# （只补新列，不动用户已改的 name/description/prompt/bindings）
+# seed_version=3（v1.8.3）：用户实测「深度推理与快速问答回答没差别」——
+# 四个内置智能体必须给出行为可感知的差异：运行模式 / 采样上限 / 严格库模式 /
+# 提示词风格 / 工具技能组合各不相同。老行只覆盖行为列，不动用户改过的
+# name / description / prompt / bindings。
 _BUILTIN_AGENTS = [
     {
         "name": "快速问答", "icon": "zap", "mode": "fast", "agent_type": "rag",
         "description": "直连知识库检索，秒级返回带引用的回答，适合事实型问题。",
-        "prompt": "回答风格：简明扼要，直接给出答案要点，不做冗长铺垫。",
+        "prompt": ("回答风格：简明扼要，先给结论再列 2~4 条要点，不做冗长铺垫；"
+                   "总长度控制在 150 字以内。"),
         "welcome_message": "我是快速问答，直接检索知识库给你最简洁的答案。问吧。",
         "recommended_questions": ["公司年假有几天？", "报销流程是什么样的？"],
-        "tools": [], "skills": [],
+        "tools": [], "skills": [], "max_tokens": 512,
     },
     {
         "name": "深度推理", "icon": "brain", "mode": "reasoning", "agent_type": "rag",
         "description": "多步规划与反思的 Agentic 流程，适合需要拆解分析的复杂问题。",
-        "prompt": "回答风格：先分步骤逐步推理，再给出结论；复杂问题先拆解为子问题逐一分析。",
+        "prompt": ("回答风格：你是资深分析师。先拆解问题（目标 / 约束 / 子问题），"
+                   "再逐步推理并说明每一步依据，最后给出结构化结论与风险提示；"
+                   "不要只给一句结论。"),
         "welcome_message": "我是深度推理，擅长拆解复杂问题。告诉我你想分析什么。",
         "recommended_questions": ["总结这份制度文档的核心变化", "对比两份方案的优劣势"],
-        "tools": [], "skills": ["summarize"],
-        "temperature": 0.2,
+        "tools": [], "skills": ["summarize", "outline"],
+        "temperature": 0.3, "max_tokens": 2048,
     },
     {
         "name": "知识库问答", "icon": "library", "mode": "fast", "agent_type": "rag",
         "description": "锁定知识库范围作答，严格基于库内文档，超出范围明确拒答。",
-        "prompt": "回答风格：严格限定在企业知识库资料范围内作答，资料不足时明确说明「知识库中无相关内容」，不做任何拓展。",
+        "prompt": ("回答风格：严格限定在企业知识库资料范围内作答，资料不足时明确说明"
+                   "「知识库中无相关内容」，不做任何拓展。"),
         "welcome_message": "我只回答知识库里有据可查的问题，超出范围会直接告诉你。",
         "recommended_questions": ["知识库都收录了哪些文档？", "帮我概括一下核心制度"],
-        "tools": [], "skills": [],
+        "tools": [], "skills": [], "strict_kb": True, "max_tokens": 512,
     },
     {
         "name": "数据分析师", "icon": "bar-chart-3", "mode": "reasoning",
         "agent_type": "rag",
         "description": "面向结构化数据的查询与统计，联动工具完成取数与解读。",
-        "prompt": "回答风格：面向数据统计与分析，优先给出结构化的数字结论（表格或列表），并说明数据口径。",
+        "prompt": ("回答风格：面向数据统计与分析，先说明口径与取数步骤，"
+                   "再给出结构化的数字结论（表格或列表），最后点出异常与结论。"),
         "welcome_message": "我是数据分析师，可以帮你查数据、做统计、给结论。",
         "recommended_questions": ["统计一下知识库里各类文档的数量", "把结果整理成表格"],
         "tools": ["get_current_time", "get_weather", "query_employee"],
-        "skills": ["table"],
-        "temperature": 0.1,
+        "skills": ["table"], "temperature": 0.1, "max_tokens": 2048,
     },
 ]
 
@@ -1305,9 +1312,10 @@ _BUILTIN_AGENTS = [
 def seed_builtin_agents(db_path: str) -> None:
     """内置智能体种子（幂等）：按 name 存在即跳过插入。
 
-    v1.8.2 升级：老内置行 seed_version<2 时补写 v1.8.2 新增配置列
-    （mode / 类型 / 工具 / 问题推荐 / 开场白等），不动用户已编辑的
-    name / description / prompt / bindings——避免升级覆盖用户改动。
+    v1.8.3 升级：老内置行 seed_version<3 时补写行为配置列（运行模式 /
+    模型上限 / 严格库模式 / 工具技能 / 开场白等），让四个预设在真实
+    对话中产生可感知差异；不动用户已编辑的 name / description /
+    prompt / bindings——避免升级覆盖用户改动。
     """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -1322,33 +1330,38 @@ def seed_builtin_agents(db_path: str) -> None:
                     conn.execute(
                         """INSERT INTO agent
                            (name, description, icon, prompt, bindings,
-                            mode, agent_type, temperature, welcome_message,
-                            recommended_questions, tools, skills,
-                            is_builtin, seed_version, created_at)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,2,?)""",
+                            mode, agent_type, temperature, max_tokens,
+                            welcome_message, recommended_questions, tools,
+                            skills, strict_kb, is_builtin, seed_version,
+                            created_at)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,3,?)""",
                         (a["name"], a["description"], a["icon"], a["prompt"],
                          "[]", a.get("mode", "fast"), a.get("agent_type", "rag"),
-                         a.get("temperature"),
+                         a.get("temperature"), a.get("max_tokens"),
                          a.get("welcome_message", ""),
                          json.dumps(a.get("recommended_questions") or [],
                                     ensure_ascii=False),
                          json.dumps(a.get("tools") or [], ensure_ascii=False),
                          json.dumps(a.get("skills") or [], ensure_ascii=False),
+                         1 if a.get("strict_kb") else 0,
                          now),
                     )
-                elif (row["seed_version"] or 0) < 2:
+                elif (row["seed_version"] or 0) < 3:
                     conn.execute(
                         """UPDATE agent SET mode = ?, agent_type = ?,
-                               temperature = ?, welcome_message = ?,
-                               recommended_questions = ?, tools = ?, skills = ?,
-                               seed_version = 2
+                               temperature = ?, max_tokens = ?,
+                               welcome_message = ?, recommended_questions = ?,
+                               tools = ?, skills = ?, strict_kb = ?,
+                               seed_version = 3
                            WHERE id = ?""",
                         (a.get("mode", "fast"), a.get("agent_type", "rag"),
-                         a.get("temperature"), a.get("welcome_message", ""),
+                         a.get("temperature"), a.get("max_tokens"),
+                         a.get("welcome_message", ""),
                          json.dumps(a.get("recommended_questions") or [],
                                     ensure_ascii=False),
                          json.dumps(a.get("tools") or [], ensure_ascii=False),
                          json.dumps(a.get("skills") or [], ensure_ascii=False),
+                         1 if a.get("strict_kb") else 0,
                          row["id"]),
                     )
     finally:
@@ -1413,8 +1426,9 @@ _AGENT_JSON_COLS = {"bindings", "tools", "skills", "mcp_servers",
 _AGENT_PLAIN_COLS = {"name", "description", "icon", "prompt", "mode",
                      "agent_type", "model_config_id", "temperature", "top_p",
                      "max_tokens", "history_rounds", "welcome_message",
-                     "kb_enabled", "web_search", "attachment_enabled",
-                     "long_term_memory", "enabled", "sort_order"}
+                     "kb_enabled", "strict_kb", "web_search",
+                     "attachment_enabled", "long_term_memory", "enabled",
+                     "sort_order"}
 
 
 def update_agent(db_path: str, agent_id: int, name: str | None = None,

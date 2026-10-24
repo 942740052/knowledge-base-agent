@@ -64,7 +64,12 @@ from db import (
 )
 from document.indexer import get_collection
 from guard.citation import citation_details, extract_source, number_docs
-from guard.refuse import REFUSAL_MESSAGE, UNAVAILABLE_MESSAGE, should_refuse
+from guard.refuse import (
+    REFUSAL_MESSAGE,
+    STRICT_KB_MESSAGE,
+    UNAVAILABLE_MESSAGE,
+    should_refuse,
+)
 from qa.generator import stream_answer_safe
 from qa.prompt import build_prompt, format_docs
 from qa.rewrite import rewrite_query
@@ -97,6 +102,30 @@ _FALLBACK_SYSTEM = (
     "3. 结尾用一句提醒：以上内容不来自企业知识库，仅供参考，"
     "企业相关问题建议换一种问法，或联系管理员补充相关资料。"
     "保持简短友好，总长度不超过 150 字。"
+)
+
+# v1.8.3 运行模式差异化（用户实测：深度推理与快速问答回答毫无差别）。
+# 此前 mode=reasoning 只多一次查询改写，用户感知不到任何深度差异；
+# 现在 reasoning 模式在每个作答节点追加推理脚手架，行为差异肉眼可见。
+_REASONING_DIRECTIVE = (
+    "\n\n【深度推理要求（必须遵循）】\n"
+    "1. 先拆解问题：列出关键要素、约束条件与需要回答的子问题；\n"
+    "2. 再分步推理：每一步写出依据（来自资料 / 常识 / 假设），不要直接跳到结论；\n"
+    "3. 最后给出结构化结论：分点陈述，必要时用表格或对比；\n"
+    "4. 信息不足时明确标注假设与不确定性，禁止编造具体数字或条款。\n"
+    "本要求优先于「保持简短」类限制，回答可充分展开（建议 400~800 字）。"
+)
+
+# 兜底闲聊的 reasoning 版本：仍声明知识库未命中，但按深度推理展开，
+# 不再套用「总长度不超过 150 字」的简答口径（修复用户截图中的浅答问题）
+_FALLBACK_SYSTEM_REASONING = (
+    "你是企业知识库智能问答助手「知库」。用户的问题未在企业知识库中检索到相关内容。"
+    "请按以下要求基于通用知识回答：\n"
+    "1. 第一句简短说明「知识库中暂无相关内容」；\n"
+    "2. 把问题拆成若干子问题，分步骤分析，每一步说明依据；\n"
+    "3. 给出结构化结论（分点 / 表格），必要时说明适用条件与风险；\n"
+    "4. 结尾用一句提醒：以上内容不来自企业知识库，仅供参考。\n"
+    "允许充分展开，不要为了简短牺牲分析过程。"
 )
 
 # 工具调用 system 提示词（FR-024 在线循环，LLD §2.8）
@@ -146,6 +175,7 @@ class State(TypedDict):
     context: list                                    # 检索片段（带距离）
     answer: str                                      # 当前轮回答
     degraded: bool                                   # 检索降级标记（FR-026）
+    strict_refuse: bool                              # 严格库模式拒答（v1.8.3，专用文案）
     mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
 
@@ -227,9 +257,17 @@ def build_graph(config: Config, user: dict | None = None,
     mode = (agent.get("mode") or "fast") if has_agent else "reasoning"
     agent_type = (agent.get("agent_type") or "rag") if has_agent else "rag"
     kb_enabled = bool(agent.get("kb_enabled", True)) if has_agent else True
+    strict_kb = bool(agent.get("strict_kb", False)) if has_agent else False
     web_enabled = bool(agent.get("web_search", False)) if has_agent else False
     use_memory = bool(agent.get("long_term_memory", True)) if has_agent else True
     history_rounds = int(agent.get("history_rounds") or 0) if has_agent else -1
+    # 推理脚手架只对显式 reasoning 智能体生效：无智能体（CLI/旧前端）
+    # 保持原行为，避免改变既有默认口径
+    reasoning = has_agent and mode == "reasoning"
+
+    def _sys(text: str) -> str:
+        """按运行模式拼 system 提示词：reasoning 追加推理脚手架。"""
+        return text + _REASONING_DIRECTIVE if reasoning else text
 
     def _history(state: State) -> list:
         """多轮历史裁剪：智能体配置窗口（轮数×2 条），无智能体不裁剪。"""
@@ -359,6 +397,12 @@ def build_graph(config: Config, user: dict | None = None,
                     logger.info("意图路由 → 知识库（@ 限定在场，低分 %.4f 信任用户意图）",
                                 max_score)
                     return {"route": "kb", "context": scored}
+                # 严格库模式（v1.8.3）：未达阈值即拒答，不做通用知识兜底、
+                # 也不转全网搜索——这是该智能体与「深度推理」最直观的差异
+                if strict_kb:
+                    logger.info("意图路由 → 严格库拒答（strict_kb，最高分 %.4f < 阈值 %.4f）",
+                                max_score, threshold)
+                    return {"route": "refuse", "context": [], "strict_refuse": True}
                 # 混合检索类型（v1.8.2）：知识库未命中转全网搜索兜底
                 if agent_type == "hybrid" and web_enabled:
                     logger.info("意图路由 → 全网搜索（混合类型，知识库未命中）")
@@ -403,6 +447,12 @@ def build_graph(config: Config, user: dict | None = None,
         # 智能体设定注入（v1.8 StageB）：追加到 system 条款（build_prompt 内）
         messages = build_prompt(context_str, state["question"],
                                 memories=memories, agent_prompt=agent_prompt)
+        # 深度推理模式（v1.8.3）：在 system 末尾追加推理脚手架，
+        # 让「先拆解 → 分步推理 → 结构化结论」真正进入生成
+        if reasoning:
+            messages[0] = SystemMessage(
+                content=f"{messages[0].content}{_REASONING_DIRECTIVE}"
+            )
         # 多轮（FR-012）：历史消息插在 system 与当轮 human 之间（增量消息原则）；
         # v1.8.2 按智能体 history_rounds 裁剪窗口
         history = _history(state)
@@ -453,7 +503,10 @@ def build_graph(config: Config, user: dict | None = None,
         提示词约束；多轮历史同样注入（FR-012）。离线模式由
         OfflineChatModel 的闲聊模板兜底（FR-038 链路不断）。
         """
-        messages = [SystemMessage(content=_FALLBACK_SYSTEM)]
+        messages = [
+            SystemMessage(content=_FALLBACK_SYSTEM_REASONING if reasoning
+                          else _FALLBACK_SYSTEM)
+        ]
         # 智能体设定注入（v1.8 StageB）
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
@@ -492,7 +545,7 @@ def build_graph(config: Config, user: dict | None = None,
             if not config.offline and tool_set:
                 bound_model, bound = bind_tools(chat_model, tool_set)
             if bound:
-                msgs = [SystemMessage(content=_TOOLS_SYSTEM_PROMPT)]
+                msgs = [SystemMessage(content=_sys(_TOOLS_SYSTEM_PROMPT))]
                 # 智能体设定注入（v1.8 StageB）
                 if agent_prompt:
                     msgs.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
@@ -532,7 +585,7 @@ def build_graph(config: Config, user: dict | None = None,
                       "离线模式不发起真实网络请求。")
         else:
             result = invoke_tool(web_search, {"query": query})
-        messages = [SystemMessage(content=_WEB_SYSTEM)]
+        messages = [SystemMessage(content=_sys(_WEB_SYSTEM))]
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
         messages.append(SystemMessage(content=f"联网检索结果：\n\n{result}"))
@@ -548,7 +601,7 @@ def build_graph(config: Config, user: dict | None = None,
 
     def direct_node(state: State) -> dict:
         """纯对话（v1.8.2）：知识库检索关闭且未启用网络搜索时的通用问答。"""
-        messages = [SystemMessage(content=_DIRECT_SYSTEM)]
+        messages = [SystemMessage(content=_sys(_DIRECT_SYSTEM))]
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
         history = _history(state)
@@ -563,8 +616,13 @@ def build_graph(config: Config, user: dict | None = None,
 
     def refuse_node(state: State) -> dict:
         """拒答（FR-018/026，v1.4 收窄）：检索恒空 → 统一拒答文案（不泄露
-        存在性）；降级 → 暂不可用。低分但有检索结果已改走 fallback_node。"""
-        msg = UNAVAILABLE_MESSAGE if state.get("degraded") else REFUSAL_MESSAGE
+        存在性）；降级 → 暂不可用；严格库模式（v1.8.3）→ 说明设计边界。"""
+        if state.get("degraded"):
+            msg = UNAVAILABLE_MESSAGE
+        elif state.get("strict_refuse"):
+            msg = STRICT_KB_MESSAGE
+        else:
+            msg = REFUSAL_MESSAGE
         return {"answer": msg,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=msg)]}

@@ -143,6 +143,40 @@ def test_stream_answer_safe_keeps_partial():
     assert answer.endswith(INTERRUPTED_SUFFIX)
 
 
+def test_stream_answer_safe_retries_empty_response():
+    """v1.8.3：上游空响应（0 token）→ 重试一次拿到正常回答。"""
+    from langchain_core.messages import AIMessageChunk
+
+    from qa.generator import stream_answer_safe
+
+    class OnceEmpty:
+        def __init__(self):
+            self.calls = 0
+
+        def stream(self, messages):
+            self.calls += 1
+            if self.calls == 1:
+                return iter(())            # 第一次：空响应
+            yield AIMessageChunk(content="重试后的回答。")
+
+    model = OnceEmpty()
+    answer = stream_answer_safe(model, [HumanMessage(content="q")])
+    assert answer == "重试后的回答。"
+    assert model.calls == 2
+
+
+def test_stream_answer_safe_empty_message_when_always_empty():
+    """v1.8.3：连续空响应 → 返回可感知的空响应提示，而非空串。"""
+    from qa.generator import EMPTY_ANSWER_MESSAGE, stream_answer_safe
+
+    class AlwaysEmpty:
+        def stream(self, messages):
+            return iter(())
+
+    answer = stream_answer_safe(AlwaysEmpty(), [HumanMessage(content="q")])
+    assert answer == EMPTY_ANSWER_MESSAGE and answer
+
+
 # ---------- TC-026：编排图工具分支（离线降级链路） ----------
 
 def test_graph_tools_route_offline(offline_cfg, sample_data_dir):

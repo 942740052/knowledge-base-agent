@@ -1016,3 +1016,144 @@ class TestWiki:
         assert "（暂无其他页面）" in empty
         # 解析器去重保序（建边前置逻辑不变）
         assert parse_wiki_links("a [[X]] b [[Y]] c [[X]]") == ["X", "Y"]
+
+
+class TestAgentDifferentiationV183:
+    """v1.8.3：智能体行为差异化（用户实测「深度推理不像深度推理」的修复）。"""
+
+    @staticmethod
+    def _admin_headers(client, api_cfg, sample_data_dir):
+        _seed_employee(api_cfg, sample_data_dir)
+        from auth import register
+        register(api_cfg.db_path_abs, "dif_admin", "admin123456", role="admin")
+        return {"Authorization": f"Bearer {_token(client, 'dif_admin', 'admin123456')}"}
+
+    def test_builtin_agents_differ_in_behavior(self, offline_cfg, api_cfg):
+        """四个内置智能体在运行模式 / 采样上限 / 严格库 / 提示词上确有差异。"""
+        from db import init_db, list_agents, seed_builtin_agents
+        init_db(api_cfg.db_path_abs)
+        seed_builtin_agents(api_cfg.db_path_abs)
+        rows = {r["name"]: r for r in list_agents(api_cfg.db_path_abs)}
+        assert set(rows) >= {"快速问答", "深度推理", "知识库问答", "数据分析师"}
+        assert rows["快速问答"]["mode"] == "fast"
+        assert rows["深度推理"]["mode"] == "reasoning"
+        assert rows["知识库问答"]["strict_kb"] is True
+        assert rows["快速问答"]["strict_kb"] is False
+        assert rows["快速问答"]["max_tokens"] == 512
+        assert rows["深度推理"]["max_tokens"] == 2048
+        assert rows["数据分析师"]["tools"], "数据分析师应勾选取数工具"
+        assert rows["数据分析师"]["skills"] == ["table"]
+        assert rows["深度推理"]["skills"] == ["summarize", "outline"]
+        # 提示词口径差异：快速问答限长 150 字，深度推理要求逐步推理
+        assert "150 字" in rows["快速问答"]["prompt"]
+        assert "逐步推理" in rows["深度推理"]["prompt"]
+        assert "150 字" not in rows["深度推理"]["prompt"]
+
+    def test_reasoning_scaffold_reaches_system_prompt(self, offline_cfg, sample_data_dir,
+                                                      api_cfg):
+        """reasoning 智能体的 kb 回答 system 含推理脚手架；fast 不含。"""
+        _build_kb(api_cfg, sample_data_dir)
+        from agent.graph import build_graph
+        from utils.offline import OfflineChatModel
+
+        seen: dict = {}
+
+        class Capture(OfflineChatModel):
+            def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+                seen["system"] = str(messages[0].content)
+                yield from super()._stream(messages, stop, run_manager, **kwargs)
+
+        def run(mode: str) -> str:
+            seen.clear()
+            graph = build_graph(api_cfg, None, chat_model=Capture(),
+                                agent={"mode": mode})
+            graph.invoke({"question": "什么是大模型幻觉？"},
+                         {"configurable": {"thread_id": f"dif-{mode}"}})
+            return seen.get("system", "")
+
+        rea = run("reasoning")
+        assert "深度推理要求" in rea and "分步推理" in rea
+        fast = run("fast")
+        assert "深度推理要求" not in fast
+
+    def test_reasoning_fallback_prompt_not_short(self, offline_cfg, sample_data_dir,
+                                                 api_cfg, monkeypatch):
+        """兜底分支：reasoning 不再限 150 字（展开分析），fast 保持简答口径。"""
+        import agent.graph as G
+        from langchain_core.documents import Document
+        from utils.offline import OfflineChatModel
+
+        # 伪造「有结果但低分」：分数 0.0 < 阈值 → fallback
+        monkeypatch.setattr(
+            G, "hybrid_retrieve",
+            lambda *a, **k: ([(Document(page_content="低分片段",
+                                        metadata={"source": "x.md"}), 0.0)],
+                             "cosine"),
+        )
+
+        seen: dict = {}
+
+        class Capture(OfflineChatModel):
+            def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+                seen["system"] = str(messages[0].content)
+                yield from super()._stream(messages, stop, run_manager, **kwargs)
+
+        def run(mode: str) -> str:
+            seen.clear()
+            graph = G.build_graph(api_cfg, None, chat_model=Capture(),
+                                  agent={"mode": mode})
+            graph.invoke({"question": "量子纠缠的基本原理是什么"},
+                         {"configurable": {"thread_id": f"dif-fb-{mode}"}})
+            return seen.get("system", "")
+
+        rea = run("reasoning")
+        assert "允许充分展开" in rea and "150 字" not in rea
+        fast = run("fast")
+        assert "150 字" in fast
+
+    def test_strict_kb_refuses_without_fallback(self, offline_cfg, sample_data_dir,
+                                                client, api_cfg):
+        """strict_kb 开启：未命中直接说明设计边界，不做通用知识兜底。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        mk = lambda p: client.post("/api/agents", json=p, headers=ah).json()  # noqa: E731
+        strict = mk({"name": "严格库", "bindings": ["不存在的文档.md"],
+                     "strict_kb": True})
+        loose = mk({"name": "宽松库", "bindings": ["不存在的文档.md"]})
+        assert strict["strict_kb"] is True and loose["strict_kb"] is False
+        q = "量子纠缠的基本原理是什么"
+        f1 = _sse_final(client.post("/api/chat", json={
+            "question": q, "agent_id": strict["id"]}, headers=h).text)
+        f2 = _sse_final(client.post("/api/chat", json={
+            "question": q, "agent_id": loose["id"]}, headers=h).text)
+        assert f1["route"] == f2["route"] == "refuse"
+        assert "仅依据企业知识库作答" in f1["answer"]
+        assert "仅依据企业知识库作答" not in f2["answer"]
+
+    def test_reasoning_default_max_tokens(self, offline_cfg, sample_data_dir,
+                                          client, api_cfg, monkeypatch):
+        """reasoning 智能体未设 max_tokens 时补默认 2048（避免长答截断）。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        t = _token(client, "zhangsan", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        mk = lambda p: client.post("/api/agents", json=p, headers=ah).json()  # noqa: E731
+        rea = mk({"name": "深推无上限", "mode": "reasoning", "max_tokens": None})
+        fast = mk({"name": "快速无上限", "mode": "fast", "max_tokens": None})
+
+        import config as C
+        real = C.get_chat_model
+        seen: dict = {}
+
+        def fake(cfg, overrides=None):
+            seen.update(overrides or {})
+            return real(cfg, None)
+
+        monkeypatch.setattr(C, "get_chat_model", fake)
+        client.post("/api/chat", json={"question": "什么是大模型幻觉？",
+                                       "agent_id": rea["id"]}, headers=h)
+        assert seen.get("max_tokens") == 2048
+        seen.clear()
+        client.post("/api/chat", json={"question": "什么是大模型幻觉？",
+                                       "agent_id": fast["id"]}, headers=h)
+        assert "max_tokens" not in seen

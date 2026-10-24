@@ -18,6 +18,13 @@ REFUSAL_MESSAGE = (
 # 与 REFUSAL_MESSAGE（内容侧未收录）语义不同——前者引导稍后重试，后者引导补充资料。
 UNAVAILABLE_MESSAGE = "知识库服务暂时不可用，请稍后再试。"
 
+# 严格库模式拒答文案（v1.8.3）：智能体开启 strict_kb 时，未命中不走通用知识
+# 兜底，但要明确告知用户「这是该智能体的设计边界」而非系统故障
+STRICT_KB_MESSAGE = (
+    "抱歉，该智能体设置为仅依据企业知识库作答，当前知识库未收录与该问题相关的内容。"
+    "如需通用知识解答，请切换其它智能体或关闭「仅使用知识库作答」。"
+)
+
 
 def distance_to_similarity(distance: float) -> float:
     """余弦距离 → 余弦相似度（cosine 空间：相似度 = 1 - 距离）。"""
