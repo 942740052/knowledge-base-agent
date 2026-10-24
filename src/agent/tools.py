@@ -52,6 +52,15 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
     "get_current_time": re.compile(r"(几点|时间|日期|今天.*号|星期)"),
     "get_weather": re.compile(r"(天气|气温|下雨)"),
     "query_employee": re.compile(r"(员工|花名册|同事.*信息|查.*的电话|分机)"),
+    # v1.9.4 文档统计：必须同时出现「文档/知识库」与数量词，避免
+    # 「知识库都收录了哪些文档」这类列举型提问被误判为统计诉求；
+    # 第三分支承接多轮追问「按文件类型分别统计一下」——维度词本身已
+    # 唯一指向文档元数据，不再要求重复主体词
+    "get_doc_stats": re.compile(
+        r"((知识库|文档|资料).*(数量|统计|多少|几个|几篇|总数)|"
+        r"(数量|统计|多少|几个|几篇|总数).*(知识库|文档|资料)|"
+        r"(文件类型|索引状态|文件夹).*(统计|数量|多少|几篇))"
+    ),
     "get_notice": re.compile(r"(公告|通知)"),
     # v1.8.2 网络搜索：显式搜索诉求（资讯/新闻/最新），与知识库检索区分
     "web_search": re.compile(r"(搜索|搜一下|搜搜|联网|网上|新闻|最新|实时资讯)"),
@@ -83,6 +92,67 @@ def query_employee(name: str) -> str:
         return f"{name}：{info['部门']} {info['职务']}，分机 {info['分机']}。"
     roster = "、".join(_EMPLOYEES)
     return f"花名册中未找到「{name}」，现有成员：{roster}。"
+
+
+def _doc_stats_db_path() -> str:
+    """文档统计读取的 SQLite 路径（延迟导入 config，避免模块级循环依赖）。"""
+    from config import load_config
+    return load_config().db_path_abs
+
+
+@tool
+def get_doc_stats(group_by: str = "all") -> str:
+    """统计知识库文档数量与分块数（数据来自 doc_meta 表，非演示数据）。
+
+    Args:
+        group_by: all（默认，三个维度全出）/ folder（按文件夹）/
+            type（按文件类型）/ status（按索引状态）
+    """
+    import sqlite3
+    from pathlib import Path as _Path
+
+    db_path = _doc_stats_db_path()
+    if not _Path(db_path).exists():
+        return "知识库暂无文档：数据库文件不存在，请先入库文档。"
+    conn = sqlite3.connect(db_path)
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT source, folder_id, status, chunk_count FROM doc_meta"
+        ).fetchall()
+        if not rows:
+            return "知识库暂无文档：文档元数据表为空，请先入库文档。"
+        folders = {r["id"]: r["name"] for r in
+                   conn.execute("SELECT id, name FROM folder").fetchall()}
+    except sqlite3.Error as e:  # noqa: BLE001 —— 表未建/库损坏降级为文本提示
+        logger.warning("文档统计失败（降级提示）：%s", e)
+        return f"文档统计失败：{e}"
+    finally:
+        conn.close()
+
+    total = len(rows)
+    chunks = sum(int(r["chunk_count"] or 0) for r in rows)
+    dims: dict[str, dict[str, int]] = {"folder": {}, "type": {}, "status": {}}
+    for r in rows:
+        folder = folders.get(r["folder_id"]) or "未归类"
+        ext = (_Path(r["source"]).suffix or "无扩展名").lower()
+        status = r["status"] or "unknown"
+        dims["folder"][folder] = dims["folder"].get(folder, 0) + 1
+        dims["type"][ext] = dims["type"].get(ext, 0) + 1
+        dims["status"][status] = dims["status"].get(status, 0) + 1
+
+    labels = {"folder": "按文件夹", "type": "按文件类型", "status": "按索引状态"}
+    wanted = list(labels) if (group_by or "all") == "all" else [group_by]
+    lines = [f"知识库文档统计：共 {total} 个文档，{chunks} 个分块。"]
+    for key in wanted:
+        if key not in dims:
+            continue
+        items = "；".join(f"{k} {v} 篇" for k, v in
+                          sorted(dims[key].items(), key=lambda x: (-x[1], x[0])))
+        lines.append(f"{labels[key]}：{items}")
+    if len(lines) == 1:
+        lines.append("（group_by 仅支持 all / folder / type / status）")
+    return "\n".join(lines)
 
 
 # v1.9.2 联网查询规范化：用户口语里「202610月24号」「202610.24日年」这类年月日
@@ -182,6 +252,7 @@ TOOL_REGISTRY: dict[str, BaseTool] = {
     "get_current_time": get_current_time,
     "get_weather": get_weather,
     "query_employee": query_employee,
+    "get_doc_stats": get_doc_stats,
     "web_search": web_search,
 }
 
@@ -189,6 +260,8 @@ TOOL_CATALOG = [
     {"id": "get_current_time", "name": "当前时间", "desc": "查询日期、时间与星期"},
     {"id": "get_weather", "name": "城市天气", "desc": "查询内置演示城市的天气"},
     {"id": "query_employee", "name": "员工查询", "desc": "按姓名查部门、职务、分机"},
+    {"id": "get_doc_stats", "name": "文档统计",
+     "desc": "统计知识库文档数量与分块数（按文件夹 / 类型 / 索引状态）"},
     {"id": "web_search", "name": "网络搜索", "desc": "联网检索最新资讯（需 TAVILY_API_KEY）"},
 ]
 
@@ -238,6 +311,9 @@ def select_tool_by_rule(question: str, tools: list[BaseTool]) -> tuple:
             if name in question:
                 return by_name["query_employee"], {"name": name}
         return by_name["query_employee"], {"name": ""}
+    # 文档统计（v1.9.4）：无参，group_by 用默认 all
+    if by_name.get("get_doc_stats") and _TOOL_PATTERNS["get_doc_stats"].search(question):
+        return by_name["get_doc_stats"], {"group_by": "all"}
     # 公告：MCP get_notice（装载后）——整句作关键词交由 Server 端匹配
     if by_name.get("get_notice") and _TOOL_PATTERNS["get_notice"].search(question):
         return by_name["get_notice"], {"keyword": question}

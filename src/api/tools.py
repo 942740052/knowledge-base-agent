@@ -7,7 +7,7 @@
 from fastapi import APIRouter, Depends
 
 from agent.skills import SKILLS
-from agent.tools import get_local_tools
+from agent.tools import TOOL_CATALOG
 from api.deps import get_cfg, get_current_user
 
 router = APIRouter()
@@ -22,11 +22,11 @@ def tool_registry(user: dict = Depends(get_current_user)):
         {
             "key": "local",
             "name": "本地演示工具",
-            "desc": "时间 / 天气 / 员工查询，静态数据离线可测（agent/tools.py 注册）",
+            "desc": "时间 / 天气 / 员工 / 文档统计 / 网络搜索（agent/tools.py 注册）",
             "enabled": local_enabled,
             "tools": [
-                {"name": t.name, "desc": (t.description or "").split("（")[0].strip()}
-                for t in (get_local_tools() if local_enabled else [])
+                {"name": t["id"], "desc": t["desc"]}
+                for t in (TOOL_CATALOG if local_enabled else [])
             ],
         },
         {

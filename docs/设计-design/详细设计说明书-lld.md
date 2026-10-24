@@ -119,9 +119,10 @@
 | `get_current_time` | `@tool () -> str` | 本地演示工具：返回当前日期时间（`datetime.now`，格式 `YYYY-MM-DD HH:MM:SS 星期X`） |
 | `get_weather` | `@tool (city: str) -> str` | 本地演示工具：**静态天气演示表**（不调外部 API，保证离线可测，FR-038 口径）；已知城市返回演示天气，未知城市返回支持城市清单 |
 | `query_employee` | `@tool (name: str) -> str` | 本地演示工具：查询演示员工花名册（姓名 → 部门/职务/分机）；未命中返回花名册名单引导 |
-| `get_local_tools` | `() -> list[BaseTool]` | 返回三个本地演示工具（在线绑定与离线规则选择共用） |
-| `is_tool_intent` | `(question: str) -> bool` | 工具意图规则判定（时间/天气/员工关键词）；classify_node 在闲聊规则之前调用 |
-| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；时间：无参）；无命中返回 `(None, {})` |
+| `get_doc_stats` | `@tool (group_by: str = "all") -> str` | **真实取数工具（v1.9.4）**：读 `doc_meta` 表统计文档数与分块数，按 `folder`（文件夹）/ `type`（扩展名）/ `status`（索引状态）三口径分组；`group_by=all` 全出；库/表缺失或读失败降级为可读文本提示（不抛异常） |
+| `get_local_tools` | `() -> list[BaseTool]` | 返回五个本地工具（时间 / 天气 / 员工 / 文档统计 / 联网搜索；在线绑定与离线规则选择共用） |
+| `is_tool_intent` | `(question: str, tools=None) -> bool` | 工具意图规则判定（时间/天气/员工/文档统计/公告/网络搜索关键词）；`tools` 给定时**按该智能体实际装载的工具过滤**，避免未装载工具也触发 tools 路由；classify_node 在闲聊规则之前调用 |
+| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；文档统计：`group_by=all`；时间：无参）；无命中返回 `(None, {})` |
 | `bind_tools` | `(model, tools) -> (model, bound: bool)` | 绑定工具到模型；模型不支持（无 `bind_tools` 或调用抛错）→ WARN 留痕 + 返回 `(原模型, False)`（FR-026 降级，tools_node 转 `select_tool_by_rule`） |
 | `run_tool_calls` | `(tool_calls, tools) -> list[ToolMessage]` | 执行 `AIMessage.tool_calls`：按名查找工具 → invoke → 结果回填 ToolMessage；**单次执行异常捕获后以错误文本回填**（FR-026：工具失败不崩溃，模型可据此自然语言告知用户） |
 | `load_mcp_tools` | `(command: list[str]) -> list[BaseTool]` | FR-025：stdio 启动 MCP Server（`MultiServerMCPClient`）拉取工具并转 LangChain 工具；启动失败/超时/无工具 → WARN 留痕 + `[]`（FR-026 降级，主流程不受影响） |
@@ -1058,6 +1059,58 @@ advanced/8   → answer: AL lost to KC, BLG to MKOI, TES to HLE, iG to GEN    �
 
 - 新增 `test_normalize_web_query_mixed_separators`（用户原句 + 点/斜杠/短横/粘连/越界 9 组断言）；pytest **137/137**。
 - 同 thread 先快速后深度复测：两轮均 `route=web`，四队对手齐全（GEN / HLE / MKOI / KC），深度推理不再撤回上一轮结论。
+
+#### v1.9.4 数据分析师补真实文档统计工具（2026-10-24）
+
+> **触发**：v1.9.3 收口后做**修复覆盖面专项验证**（20 个跨场景用例）+ 数据分析师专项，发现数据分析师自带的推荐问题「统计一下知识库里各类文档的数量」**没有对应取数工具**——四个工具只有时间 / 天气 / 员工（+ 联网），该问题必然落 `fallback` 并输出「知识库暂无相关内容」+ 通用统计框架。这是**配置与能力不匹配**（对用户做了空壳承诺），不是模型能力问题。
+
+**1）新增 `get_doc_stats`（`src/agent/tools.py`）**
+
+真实取数，读 `doc_meta` 表而非演示常量：
+
+| 维度 | 取值 | 说明 |
+|---|---|---|
+| 总量 | `COUNT(*)` + `SUM(chunk_count)` | 文档数与分块数两个口径，不可相加比较 |
+| `group_by=folder` | `doc_meta.folder_id` → `folder.name` | 无归属显示「未归类」 |
+| `group_by=type` | `Path(source).suffix` | 统一小写；无后缀显示「无扩展名」 |
+| `group_by=status` | `doc_meta.status` | indexed / pending / failed 等原值直出 |
+| `group_by=all` | 三维度全出 | 默认值 |
+
+降级口径：库文件不存在 / 表为空 / `sqlite3.Error` 一律返回**可读文本提示**（如「知识库暂无文档：文档元数据表为空，请先入库文档。」），不抛异常——工具失败不能打断对话（FR-026）。
+
+DB 路径经 `_doc_stats_db_path()` **延迟导入 `config.load_config`**，避免 `agent.tools` 与 `config` 的模块级循环依赖，同时让单测可 `monkeypatch` 到临时库。
+
+**2）意图规则（`_TOOL_PATTERNS["get_doc_stats"]`）**
+
+三分支正则，按「严 → 宽」排列：
+
+| # | 形态 | 例 |
+|---|---|---|
+| 1 | `(知识库\|文档\|资料).*(数量\|统计\|多少\|几个\|几篇\|总数)` | 「知识库有几篇文档」 |
+| 2 | `(数量\|统计\|多少\|几个\|几篇\|总数).*(知识库\|文档\|资料)` | 「统计一下知识库里各类文档的数量」 |
+| 3 | `(文件类型\|索引状态\|文件夹).*(统计\|数量\|多少\|几篇)` | 「按文件类型分别统计一下」（多轮追问，不再要求重复主体词） |
+
+第一/二分支要求**主体词 + 数量词同时出现**，故「知识库都收录了哪些文档？」（列举型）不会误判为统计；第三分支的维度词（文件类型 / 索引状态 / 文件夹）本身已唯一指向文档元数据，误判风险低。
+
+**3）种子升级（`seed_version` 4 → 5）**
+
+数据分析师 `tools` 由三项扩为四项（补 `get_doc_stats`）。升级分支**只给「预设有 tools」的内置智能体补清单**，其余智能体仅推进版本号——避免把用户自选的工具清空。前两级（<3 全量重写、<4 仅类型与联网开关）逻辑保持不变，形成三级迁移链。
+
+**4）能力目录同源（`src/api/tools.py`）**
+
+`GET /api/tools` 的 local 组改从 `TOOL_CATALOG` 取 `{id, name, desc}`——此前用 `get_local_tools()` 的 `description` 首段，新增工具需改文案才可见；改后**目录与注册表同源**，`test_tool_catalog_matches_registry` 双向断言（目录 ⊆ 注册表 且 内置智能体勾选的工具都能装载），防再次出现「推荐问题有、工具没有」的空壳。
+
+**5）实测（HTTP 全链路，数据分析师 id=4）**
+
+| 用例 | 路由 | 结果 |
+|---|---|---|
+| 统计一下知识库里各类文档的数量（推荐问题） | `tools` | 2 篇 / 17 分块，三维度表格 + 口径说明 ✅ |
+| 这个知识库一共有多少篇文档？ | `tools` | 同上，语序无关 ✅ |
+| 按文件类型分别统计一下（多轮追问） | `tools` | 模型自选 `group_by=type`，只出类型维 ✅ |
+
+- pytest **144/144**（新增 7 条：意图 2 条、规则选择 1 条、真实取数 1 条（含 `group_by` 过滤与空库降级）、目录同源 1 条、种子 v5 回填 1 条、既有用例扩充）。
+
+**结论**：本轮专项验证的其余 19 个用例（5 种日期写法 × 快速/深度、汇率 / 天气 / 菜谱 / 概念、知识库命中、严格拒答、闲聊、员工查询、双城对比、纯计算）全部符合预期，v1.9.3 修复**覆盖面成立**；仅数据分析师的推荐问题为空壳，本轮补齐。
 
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 

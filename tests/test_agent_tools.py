@@ -15,9 +15,13 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from agent.graph import build_graph
 from agent.tools import (
+    TOOL_CATALOG,
+    TOOL_REGISTRY,
     bind_tools,
     get_current_time,
+    get_doc_stats,
     get_local_tools,
+    get_tools_by_ids,
     get_weather,
     invoke_tool,
     is_tool_intent,
@@ -75,6 +79,9 @@ def test_get_local_tools_registry():
     ("北京今天天气怎么样", True),
     ("帮我查一下员工李娜的电话", True),
     ("国庆放假公告是什么", True),
+    ("统计一下知识库里各类文档的数量", True),
+    ("按文件类型分别统计一下", True),
+    ("知识库都收录了哪些文档？", False),
     ("系统的拒答阈值是多少？", False),
     ("什么是大模型幻觉？", False),
 ])
@@ -92,6 +99,92 @@ def test_select_tool_by_rule():
     assert fn.name == "query_employee" and kwargs == {"name": "张伟"}
     fn, kwargs = select_tool_by_rule("幻觉是什么", tools)
     assert fn is None and kwargs == {}
+
+
+def test_select_tool_by_rule_doc_stats():
+    """v1.9.4：文档统计意图命中（规则路径无参默认 all）。"""
+    tools = get_tools_by_ids(["get_doc_stats"])
+    fn, kwargs = select_tool_by_rule("统计一下知识库里各类文档的数量", tools)
+    assert fn.name == "get_doc_stats" and kwargs == {"group_by": "all"}
+
+
+def test_doc_stats_reads_doc_meta(tmp_path, monkeypatch):
+    """v1.9.4：文档统计读 doc_meta 真实计数（三口径分组 + group_by 过滤 + 空库）。"""
+    from agent import tools as tools_mod
+    from db import get_conn, init_db
+
+    db = str(tmp_path / "stats.db")
+    init_db(db)
+    conn = get_conn(db)
+    with conn:
+        conn.execute(
+            "INSERT INTO folder(name, created_at) VALUES('制度规范', '2026-01-01')")
+        fid = conn.execute(
+            "SELECT id FROM folder WHERE name = '制度规范'").fetchone()["id"]
+        for source, folder_id, status, chunks in [
+            ("data/a.md", fid, "indexed", 3),
+            ("data/b.docx", None, "failed", 0),
+            ("data/c.txt", fid, "indexed", 2),
+        ]:
+            conn.execute(
+                "INSERT INTO doc_meta(source, folder_id, status, chunk_count, "
+                "created_at) VALUES(?,?,?,?,'2026-01-01')",
+                (source, folder_id, status, chunks),
+            )
+    conn.close()
+    monkeypatch.setattr(tools_mod, "_doc_stats_db_path", lambda: db)
+
+    out = tools_mod.get_doc_stats.invoke({})
+    assert "共 3 个文档" in out and "5 个分块" in out
+    assert "制度规范 2 篇" in out and "未归类 1 篇" in out
+    assert ".md 1 篇" in out and ".docx 1 篇" in out and ".txt 1 篇" in out
+    assert "indexed 2 篇" in out and "failed 1 篇" in out
+
+    only_type = tools_mod.get_doc_stats.invoke({"group_by": "type"})
+    assert "按文件类型" in only_type and "按文件夹" not in only_type
+
+    empty = str(tmp_path / "empty.db")
+    init_db(empty)
+    monkeypatch.setattr(tools_mod, "_doc_stats_db_path", lambda: empty)
+    assert "暂无文档" in tools_mod.get_doc_stats.invoke({})
+
+
+def test_tool_catalog_matches_registry():
+    """能力目录与注册表同源；内置智能体勾选的工具必须都能装载（防空壳）。"""
+    from db import _BUILTIN_AGENTS
+
+    assert {t["id"] for t in TOOL_CATALOG} == set(TOOL_REGISTRY)
+    for agent in _BUILTIN_AGENTS:
+        for tool_id in agent.get("tools") or []:
+            assert tool_id in TOOL_REGISTRY, f"{agent['name']} -> {tool_id}"
+
+
+def test_seed_v5_backfills_doc_stats_tool(tmp_path):
+    """v1.9.4：老库（seed_version=4）升到 5 时补入 get_doc_stats。"""
+    import json as _json
+
+    from db import get_conn, init_db, seed_builtin_agents
+
+    db = str(tmp_path / "seed.db")
+    init_db(db)
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    with conn:
+        conn.execute(
+            "UPDATE agent SET seed_version = 4, tools = ? "
+            "WHERE name = '数据分析师'",
+            (_json.dumps(["get_current_time"]),),
+        )
+    conn.close()
+
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    row = conn.execute(
+        "SELECT tools, seed_version FROM agent WHERE name = '数据分析师'"
+    ).fetchone()
+    conn.close()
+    assert row["seed_version"] == 5
+    assert "get_doc_stats" in _json.loads(row["tools"])
 
 
 # ---------- TC-026：工具调用执行与降级（FR-024/026） ----------

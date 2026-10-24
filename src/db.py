@@ -1306,7 +1306,8 @@ _BUILTIN_AGENTS = [
                    "再给出结构化的数字结论（表格或列表），最后点出异常与结论。"),
         "welcome_message": "我是数据分析师，可以帮你查数据、做统计、给结论。",
         "recommended_questions": ["统计一下知识库里各类文档的数量", "把结果整理成表格"],
-        "tools": ["get_current_time", "get_weather", "query_employee"],
+        "tools": ["get_current_time", "get_weather", "query_employee",
+                  "get_doc_stats"],
         "skills": ["table"], "temperature": 0.1, "max_tokens": 2048,
     },
 ]
@@ -1319,6 +1320,8 @@ def seed_builtin_agents(db_path: str) -> None:
     严格库模式 / 工具技能 / 开场白等），让四个预设在真实对话中产生可感知差异。
     v1.9.1（seed_version=4）：快速问答 / 深度推理改为 hybrid + 开启联网——
     知识库未命中时自动转联网搜索（此前 rag 类型只会用通用知识兜底）。
+    v1.9.4（seed_version=5）：数据分析师补 get_doc_stats 工具——推荐问题
+    「统计知识库里各类文档的数量」此前无对应取数工具，必然落兜底。
     两级升级都只动行为列，不动用户已编辑的 name / description / prompt / bindings。
     """
     now = datetime.now().isoformat(timespec="seconds")
@@ -1338,7 +1341,7 @@ def seed_builtin_agents(db_path: str) -> None:
                             welcome_message, recommended_questions, tools,
                             skills, strict_kb, web_search, is_builtin,
                             seed_version, created_at)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,4,?)""",
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,5,?)""",
                         (a["name"], a["description"], a["icon"], a["prompt"],
                          "[]", a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -1357,7 +1360,7 @@ def seed_builtin_agents(db_path: str) -> None:
                                temperature = ?, max_tokens = ?,
                                welcome_message = ?, recommended_questions = ?,
                                tools = ?, skills = ?, strict_kb = ?,
-                               web_search = ?, seed_version = 4
+                               web_search = ?, seed_version = 5
                            WHERE id = ?""",
                         (a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -1373,12 +1376,27 @@ def seed_builtin_agents(db_path: str) -> None:
                 elif (row["seed_version"] or 0) < 4:
                     # v1.8.3 已升过行为列的行：只改「类型 + 联网开关」
                     conn.execute(
-                        "UPDATE agent SET agent_type = ?, web_search = ?, "
-                        "seed_version = 4 WHERE id = ?",
+                        """UPDATE agent SET agent_type = ?, web_search = ?,
+                               seed_version = 5 WHERE id = ?""",
                         (a.get("agent_type", "rag"),
                          1 if a.get("web_search") else 0,
                          row["id"]),
                     )
+                elif (row["seed_version"] or 0) < 5:
+                    # v1.9.4：只给「预设有工具」的内置智能体补工具清单
+                    # （数据分析师）；其余智能体仅推进版本号，避免清空
+                    # 用户给它们自选的工具
+                    if a.get("tools"):
+                        conn.execute(
+                            "UPDATE agent SET tools = ?, seed_version = 5 "
+                            "WHERE id = ?",
+                            (json.dumps(a["tools"], ensure_ascii=False), row["id"]),
+                        )
+                    else:
+                        conn.execute(
+                            "UPDATE agent SET seed_version = 5 WHERE id = ?",
+                            (row["id"],),
+                        )
     finally:
         conn.close()
 
