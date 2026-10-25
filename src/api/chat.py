@@ -44,7 +44,8 @@ _NODE_STAGES = {
     "kb_node": ("generate", None),
     "casual_node": ("generate", None),
     "fallback_node": ("generate", None),
-    "tools_node": ("generate", None),
+    # v1.18.1：工具分支独立阶段（前端第三步动态显示「调用工具」）
+    "tools_node": ("tools", None),
     "web_node": ("generate", None),
     "direct_node": ("generate", None),
     "refuse_node": ("generate", None),

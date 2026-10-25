@@ -128,8 +128,26 @@
                   查看产物 <AppIcon name="arrow-right" :size="12" />
                 </router-link>
               </div>
-              <div v-if="i === messages.length - 1 && !streaming" class="ma-actions">
-                <button type="button" class="ma-regen" @click="regenerate">
+              <!-- v1.18.1 消息操作条（对齐 WeKnora：复制 / 反馈 / 从这里分叉） -->
+              <div v-if="!streaming" class="ma-actions">
+                <button type="button" class="ma-regen" title="复制回答" @click="copyAnswer(m)">
+                  <AppIcon name="quote" :size="12" /> 复制
+                </button>
+                <button
+                  type="button" class="ma-regen" :class="{ 'is-on': m.feedback === 1 }"
+                  title="有用" @click="sendFeedback(m, 1)"
+                >👍</button>
+                <button
+                  type="button" class="ma-regen" :class="{ 'is-on': m.feedback === -1 }"
+                  title="内容有误" @click="sendFeedback(m, -1)"
+                >👎</button>
+                <button
+                  type="button" class="ma-regen" title="从这条回答继续分叉新会话"
+                  @click="forkFromMessage(i)"
+                >
+                  <AppIcon name="git-branch" :size="12" /> 从这里分叉
+                </button>
+                <button v-if="i === messages.length - 1" type="button" class="ma-regen" @click="regenerate">
                   <AppIcon name="history" :size="12" />
                   重新生成
                 </button>
@@ -456,11 +474,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import { chatStream, fetchRetrievalDefaults, uploadChatAttachment, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
+import { maskSecrets } from '../utils/secrets'
 
 interface Msg {
   role: 'user' | 'assistant'
@@ -469,9 +488,12 @@ interface Msg {
   citations?: Citation[]
   route?: string
   mentions?: number   // v1.8 StageC：发送时 @ 限定文档数（回答带「已限定」徽标）
+  question?: string   // v1.18.1：AI 消息对应的问题（反馈定位）
+  feedback?: number   // v1.18.1：👍1 / 👎-1 / 未评 undefined
 }
 
 const route = useRoute()
+const router = useRouter()
 const messages = ref<Msg[]>([])
 const threadId = ref('')
 const suggestChips = ref<string[]>([])  // v1.12 追问推荐（仅最后一轮展示）
@@ -483,11 +505,17 @@ const showCites = ref(localStorage.getItem('zhiku_pref_cite') !== 'off')
 let abort: AbortController | null = null
 
 // RAG 管线步骤条（v1.7）：stage 事件驱动，粒度=图节点（rewrite/retrieve/generate）
-const STAGE_STEPS = [
-  { key: 'rewrite', label: '理解问题' },
-  { key: 'retrieve', label: '检索知识库' },
-  { key: 'generate', label: '生成回答' },
-]
+// v1.18.1：第三步动态——收到 tools stage 事件显示「调用工具」（WeKnora 工具调用展示）
+const STAGE_STEPS = computed(() => {
+  const third = stages.value.tools
+    ? { key: 'tools', label: '调用工具' }
+    : { key: 'generate', label: '生成回答' }
+  return [
+    { key: 'rewrite', label: '理解问题' },
+    { key: 'retrieve', label: '检索知识库' },
+    third,
+  ]
+})
 const stages = ref<Record<string, string>>({})
 
 function stageState(key: string): 'wait' | 'run' | 'done' {
@@ -918,7 +946,10 @@ function bold(s: string): string {
 
 // 渲染答案：转义 → 加粗 → 空行分段（对齐设计稿 .ma-ans p 排版）→ 引用角标
 function renderAnswer(text: string): string {
-  return text
+  // v1.18.1 敏感信息掩码（对齐 WeKnora AgentStreamDisplay 展示层打码；
+  // 存储/审计保留原文）
+  const { text: masked } = maskSecrets(text)
+  return masked
     .split(/\n{2,}/)
     .map((p) => `<p>${citeify(bold(esc(p))).replace(/\n/g, '<br>')}</p>`)
     .join('')
@@ -934,6 +965,8 @@ async function loadHistory(id: string) {
       role: 'assistant', content: h.answer,
       html: renderAnswer(h.answer), citations: h.citations || [],
       route: h.refused ? 'refuse' : 'kb',
+      question: h.question,  // v1.18.1：反馈定位
+      feedback: h.feedback,  // v1.18.1：历史回填反馈态
     })
   })
   messages.value = merged
@@ -975,6 +1008,7 @@ function streamQuestion(q: string) {
         citations: final.citations || [],
         route: final.route,
         mentions: usedMentions || undefined,
+        question: q,  // v1.18.1：反馈定位（session 内问题文本唯一）
       })
       streaming.value = false
       streamHtml.value = ''
@@ -983,6 +1017,9 @@ function streamQuestion(q: string) {
     },
     (stage, status) => {
       stages.value = { ...stages.value, [stage]: status }
+      // v1.18.1：工具分支收尾（classify 预发了 generate running，tools_node
+      // 以 tools done 收尾——同步闭合 generate，指示条第三步切「调用工具」）
+      if (stage === 'tools') stages.value = { ...stages.value, generate: 'done' }
     },
     { model_id: modelId.value || undefined, agent_id: agentId.value || undefined,
       mention_sources: mentionSources.length ? mentionSources : undefined,
@@ -1016,6 +1053,42 @@ async function send() {
   messages.value.push({ role: 'user', content: q })
   input.value = ''
   streamQuestion(q)
+}
+
+// ===== v1.18.1 消息操作（复制 / 反馈 / 从这里分叉，对齐 WeKnora）=====
+async function copyAnswer(m: any) {
+  try {
+    await navigator.clipboard.writeText(m.content || '')
+    ElMessage.success('已复制到剪贴板')
+  } catch {
+    ElMessage.error('复制失败（浏览器权限）')
+  }
+}
+
+async function sendFeedback(m: any, value: number) {
+  const next = m.feedback === value ? 0 : value  // 再点取消
+  try {
+    await api.post(`/sessions/${encodeURIComponent(threadId.value)}/feedback`, {
+      question: m.question ?? messages.value[Math.max(0, messages.value.indexOf(m) - 1)]?.content,
+      value: next,
+    })
+    m.feedback = next || undefined
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
+async function forkFromMessage(index: number) {
+  // AI 消息在 index → 第 floor(index/2)+1 轮（消息流 user/AI 交错）
+  const turns = Math.floor(index / 2) + 1
+  try {
+    const { data } = await api.post(`/sessions/${encodeURIComponent(threadId.value)}/fork`, { turns })
+    ElMessage.success(`已分叉出新会话（复制前 ${data.copied_turns} 轮）`)
+    localStorage.setItem('zhiku_thread', data.session_id)
+    router.push('/')
+  } catch {
+    /* 拦截器已提示 */
+  }
 }
 
 // 重新生成（v1.7，纯前端）：移除最后一轮 AI 回答，重发同问题
@@ -1442,6 +1515,7 @@ watch(
 @keyframes mstPulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
 
 .ma-actions { display: flex; justify-content: flex-end; }
+.ma-regen.is-on { color: var(--zhiku-brand-mid); font-weight: 600; }
 .ma-regen {
   display: inline-flex; align-items: center; gap: 5px;
   border: 1px solid var(--zhiku-border); background: transparent;

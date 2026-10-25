@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from api.deps import get_cfg, get_current_user
 from db import (
     SESSION_TITLE_LEN,
+    set_qa_feedback,
     fork_session,
     get_history,
     get_session_user,
@@ -58,6 +59,30 @@ def history(session_id: str, user: dict = Depends(get_current_user)):
     if not rows:
         raise HTTPException(404, "会话不存在或无问答记录")
     return rows
+
+
+class FeedbackBody(BaseModel):
+    question: str
+    value: int  # 1 有用 / -1 无效 / 0 取消
+
+
+@router.post("/{session_id}/feedback")
+def feedback(session_id: str, body: FeedbackBody,
+             user: dict = Depends(get_current_user)):
+    """回答反馈（v1.18.1，对齐 WeKnora 点赞/踩）：按 (会话, 问题文本) 定位。
+
+    归属校验同 history（越权 404 不泄露存在性）；value 越界 400。
+    """
+    if body.value not in (1, -1, 0):
+        raise HTTPException(400, "value 仅支持 1 / -1 / 0")
+    cfg = get_cfg()
+    owner = get_session_user(cfg.db_path_abs, session_id)
+    if owner is None or (user["role"] != "admin" and owner != user["id"]):
+        raise HTTPException(404, "会话不存在")
+    if not set_qa_feedback(cfg.db_path_abs, session_id,
+                           body.question.strip(), body.value):
+        raise HTTPException(404, "未找到该问题的回答记录")
+    return {"ok": True, "value": body.value or None}
 
 
 class ForkBody(BaseModel):

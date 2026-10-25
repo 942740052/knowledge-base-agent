@@ -1911,6 +1911,33 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
 
 **5）实测与回归**：pytest **223/223**（219 基线 + 4 新增）+ `npm run build` 通过；E2E——@ 弹层 KB chips 勾选「FAQ 常见问题库」✅ → 提问「年假天数如何计算？」→ 服务端日志**「FAQ 直答（加权分 0.9984 ≥ 0.90）→ kb」**（在线 bge-m3 命中 0.832 × boost 1.2 → 直答路径真实触发）✅；离线测试覆盖低阈值直答 / 非 FAQ 不加成 / kb_ids 限库上下文断言。**实现期修正**：loadKbOptions 初始 patch 落在 onInputKey（@ 键分支）而非 toggleMentionPop（点击主路径）——chips 不渲染；移正后两路径都挂载。
 
+#### v1.18.1 全量对齐 WeKnora：对话细节四件（REA 对照审计）（2026-10-26）
+
+> **取证**：REA 聚焦分析 WeKnora 交互 chunk（`AgentStreamDisplay`/全量关键词扫描，Evidence `detail-chunks.evidence.json`）。对照差距四件（我方全部缺失）：① **敏感信息掩码**（AgentStreamDisplay 内置 密钥/密码/口令/令牌/凭证/凭据 模式——流式回答中的 API Key 等打码展示）② **逐条消息分叉**（「从这条回答继续分叉」——消息级 fork，复用会话 fork API 的 turns 参数）③ **消息复制 + 👍/👎 反馈**（main chunk 点赞/踩；我方复制按钮也缺）④ **工具调用阶段展示**（tools 路由的 stage 指示第三步显示「调用工具」而非「生成回答」）。
+
+**1）敏感掩码（前端 `utils/secrets.ts` 新模块）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `maskSecrets` | `(text: string) -> { text: string; masked: number }` | 模式集：`sk-/tvly-/ghp-` 等前缀长令牌、`(api[_-]?key|token|secret|password|密钥|令牌|密码)\s*[:：=]\s*["']?([\S]{8,})`、`Bearer xxx`、32+ 位连续十六进制/base62 串；保留前 4 后 2 以`…`连接；计数返回 |
+| 接入 | `ChatView.renderAnswer` 统一走（流式增量与终态同源）；masked>0 时消息底部标注「已隐藏 N 处敏感信息」 | 展示层掩码（存储/审计保留原文，对齐 WeKnora display 层语义） |
+
+**2）逐条消息分叉（ChatView）**：每条 AI 消息 hover 操作条加「从这里分叉」→ `POST /api/sessions/{threadId}/fork {turns: 该消息轮序}` → 成功后 `localStorage.zhiku_thread=新id` 跳 `/` 续聊（复用 v1.10 fork API，turns = floor(消息索引/2)+1）。
+
+**3）复制 + 反馈**：复制按钮（`navigator.clipboard.writeText(m.content)`，成功 toast）；👍/👎 调新端点落库：
+
+| 项 | 规格 |
+|---|---|
+| db | `qa_record` 幂等加列 `feedback INTEGER`（1 有用 / -1 无效 / NULL 未评） |
+| API | `POST /api/sessions/{id}/feedback {question, value}`——按 (session_id, question) 定位记录（final 事件不含 qa_record id；问题文本在多轮内天然唯一），归属校验同 history；value ∈ {1,-1,0}（0=取消） |
+| 前端 | 消息操作条 👍/👎 切换态（已评高亮，再点取消） |
+
+**4）工具阶段展示**：后端 `_NODE_STAGES.tools_node: ("tools", None)`（不再映射到 generate）；前端第三步标签动态——收到 `stage: tools` 事件即「调用工具」（SSE 事件驱动，无需预知路由）。
+
+**5）测试（`tests/test_weknora_v118b.py`）**：maskSecrets 纯函数（前缀令牌/键值对/Bearer/长哈希各形态+保留前后缀）/ feedback API（落库/取消/越权 404/归属）/ SSE tools 路由含 `stage: tools` 事件（离线「现在几点」）。
+
+**6）实测与回归**：pytest **228/228**（223 基线 + 5 新增）+ `npm run build` 通过；E2E——**敏感掩码实测生效**（回答中 `sk-AbCdEf1234567890GhIjKl` 渲染为 `sk-AbCd…Kl`）✅；消息操作条五按钮上线（复制/👍/👎/从这里分叉/重新生成）✅；feedback 落库/取消/越权 404 全过 ✅；tools 路由 SSE `stage: tools done` 事件直连验证（意图日志「→ 工具调用」）+ 前端桥接（tools done 同步闭合 generate，第三步切「调用工具」；web 路由正确保持「生成回答」）✅。**实现期修正**：① classify 预发 generate running 而 tools_node 以 tools done 收尾——前端 onStage 收 tools 时同步置 generate=done（状态机闭合）；② 前端构建产物 immutable——验证前必须 rebuild 重启。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

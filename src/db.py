@@ -344,9 +344,10 @@ def _migrate_agent(conn: sqlite3.Connection) -> None:
 # doc_meta.summary + tags（文档摘要与标签）。幂等 ALTER 同 _migrate_agent。
 _ENRICH_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "chunk": [("questions", "TEXT")],
-    "doc_meta": [("summary", "TEXT"), ("tags", "TEXT")],
     # v1.17.0：文档归属知识库（默认库 id=1，存量数据零迁移）
     "doc_meta": [("summary", "TEXT"), ("tags", "TEXT"), ("kb_id", "INTEGER DEFAULT 1")],
+    # v1.18.1：回答反馈（👍1 / 👎-1 / NULL 未评；对齐 WeKnora 点赞/踩）
+    "qa_record": [("feedback", "INTEGER")],
 }
 
 
@@ -592,7 +593,7 @@ def get_history(db_path: str, session_id: str) -> list[dict]:
     conn = get_conn(db_path)
     try:
         rows = conn.execute(
-            """SELECT id AS turn_id, question, answer, refused, citations, created_at
+            """SELECT id AS turn_id, question, answer, refused, citations, feedback, created_at
                FROM qa_record WHERE session_id = ? ORDER BY id""",
             (session_id,),
         ).fetchall()
@@ -834,6 +835,27 @@ def search_qa_records(
         return results
     finally:
         conn.close()
+
+
+def set_qa_feedback(
+    db_path: str, session_id: str, question: str, value: int,
+) -> bool:
+    """回答反馈（v1.18.1，对齐 WeKnora 点赞/踩）：按 (session_id, question)
+    定位本轮记录（final 事件不含 qa_record id；问题文本在会话内天然唯一）。
+
+    value：1 有用 / -1 无效 / 0 取消（置 NULL）。返回是否更新。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE qa_record SET feedback = ? WHERE session_id = ? AND question = ?",
+                (value if value else None, session_id, question),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
 
 
 _ARTIFACT_TYPE_BY_EXT = {
