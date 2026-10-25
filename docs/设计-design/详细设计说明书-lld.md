@@ -1938,6 +1938,26 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
 
 **6）实测与回归**：pytest **228/228**（223 基线 + 5 新增）+ `npm run build` 通过；E2E——**敏感掩码实测生效**（回答中 `sk-AbCdEf1234567890GhIjKl` 渲染为 `sk-AbCd…Kl`）✅；消息操作条五按钮上线（复制/👍/👎/从这里分叉/重新生成）✅；feedback 落库/取消/越权 404 全过 ✅；tools 路由 SSE `stage: tools done` 事件直连验证（意图日志「→ 工具调用」）+ 前端桥接（tools done 同步闭合 generate，第三步切「调用工具」；web 路由正确保持「生成回答」）✅。**实现期修正**：① classify 预发 generate running 而 tools_node 以 tools done 收尾——前端 onStage 收 tools 时同步置 generate=done（状态机闭合）；② 前端构建产物 immutable——验证前必须 rebuild 重启。
 
+#### v1.18.2 全量对齐 WeKnora：引用 UI 复刻（REA 提取语义）（2026-10-26）
+
+> **触发**：用户实测反馈「引用太丑」。REA 提取 WeKnora 对话 chunk（embed-HfYKuw8m.js）引用域文案与结构：`引用了 {count} 个相关资料` 汇总行 / `参考来源` 分组 / `片段 {index}` / **`展开原文`·`收起原文`** 折叠 / `{count} 个片段` 计数 / `找到 {chunks} 个匹配片段，来自 {docs} 个文档`。
+
+**1）重设计（`ChatView.vue` 引用区整体重写，纯前端）**
+
+| 层 | 旧 | 新（WeKnora 式） |
+|---|---|---|
+| 收纳 | 平铺全部来源卡（默认全展开，长回答下喧宾夺主） | **汇总行「引用了 N 个相关资料」默认收起**，点击展开（箭头旋转指示） |
+| 来源卡 | 文件名 + 节标题 chips（无原文） | **文档卡**：绿色图标块 + 文件名 + 「N 个片段」计数 + 附件徽标；点击展开**片段列表** |
+| 片段 | 无 | 每片段：编号徽标（可点弹切片浮层，原有）+ 节标题 + **原文预览（3 行渐隐折叠）+「展开原文/收起原文」**（WeKnora 原文案） |
+| 数据 | — | 展开时**按需拉取** `GET /api/docs/chunk`（`fetchChunkText`，mi:no 缓存；旧索引/附件降级可读提示） |
+| 状态 | showCites 全局偏好（localStorage） | 逐消息 `openRefs` / 文档卡 `openRefDocs` / 片段 `openChunkText` 三级；历史加载重置防串号 |
+
+**2）可访问性顺手修复**：发送按钮（欢迎态 pw-send / thread 态 pgt-send）补 `aria-label="发送"`（此前图标钮无障碍名为空）。
+
+**3）测试**：纯前端视觉层（pytest 228/228 不变）+ build + E2E 交互链（evaluate 驱动）。
+
+**4）E2E 实测**：问「什么是大模型幻觉？」→ kb 命中 0.9997 → 汇总行「引用了 4 个相关资料」✅ → 展开见「参考来源」+ 1 张文档卡（4 个片段）✅ → 片段原文预览折叠（3/4 渐隐）+ 「展开原文→收起原文」切换 ✅。**IAB 实测坑**：Playwright click 对该页 actionability 反复超时（fill 正常）——E2E 改用 `evaluate` 页面内 `el.click()` 驱动（Vue handler 可靠触发）。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

@@ -68,7 +68,7 @@
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
-              type="button" class="pw-send" :class="{ 'is-stop': streaming }"
+              type="button" class="pw-send" :class="{ 'is-stop': streaming }" aria-label="发送"
               :disabled="!input.trim() && !streaming"
               @click="streaming ? stop() : send()"
             >
@@ -102,26 +102,60 @@
                 <AppIcon :name="sourceMeta(m.route).icon" :size="11" />
                 {{ sourceMeta(m.route).label }}
               </div>
-              <div v-if="showCites && m.citations?.length" class="ma-refs">
-                <div class="mar-head">引用来源 · {{ m.citations.length }}</div>
-                <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
-                  <div class="mar-doc-row">
-                    <AppIcon name="file-text" :size="14" class="mar-ic" />
-                    <span class="mar-file">{{ g.file }}</span>
-                    <span v-if="g.attachment" class="mar-att">用户附件</span>
-                    <span v-if="g.items.length > 1" class="mar-count">{{ g.items.length }} 处</span>
+              <!-- v1.18.2 引用区（对齐 WeKnora：汇总行折叠 + 文档卡可展开片段原文） -->
+              <div v-if="m.citations?.length" class="ma-refs">
+                <button
+                  type="button" class="mar-summary"
+                  @click="toggleRefs(i)"
+                >
+                  <AppIcon name="quote" :size="12" class="mar-sum-ic" />
+                  引用了 {{ m.citations.length }} 个相关资料
+                  <AppIcon
+                    name="chevron-down" :size="12" class="mar-sum-arrow"
+                    :class="{ 'is-open': openRefs.has(i) }"
+                  />
+                </button>
+                <template v-if="openRefs.has(i)">
+                  <div class="mar-head">参考来源</div>
+                  <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
+                    <button
+                      type="button" class="mar-doc-row"
+                      @click="toggleRefDoc(i, g.file)"
+                    >
+                      <span class="mar-doc-ic"><AppIcon name="file-text" :size="13" /></span>
+                      <span class="mar-file">{{ g.file }}</span>
+                      <span v-if="g.attachment" class="mar-att">用户附件</span>
+                      <span class="mar-count">{{ g.items.length }} 个片段</span>
+                      <AppIcon
+                        name="chevron-down" :size="13" class="mar-sum-arrow"
+                        :class="{ 'is-open': openRefDocs.has(`${i}:${g.file}`) }"
+                      />
+                    </button>
+                    <div v-if="openRefDocs.has(`${i}:${g.file}`)" class="mar-chunks">
+                      <div v-for="c in g.items" :key="c.no" class="mar-chunk">
+                        <div
+                          :id="`ref-${c.no}`" class="mar-sec"
+                          :data-no="c.no" :title="c.section"
+                          @click="openChunkByRef($event.currentTarget as HTMLElement)"
+                        ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section || '未命名节' }}</span></div>
+                        <template v-if="chunkTexts[`${i}:${c.no}`]?.text">
+                          <p class="mar-chunk-text" :class="{ 'is-folded': !openChunkText.has(`${i}:${c.no}`) }">
+                            {{ chunkTexts[`${i}:${c.no}`]?.text }}
+                          </p>
+                          <button
+                            v-if="(chunkTexts[`${i}:${c.no}`]?.chars || 0) > 160"
+                            type="button" class="mar-chunk-toggle"
+                            @click="toggleChunkText(`${i}:${c.no}`)"
+                          >{{ openChunkText.has(`${i}:${c.no}`) ? '收起原文' : '展开原文' }}</button>
+                        </template>
+                        <div v-else-if="chunkTexts[`${i}:${c.no}`]?.err" class="mar-chunk-err">
+                          {{ chunkTexts[`${i}:${c.no}`]?.err }}
+                        </div>
+                        <div v-else class="mar-chunk-loading">加载片段原文…</div>
+                      </div>
+                    </div>
                   </div>
-                  <div class="mar-secs">
-                    <span
-                      v-for="c in g.items"
-                      :key="c.no"
-                      :id="`ref-${c.no}`"
-                      class="mar-sec"
-                      :data-no="c.no"
-                      :title="c.section"
-                    ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section }}</span></span>
-                  </div>
-                </div>
+                </template>
               </div>
               <div v-if="m.citations?.length" class="ma-artifact">
                 <router-link to="/artifacts" class="ma-artifact-link">
@@ -254,7 +288,7 @@
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
-              type="button" class="pgt-send" :class="{ 'is-stop': streaming }"
+              type="button" class="pgt-send" :class="{ 'is-stop': streaming }" aria-label="发送"
               :disabled="!input.trim() && !streaming"
               @click="streaming ? stop() : send()"
             >
@@ -501,7 +535,7 @@ const input = ref('')
 const streaming = ref(false)
 const streamHtml = ref('')
 const flowEl = ref<HTMLElement | null>(null)
-const showCites = ref(localStorage.getItem('zhiku_pref_cite') !== 'off')
+
 let abort: AbortController | null = null
 
 // RAG 管线步骤条（v1.7）：stage 事件驱动，粒度=图节点（rewrite/retrieve/generate）
@@ -970,6 +1004,9 @@ async function loadHistory(id: string) {
     })
   })
   messages.value = merged
+  openRefs.value = new Set()
+  openRefDocs.value = new Set()
+  chunkTexts.value = {}
 }
 
 async function ask(q: string) {
@@ -1053,6 +1090,56 @@ async function send() {
   messages.value.push({ role: 'user', content: q })
   input.value = ''
   streamQuestion(q)
+}
+
+// ===== v1.18.2 引用区交互（对齐 WeKnora：折叠汇总 + 片段原文按需加载）=====
+const openRefs = ref<Set<number>>(new Set())        // 展开引用区的消息
+const openRefDocs = ref<Set<string>>(new Set())     // 展开片段列表的文档卡（mi:file）
+const openChunkText = ref<Set<string>>(new Set())   // 展开全文的片段（mi:no）
+const chunkTexts = ref<Record<string, { text?: string; chars?: number; err?: string }>>({})
+
+function toggleRefs(mi: number) {
+  const next = new Set(openRefs.value)
+  if (next.has(mi)) next.delete(mi)
+  else {
+    next.add(mi)
+    // 首次展开：对全部引用按需拉取片段原文（旧索引/附件降级提示）
+    const m = messages.value[mi]
+    m?.citations?.forEach((c: Citation) => fetchChunkText(mi, c))
+  }
+  openRefs.value = next
+}
+
+function toggleRefDoc(mi: number, file: string) {
+  const key = `${mi}:${file}`
+  const next = new Set(openRefDocs.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  openRefDocs.value = next
+}
+
+function toggleChunkText(key: string) {
+  const next = new Set(openChunkText.value)
+  if (next.has(key)) next.delete(key)
+  else next.add(key)
+  openChunkText.value = next
+}
+
+async function fetchChunkText(mi: number, c: Citation) {
+  const key = `${mi}:${c.no}`
+  if (chunkTexts.value[key]) return  // 已加载（含错误态）
+  if (c.chunk_index == null) {
+    chunkTexts.value = { ...chunkTexts.value, [key]: { err: '旧版索引无切片定位，重新入库后可查看原文' } }
+    return
+  }
+  try {
+    const { data } = await api.get('/docs/chunk',
+      { params: { source: c.source, chunk_index: c.chunk_index } })
+    chunkTexts.value = { ...chunkTexts.value,
+      [key]: { text: data.content, chars: (data.content || '').length } }
+  } catch {
+    chunkTexts.value = { ...chunkTexts.value, [key]: { err: '片段原文加载失败' } }
+  }
 }
 
 // ===== v1.18.1 消息操作（复制 / 反馈 / 从这里分叉，对齐 WeKnora）=====
@@ -1404,14 +1491,38 @@ watch(
   padding-top: 10px;
   display: flex; flex-direction: column; gap: 8px;
 }
-.mar-head { font-family: var(--zhiku-font-mono); font-size: 11px; letter-spacing: .06em; color: var(--zhiku-ink-3); }
-.ma-ref {
-  display: flex; flex-direction: column; gap: 6px;
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-md);
-  padding: 8px 10px;
+/* ---- v1.18.2 引用区（WeKnora 式：汇总行 + 可展开文档卡 + 片段原文） ---- */
+.mar-summary {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: none; background: transparent; padding: 4px 2px;
+  font-family: inherit; font-size: 12px; color: var(--zhiku-ink-2);
+  cursor: pointer; border-radius: 6px;
 }
-.mar-doc-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.mar-summary:hover { color: var(--zhiku-ink); }
+.mar-sum-ic { color: var(--zhiku-brand-mid); }
+.mar-sum-arrow { color: var(--zhiku-ink-3); transition: transform .15s ease; }
+.mar-sum-arrow.is-open { transform: rotate(180deg); }
+.mar-head { font-family: var(--zhiku-font-mono); font-size: 11px; letter-spacing: .06em; color: var(--zhiku-ink-3); margin: 4px 0 6px; }
+.ma-ref {
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.mar-doc-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%;
+  border: none; background: transparent; padding: 2px 0;
+  font-family: inherit; cursor: pointer; text-align: left; border-radius: 6px;
+}
+.mar-doc-row:hover .mar-file { color: var(--zhiku-brand-mid); }
+.mar-doc-ic {
+  width: 26px; height: 26px; flex-shrink: 0;
+  border-radius: 7px; background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.mar-count { margin-left: auto; flex-shrink: 0; }
 .mar-ic { color: var(--zhiku-brand-mid); }
 .mar-file { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mar-count {
@@ -1439,6 +1550,31 @@ watch(
   border-radius: 999px; padding: 1px 5px;
 }
 .mar-sec-t { font-size: 11px; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+
+.mar-chunks { display: flex; flex-direction: column; gap: 6px; }
+.mar-chunk {
+  border-top: 1px dashed var(--zhiku-border);
+  padding-top: 6px; display: flex; flex-direction: column; gap: 4px;
+}
+.mar-chunk-text {
+  margin: 0; font-size: 12px; line-height: 1.7; color: var(--zhiku-ink-2);
+  white-space: pre-wrap; word-break: break-word;
+}
+.mar-chunk-text.is-folded {
+  max-height: 66px; overflow: hidden;
+  mask-image: linear-gradient(180deg, #000 55%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent);
+}
+.mar-chunk-toggle {
+  align-self: flex-start; border: none; background: transparent;
+  font-family: inherit; font-size: 11.5px; color: var(--zhiku-brand-mid);
+  cursor: pointer; padding: 2px 0;
+}
+.mar-chunk-toggle:hover { text-decoration: underline; }
+.mar-chunk-err, .mar-chunk-loading {
+  font-size: 11.5px; color: var(--zhiku-ink-3);
+}
+.mar-chunk-err { color: var(--zhiku-state-warning); }
 .ma-artifact { display: flex; justify-content: flex-end; }
 .ma-artifact-link {
   display: inline-flex; align-items: center; gap: 4px;
