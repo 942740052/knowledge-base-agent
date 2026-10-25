@@ -37,6 +37,11 @@ class Config:
     chunk_question_count: int = 3     # 每切片生成问题数（1–5）
     doc_meta_enrich: bool = True      # 入库成功后后台生成文档摘要与标签（仅在线）
 
+    # --- FAQ 优先（v1.18.0，对齐 WeKnora faq_priority）---
+    faq_priority_enabled: bool = True     # FAQ 库块分数加权 + 直答总开关
+    faq_direct_answer_threshold: float = 0.9  # FAQ 直答阈值（加权分 ≥ 此值直接 kb）
+    faq_score_boost: float = 1.2          # FAQ 块 cosine 分加权（封顶 1.0）
+
     # --- 自动化任务（v1.12.0，对齐 WeKnora automations）---
     automations_enabled: bool = True  # 调度器总开关（离线模式自动不启动）
     automation_check_seconds: int = 60  # 调度器检查间隔（秒）

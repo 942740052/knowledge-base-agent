@@ -106,7 +106,8 @@ system(/admins /queues /settings)  settings  toolbox/:section?
 | **v1.15** | **全量对齐：UI 复刻二期** | 知识库页重构（大标题行/卡片网格/空态）+ 智能体页 WeKnora 化（过滤段/卡片网格）+ **Onboarding 引导流**（4 步白卡）；KB 类型与多区配置对话框 = v1.16 能力面 | ✅ 2026-10-25 |
 | **v1.16** | **全量对齐：知识库语义搜索** | `knowledge-search` 路由缺口补齐：后端语义检索端点（复用检索内核 + FR-029 可见性）+ 前端独立搜索页（主导航入口/相似度徽章/全文折叠）| ✅ 2026-10-25 |
 | **v1.17** | **全量对齐：多知识库 + KB 类型** | `knowledge_base` 注册表（独立 collection/类型/分块 + 默认种子零迁移）+ 检索多库融合（重排内核零改动）+ upload/chat/search/列表跨库接线 + KB 卡片行/新建对话框/上传库选择 | ✅ 2026-10-25 |
-| v1.18（全量对齐） | 能力面深化 + 集成中心二期 | FAQ 直答阈值（faq_direct_answer）/ 多区配置对话框其余区 / 对话 @ 弹层 KB 多选 / 数据源集成（需外部账号）/ IM 渠道 / MCP OAuth 托管端点 / 沙箱 / OIDC / 多租户 | ⬜ |
+| **v1.18** | **全量对齐：FAQ 直答 + KB 选择收尾** | FAQ 优先三参数（faq_priority/direct_answer 0.9/boost 1.2，cosine 加权 + 直答跳拒答）+ 对话 @ 弹层 KB 多选（kb_ids 前端）；实测「FAQ 直答（0.9984 ≥ 0.90）」 | ✅ 2026-10-26 |
+| v1.19+（可选） | 外部依赖项 / 增强 | 数据源集成（需外部账号）/ IM 渠道 / MCP OAuth / 沙箱 / OIDC / 多租户（架构级）/ KB 多区配置对话框其余区 / suggest 持久化 / Langfuse | ⬜ |
 | v1.16（全量对齐） | 安全与企业身份 | 沙箱代码执行（sandbox-configs + me/env-vars）/ OIDC 登录 / 多租户与组织（tenants / organizations / 邀请注册）/ system admin 增强（api-keys / 队列运行时 / parser-engines / storage-engine） | ⬜ |
 | v1.17（全量对齐） | 基础设施可插拔 | vector-stores / storage-backends 可插拔（Chroma 之外接 Milvus/pgvector 等）/ image-pipelines（VLM OCR）/ Langfuse 可观测 / 知识库能力面（capabilities + faq 类型）| ⬜ |
 | 远期（可选） | 进阶 | 智能体协作 / 共享（collaborations + grants + shared-agents）/ 记忆巩固与向量检索 / 数据分析智能体强化（已有 Text2SQL 基础）/ Langfuse 可观测 | ⬜ |

@@ -281,6 +281,21 @@ def build_graph(config: Config, user: dict | None = None,
         hybrid_ctx = build_hybrid_ctx_multi(collections, config)
     else:
         hybrid_ctx = build_hybrid_ctx(collection, config)
+    # v1.18.0 FAQ 优先：faq 库全部 source（doc_meta.kb_id → kb_type），
+    # classify_node 对这些块的 cosine 分加权并支持直答；空集零开销
+    faq_sources: set[str] = set()
+    if config.faq_priority_enabled:
+        try:
+            from db import list_doc_meta as _ldm
+            _metas = _ldm(config.db_path_abs)
+            _faq_kb_ids = {k["id"] for k in kb_rows if k.get("kb_type") == "faq"}
+            if _faq_kb_ids:
+                faq_sources = {
+                    src for src, m in _metas.items()
+                    if (m or {}).get("kb_id") in _faq_kb_ids
+                }
+        except Exception as e:  # noqa: BLE001 —— 注册表读失败按无 FAQ 处理
+            logger.warning("FAQ 优先源表读取失败（跳过加权）：%s", e)
     checkpointer = SqliteSaver(
         sqlite3.connect(config.db_path_abs, check_same_thread=False)
     )
@@ -456,7 +471,28 @@ def build_graph(config: Config, user: dict | None = None,
             except Exception as e:  # noqa: BLE001 —— 检索失败降级拒答（§4.2）
                 logger.warning("检索失败，降级为拒答（暂不可用文案）：%s", e)
                 return {"route": "refuse", "context": [], "degraded": True}
+            # v1.18.0 FAQ 优先：cosine 口径对 FAQ 库块加权并按新分重排；
+            # rerank 口径不加权（Cross-Encoder 分已足够可判，对齐 WeKnora
+            # faq_score_boost 主要作用于召回相似度的语义）
+            top_is_faq_direct = False
+            if faq_sources and metric == "cosine" and config.faq_priority_enabled:
+                boosted: list[tuple] = []
+                for doc, sc in scored:
+                    if doc.metadata.get("source") in faq_sources:
+                        boosted.append((doc, min(sc * config.faq_score_boost, 1.0)))
+                    else:
+                        boosted.append((doc, sc))
+                boosted.sort(key=lambda p: -p[1])
+                scored = boosted
+            if faq_sources and config.faq_priority_enabled:
+                top_doc = scored[0][0] if scored else None
+                if top_doc is not None and top_doc.metadata.get("source") in faq_sources                         and scored[0][1] >= config.faq_direct_answer_threshold:
+                    top_is_faq_direct = True
             max_score = max((s for _, s in scored), default=0.0)
+            if top_is_faq_direct:
+                logger.info("FAQ 直答（加权分 %.4f ≥ %.2f）→ kb",
+                            scored[0][1], config.faq_direct_answer_threshold)
+                return {"route": "kb", "context": scored}
             if metric == "rerank":
                 threshold = config.rerank_refuse_threshold
             else:

@@ -18,6 +18,14 @@
               <button type="button" class="mc-x" @click="removeMention(d.source)">×</button>
             </span>
           </div>
+          <!-- v1.18 已限定知识库（随会话持续，@ 弹层可调） -->
+          <div v-if="selectedKbIds.size" class="mention-chips">
+            <span class="mention-chip is-kb">
+              <AppIcon name="library" :size="11" />
+              <span class="mc-name">已限定 {{ selectedKbIds.size }} 个知识库</span>
+              <button type="button" class="mc-x" title="取消库限定" @click="clearKbs()">×</button>
+            </span>
+          </div>
           <!-- 附件 chips（v1.8 StageD）：发送即清空，单发生效 -->
           <div v-if="attachFiles.length" class="mention-chips">
             <span v-for="a in attachFiles" :key="a.id" class="mention-chip is-attach">
@@ -176,6 +184,14 @@
               <AppIcon name="file-text" :size="11" />
               <span class="mc-name">{{ d.name }}</span>
               <button type="button" class="mc-x" @click="removeMention(d.source)">×</button>
+            </span>
+          </div>
+          <!-- v1.18 已限定知识库（随会话持续，@ 弹层可调） -->
+          <div v-if="selectedKbIds.size" class="mention-chips">
+            <span class="mention-chip is-kb">
+              <AppIcon name="library" :size="11" />
+              <span class="mc-name">已限定 {{ selectedKbIds.size }} 个知识库</span>
+              <button type="button" class="mc-x" title="取消库限定" @click="clearKbs()">×</button>
             </span>
           </div>
           <!-- 附件 chips（v1.8 StageD）：发送即清空，单发生效 -->
@@ -343,6 +359,15 @@
         :style="{ left: mentionPop.x + 'px', top: mentionPop.y + 'px' }"
       >
         <div class="mp-head">限定检索范围（可多选）</div>
+        <!-- v1.18 按知识库选择（chat kb_ids；全不选 = 全部启用库） -->
+        <div v-if="kbOptions.length" class="mn-kb-row">
+          <span class="mn-kb-label">知识库</span>
+          <button
+            v-for="kb in kbOptions" :key="kb.id" type="button"
+            class="mn-kb-chip" :class="{ on: selectedKbIds.has(kb.id) }"
+            @click="toggleKb(kb.id)"
+          >{{ kb.name }}</button>
+        </div>
         <input
           v-model="mentionQuery" class="mn-search" placeholder="搜索文档…"
           @keydown.enter.prevent
@@ -701,6 +726,29 @@ async function toggleParamPop(e: MouseEvent) {
 interface MentionDoc { source: string; name: string }
 const mentionDocs = ref<MentionDoc[]>([])     // 已选
 const mentionDocsAll = ref<MentionDoc[]>([])  // 候选全集
+// v1.18 对话 KB 多选（chat kb_ids；employee 403 时隐藏选择区）
+const kbOptions = ref<any[]>([])
+const selectedKbIds = ref<Set<number>>(new Set())
+
+async function loadKbOptions() {
+  try {
+    const { data } = await api.get('/kbs', { params: { enabled: 1 } })
+    kbOptions.value = data || []
+  } catch {
+    kbOptions.value = []  // 非 admin：隐藏 KB 区（kb_ids 不下发 = 全部库）
+  }
+}
+
+function toggleKb(id: number) {
+  const next = new Set(selectedKbIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selectedKbIds.value = next
+}
+
+function clearKbs() {
+  selectedKbIds.value = new Set()
+}
 const mentionPop = ref<{ x: number; y: number } | null>(null)
 const mentionQuery = ref('')
 
@@ -755,6 +803,7 @@ async function toggleMentionPop(e: MouseEvent) {
   // 之前先取按钮位置，否则 getBoundingClientRect 抛 TypeError 弹层打不开
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
   await loadMentionDocs()
+  loadKbOptions()
   mentionQuery.value = ''
   const W = 300
   const x = Math.max(12, Math.min(r.left, window.innerWidth - W - 16))
@@ -774,6 +823,7 @@ function onInputKey(e: KeyboardEvent) {
     if (y < 12) y = r.bottom + 8
     mentionPop.value = { x, y }
     loadMentionDocs()
+    loadKbOptions()
   }
 }
 
@@ -937,6 +987,7 @@ function streamQuestion(q: string) {
     { model_id: modelId.value || undefined, agent_id: agentId.value || undefined,
       mention_sources: mentionSources.length ? mentionSources : undefined,
       attachments: usedAttach.length ? usedAttach : undefined,
+      kb_ids: selectedKbIds.value.size ? [...selectedKbIds.value] : undefined,
       // v1.9：仅非默认参数才下发，避免每次请求都携带一遍默认值
       params: paramsDirty.value && params.value ? { ...params.value } : undefined },
     // v1.9.8：请求级 400（@ 引用不存在 / 参数非法 / 智能体停用等）——
@@ -1570,6 +1621,21 @@ watch(
   border-radius: var(--zhiku-radius-sm, 6px);
   padding: 5px 8px;
 }
+.mn-kb-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  padding: 2px 0 8px; border-bottom: 1px solid var(--zhiku-border); margin-bottom: 8px;
+}
+.mn-kb-label { font-size: 11px; color: var(--zhiku-ink-3); flex-shrink: 0; }
+.mn-kb-chip {
+  border: 1px solid var(--zhiku-border); background: var(--zhiku-card);
+  border-radius: 999px; padding: 3px 10px;
+  font-family: inherit; font-size: 11.5px; color: var(--zhiku-ink-2); cursor: pointer;
+}
+.mn-kb-chip.on {
+  background: var(--zhiku-brand-wash); border-color: var(--zhiku-primary);
+  color: var(--zhiku-brand-mid); font-weight: 500;
+}
+.mention-chip.is-kb { background: var(--zhiku-brand-wash); }
 .mn-list { max-height: 220px; overflow-y: auto; padding: 0 4px; }
 .mn-foot {
   display: flex; align-items: center; justify-content: space-between;

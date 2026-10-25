@@ -55,6 +55,7 @@ export interface ChatExtras {
   mention_sources?: string[]
   attachments?: Array<{ id: string; name: string }>
   params?: ChatRetrievalParams
+  kb_ids?: number[]  // v1.18：多知识库选择（空 = 全部启用库）
 }
 
 /** 检索参数默认值与范围：GET /api/retrieval/defaults（v1.9，与后端 Config 同源） */

@@ -1872,6 +1872,45 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
 
 **7）实测与回归**：pytest **219/219**（215 基线 + 4 新增）+ `npm run build` 通过；在线 E2E 五步全过——浏览器新建「FAQ 常见问题库」（faq/400/50）✅ → 上传 faq.md 到该库（2 chunks per-KB 分块）✅ → `/docs?kb_id` 归属断言 ✅ → 跨库知识搜索两查命中 ✅ → **chat kb_ids 限定 FAQ 库真实生效**（route=kb，答案「满1年5天、满10年10天、满20年15天 [1]」正是 FAQ 内容）✅。**实现期修正三处**：① FastAPI 标量参数不从 multipart 表单绑定——upload 的 kb_id 必须 `Form(default=0)`（实测 POST data 被静默丢弃，doc_meta.kb_id 落 1）；② /docs 列表只扫默认 collection——多库文档不可见 → `_list_sources_all` 跨库聚合（detail/delete/spaces 同步，delete 按归属库删向量）；③ build_graph 的 `list_kbs` 在 init_db 之前调用（老测试临时库未先建表 → no such table）→ 注册表读取前幂等 init_db。
 
+#### v1.18.0 全量对齐 WeKnora：FAQ 直答 + 对话 KB 选择收尾（2026-10-25）
+
+> **补 v1.17 遗留两件**：① FAQ 类型库差异化行为（对齐 WeKnora `faq_priority_enabled / faq_direct_answer_threshold: 0.9 / faq_score_boost: 1.2`）② 对话页 @ 弹层 KB 多选（chat `kb_ids` 后端 v1.17 已通，前端选择器收尾）。
+
+**1）配置（config.py 新增三字段）**
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `faq_priority_enabled` | True | FAQ 优先（分数加权 + 直答）总开关 |
+| `faq_direct_answer_threshold` | 0.9 | FAQ 直答阈值：FAQ 块加权分 ≥ 此值 → 直接 kb 作答（不走拒答判定） |
+| `faq_score_boost` | 1.2 | FAQ 块分数加权（cosine 口径 ×1.2 封顶 1.0；rerank 口径不变——Cross-Encoder 分已足够可判） |
+
+**2）graph.classify_node FAQ 优先（检索内核仍零改动——加权在节点层）**
+
+| 步骤 | 逻辑 |
+|---|---|
+| 建表 | build_graph 时读注册表 + doc_meta 得 `faq_sources: set[str]`（faq 库的全部 source；空集零开销） |
+| 加权 | classify_node 检索后：cosine 口径时 FAQ 块分数 `min(score × boost, 1.0)` 并按新分重排 context |
+| 直答 | 加权后最高分来自 FAQ 块且 ≥ `faq_direct_answer_threshold` → **直接 route kb**（跳过拒答阈值判定）；否则走原阈值流程（加权分参与判定——FAQ 块天然更易过线，对齐 WeKnora faq_priority 语义） |
+
+**3）对话 @ 弹层 KB 多选（ChatView）**
+
+| 区 | 规格 |
+|---|---|
+| 弹层 | 文档列表上方新增「按知识库」chips 区（启用库列表，多选高亮；全不选 = 全部） |
+| 发送 | `ChatExtras.kb_ids`（chat.ts 接口 + streamQuestion 快照）；chips 区展示「已限定 N 库」徽标（发送不清空——库选择比文档限定更持久；再次打开可调） |
+| 数据源 | `GET /api/kbs`（403 时隐藏该区——employee 不参与库管理） |
+
+**4）测试（`tests/test_weknora_v118.py`）**
+
+| 用例 | 断言 |
+|---|---|
+| FAQ 加权纯函数 | cosine 加权封顶 1.0；非 FAQ 块不动 |
+| FAQ 直答（离线） | 低阈值配置下 FAQ 库命中 → route=kb（拒答阈值调高也不拒——直答优先） |
+| 非 FAQ 不加成 | 默认库低分仍按原阈值拒答/兜底 |
+| chat API kb_ids + FAQ（离线图级） | kb_ids 限 FAQ 库且命中 |
+
+**5）实测与回归**：pytest **223/223**（219 基线 + 4 新增）+ `npm run build` 通过；E2E——@ 弹层 KB chips 勾选「FAQ 常见问题库」✅ → 提问「年假天数如何计算？」→ 服务端日志**「FAQ 直答（加权分 0.9984 ≥ 0.90）→ kb」**（在线 bge-m3 命中 0.832 × boost 1.2 → 直答路径真实触发）✅；离线测试覆盖低阈值直答 / 非 FAQ 不加成 / kb_ids 限库上下文断言。**实现期修正**：loadKbOptions 初始 patch 落在 onInputKey（@ 键分支）而非 toggleMentionPop（点击主路径）——chips 不渲染；移正后两路径都挂载。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。
