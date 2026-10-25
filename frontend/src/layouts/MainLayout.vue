@@ -1,6 +1,8 @@
 <template>
   <!-- 应用壳 v1.6：与设计稿 partials/project-shell 同源——无顶栏纯侧栏（260px，<960px 收窄 72px 图标栏） -->
   <div class="app-shell">
+    <!-- v1.15 新手引导（首登显示） -->
+    <OnboardingGuide />
     <aside
       class="zk-sidebar" :class="{ 'is-collapsed': collapsed, 'is-dragging': dragging }"
       :style="sidebarW ? { '--zhiku-shell-sidebar': sidebarW + 'px' } : undefined"
@@ -127,6 +129,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
+import OnboardingGuide from '../components/OnboardingGuide.vue'
 import CommandPalette from '../components/CommandPalette.vue'
 import api from '../api/client'
 import { useAuthStore } from '../stores/auth'

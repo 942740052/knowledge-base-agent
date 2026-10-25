@@ -1,10 +1,60 @@
 <template>
-  <!-- 知识库概览 v1.5：与设计稿 page-kb-overview 同源（数据带 + 文档卡列表 + 使用指引） -->
+  <!-- 知识库 v1.15：WeKnora UI 复刻——大标题行（搜索/排序/主按钮）+ 卡片网格 + 数据带 + 使用指引 -->
   <div class="kb-page">
-    <!-- 页头（v1.6 统一页头组件） -->
-    <PageHeader icon="library" title="知识库概览" :sub="isAdmin ? '当前空间的文档规模与内容分布' : '你可见范围内的文档规模与内容分布'" />
+    <!-- ===== WeKnora 式页头：大标题 + 右侧操作 ===== -->
+    <div class="kb-head">
+      <div class="kb-head-left">
+        <h1 class="kb-title"><AppIcon name="library" :size="22" class="kb-title-ic" /> 知识库</h1>
+        <p class="kb-sub">管理和组织您的知识库，支持文档解析与智能问答</p>
+      </div>
+      <div class="kb-head-actions">
+        <div class="kb-search">
+          <AppIcon name="search" :size="14" class="kb-search-ic" />
+          <input v-model.trim="search" type="text" placeholder="搜索">
+        </div>
+        <div class="kb-sort">
+          <select v-model="sortBy" class="kb-sort-select" aria-label="排序">
+            <option value="updated">排序 · 最近更新</option>
+            <option value="chunks">排序 · 切块最多</option>
+            <option value="name">排序 · 名称</option>
+          </select>
+        </div>
+        <button v-if="isAdmin" type="button" class="kb-cta" @click="goUpload">
+          <AppIcon name="upload" :size="14" /> 上传文档
+        </button>
+        <button v-else type="button" class="kb-cta" @click="goAsk">
+          <AppIcon name="message-square" :size="14" /> 去提问
+        </button>
+      </div>
+    </div>
 
-    <!-- 数据带 -->
+    <!-- ===== 文档卡片网格（WeKnora KB 卡风格） ===== -->
+    <div class="kb-grid">
+      <article v-for="d in filtered" :key="d.source" class="kb-card" @click="goDetail()">
+        <div class="kb-card-top">
+          <span class="kb-card-ic"><AppIcon :name="fileIcon(d.source)" :size="18" /></span>
+          <span class="kb-card-name" :title="baseName(d.source)">{{ baseName(d.source) }}</span>
+        </div>
+        <p class="kb-card-desc">{{ firstSection(d.sections) }}</p>
+        <div class="kb-card-meta">
+          <span>{{ d.chunks }} 块</span>
+          <span>{{ (d.sections || []).length }} 节</span>
+          <span class="kb-card-pct">{{ d.pct }}%</span>
+        </div>
+        <div class="kb-card-bar"><span class="kb-card-fill" :style="{ width: d.pct + '%' }"></span></div>
+      </article>
+    </div>
+    <!-- WeKnora 式空态 -->
+    <div v-if="!filtered.length" class="kb-empty">
+      <div class="kb-empty-ic"><AppIcon name="library" :size="30" /></div>
+      <div class="kb-empty-title">{{ search ? '没有匹配的文档' : '暂无文档' }}</div>
+      <div class="kb-empty-desc">{{ search ? '换个关键词试试' : (isAdmin ? '点击右上角「上传文档」添加第一个文档' : '管理员上传文档后将在此显示') }}</div>
+      <button v-if="isAdmin && !search" type="button" class="kb-cta" @click="goUpload">
+        <AppIcon name="upload" :size="14" /> 上传文档
+      </button>
+    </div>
+
+    <!-- ===== 数据带（保留信息价值，视觉随令牌） ===== -->
     <section class="kb-stats" aria-label="知识库规模">
       <div class="kb-stat">
         <div class="kb-stat-num">{{ statDocs }}<span class="kb-stat-unit">篇</span></div>
@@ -27,80 +77,58 @@
       </div>
     </section>
 
-    <!-- 主体两栏 -->
-    <div class="kb-main">
-      <section aria-label="文档分布">
-        <div class="kb-section-head">
-          <h2 class="kb-section-title">文档分布</h2>
-          <span class="kb-section-meta">{{ docs.length }} docs</span>
-        </div>
-        <div class="kb-doc-list">
-          <article v-for="d in docs" :key="d.source" class="kb-doc-card">
-            <div class="kb-doc-top">
-              <div class="kb-doc-info">
-                <div class="kb-doc-name" :title="d.source">{{ baseName(d.source) }}</div>
-                <div class="kb-doc-desc">{{ firstSection(d.sections) }}</div>
-              </div>
-            </div>
-            <div class="kb-doc-meta">{{ d.chunks }} 块 · {{ (d.sections || []).length }} 节</div>
-            <div class="kb-doc-bar-row">
-              <div class="kb-doc-bar"><span class="kb-doc-fill" :style="{ width: d.pct + '%' }"></span></div>
-              <span class="kb-doc-pct">{{ d.pct }}%</span>
-            </div>
-          </article>
-          <div v-if="!docs.length" class="kb-empty">知识库暂无文档，请联系管理员上传</div>
-        </div>
-      </section>
-
-      <aside class="kb-guide" aria-label="使用指引">
-        <h2 class="kb-section-title">使用指引</h2>
-        <ul class="kb-guide-list">
-          <li class="kb-guide-item">
-            <AppIcon name="circle-help" :size="16" class="kb-guide-ic" />
-            <div class="kb-guide-body">
-              <div class="kb-guide-title">怎么问效果最好</div>
-              <div class="kb-guide-desc">直接描述问题，回答会附 [n] 引用</div>
-            </div>
-          </li>
-          <li class="kb-guide-item">
-            <AppIcon name="file-text" :size="16" class="kb-guide-ic" />
-            <div class="kb-guide-body">
-              <div class="kb-guide-title">支持的文档</div>
-              <div class="kb-guide-desc">PDF / Markdown / Word / TXT</div>
-            </div>
-          </li>
-          <li class="kb-guide-item">
-            <AppIcon name="sliders-horizontal" :size="16" class="kb-guide-ic" />
-            <div class="kb-guide-body">
-              <div class="kb-guide-title">检索策略</div>
-              <div class="kb-guide-desc">混合检索 + 阈值过滤，管理员可调</div>
-            </div>
-          </li>
-          <li class="kb-guide-item">
-            <AppIcon name="shield-check" :size="16" class="kb-guide-ic" />
-            <div class="kb-guide-body">
-              <div class="kb-guide-title">权限说明</div>
-              <div class="kb-guide-desc">按用户与空间控制可见范围</div>
-            </div>
-          </li>
-        </ul>
-      </aside>
-    </div>
+    <!-- ===== 使用指引（保留） ===== -->
+    <section class="kb-guide" aria-label="使用指引">
+      <h2 class="kb-section-title">使用指引</h2>
+      <ul class="kb-guide-list">
+        <li class="kb-guide-item">
+          <AppIcon name="circle-help" :size="16" class="kb-guide-ic" />
+          <div class="kb-guide-body">
+            <div class="kb-guide-title">怎么问效果最好</div>
+            <div class="kb-guide-desc">直接描述问题，回答会附 [n] 引用</div>
+          </div>
+        </li>
+        <li class="kb-guide-item">
+          <AppIcon name="file-text" :size="16" class="kb-guide-ic" />
+          <div class="kb-guide-body">
+            <div class="kb-guide-title">支持的文档</div>
+            <div class="kb-guide-desc">PDF / Markdown / Word / TXT</div>
+          </div>
+        </li>
+        <li class="kb-guide-item">
+          <AppIcon name="sliders-horizontal" :size="16" class="kb-guide-ic" />
+          <div class="kb-guide-body">
+            <div class="kb-guide-title">检索策略</div>
+            <div class="kb-guide-desc">混合检索 + 阈值过滤，管理员可调</div>
+          </div>
+        </li>
+        <li class="kb-guide-item">
+          <AppIcon name="shield-check" :size="16" class="kb-guide-ic" />
+          <div class="kb-guide-body">
+            <div class="kb-guide-title">权限说明</div>
+            <div class="kb-guide-desc">按用户与空间控制可见范围</div>
+          </div>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
-import PageHeader from '../components/PageHeader.vue'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
+const router = useRouter()
 const isAdmin = auth.isAdmin
 interface DocRow { source: string; chunks: number; sections: string[]; pct: number }
 
 const docs = ref<DocRow[]>([])
+const search = ref('')
+const sortBy = ref<'updated' | 'chunks' | 'name'>('updated')
 
 function baseName(p: string) {
   const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'))
@@ -108,6 +136,34 @@ function baseName(p: string) {
 }
 function firstSection(sections: string[]) {
   return sections?.length ? sections[0] : '通用内容'
+}
+function fileIcon(source: string) {
+  const ext = source.split('.').pop()?.toLowerCase() || ''
+  if (ext === 'pdf') return 'file-text'
+  if (ext === 'csv') return 'table'
+  return 'file-text'
+}
+
+const filtered = computed(() => {
+  let rows = [...docs.value]
+  if (search.value) {
+    rows = rows.filter((d) => baseName(d.source).toLowerCase().includes(search.value.toLowerCase()))
+  }
+  if (sortBy.value === 'chunks') rows.sort((a, b) => b.chunks - a.chunks)
+  else if (sortBy.value === 'name') rows.sort((a, b) => baseName(a.source).localeCompare(baseName(b.source)))
+  // updated = 后端默认顺序（indexed_at 倒序），不重排
+  return rows
+})
+
+function goUpload() {
+  router.push('/admin/docs')
+}
+function goAsk() {
+  router.push('/')
+}
+function goDetail() {
+  // admin 进文档管理并定位；employee 无详情页则保持概览
+  if (isAdmin) router.push('/admin/docs')
 }
 
 const statDocs = computed(() => docs.value.length)
@@ -128,215 +184,129 @@ onMounted(async () => {
 
 <style scoped>
 .kb-page {
-  max-width: 1080px;
+  max-width: 1120px;
   margin: 0 auto;
   width: 100%;
   padding: 0 28px 28px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 22px;
 }
 
-/* ---- 页头 ---- */
-.kb-crumb {
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.5px;
-  color: var(--zhiku-ink-3);
-}
+/* ---- WeKnora 式页头 ---- */
+.kb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.kb-head-left { min-width: 0; }
 .kb-title {
-  margin: 6px 0 0;
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--zhiku-ink);
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 4px; font-size: 22px; font-weight: 700; color: var(--zhiku-ink);
 }
-.kb-sub {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--zhiku-ink-2);
+.kb-title-ic { color: var(--zhiku-primary); }
+.kb-sub { margin: 0; font-size: 13px; color: var(--zhiku-ink-2); }
+.kb-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kb-search {
+  display: flex; align-items: center; gap: 8px; width: 200px; height: 36px;
+  padding: 0 12px; background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: 8px; cursor: text;
 }
+.kb-search:focus-within { border-color: var(--zhiku-ring); }
+.kb-search-ic { color: var(--zhiku-ink-3); flex-shrink: 0; }
+.kb-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 13px; color: var(--zhiku-ink); }
+.kb-sort-select {
+  height: 36px; padding: 0 10px; border: 1px solid var(--zhiku-border);
+  border-radius: 8px; background: var(--zhiku-card); font-family: inherit;
+  font-size: 12.5px; color: var(--zhiku-ink-2); outline: none; cursor: pointer;
+}
+.kb-cta {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--zhiku-primary); color: var(--zhiku-primary-foreground);
+  font-family: inherit; font-size: 13px; font-weight: 600;
+  border: none; padding: 9px 16px; border-radius: 8px; cursor: pointer;
+}
+.kb-cta:hover { background: var(--zhiku-brand-deep); }
 
-/* ---- 数据带 ---- */
-.kb-stats {
-  display: flex;
-  align-items: stretch;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  padding: 18px 0;
-}
-.kb-stat {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 24px;
-}
-.kb-stat-num {
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1.25;
-  color: var(--zhiku-ink);
-  font-variant-numeric: tabular-nums;
-}
-.kb-stat-unit {
-  margin-left: 4px;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--zhiku-ink-2);
-}
-.kb-stat-label {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--zhiku-ink-3);
-}
-.kb-stat-sep {
-  width: 1px;
-  flex-shrink: 0;
-  background: var(--zhiku-line);
-}
-
-/* ---- 主体两栏 ---- */
-.kb-main {
+/* ---- 文档卡片网格（WeKnora KB 卡风格） ---- */
+.kb-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  align-items: stretch;
-}
-.kb-section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 12px;
-}
-.kb-section-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--zhiku-ink);
-}
-.kb-section-meta {
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  color: var(--zhiku-ink-3);
-}
-
-/* ---- 文档卡 ---- */
-.kb-doc-list {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 14px;
 }
-.kb-doc-card {
+.kb-card {
   background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  padding: 18px 20px;
+  border-radius: 12px;
+  padding: 16px;
+  cursor: pointer;
+  display: flex; flex-direction: column; gap: 10px;
+  transition: transform .15s var(--ease), box-shadow .15s var(--ease), border-color .15s;
 }
-.kb-doc-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+.kb-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--zhiku-primary);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, .16);
 }
-.kb-doc-name {
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--zhiku-ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.kb-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.kb-card-ic {
+  width: 36px; height: 36px; flex-shrink: 0;
+  border-radius: 9px; background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+  display: inline-flex; align-items: center; justify-content: center;
 }
-.kb-doc-desc {
-  margin-top: 2px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--zhiku-ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.kb-card-name {
+  min-width: 0; font-size: 14px; font-weight: 600; color: var(--zhiku-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.kb-doc-meta {
-  margin-top: 10px;
-  font-size: 12px;
-  color: var(--zhiku-ink-2);
-  font-variant-numeric: tabular-nums;
+.kb-card-desc {
+  margin: 0; font-size: 12px; line-height: 1.6; color: var(--zhiku-ink-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; min-height: 38px;
 }
-.kb-doc-bar-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
+.kb-card-meta {
+  display: flex; gap: 12px;
+  font-family: var(--zhiku-font-mono); font-size: 11px; color: var(--zhiku-ink-3);
 }
-.kb-doc-bar {
-  flex: 1;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--zhiku-surface-2);
-  overflow: hidden;
-}
-.kb-doc-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--zhiku-primary);
-}
-.kb-doc-pct {
-  flex-shrink: 0;
-  font-family: var(--zhiku-font-mono);
-  font-size: 11px;
-  color: var(--zhiku-ink-3);
-}
+.kb-card-pct { margin-left: auto; }
+.kb-card-bar { height: 5px; border-radius: 999px; background: var(--zhiku-surface-2); overflow: hidden; }
+.kb-card-fill { display: block; height: 100%; border-radius: inherit; background: var(--zhiku-primary); }
+
+/* ---- WeKnora 式空态 ---- */
 .kb-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 48px 16px;
   background: var(--zhiku-card);
-  border: 1px dashed var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  padding: 28px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--zhiku-ink-3);
+  border: 1px solid var(--zhiku-border); border-radius: 12px;
 }
+.kb-empty-ic {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--zhiku-surface-2); color: var(--zhiku-ink-3);
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-bottom: 4px;
+}
+.kb-empty-title { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
+.kb-empty-desc { font-size: 12.5px; color: var(--zhiku-ink-3); margin-bottom: 8px; }
 
-/* ---- 使用指引 ---- */
-.kb-guide {
-  display: flex;
-  flex-direction: column;
+/* ---- 数据带（保留） ---- */
+.kb-stats {
+  display: flex; align-items: center;
   background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  padding: 18px 20px;
+  border: 1px solid var(--zhiku-border); border-radius: 12px;
+  padding: 16px 20px;
 }
-.kb-guide-list {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
+.kb-stat { flex: 1; text-align: left; }
+.kb-stat-sep { width: 1px; height: 32px; background: var(--zhiku-border); margin: 0 20px; }
+.kb-stat-num { font-size: 24px; font-weight: 700; color: var(--zhiku-ink); font-variant-numeric: tabular-nums; }
+.kb-stat-unit { font-size: 12px; font-weight: 500; color: var(--zhiku-ink-3); margin-left: 3px; }
+.kb-stat-label { font-size: 12px; color: var(--zhiku-ink-3); margin-top: 2px; }
+
+/* ---- 使用指引（保留） ---- */
+.kb-guide {
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: 12px;
+  padding: 16px 20px;
 }
-.kb-guide-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.kb-guide-ic {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--zhiku-ink-2);
-}
-.kb-guide-title {
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--zhiku-ink);
-}
-.kb-guide-desc {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--zhiku-ink-2);
-}
+.kb-section-title { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--zhiku-ink); }
+.kb-guide-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.kb-guide-item { display: flex; gap: 10px; }
+.kb-guide-ic { color: var(--zhiku-primary); flex-shrink: 0; margin-top: 2px; }
+.kb-guide-title { font-size: 12.5px; font-weight: 600; color: var(--zhiku-ink); }
+.kb-guide-desc { font-size: 11.5px; color: var(--zhiku-ink-3); margin-top: 2px; }
 </style>

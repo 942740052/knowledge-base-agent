@@ -3,17 +3,37 @@
        企业级双栏配置对话框（基础 / 知识检索 / 能力扩展三组十二分区），
        每个配置项均由后端持久化并在对话链路真实生效 -->
   <div class="agv-root">
-    <PageHeader icon="bot" title="智能体" sub="运行模式、模型、检索范围、工具与技能均可配置；配置保存后立即在对话中生效">
-      <template #actions>
+    <!-- v1.15：WeKnora 式页头（大标题 + 搜索 + 内置过滤 + 新建绿钮） -->
+    <div class="agv-head">
+      <div class="agv-head-left">
+        <h1 class="agv-title"><AppIcon name="bot" :size="22" class="agv-title-ic" /> 智能体</h1>
+        <p class="agv-sub">配置和管理您的智能体，自定义对话行为和能力；保存后立即在对话中生效</p>
+      </div>
+      <div class="agv-head-actions">
+        <div class="agv-search">
+          <AppIcon name="search" :size="14" class="agv-search-ic" />
+          <input v-model.trim="agentSearch" type="text" placeholder="搜索">
+        </div>
         <button v-if="isAdmin" type="button" class="agv-add" @click="openForm()">
           <AppIcon name="plus" :size="14" />
           新建智能体
         </button>
-      </template>
-    </PageHeader>
+      </div>
+    </div>
+    <div class="agv-filter">
+      <button type="button" class="agv-filter-btn" :class="{ on: agentFilter === 'all' }" @click="agentFilter = 'all'">
+        全部 {{ agents.length }}
+      </button>
+      <button type="button" class="agv-filter-btn" :class="{ on: agentFilter === 'builtin' }" @click="agentFilter = 'builtin'">
+        内置 {{ agents.filter((a: any) => a.is_builtin).length }}
+      </button>
+      <button type="button" class="agv-filter-btn" :class="{ on: agentFilter === 'custom' }" @click="agentFilter = 'custom'">
+        自定义 {{ agents.filter((a: any) => !a.is_builtin).length }}
+      </button>
+    </div>
 
     <div class="agv-grid">
-      <div v-for="a in agents" :key="a.id" class="agv-card-wrap" :class="{ 'is-off': !a.enabled }">
+      <div v-for="a in filteredAgents" :key="a.id" class="agv-card-wrap" :class="{ 'is-off': !a.enabled }">
         <button type="button" class="agv-card" @click="start(a)">
           <div class="agv-top">
             <div class="agv-badge" aria-hidden="true"><AppIcon :name="a.icon" :size="18" /></div>
@@ -52,6 +72,7 @@
           >删除</button>
         </div>
       </div>
+      <div v-if="!filteredAgents.length" class="agv-empty">没有匹配的智能体</div>
     </div>
 
     <!-- 企业级配置对话框：左分区导航 + 右分区表单（对齐 WeKnora 创建智能体） -->
@@ -412,7 +433,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
-import PageHeader from '../components/PageHeader.vue'
 
 const router = useRouter()
 
@@ -454,6 +474,17 @@ interface AgentRow {
 }
 
 const agents = ref<AgentRow[]>([])
+// v1.15：WeKnora 式搜索与内置/自定义过滤
+const agentSearch = ref('')
+const agentFilter = ref<'all' | 'builtin' | 'custom'>('all')
+const filteredAgents = computed(() => {
+  let rows = agents.value
+  if (agentFilter.value === 'builtin') rows = rows.filter((a) => a.is_builtin)
+  else if (agentFilter.value === 'custom') rows = rows.filter((a) => !a.is_builtin)
+  const kw = agentSearch.value.toLowerCase()
+  if (kw) rows = rows.filter((a) => (a.name || '').toLowerCase().includes(kw))
+  return rows
+})
 const docs = ref<any[]>([])
 const models = ref<any[]>([])
 const catalog = ref<any>({ modes: [], agent_types: [], tools: [], skills: [] })
@@ -710,7 +741,34 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.agv-root { display: flex; flex-direction: column; padding: 0 28px 28px; }
+.agv-root { display: flex; flex-direction: column; padding: 0 28px 28px; gap: 16px; }
+
+/* ---- v1.15 WeKnora 式页头 ---- */
+.agv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.agv-head-left { min-width: 0; }
+.agv-title {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 4px; font-size: 22px; font-weight: 700; color: var(--zhiku-ink);
+}
+.agv-title-ic { color: var(--zhiku-primary); }
+.agv-sub { margin: 0; font-size: 13px; color: var(--zhiku-ink-2); }
+.agv-head-actions { display: flex; align-items: center; gap: 10px; }
+.agv-search {
+  display: flex; align-items: center; gap: 8px; width: 200px; height: 36px;
+  padding: 0 12px; background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: 8px; cursor: text;
+}
+.agv-search:focus-within { border-color: var(--zhiku-ring); }
+.agv-search-ic { color: var(--zhiku-ink-3); flex-shrink: 0; }
+.agv-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 13px; color: var(--zhiku-ink); }
+.agv-filter { display: inline-flex; gap: 2px; height: 34px; padding: 3px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); align-self: flex-start; }
+.agv-filter-btn {
+  height: 28px; padding: 0 14px; border: none; background: transparent;
+  border-radius: 6px; font-family: inherit; font-size: 12.5px;
+  color: var(--zhiku-ink-2); cursor: pointer;
+}
+.agv-filter-btn.on { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); font-weight: 500; }
+.agv-empty { padding: 36px 16px; text-align: center; font-size: 13px; color: var(--zhiku-ink-3); }
 .agv-add {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: 12.5px; font-weight: 500;
