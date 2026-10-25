@@ -13,6 +13,9 @@ from pydantic import BaseModel
 from api.deps import get_cfg, get_current_user
 from db import (
     SESSION_TITLE_LEN,
+    delete_session,
+    rename_session,
+    set_session_pinned,
     set_qa_feedback,
     fork_session,
     get_history,
@@ -59,6 +62,53 @@ def history(session_id: str, user: dict = Depends(get_current_user)):
     if not rows:
         raise HTTPException(404, "会话不存在或无问答记录")
     return rows
+
+
+class RenameBody(BaseModel):
+    title: str
+
+
+def _owned_or_404(cfg, session_id: str, user: dict) -> None:
+    """归属闸（v1.18.3 会话管理）：admin 全量 / 他人 404（同 history 口径）。"""
+    owner = get_session_user(cfg.db_path_abs, session_id)
+    if owner is None or (user["role"] != "admin" and owner != user["id"]):
+        raise HTTPException(404, "会话不存在")
+
+
+@router.patch("/{session_id}/title")
+def rename(session_id: str, body: RenameBody,
+           user: dict = Depends(get_current_user)):
+    """重命名会话（v1.18.3，db.rename_session v0.6.0 遗留收尾）。"""
+    title = (body.title or "").strip()
+    if not title:
+        raise HTTPException(400, "标题不能为空")
+    cfg = get_cfg()
+    _owned_or_404(cfg, session_id, user)
+    if not rename_session(cfg.db_path_abs, session_id, title[:SESSION_TITLE_LEN * 2]):
+        raise HTTPException(404, "会话不存在")
+    return {"renamed": True}
+
+
+@router.post("/{session_id}/pin")
+def pin(session_id: str, pinned: bool = True,
+        user: dict = Depends(get_current_user)):
+    """置顶 / 取消置顶（v1.18.3，db.set_session_pinned v0.6.0 遗留收尾）。"""
+    cfg = get_cfg()
+    _owned_or_404(cfg, session_id, user)
+    if not set_session_pinned(cfg.db_path_abs, session_id, pinned):
+        raise HTTPException(404, "会话不存在")
+    return {"pinned": pinned}
+
+
+@router.delete("/{session_id}")
+def remove(session_id: str, user: dict = Depends(get_current_user)):
+    """删除会话及问答记录（v1.18.3，db.delete_session v0.6.0 遗留收尾）。"""
+    cfg = get_cfg()
+    _owned_or_404(cfg, session_id, user)
+    deleted = delete_session(cfg.db_path_abs, session_id)
+    if not deleted:
+        raise HTTPException(404, "会话不存在")
+    return {"deleted": True}
 
 
 class FeedbackBody(BaseModel):

@@ -83,6 +83,13 @@
           <a href="javascript:void(0)" class="pg-link" @click="continueChat(s)">查看</a>
           <a
             href="javascript:void(0)"
+            :class="['pg-link', 'pg-link-pin', { 'is-pinned': !!s.pinned }]"
+            :title="s.pinned ? '取消置顶' : '置顶会话'"
+            @click="togglePin(s)"
+          >{{ s.pinned ? '已置顶' : '置顶' }}</a>
+          <a href="javascript:void(0)" class="pg-link" @click="renameSession(s)">重命名</a>
+          <a
+            href="javascript:void(0)"
             :class="['pg-link', 'pg-link-fav', { 'is-faved': favIds.has(s.id) }]"
             :title="favIds.has(s.id) ? '取消收藏' : '收藏会话'"
             @click="toggleFav(s)"
@@ -92,6 +99,10 @@
             :class="{ 'is-busy': forkingId === s.id }"
             @click="forkSession(s)"
           >{{ forkingId === s.id ? '分叉中…' : '分叉' }}</a>
+          <a
+            href="javascript:void(0)" class="pg-link pg-link-del"
+            @click="deleteSessionRow(s)"
+          >删除</a>
         </span>
       </div>
       <div v-if="!filtered.length" class="pg-empty">暂无符合条件的会话</div>
@@ -220,6 +231,53 @@ async function reload() {
   sessions.value = data
 }
 
+// ===== v1.18.3 会话管理（rename/pin/delete——db v0.6.0 遗留收尾）=====
+async function togglePin(s: any) {
+  try {
+    await api.post(`/sessions/${encodeURIComponent(s.id)}/pin`, null, {
+      params: { pinned: s.pinned ? 'false' : 'true' },
+    })
+    ElMessage.success(s.pinned ? '已取消置顶' : '已置顶')
+    window.dispatchEvent(new Event('zhiku:sessions-updated'))
+    await reload()
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
+async function renameSession(s: any) {
+  try {
+    const { value } = await ElMessageBox.prompt('新的会话标题', '重命名会话', {
+      inputValue: (s.title || '').replace(/^📌\s*/, ''),
+      inputPattern: /\S+/, inputErrorMessage: '标题不能为空',
+    })
+    await api.patch(`/sessions/${encodeURIComponent(s.id)}/title`, { title: value.trim() })
+    ElMessage.success('已重命名')
+    window.dispatchEvent(new Event('zhiku:sessions-updated'))
+    await reload()
+  } catch {
+    /* 取消或校验失败 */
+  }
+}
+
+async function deleteSessionRow(s: any) {
+  try {
+    await ElMessageBox.confirm(
+      `删除会话「${(s.title || '（无标题）').replace(/^📌\s*/, '')}」及其全部问答记录？此操作不可恢复。`,
+      '删除会话', { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' })
+  } catch {
+    return
+  }
+  try {
+    await api.delete(`/sessions/${encodeURIComponent(s.id)}`)
+    ElMessage.success('已删除')
+    window.dispatchEvent(new Event('zhiku:sessions-updated'))
+    await reload()
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
 // v1.10.0 会话分叉（对齐 WeKnora session_fork）：复制全部问答为新会话
 async function forkSession(s: any) {
   try {
@@ -323,6 +381,9 @@ onMounted(async () => {
 .pg-hit-snippet { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-link-fork { margin-left: 10px; }
 .pg-link-fav { margin-left: 10px; }
+.pg-link-pin, .pg-link-del { margin-left: 10px; }
+.pg-link-pin.is-pinned { color: var(--zhiku-state-warning); }
+.pg-link-del { color: var(--zhiku-state-error); }
 .pg-link-fav.is-faved { color: var(--zhiku-state-warning, #f59e0b); }
 .pg-fav-toggle { margin-left: 6px; }
 .pg-fav-toggle.is-active { background: var(--zhiku-brand-wash, #ecfdf5); color: var(--zhiku-brand-mid); font-weight: 500; }

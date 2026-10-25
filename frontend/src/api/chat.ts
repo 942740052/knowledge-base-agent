@@ -14,6 +14,8 @@ export interface Citation {
   chunk_index: number | null
   /** 用户附件标记（v1.9.8）：true 时引用卡渲染「用户附件」徽标 */
   attachment?: boolean
+  /** 相似度（v1.18.3）：片段卡徽章；旧调用缺省无 */
+  score?: number | null
 }
 
 export interface ChunkInfo {

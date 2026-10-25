@@ -116,6 +116,9 @@
                   />
                 </button>
                 <template v-if="openRefs.has(i)">
+                  <div class="mar-proc">
+                    找到 {{ m.citations.length }} 个匹配片段，来自 {{ groupCites(m.citations).length }} 个文档
+                  </div>
                   <div class="mar-head">参考来源</div>
                   <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
                     <button
@@ -137,7 +140,10 @@
                           :id="`ref-${c.no}`" class="mar-sec"
                           :data-no="c.no" :title="c.section"
                           @click="openChunkByRef($event.currentTarget as HTMLElement)"
-                        ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section || '未命名节' }}</span></div>
+                        ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section || '未命名节' }}</span><span
+                          v-if="c.score != null" class="mar-score"
+                          :class="c.score >= 0.8 ? 'is-high' : c.score >= 0.5 ? 'is-mid' : 'is-low'"
+                        >{{ (c.score * 100).toFixed(1) }}%</span></div>
                         <template v-if="chunkTexts[`${i}:${c.no}`]?.text">
                           <p class="mar-chunk-text" :class="{ 'is-folded': !openChunkText.has(`${i}:${c.no}`) }">
                             {{ chunkTexts[`${i}:${c.no}`]?.text }}
@@ -952,9 +958,9 @@ function citeify(text: string): string {
 
 // 来源卡聚合：同一文件多片段合并为一张卡，仅显示文件名（完整路径冗长且重复暴露盘符）
 // v1.9.8：透传附件标记——组内任一引用来自用户附件即整卡渲染「用户附件」徽标
-function groupCites(citations: Array<{ no: number; source: string; section: string; attachment?: boolean }>) {
+function groupCites(citations: Array<{ no: number; source: string; section: string; attachment?: boolean; score?: number | null }>) {
   const order: string[] = []
-  const map = new Map<string, { file: string; attachment: boolean; items: Array<{ no: number; section: string }> }>()
+  const map = new Map<string, { file: string; attachment: boolean; items: Array<{ no: number; section: string; score?: number | null }> }>()
   for (const c of citations) {
     const file = c.source.replace(/^.*[\\/]/, '')
     let g = map.get(file)
@@ -964,7 +970,7 @@ function groupCites(citations: Array<{ no: number; source: string; section: stri
       order.push(file)
     }
     if (c.attachment) g.attachment = true
-    g.items.push({ no: c.no, section: c.section })
+    g.items.push({ no: c.no, section: c.section, score: c.score })
   }
   return order.map((f) => map.get(f)!)
 }
@@ -1551,6 +1557,15 @@ watch(
 }
 .mar-sec-t { font-size: 11px; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
 
+.mar-proc { font-size: 11.5px; color: var(--zhiku-ink-3); margin: 2px 0 4px; }
+.mar-score {
+  margin-left: auto; flex-shrink: 0;
+  font-family: var(--zhiku-font-mono); font-size: 10px;
+  padding: 1px 7px; border-radius: 999px;
+}
+.mar-score.is-high { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.mar-score.is-mid { background: #fdf3e3; color: var(--zhiku-state-warning); }
+.mar-score.is-low { background: var(--zhiku-surface-2); color: var(--zhiku-ink-3); }
 .mar-chunks { display: flex; flex-direction: column; gap: 6px; }
 .mar-chunk {
   border-top: 1px dashed var(--zhiku-border);

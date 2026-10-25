@@ -1958,6 +1958,26 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
 
 **4）E2E 实测**：问「什么是大模型幻觉？」→ kb 命中 0.9997 → 汇总行「引用了 4 个相关资料」✅ → 展开见「参考来源」+ 1 张文档卡（4 个片段）✅ → 片段原文预览折叠（3/4 渐隐）+ 「展开原文→收起原文」切换 ✅。**IAB 实测坑**：Playwright click 对该页 actionability 反复超时（fill 正常）——E2E 改用 `evaluate` 页面内 `el.click()` 驱动（Vue handler 可靠触发）。
 
+#### v1.18.3 全量对齐 WeKnora：会话管理收尾 + 引用细节两件（2026-10-26）
+
+> **① 会话管理 Web 入口**（自 v1.9.8 起的长期遗留：`db.rename_session / set_session_pinned / delete_session` v0.6.0 就有但无 API 无前端）。**② 引用细节**（WeKnora embed chunk 原文案：`找到 {chunks} 个匹配片段，来自 {docs} 个文档` 检索过程行 + 片段相似度徽章）。
+
+**1）会话管理三 API（`api/sessions.py`，db 函数复用零新写）**
+
+| 接口 | 逻辑 |
+|---|---|
+| `PATCH /api/sessions/{id}/title` | 归属闸（admin 全量 / 他人 404）+ 空标题 400 + `rename_session`（截 40 字） |
+| `POST /api/sessions/{id}/pin?pinned=` | 置顶/取消（📌 标题前缀存储，列表 pinned 字段下发） |
+| `DELETE /api/sessions/{id}` | 级联删 qa_record（检查点残留说明见 db.delete_session docstring） |
+
+**2）引用 score 字段**：`citation_details(numbered, scored=None)` 新可选参——context 原始 (doc, score) 按 page_content 映射最优分；`cite_sources` 透传；SSE final.citations 与 qa_record 落库（历史回填天然带分）均携带 `score`（旧调用缺省 None 兼容）。
+
+**3）前端**：SessionsView 操作列扩「置顶/已置顶（橙）·重命名（prompt）·删除（confirm 红字）」；引用区加 `mar-proc` 检索过程行 + 片段行 `mar-score` 徽章（≥0.8 绿 / ≥0.5 橙 / 其余灰，百分号一位小数）。
+
+**4）测试（`tests/test_weknora_v118c.py` 4 条）**：重命名→列表断言 / 置顶置首+取消 / 删除级联 404 / 三口越权 404 + 空标题 400 / citation_details 纯函数（score 映射 + 旧调用 None）/ 离线 SSE final.citations 全带 score。
+
+**5）实测与回归**：pytest **232/232**（228 + 4）+ build + E2E——检索过程行「找到 4 个匹配片段，来自 1 个文档」✅ + 徽章 100.0%/52.4%/0.4%/0.1% 三档 ✅ + 历史回填带分 ✅。**实现期坑**：① 前端 patch 脚本中途断言失败时**未写盘的步骤静默丢失**（检索行/徽章两步落空，E2E 发现 proc:false 才定位）——多步 patch 必须每步独立写盘或原子校验；② `groupCites` 返回类型需随 items 加 score 加宽。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

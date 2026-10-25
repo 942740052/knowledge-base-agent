@@ -35,7 +35,10 @@ def extract_source(doc: Document) -> str:
     return f"{source}#{section}" if section else source
 
 
-def citation_details(numbered: list[tuple[int, Document]]) -> list[dict]:
+def citation_details(
+    numbered: list[tuple[int, Document]],
+    scored: list[tuple[Document, float]] | None = None,
+) -> list[dict]:
     """引用明细（FR-021 溯源审计）：编号 + 来源 + 节标题 结构化输出。
 
     与 qa_record.citations 字段（数据库设计说明书 §3.2，JSON 数组）对齐。
@@ -45,6 +48,14 @@ def citation_details(numbered: list[tuple[int, Document]]) -> list[dict]:
     True，前端引用卡据此渲染「用户附件」徽标，来源可辨。
     """
     from qa.prompt import ATTACHMENT_SECTION
+    # v1.18.3 相似度徽章：scored（context 原始 (doc, score)）非空时按
+    # page_content 映射分数（同内容多片保最优）；旧调用不传则缺省 None
+    score_map: dict[str, float] = {}
+    if scored:
+        for doc, sc in scored:
+            key = doc.page_content
+            if key not in score_map or sc > score_map[key]:
+                score_map[key] = sc
     return [
         {
             "no": no,
@@ -52,6 +63,7 @@ def citation_details(numbered: list[tuple[int, Document]]) -> list[dict]:
             "section": doc.metadata.get("section", ""),
             "chunk_index": doc.metadata.get("chunk_index"),
             "attachment": doc.metadata.get("section") == ATTACHMENT_SECTION,
+            "score": score_map.get(doc.page_content),
         }
         for no, doc in numbered
     ]

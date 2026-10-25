@@ -853,6 +853,11 @@ def build_graph(config: Config, user: dict | None = None,
 
 
 def cite_sources(state: State) -> list[dict]:
-    """终态引用明细（FR-020/021）：供表示层展示出处 / 落库审计。"""
-    docs = [doc for doc, _ in state.get("context", [])]
-    return citation_details(number_docs(docs))
+    """终态引用明细（FR-020/021）：供表示层展示出处 / 落库审计。
+
+    v1.18.3：透传 context 原始 (doc, score) 供 citation_details 带
+    相似度（前端片段卡徽章）。
+    """
+    scored = list(state.get("context", []))
+    docs = [doc for doc, _ in scored]
+    return citation_details(number_docs(docs), scored=scored)
