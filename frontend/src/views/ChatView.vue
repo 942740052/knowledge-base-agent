@@ -1156,7 +1156,7 @@ watch(
   display: flex; align-items: center; justify-content: center;
   margin-bottom: 16px;
 }
-.pw-title { margin: 0 0 8px; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; text-align: center; }
+.pw-title { margin: 0 0 10px; font-size: 30px; line-height: 1.25; font-weight: 700; letter-spacing: .01em; text-align: center; }
 .pw-sub { margin: 0 0 28px; font-size: 14px; color: var(--zhiku-muted-foreground); text-align: center; }
 .pw-cite {
   font-family: var(--zhiku-font-mono); font-size: 11px;
@@ -1167,10 +1167,10 @@ watch(
   width: 100%;
   background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  box-shadow: var(--zhiku-shadow-1);
-  padding: 12px 12px 8px;
-  display: flex; flex-direction: column; gap: 6px;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px -12px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .04);
+  padding: 16px 16px 10px;
+  display: flex; flex-direction: column; gap: 8px;
   transition: box-shadow .15s ease;
 }
 .pw-input-card:focus-within { box-shadow: var(--zhiku-shadow-2); }
@@ -1219,11 +1219,11 @@ watch(
 .pw-attach.is-off, .pgt-attach.is-off { opacity: .35; cursor: not-allowed; }
 .pw-attach.is-off:hover, .pgt-attach.is-off:hover { background: transparent; color: var(--zhiku-ink-3); }
 .pw-send, .pgt-send {
-  width: 30px; height: 30px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; border-radius: var(--zhiku-radius-md);
+  width: 36px; height: 36px; flex-shrink: 0;
+  border: none; border-radius: 999px;
   background: var(--zhiku-primary); color: var(--zhiku-primary-foreground);
-  cursor: pointer; transition: opacity .15s ease, background-color .15s ease;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background-color .15s ease, opacity .15s ease;
 }
 .pw-send:disabled, .pgt-send:disabled { opacity: .45; cursor: not-allowed; }
 .pw-send.is-stop, .pgt-send.is-stop { background: var(--zhiku-state-error); }

@@ -1,26 +1,27 @@
-/* 设计令牌 v1.5 —— 与登录页 / 主界面设计稿完全同源：暖白石灰（stone）主体 + 翡翠点缀
+/* 设计令牌 v1.14 —— WeKnora UI 复刻对齐（运行时实测令牌为基准）：
+   品牌绿 #07c05f 系（WeKnora --td-brand-color 运行时值）+ TDesign 灰阶体系
    权威定义为 --zhiku-* 前缀；文件末尾的无前缀变量为兼容旧组件（登录页等）保留的语义别名 */
 :root {
-  /* ---- 中性基底（暖石灰 stone 系）---- */
-  --zhiku-background: #FAFAF9;
-  --zhiku-foreground: #1C1917;
+  /* ---- 中性基底（对齐 WeKnora：页面底 #eee / 容器白 / 描边 #e7e7e7）---- */
+  --zhiku-background: #EEEEEE;
+  --zhiku-foreground: #1A1A1A;
   --zhiku-card: #FFFFFF;
-  --zhiku-card-foreground: #1C1917;
+  --zhiku-card-foreground: #1A1A1A;
   --zhiku-popover: #FFFFFF;
-  --zhiku-popover-foreground: #1C1917;
+  --zhiku-popover-foreground: #1A1A1A;
 
-  /* ---- 品牌单一色相（仅作点缀：Logo / 焦点 / 链接 / 主按钮）---- */
-  --zhiku-primary: #10B981;
+  /* ---- 品牌单一色相（WeKnora 实测：#07c05f，hover #08dd6e / active #06b04d）---- */
+  --zhiku-primary: #07c05f;
   --zhiku-primary-foreground: #FFFFFF;
 
-  /* ---- 次级 / 弱化 ---- */
-  --zhiku-muted: #F5F5F4;
-  --zhiku-muted-foreground: #78716C;
+  /* ---- 次级 / 弱化（TDesign 灰阶）---- */
+  --zhiku-muted: #F3F3F3;
+  --zhiku-muted-foreground: #595959;
 
   /* ---- 边界 ---- */
-  --zhiku-border: #E7E5E4;
-  --zhiku-input: #E7E5E4;
-  --zhiku-ring: #10B981;
+  --zhiku-border: #E7E7E7;
+  --zhiku-input: #E7E7E7;
+  --zhiku-ring: #07c05f;
 
   /* ---- 圆角（4/8/14 保守三档，v1.6 与设计稿同源）---- */
   --zhiku-radius-sm: 4px;
@@ -31,34 +32,34 @@
   --zhiku-radius-medium: 8px;
   --zhiku-radius-large: 14px;
 
-  /* ---- 文字层级 ---- */
-  --zhiku-ink: #1C1917;
-  --zhiku-ink-2: #57534E;
-  --zhiku-ink-3: #A8A29E;
-  --zhiku-line: #E7E5E4;
-  --zhiku-surface-2: #F5F5F4;
+  /* ---- 文字层级（WeKnora：rgba(0,0,0,.9/.6)）---- */
+  --zhiku-ink: #1A1A1A;
+  --zhiku-ink-2: #595959;
+  --zhiku-ink-3: #999999;
+  --zhiku-line: #E7E7E7;
+  --zhiku-surface-2: #F3F3F3;
 
-  /* ---- 品牌深浅阶（同一翡翠色相）---- */
-  --zhiku-brand-deep: #065F46;
-  --zhiku-brand-mid: #047857;
-  --zhiku-brand-dim: #34D399;
-  --zhiku-brand-wash: rgba(16, 185, 129, 0.10);
+  /* ---- 品牌深浅阶（WeKnora 绿系：hover #08dd6e / active #06b04d / 深 #038626·#027218）---- */
+  --zhiku-brand-deep: #06b04d;
+  --zhiku-brand-mid: #038626;
+  --zhiku-brand-dim: #08dd6e;
+  --zhiku-brand-wash: #E9F8EC;
   --zhiku-brand-panel: #06231E;
   --zhiku-brand-panel-2: #0A382F;
 
   /* ---- 状态色（仅限状态语义）---- */
-  --zhiku-state-success: #059669;
+  --zhiku-state-success: #06b04d;
   --zhiku-state-warning: #D97706;
   --zhiku-state-error: #DC2626;
   --zhiku-state-info: #0284C7;
 
-  /* ---- 字体 ---- */
-  --zhiku-font-sans: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  /* ---- 字体（对齐 WeKnora 系统栈）---- */
+  --zhiku-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --zhiku-font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
 
-  /* ---- 阴影（克制三档，暖灰基调）---- */
-  --zhiku-shadow-1: 0 1px 2px rgba(28, 25, 23, .04), 0 1px 1px rgba(28, 25, 23, .03);
-  --zhiku-shadow-2: 0 16px 40px -16px rgba(28, 25, 23, .12), 0 1px 2px rgba(28, 25, 23, .05);
+  /* ---- 阴影（克制三档，中性灰基调）---- */
+  --zhiku-shadow-1: 0 1px 2px rgba(0, 0, 0, .04), 0 1px 1px rgba(0, 0, 0, .03);
+  --zhiku-shadow-2: 0 16px 40px -16px rgba(0, 0, 0, .12), 0 1px 2px rgba(0, 0, 0, .05);
 
   /* ---- 布局 ---- */
   --topbar-h: 56px;
@@ -71,14 +72,14 @@
   --dur: 180ms;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ---- Element Plus 品牌主色对齐（翡翠绿，含 light/dark 官方色阶）---- */
-  --el-color-primary: #10b981;
-  --el-color-primary-light-3: #58cea7;
-  --el-color-primary-light-5: #88dcc0;
-  --el-color-primary-light-7: #b7ead9;
-  --el-color-primary-light-8: #d0f1e4;
-  --el-color-primary-light-9: #e7f8f2;
-  --el-color-primary-dark-2: #059669;
+  /* ---- Element Plus 品牌主色对齐（WeKnora 绿 #07c05f，含 light/dark 官方色阶）---- */
+  --el-color-primary: #07c05f;
+  --el-color-primary-light-3: #4fd68f;
+  --el-color-primary-light-5: #83e5af;
+  --el-color-primary-light-7: #b7f2cf;
+  --el-color-primary-light-8: #d0f6e0;
+  --el-color-primary-light-9: #e9f8ec;
+  --el-color-primary-dark-2: #06b04d;
 
   /* ===== 旧别名（兼容登录页等既有组件，全部指向 stone 口径）===== */
   --brand: var(--zhiku-primary);

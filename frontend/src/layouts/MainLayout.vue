@@ -7,7 +7,6 @@
     >
       <!-- 品牌行 -->
       <div class="zk-brand-row">
-        <div class="zk-logo" aria-hidden="true"><AppIcon name="library" :size="16" /></div>
         <span class="zk-brand-name">知库</span>
         <span class="zk-brand-badge">Lite</span>
         <div class="zk-brand-actions">
@@ -344,16 +343,8 @@ function onDocClick(e: MouseEvent) {
   color: var(--zhiku-primary-foreground);
   display: flex; align-items: center; justify-content: center;
 }
-.zk-brand-name { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); white-space: nowrap; }
-.zk-brand-badge {
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px; line-height: 1.4; letter-spacing: .04em;
-  color: var(--zhiku-brand-mid);
-  background: var(--zhiku-brand-wash);
-  border-radius: 999px;
-  padding: 1px 7px;
-  white-space: nowrap;
-}
+.zk-brand-name { font-size: 19px; font-weight: 700; letter-spacing: .05em; color: var(--zhiku-ink); }
+.zk-brand-badge { font-family: var(--zhiku-font-mono); font-size: 9px; letter-spacing: .5px; color: var(--zhiku-ink-3); border: 1px solid var(--zhiku-border); border-radius: 4px; padding: 0 5px; }
 .zk-brand-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 
 /* 小图标按钮（28px 命中区） */
