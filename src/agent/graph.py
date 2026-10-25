@@ -428,10 +428,16 @@ def build_graph(config: Config, user: dict | None = None,
                 threshold = config.effective_refuse_threshold
             if should_refuse(max_score, threshold):
                 # 附件在场（v1.8 StageD）：检索未命中/低分仍走 kb——附件
-                # 内容已编入编号资料，以附件作答而非兜底闲聊/拒答
+                # 内容已编入编号资料，以附件作答而非兜底闲聊/拒答。
+                # v1.9.9：context 传 [] 丢弃低于阈值的检索片段——用户显式
+                # 提供附件即答案来源，低分片段属噪声（阈值语义 = 低于此即
+                # 知识库无相关内容），编号进提示词会稀释注意力、污染引用
+                # 卡，离线摘录模型还会错摘噪声片段；显式圈定（@）保留、
+                # 隐式检索低分丢弃
                 if attachment_docs:
-                    logger.info("意图路由 → 知识库（附件在场，检索 %s）", metric)
-                    return {"route": "kb", "context": scored}
+                    logger.info("意图路由 → 知识库（附件在场，检索 %s 低分 %.4f——"
+                                "低分片段不编号，引用仅附件）", metric, max_score)
+                    return {"route": "kb", "context": []}
                 # @ 限定在场（v1.8 收口实测）：用户显式圈定范围即明确意图，
                 # 「总结一下」等指令型提问与切片的语义相似度天然偏低，按
                 # 阈值拒答违背预期——@ 文档检索得到内容即强制 kb 作答

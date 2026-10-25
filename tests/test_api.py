@@ -1141,6 +1141,44 @@ class TestAttachments:
         assert rows[0]["attachment"] is False
         assert rows[1]["attachment"] is True
 
+    def test_attachment_low_score_drops_kb_noise(self, offline_cfg, sample_data_dir, client, api_cfg, monkeypatch):
+        """v1.9.9：附件在场 + 检索低分——知识库噪声片段不进编号资料，引用仅剩附件。
+
+        建库 + 授权保证检索有返回（此前附件用例均空库，检索恒空，覆盖不到
+        「低分片段被带进编号资料」这条路径）。阈值经 monkeypatch 抬到 0.99
+        确定性命中「低于阈值」的附件强制作答分支——不依赖哈希嵌入的偶然
+        分数（样例文档含英文词，英文提问的余弦可能超过离线阈值 0.10）。
+        """
+        from config import Config
+        monkeypatch.setattr(Config, "effective_refuse_threshold",
+                            property(lambda self: 0.99))
+        _seed_employee(api_cfg, sample_data_dir, name="attn")
+        t = _token(client, "attn", "pw123456")
+        h = {"Authorization": f"Bearer {t}"}
+        content = "凤凰计划的内部代号是 Project Phoenix，负责人是王五。\n\n本文件仅限内部传阅。\n"
+        up = client.post(
+            "/api/chat/attachments",
+            files={"file": ("phoenix-note.md", content.encode("utf-8"), "text/markdown")},
+            headers=h,
+        )
+        assert up.status_code == 200
+        att = up.json()
+        resp = client.post("/api/chat", json={
+            "question": "凤凰计划的内部代号是什么？",
+            "thread_id": str(uuid.uuid4()),
+            "attachments": [{"id": att["id"], "name": att["name"]}],
+        }, headers=h)
+        assert resp.status_code == 200
+        final = _sse_final(resp.text)
+        assert final["route"] == "kb"
+        cites = final["citations"]
+        assert cites, "附件引用应存在"
+        # 引用只剩附件：全部 attachment=True 且无知识库 source
+        assert all(c["attachment"] is True for c in cites)
+        assert all("phoenix" in c["source"].lower() for c in cites)
+        # 离线摘录模型摘 [1] = 附件原文（修复前 [1] 是噪声片段，会摘错）
+        assert "Phoenix" in final["answer"]
+
 
 class TestWiki:
     """v1.7 Stage4：Wiki 生成 / 详情 / 删除 / 图谱数据。"""
