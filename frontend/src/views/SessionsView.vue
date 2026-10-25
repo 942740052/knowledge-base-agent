@@ -12,6 +12,11 @@
               @click="filter = f.key"
             >{{ f.label }}</button>
           </div>
+          <button
+            type="button" class="pg-seg-item pg-fav-toggle"
+            :class="{ 'is-active': favOnly }"
+            @click="favOnly = !favOnly"
+          >★ 只看收藏</button>
           <label class="pg-search">
             <AppIcon name="search" :size="14" class="pg-search-ic" />
             <input
@@ -77,6 +82,12 @@
         <span class="pg-col-action">
           <a href="javascript:void(0)" class="pg-link" @click="continueChat(s)">查看</a>
           <a
+            href="javascript:void(0)"
+            :class="['pg-link', 'pg-link-fav', { 'is-faved': favIds.has(s.id) }]"
+            :title="favIds.has(s.id) ? '取消收藏' : '收藏会话'"
+            @click="toggleFav(s)"
+          >{{ favIds.has(s.id) ? '★ 已收藏' : '☆ 收藏' }}</a>
+          <a
             href="javascript:void(0)" class="pg-link pg-link-fork"
             :class="{ 'is-busy': forkingId === s.id }"
             @click="forkSession(s)"
@@ -108,6 +119,44 @@ const search = ref('')
 // v1.10.0 问答内容搜索：null = 未触发（展示会话表）；[] = 已搜索无命中
 const contentHits = ref<any[] | null>(null)
 const forkingId = ref('')
+// v1.12 会话收藏：星标切换 + 「只看收藏」筛选
+const favOnly = ref(false)
+const favIds = ref<Set<string>>(new Set())
+const favRowIds = ref<Map<string, number>>(new Map())
+
+async function loadFavs() {
+  try {
+    const { data } = await api.get('/favorites')
+    const ids = new Set<string>()
+    const map = new Map<string, number>()
+    for (const f of data) {
+      ids.add(f.session_id)
+      map.set(f.session_id, f.id)
+    }
+    favIds.value = ids
+    favRowIds.value = map
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
+async function toggleFav(s: any) {
+  try {
+    if (favIds.value.has(s.id)) {
+      const fid = favRowIds.value.get(s.id)
+      if (fid != null) await api.delete(`/favorites/${fid}`)
+      const next = new Set(favIds.value)
+      next.delete(s.id)
+      favIds.value = next
+    } else {
+      const { data } = await api.post('/favorites', { target_type: 'session', target_id: s.id })
+      favIds.value = new Set([...favIds.value, s.id])
+      favRowIds.value = new Map([...favRowIds.value, [s.id, data.id]])
+    }
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
 
 const filters = [
   { key: 'all', label: '全部' },
@@ -140,6 +189,7 @@ const filtered = computed(() => {
   const weekAgo = Date.now() - 7 * 86400000
   const kw = search.value.trim()
   return sessions.value.filter((s) => {
+    if (favOnly.value && !favIds.value.has(s.id)) return false
     if (kw && !(s.title || '').includes(kw)) return false
     if (filter.value === 'week') {
       const t = parseTime(s.updated_at)?.getTime() ?? 0
@@ -213,7 +263,10 @@ function clearContentSearch() {
   contentHits.value = null
 }
 
-onMounted(reload)
+onMounted(async () => {
+  await reload()
+  await loadFavs()
+})
 </script>
 
 <style scoped>
@@ -269,5 +322,9 @@ onMounted(reload)
 .pg-hit-q { display: block; font-weight: 500; color: var(--zhiku-ink); }
 .pg-hit-snippet { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-link-fork { margin-left: 10px; }
+.pg-link-fav { margin-left: 10px; }
+.pg-link-fav.is-faved { color: var(--zhiku-state-warning, #f59e0b); }
+.pg-fav-toggle { margin-left: 6px; }
+.pg-fav-toggle.is-active { background: var(--zhiku-brand-wash, #ecfdf5); color: var(--zhiku-brand-mid); font-weight: 500; }
 .pg-link-fork.is-busy { color: var(--zhiku-ink-3); pointer-events: none; }
 </style>

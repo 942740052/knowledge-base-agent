@@ -37,6 +37,10 @@ class Config:
     chunk_question_count: int = 3     # 每切片生成问题数（1–5）
     doc_meta_enrich: bool = True      # 入库成功后后台生成文档摘要与标签（仅在线）
 
+    # --- 自动化任务（v1.12.0，对齐 WeKnora automations）---
+    automations_enabled: bool = True  # 调度器总开关（离线模式自动不启动）
+    automation_check_seconds: int = 60  # 调度器检查间隔（秒）
+
     # --- 检索与拒答（FR-009 / FR-018） ---
     top_k: int = 4                    # 检索返回片段数
     refuse_threshold: float = 0.39    # 余弦相似度拒答阈值（bge-m3 评测分隔带中点，LLD §4 范围内），低于则拒答

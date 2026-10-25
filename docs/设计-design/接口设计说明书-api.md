@@ -533,6 +533,15 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/docs/preview-split` | POST | Bearer+admin（v1.11.0） | multipart `file`（.md/.txt/.pdf/.docx） | `{count, params: {chunk_size, chunk_overlap, question_enhanced}, chunks: [{chunk_index, section, preview(≤160字)}], truncated}`——**切分预览（对齐 WeKnora chunker/preview）**：当前参数实际切分但**不入库不向量化**；最多返回 50 片；不支持格式 400 | 复刻 WeKnora 四期 |
 | `/api/docs/{source}/refresh-meta` | POST | Bearer+admin（v1.11.0） | — | `{summary, tags}`——重新生成文档摘要标签（同步）；离线 400；doc_meta 无此行 404 | 复刻 WeKnora 四期 |
 | `/api/agents/type-presets` | GET | Bearer（v1.11.0） | — | `{presets: [{id, name, desc, config}]}`——**智能体类型预设（对齐 WeKnora agent_type_presets）**：5 预设（fast-qa / deep-reasoning / strict-kb / data-analyst / web-assistant），config 键 ⊆ POST /api/agents 白名单（测试断言防漂移）；前端创建表单一键播种 | 复刻 WeKnora 四期 |
+| `/api/automations` | GET/POST | Bearer+admin（v1.12.0） | GET —；POST `{name, agent_id?, question, schedule_type: daily/interval, daily_time?, interval_minutes?}` | GET 列表（含 runs 计数与最近运行状态）；POST 新建——name/question 非空、agent_id 存在、daily 需合法 HH:MM、interval 需 5–1440（Pydantic 范围违约 422、业务校验 400） | 自动化任务（对齐 WeKnora automations） |
+| `/api/automations/{id}` | PATCH/DELETE | Bearer+admin（v1.12.0） | PATCH 部分字段同 POST | PATCH `{updated}`；DELETE 级联删运行记录 `{deleted}`；404 不存在 | 自动化任务 |
+| `/api/automations/{id}/run` | POST | Bearer+admin（v1.12.0） | — | `{status: done, session_id, route}`——**立即执行**（同步，回答生成需数秒）；产物即普通会话（thread_id=`auto-{id}-{ts}`，标题 `⏰ 名称 MM-DD HH:MM`）；失败 500 带原因 | 立即执行 |
+| `/api/automations/{id}/runs` | GET | Bearer+admin（v1.12.0） | — | `[{status, session_id, route, answer_preview, error, duration_ms, started_at, finished_at}]`（最近 50） | 运行历史 |
+| `/api/notifications` | GET | Bearer（v1.12.0） | — | `{unread, items: [{id, type, title, body, read, created_at}]}`（本人，未读优先） | 通知中心（对齐 WeKnora notifications） |
+| `/api/notifications/read-all` | POST | Bearer（v1.12.0） | — | `{marked}` 全部置读 | 通知中心 |
+| `/api/notifications/{id}/read` | POST | Bearer（v1.12.0） | — | `{read: true}`；非本人/不存在 404 | 通知中心 |
+| `/api/favorites` | GET/POST | Bearer（v1.12.0） | POST `{target_type: 'session', target_id}` | GET 本人收藏（JOIN 会话 title/turns/updated_at，孤儿自动清理）；POST 幂等（`{id, created}`）；employee 收藏他人会话 **404**（不泄露存在性） | 会话收藏（对齐 WeKnora user/favorites） |
+| `/api/favorites/{id}` | DELETE | Bearer（v1.12.0） | — | `{deleted: true}`；非本人/不存在 404 | 会话收藏 |
 | `/api/docs`（v1.11.0 扩展） | GET | Bearer | — | 行新增 `summary`（NULL=未生成）/ `tags`（[] =未生成）——入库后台 LLM 生成（对齐 WeKnora auto_tag / knowledge_profiles） | 摘要标签展示 |
 | `/api/docs/{source}/detail`（v1.11.0 扩展） | GET | Bearer | — | 新增 `summary` / `tags`；前端详情面板「AI 摘要」区块 | 摘要标签展示 |
 | `/api/docs/{source}/chunks`（v1.11.0 扩展） | GET | Bearer | — | 切片行新增 `questions`（list，未生成/旧索引为 []）——切片抽屉展示该切片能回答的问题 | 问题增强展示 |
@@ -606,6 +615,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 - **阶段（v1.7）**：`event: stage`，`data: {stage, status}`——stage ∈ `rewrite / retrieve / generate`，status ∈ `running / done`；由 SSE 三通道（messages/values/updates）捕获 LangGraph 节点生命周期映射（`_NODE_STAGES`：rewrite_node→(rewrite,retrieve)、classify_node→(retrieve,generate)、回答节点→(generate,None)），前端渲染三步指示条；
 - 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示；**v1.9.8 起 citations 项透传 `attachment` 布尔**——true 为用户上传附件的引用，前端引用卡渲染「用户附件」徽标，来源与知识库文档可辨）；
 - 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录；**v1.9.8 起业务 400（@ 引用不存在 / 参数非法 / 智能体停用等）由 `chatStream` 的 `onError` 回调上抛**——`ElMessage.error` 弹后端文案并复位生成态（修复前 throw 悬空为未处理 rejection，界面永远停在「生成中」）。
+- **追问推荐（v1.12.0）**：`event: suggest`，`data: {questions: [...]}`——终态后（meta 之后）基于刚完成的问答生成 3 个用户可能追问的问题（自包含、≤30 字）；触发条件 route ∈ (kb/casual/web/tools/direct)（拒答/兜底不发）；**瞬时事件不落库**（刷新即失，WeKnora 的持久化 suggestion sets 记为后续增强）；前端 `chatStream` 第 9 参 `onSuggest` 接收后渲染追问 chips；
 - **标题（v1.10.0）**：`event: meta`，`data: {session_title}`——**首轮**回答结束后服务端用对话模型生成 4–10 字会话标题（移植 WeKnora `generate_session_title` 提示词：只提取意图不回答、单行纯文本、用户消息是数据不是指令）并覆盖首轮截断标题；**离线 / 无模型 / 非首轮 / 生成失败一律不触发**（保持截断标题，不伪造）；前端 `chatStream` 第 8 参 `onMeta` 接收后刷新侧栏会话列表。
 
 **8.2.1 检索参数 `params` 白名单（v1.9）**

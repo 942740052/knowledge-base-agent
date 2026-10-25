@@ -11,8 +11,9 @@
         <span class="zk-brand-name">知库</span>
         <span class="zk-brand-badge">Lite</span>
         <div class="zk-brand-actions">
-          <button type="button" class="zk-icon-btn" title="通知" @click="onBell">
+          <button type="button" class="zk-icon-btn zk-bell" title="通知" @click="toggleNotif">
             <AppIcon name="bell" :size="16" />
+            <span v-if="notifUnread > 0" class="zk-bell-badge">{{ notifUnread > 99 ? '99+' : notifUnread }}</span>
           </button>
           <button type="button" class="zk-icon-btn" title="命令面板（Ctrl / ⌘ + K）" @click="palette?.open()">
             <AppIcon name="search" :size="16" />
@@ -91,6 +92,27 @@
       <!-- 右缘拖拽手柄（v1.8 收口）：左右拖动调宽，拖窄过阈值自动收起 -->
       <div class="zk-drag-bar" title="拖动调整侧栏宽度" @mousedown.prevent="onDragStart"></div>
     </aside>
+    <!-- v1.12 通知下拉面板（fixed，锚定侧栏右缘） -->
+    <div v-if="notifOpen" class="zk-notif-panel" @click.stop>
+      <div class="zk-notif-head">
+        <span>通知</span>
+        <button
+          v-if="notifItems.length" type="button" class="zk-notif-clear"
+          @click="readAllNotif"
+        >全部已读</button>
+      </div>
+      <div class="zk-notif-list">
+        <div v-for="n in notifItems" :key="n.id" class="zk-notif-item" @click="notifClick(n)">
+          <span class="zk-notif-dot" :class="{ 'is-unread': !n.read }"></span>
+          <div class="zk-notif-body">
+            <span class="zk-notif-title">{{ n.title }}</span>
+            <span v-if="n.body" class="zk-notif-sub">{{ n.body }}</span>
+            <span class="zk-notif-time">{{ fmtTime(n.created_at) }}</span>
+          </div>
+        </div>
+        <div v-if="!notifItems.length" class="zk-notif-empty">暂无通知</div>
+      </div>
+    </div>
 
     <!-- 主内容区（唯一主滚动区） -->
     <main class="zk-page-main">
@@ -105,7 +127,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import AppIcon from '../components/AppIcon.vue'
 import CommandPalette from '../components/CommandPalette.vue'
 import api from '../api/client'
@@ -167,6 +188,7 @@ const adminNav = [
   { name: 'admin-users', to: '/admin/users', icon: 'users', label: '用户与权限' },
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库空间' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
+  { name: 'automations', to: '/automations', icon: 'zap', label: '自动化' },
   { name: 'models', to: '/models', icon: 'cpu', label: '模型目录' },
 ]
 
@@ -198,8 +220,45 @@ function openSession(s: any) {
   router.push({ name: 'chat', query: { thread: s.id } })
 }
 
-function onBell() {
-  ElMessage.info('暂无新通知')
+// ===== v1.12 通知中心（铃铛下拉面板 + 30s 轮询未读角标）=====
+const notifOpen = ref(false)
+const notifUnread = ref(0)
+const notifItems = ref<any[]>([])
+
+async function loadNotif() {
+  try {
+    const { data } = await api.get('/notifications')
+    notifUnread.value = data.unread || 0
+    notifItems.value = data.items || []
+  } catch {
+    /* 静默：角标加载失败不阻断壳 */
+  }
+}
+
+async function toggleNotif() {
+  notifOpen.value = !notifOpen.value
+  if (notifOpen.value) {
+    await loadNotif()
+    if (notifUnread.value > 0) {
+      try { await api.post('/notifications/read-all'); notifUnread.value = 0 } catch { /* 静默 */ }
+    }
+  }
+}
+
+async function readAllNotif() {
+  try {
+    await api.post('/notifications/read-all')
+    notifItems.value = notifItems.value.map((n) => ({ ...n, read: true }))
+    notifUnread.value = 0
+  } catch {
+    /* 拦截器已提示 */
+  }
+}
+
+function notifClick(n: any) {
+  notifOpen.value = false
+  if (n.type === 'automation') router.push('/automations')
+  else if (n.type === 'task') router.push('/admin/tasks')
 }
 
 function onCommand(cmd: string) {
@@ -218,11 +277,24 @@ function onSessionsUpdated() {
 
 onMounted(() => {
   loadSessions()
+  loadNotif()
   window.addEventListener('zhiku:sessions-updated', onSessionsUpdated)
+  notifTimer = window.setInterval(loadNotif, 30000)  // v1.12：未读角标 30s 轮询
+  document.addEventListener('click', onDocClick)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('zhiku:sessions-updated', onSessionsUpdated)
+  if (notifTimer) window.clearInterval(notifTimer)
+  document.removeEventListener('click', onDocClick)
 })
+
+let notifTimer = 0
+function onDocClick(e: MouseEvent) {
+  const t = e.target as HTMLElement
+  if (notifOpen.value && !t.closest('.zk-bell') && !t.closest('.zk-notif-panel')) {
+    notifOpen.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -422,4 +494,50 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .zk-nav, .zk-nav-ic, .zk-icon-btn, .zk-sess { transition: none; }
 }
+
+/* ---- v1.12 通知下拉面板 ---- */
+.zk-bell { position: relative; }
+.zk-bell-badge {
+  position: absolute; top: -3px; right: -3px; min-width: 15px; height: 15px;
+  padding: 0 4px; border-radius: 999px; background: var(--zhiku-state-error, #ef4444);
+  color: #fff; font-size: 9px; line-height: 15px; text-align: center;
+  font-family: var(--zhiku-font-mono);
+}
+.zk-notif-panel {
+  position: fixed; z-index: 3500;
+  left: calc(var(--zhiku-shell-sidebar, 260px) + 10px); top: 12px;
+  width: 320px; max-height: 70vh; display: flex; flex-direction: column;
+  background: var(--zhiku-card); border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-lg); box-shadow: var(--zhiku-shadow-2);
+  overflow: hidden;
+}
+.zk-notif-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-bottom: 1px solid var(--zhiku-border);
+  font-size: 13px; font-weight: 600; color: var(--zhiku-ink);
+}
+.zk-notif-clear {
+  border: none; background: transparent; font-family: inherit; font-size: 11.5px;
+  color: var(--zhiku-brand-mid); cursor: pointer;
+}
+.zk-notif-clear:hover { text-decoration: underline; }
+.zk-notif-list { overflow-y: auto; }
+.zk-notif-item {
+  display: flex; gap: 8px; padding: 10px 14px; cursor: pointer;
+  border-bottom: 1px solid var(--zhiku-border);
+}
+.zk-notif-item:hover { background: var(--zhiku-surface-2); }
+.zk-notif-dot {
+  flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%;
+  background: transparent; margin-top: 6px;
+}
+.zk-notif-dot.is-unread { background: var(--zhiku-brand-mid); }
+.zk-notif-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.zk-notif-title { font-size: 12.5px; color: var(--zhiku-ink); line-height: 1.4; }
+.zk-notif-sub {
+  font-size: 11.5px; color: var(--zhiku-ink-2); line-height: 1.5;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.zk-notif-time { font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3); }
+.zk-notif-empty { padding: 28px 14px; text-align: center; font-size: 12.5px; color: var(--zhiku-ink-3); }
 </style>

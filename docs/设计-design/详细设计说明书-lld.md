@@ -1530,6 +1530,105 @@ CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 
 **9）实测与回归**：pytest **192/192**（179 基线 + 13 新增）+ `npm run build` 通过；在线 E2E 全过——预览切分（10 块 + question_enhanced=True）/ 上传 3 块带问题增强 / 摘要「介绍灯塔鱼发光共生机制、巨口鱼负压伏击捕食策略及深海鱼长繁殖周期与幼体垂直洄游习性」+ 5 标签 / 每切片 3 问题 / **召回增强实证**：「哪种深海鱼靠细菌发光？」（原文无此措辞）`route=kb` 准确命中灯塔鱼切片。**实现期修正两处**：① langchain-chroma `from_documents` 不支持 `embeddings` 透传（实测 TypeError）→ 改走原生 `_collection.upsert`（embeddings 与 ids/documents 一一对应）；② upload/reindex/doc_chunks/refresh-meta/enrich 缺 `init_db` 幂等兜底（老库缺新列 OperationalError，离线测试库新建未暴露）→ 按「所有访问入口幂等初始化」纪律补齐。
 
+#### v1.12.0 复刻 WeKnora 五期：平台能力与对话闭环（2026-10-25）
+
+> **背景**：按《WeKnora复刻路线-roadmap.md》第五批对齐——**① 自动化任务**（WeKnora 迁移 v45–50 `automations`：定时执行智能体）**② 通知中心**（WeKnora `notifications/read`）**③ 会话收藏**（WeKnora `user/favorites`）**④ 追问推荐生成**（WeKnora `message_suggestion_sets`）。roadmap 原列「队列运行时观测」由 v1.7 任务中心（stages 时间线）+ 本批任务失败通知覆盖，不再单独建页。
+>
+> **调度设计**：免新依赖——自研轻量调度器（`src/automation/scheduler.py` 守护线程，检查间隔 60s），调度数学（next_run / is_due）为纯函数可离线测试；执行复用对话内核（build_graph + invoke），产物落既有会话/审计/产物体系，不另造结果存储。
+
+**1）数据模型（`db.py` 四新表，IF NOT EXISTS 幂等）**
+
+| 表 | 字段要点 |
+|---|---|
+| `automation` | `id, name, agent_id→agent(id), question(每次执行投递的问题), schedule_type ∈ daily/interval, daily_time('HH:MM'), interval_minutes(>=5), enabled, last_run_at, last_status(running/done/failed), creator_id→user(id), created_at` |
+| `automation_run` | `id, automation_id→automation(id), status ∈ running/done/failed, session_id(产出会话), route, answer_preview(前120字), error, duration_ms, started_at, finished_at` |
+| `notification` | `id, user_id→user(id)（逐用户落行，无广播歧义）, type(automation/task), title, body, read(默认0), created_at` |
+| `favorite` | `id, user_id→user(id), target_type ∈ session（预留扩展）, target_id, created_at, UNIQUE(user_id, target_type, target_id)` |
+
+**2）db.py 新增函数（§1.8 增量）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `list_automations` | `(db_path) -> list[dict]` | created_at 倒序，附 `runs` 执行计数 |
+| `get_automation` | `(db_path, automation_id) -> dict \| None` | 单行 |
+| `create_automation` | `(db_path, name, agent_id, question, schedule_type, daily_time, interval_minutes, creator_id) -> dict` | 字段校验在 API 层，db 层原样落 |
+| `update_automation` | `(db_path, automation_id, config: dict) -> bool` | 白名单键动态 SET（name/agent_id/question/schedule_type/daily_time/interval_minutes/enabled） |
+| `delete_automation` | `(db_path, automation_id) -> int` | 级联删 automation_run |
+| `set_automation_run_state` | `(db_path, automation_id, last_run_at, last_status) -> None` | 调度器执行后刷新 |
+| `create_automation_run` / `finish_automation_run` | `(db_path, automation_id) -> int` / `(db_path, run_id, status, session_id, route, answer_preview, error, duration_ms) -> None` | 运行记录开/收口 |
+| `list_automation_runs` | `(db_path, automation_id, limit=50) -> list[dict]` | 最近优先 |
+| `create_notification` | `(db_path, user_id, type, title, body) -> int` | 逐用户落行 |
+| `list_notifications` | `(db_path, user_id, limit=50) -> list[dict]` | 未读优先 → created_at 倒序；read 布尔化 |
+| `unread_notification_count` | `(db_path, user_id) -> int` | 角标 |
+| `mark_notification_read` | `(db_path, notification_id, user_id) -> bool` | 归属校验（非本人 False） |
+| `mark_all_notifications_read` | `(db_path, user_id) -> int` | 返回置读条数 |
+| `add_favorite` | `(db_path, user_id, target_id) -> tuple[int, bool]` | UNIQUE 幂等；返回 (id, created)；目标存在性 API 层校验 |
+| `remove_favorite` | `(db_path, user_id, favorite_id) -> bool` | 归属校验 |
+| `list_favorites` | `(db_path, user_id) -> list[dict]` | JOIN session 输出 session_id/title/turns/updated_at 按收藏时间倒序；**孤儿收藏行先清再列**（会话已删） |
+
+**3）新模块 `src/automation/scheduler.py`（LLD §1 新增小节）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `parse_daily_time` | `(s: str) -> tuple[int, int] \| None` | 'HH:MM' → (h, m)；非法 None |
+| `next_run_at` | `(auto: dict, now: datetime) -> datetime \| None` | daily：今日 HH:MM（已过则明日）；interval：`last_run_at + interval_minutes`（从未运行 → 返回 now 即已到期） |
+| `is_due` | `(auto: dict, now: datetime) -> bool` | enabled 且（从未运行 或 now ≥ next_run_at）；**错过窗口不补偿**（错过的 daily 到下一个窗口执行，防重启风暴） |
+| `run_one` | `(cfg, auto: dict, now: datetime) -> dict` | **完整执行**：建 running run 行 → `build_graph(cfg, user={"id": creator_id, "username": f"auto:{name}", "role": "admin"}, agent=行)` → `invoke({"question"}, thread_id=f"auto-{id}-{ts}")` → 会话标题改 `⏰ {name} {MM-DD HH:MM}` → finish run（done：route/answer 前 120 字/duration）→ `set_automation_run_state` → 给 creator 发通知（完成/失败）；agent 不存在 / 图异常 → failed run + 通知，不抛异常。**离线可跑**（OfflineChatModel） |
+| `run_due` | `(cfg, now=None) -> list[dict]` | 遍历 enabled 自动化，is_due 判定后逐个 run_one；now 参数注入时钟（测试友好） |
+| `start_scheduler` | `(cfg) -> threading.Thread` | daemon 线程循环 `run_due` → sleep `automation_check_seconds`（默认 60s）；FastAPI lifespan 启动（离线 / `automations_enabled=False` 不启动）；**单 worker 部署口径**（多 worker 会重复调度） |
+
+**4）API 新端点（三个新路由模块，app.py 注册）**
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `GET /api/automations` | `(user=require_admin)` | 列表（含 runs 计数与最近运行状态） |
+| `POST /api/automations` | `(body, user=require_admin)` | 校验：name/question 非空、agent_id 存在、daily 需合法 HH:MM、interval 需 5–1440 整数；违者 400 |
+| `PATCH /api/automations/{id}` | 部分字段同 POST | 404 / 400 同口径 |
+| `DELETE /api/automations/{id}` | `(user=require_admin)` | 级联删运行记录 |
+| `POST /api/automations/{id}/run` | `(user=require_admin)` | **立即执行**（同步复用 run_one；回答生成需数秒，前端 loading 态） |
+| `GET /api/automations/{id}/runs` | `(user=require_admin)` | 运行历史（最近 50） |
+| `GET /api/notifications` | `(user=get_current_user)` | `{unread, items}`（本人） |
+| `POST /api/notifications/{id}/read` | 归属校验 | 非本人/不存在 404 |
+| `POST /api/notifications/read-all` | — | 全部置读 |
+| `GET /api/favorites` | `(user=get_current_user)` | 本人会话收藏（JOIN 会话信息） |
+| `POST /api/favorites` | `(body {target_type: 'session', target_id}, user=get_current_user)` | 会话存在且本人可见（employee 仅本人会话，否则 404 不泄露存在性）；重复收藏幂等 |
+| `DELETE /api/favorites/{id}` | 归属校验 | 404 / `{deleted: true}` |
+
+**5）chat.py 追问推荐（对齐 WeKnora message_suggestion_sets，v1.12 精简为 SSE 瞬时事件）**
+
+| 函数 / 事件 | 签名 / 位置 | 逻辑 |
+|---|---|---|
+| `_suggest_followups` | `(chat_model, question, answer) -> list[str] \| None` | 提示词：基于刚完成的问答生成 3 个用户可能追问的问题（自包含、≤30 字、一行一个）；解析清洗同 `_auto_title`；失败 None |
+| `event: suggest` | event_stream 终态后（meta 之后） | 触发条件：非离线 + chat_model 可用 + route ∈ (kb/casual/web/tools/direct)（拒答/兜底无追问价值）；`data: {questions: [...]}`；**瞬时事件不落库**（WeKnora 的持久化 suggestion sets 记为后续增强） |
+| 前端 | `chat.ts` 第 9 参 `onSuggest` + ChatView | 最后一条 AI 消息下渲染追问 chips，点击即发送该问题 |
+
+**6）前端**
+
+| 文件 | 改动 |
+|---|---|
+| `layouts/MainLayout.vue` | 铃铛 → **通知下拉面板**（未读角标 30s 轮询 + 列表 + 单条置读 + 全部已读；type=automation 点击跳 /automations）；adminNav 新增「自动化」（zap 图标） |
+| `views/AutomationsView.vue`（新页） | 自动化列表（名称/智能体/计划/最近运行/启停/操作）+ 新建编辑对话框（智能体下拉 + 计划分段：每天 HH:MM / 每 N 分钟）+ 运行历史抽屉 + 立即执行（loading） |
+| `views/SessionsView.vue` | 行操作列「收藏/取消」（star 图标，收藏态填充）+ 筛选段新增「只看收藏」 |
+| `components/AppIcon.vue` | 新增 `star`（lucide star 线稿） |
+| `router/index.ts` | `/automations` 路由（meta.admin） |
+| `api/chat.ts` | `chatStream` 第 9 参 `onSuggest?: (data: {questions?: string[]}) => void` |
+
+**7）测试（`tests/test_weknora_v112.py` 新文件）**
+
+| 用例 | 断言 |
+|---|---|
+| 调度数学 | `parse_daily_time` 非法 None；`next_run_at` daily 今日未过=今日/已过=明日、interval 从未运行=到期/间隔未到=未到期；`is_due` 禁用不判 |
+| `run_one` 离线执行 | 产出会话（标题 ⏰ 前缀）+ qa_record + run=done + 通知落 creator |
+| `run_one` agent 不存在 | run=failed + 通知，不抛异常 |
+| `run_due` | 仅 enabled 且到期者执行 |
+| API automations | CRUD admin 闸（employee 403）；非法 schedule 400；run-now 离线可跑；runs 列表 |
+| API notifications | 运行产生通知；本人隔离；read / read-all / 未读计数 |
+| API favorites | 收藏/幂等/取消；employee 收藏他人会话 404；list JOIN 与孤儿清理 |
+| 建议 | `_suggest_followups` 清洗与异常 None；离线 SSE 无 suggest 事件（回归护栏） |
+| 回归 | 全量 pytest + `npm run build` |
+
+**8）实测与回归**：pytest **204/204**（192 基线 + 12 新增）+ `npm run build` 通过；在线 E2E 五步全过——创建自动化（深度推理智能体 + 30 分钟间隔，非法 daily_time 400）→ **立即执行 15.5s 真实完成**（route=web，运行历史含会话 `auto-1-20261025204749` 与摘要「知识库目前收录240篇文章，覆盖Java、Go、Redis、Kafka、微服务架构…」）→ 通知 unread=1「自动化「E2E巡检」执行完成」+ 单条置读 → 收藏会话「⏰ E2E巡检 10-25 20:47」（1 轮）→ **追问推荐质量实证**：「公司年假有几天？」回答后 suggest 事件产出 3 个自包含追问（累计工作年限如何证明 / 高于法定标准的年假天数在哪里查看 / 新入职员工当年年假怎么折算）。实现期注意：Pydantic `Field(ge=5)` 范围违约返回 **422**（业务校验才是 400），测试双断言。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

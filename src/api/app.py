@@ -7,6 +7,7 @@ require_admin）在此定义，业务内核（agent/auth/db/document 等）原�
 """
 
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent  # api/ 的父目录 = src/
@@ -19,6 +20,15 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 
 from api.deps import get_cfg, get_current_user, require_admin  # noqa: E402
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """应用生命周期（v1.12.0）：启动自动化调度器守护线程（在线且开启时）。"""
+    from automation.scheduler import start_scheduler
+    start_scheduler(get_cfg())
+    yield
+    # 调度器为 daemon 线程，进程退出自动结束，无需显式停止
 
 
 class SPAStaticFiles(StaticFiles):
@@ -43,6 +53,7 @@ def create_app() -> FastAPI:
         title="知库 · 企业知识库 Agent API",
         version="1.1.0",
         description="前后端分离演进（v1.1）——REST + SSE 网关，业务内核复用",
+        lifespan=lifespan,
     )
 
     # 缓存策略（v1.5.1 根治浏览器缓存旧版入口）：HTML 入口禁强缓存（每次协商校验，
@@ -71,11 +82,14 @@ def create_app() -> FastAPI:
         agents,
         artifacts,
         auth,
+        automations,
         chat,
         docs,
+        favorites,
         memories,
         model_configs,
         models,
+        notifications,
         sessions,
         spaces,
         tools as toolsreg,
@@ -96,6 +110,10 @@ def create_app() -> FastAPI:
     app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
     app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"])
     app.include_router(toolsreg.router, prefix="/api/tools", tags=["tools"])
+    # v1.12.0：自动化任务 / 通知中心 / 会话收藏
+    app.include_router(automations.router, prefix="/api/automations", tags=["automations"])
+    app.include_router(notifications.router, prefix="/api/notifications", tags=["notifications"])
+    app.include_router(favorites.router, prefix="/api/favorites", tags=["favorites"])
 
     @app.get("/api/health")
     def health():

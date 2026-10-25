@@ -100,7 +100,7 @@ system(/admins /queues /settings)  settings  toolbox/:section?
 | v1.9（已完成） | 空间与参数 | 知识库空间 / 检索参数面板（对应 tenants kv retrieval-config） | ✅ |
 | **v1.10** | **对话体验增强** | ① 会话标题自动生成（generate_session_title）② 消息用量统计（message_usage）③ 会话分叉（session_fork）④ 问答内容搜索（messages/search） | ✅ 2026-10-25 |
 | **v1.11** | **检索与入库增强** | 切分预览（chunker/preview）/ 切片问题生成增强召回（generate_questions）/ 文档自动摘要与标签（summary_status + auto_tag）/ 智能体类型预设（type-presets；kb_filter 不适配单 collection 架构由 bindings 承担） | ✅ 2026-10-25 |
-| v1.12（建议） | 平台能力 | 自动化任务（automations）/ 收藏（favorites）/ 通知（notifications）/ 推荐问题生成（message_suggestion_sets）/ 队列运行时观测（processing_spans + dead letters 管理页） | ⬜ |
+| **v1.12** | **平台能力与对话闭环** | 自动化任务（automations）/ 通知中心（notifications）/ 会话收藏（favorites）/ 追问推荐生成（message_suggestion_sets 精简为 SSE 瞬时事件）；~~队列运行时观测~~ 由 v1.7 任务中心 + 任务失败通知覆盖，缩减 | ✅ 2026-10-25 |
 | 远期（可选） | 进阶 | 智能体协作 / 共享（collaborations + grants + shared-agents）/ 记忆巩固与向量检索 / 数据分析智能体强化（已有 Text2SQL 基础）/ Langfuse 可观测 | ⬜ |
 
 ### 3.3 v1.10 本批详细范围

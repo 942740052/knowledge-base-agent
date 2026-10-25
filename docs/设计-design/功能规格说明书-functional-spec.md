@@ -902,3 +902,32 @@
 ### 9.4 FR-V11-4 智能体类型预设（对齐 WeKnora agent_type_presets）
 
 `GET /api/agents/type-presets` 下发 5 预设（快速问答 / 深度推理 / 严格知识库 / 数据分析师 / 联网助手），config 键全部为 POST /api/agents 既有字段（只播种表单不引入第二套校验；测试断言键 ⊆ `_CONFIG_KEYS` 防漂移）；前端创建态「从预设开始」下拉一键填充（仅覆盖预设声明的键）。WeKnora 的 kb_filter（按知识库能力过滤）不适配单 collection 架构，范围限定由 bindings 承担（roadmap §2.4 已记录差异）。
+
+
+---
+
+## 10 后端功能规格 v1.12.0（复刻 WeKnora 五期：平台能力与对话闭环）
+
+> **依据**：《WeKnora复刻路线-roadmap.md》第五批；LLD §1.10.4 v1.12.0 小节为签名级依据。调度器免新依赖（自研守护线程），执行复用对话内核，产物落既有会话体系。roadmap 原列「队列运行时观测」由 v1.7 任务中心（stages 时间线）+ 本批任务失败通知覆盖，不再单独建页。
+
+### 10.1 FR-V12-1 自动化任务（对齐 WeKnora automations）
+
+| 维度 | 规格 |
+|---|---|
+| 调度 | `schedule_type ∈ daily（每天 HH:MM 本地时区）/ interval（每 N 分钟，5–1440）`；守护线程每 `automation_check_seconds`（默认 60s）轮询；**错过窗口不补偿**（防重启风暴）；**单 worker 口径**（多 worker 重复调度） |
+| 执行 | `run_one`：建 run 记录 → `build_graph`（用户=创建者 admin 口径，agent 可选）→ `invoke`（thread_id=`auto-{id}-{ts}`）→ 会话标题 `⏰ 名称 MM-DD HH:MM` → finish run → 通知创建者；agent 缺失/图异常 → failed + 通知，不外抛 |
+| 产物 | 运行结果就是普通会话（qa_record / 引用 / 产物 / 会话列表全兼容），`automation_run` 只存摘要与定位 |
+| API | CRUD（admin）+ `POST /{id}/run` 立即执行（同步）+ `GET /{id}/runs` 历史 |
+| 前端 | AutomationsView 管理页（列表/启停开关/立即执行/运行历史抽屉/新建编辑对话框） |
+
+### 10.2 FR-V12-2 通知中心（对齐 WeKnora notifications）
+
+`notification` 表逐用户落行（无广播歧义）；生产方：自动化执行完成/失败、入库任务收口（上传/重索引完成与失败，逐管理员）；`GET /api/notifications`（unread + items，未读优先）+ 单条置读（归属校验）+ 全部置读；前端铃铛角标 30s 轮询 + 下拉面板（打开即置读；type=automation 点击跳自动化页）。
+
+### 10.3 FR-V12-3 会话收藏（对齐 WeKnora user/favorites）
+
+`favorite` 表 UNIQUE 幂等；employee 仅可收藏本人会话（越权 404 不泄露存在性）；列表 JOIN 会话信息（title/turns/updated_at），**孤儿收藏行先清再列**；前端会话列表星标切换 + 「只看收藏」筛选。
+
+### 10.4 FR-V12-4 追问推荐生成（对齐 WeKnora message_suggestion_sets，v1.12 精简）
+
+SSE 终态后（meta 之后）基于问答生成 3 个自包含追问（≤30 字），`event: suggest` 瞬时下发（route ∈ kb/casual/web/tools/direct 才触发，拒答/兜底不发，离线不发）；**不落库**（WeKnora 的持久化 suggestion sets 记为后续增强）；前端渲染追问 chips 点击即问。

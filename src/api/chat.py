@@ -352,6 +352,47 @@ def _model_display_name(chat_model) -> str | None:
     return getattr(chat_model, "model_name", None) or getattr(chat_model, "model", None)
 
 
+# ===== v1.12.0 追问推荐生成（对齐 WeKnora message_suggestion_sets）=====
+_SUGGEST_SYSTEM = (
+    "根据刚完成的一轮企业知识库问答，生成 3 个用户最可能接着追问的问题。\n\n"
+    "要求：\n"
+    "- 每个问题自包含：不用「它 / 这个 / 上面」等指代，使用具体名称\n"
+    "- 问题 ≤30 字，一行一个，不带编号或任何前缀\n"
+    "- 只输出问题本身，不要解释"
+)
+
+
+def _suggest_followups(chat_model, question: str, answer: str) -> list[str] | None:
+    """基于刚完成的问答生成追问推荐（瞬时 SSE 事件，不落库）。
+
+    清洗口径同 _auto_title：多行取有效行、剥编号前缀；任何失败返回
+    None（调用方不发 suggest 事件，前端无感知）。
+    """
+    try:
+        from langchain_core.messages import HumanMessage, SystemMessage
+        resp = chat_model.invoke([
+            SystemMessage(content=_SUGGEST_SYSTEM),
+            HumanMessage(content=(
+                f"用户的问题：{question[:200]}\n\n回答摘要：{(answer or '')[:500]}"
+            )),
+        ])
+        content = resp.content
+        if isinstance(content, list):
+            content = "".join(
+                c.get("text", "") for c in content if isinstance(c, dict)
+            )
+        lines = []
+        for ln in (content or "").strip().splitlines():
+            ln = ln.strip().lstrip("0123456789.、） )-–—").strip()
+            if ln and len(ln) <= 50:
+                lines.append(ln)
+        lines = lines[:3]
+        return lines or None
+    except Exception as e:  # noqa: BLE001 —— 推荐失败不影响主流程
+        logger.warning("追问推荐生成失败（降级跳过）：%s", e)
+        return None
+
+
 @router.post("/chat")
 def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     question = body.question.strip()
@@ -494,5 +535,18 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                            f"{json.dumps(meta, ensure_ascii=False)}\n\n")
         except Exception as e:  # noqa: BLE001
             logger.warning("会话标题自动生成失败（降级跳过）：%s", e)
+        # ===== v1.12.0 追问推荐（对齐 WeKnora message_suggestion_sets）=====
+        # 拒答/兜底无追问价值；瞬时事件不落库（刷新即失）
+        try:
+            route_now = final.get("route", "")
+            if (not cfg.offline and chat_model is not None
+                    and route_now in ("kb", "casual", "web", "tools", "direct")):
+                questions = _suggest_followups(
+                    chat_model, question, final.get("answer", ""))
+                if questions:
+                    yield (f"event: suggest\ndata: "
+                           f"{json.dumps({'questions': questions}, ensure_ascii=False)}\n\n")
+        except Exception as e:  # noqa: BLE001
+            logger.warning("追问推荐事件发送失败（降级跳过）：%s", e)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")

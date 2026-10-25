@@ -1099,3 +1099,43 @@
 - **langchain-chroma `from_documents` 不支持 `embeddings` 透传**（实测 `Chroma.__init__() got an unexpected keyword argument 'embeddings'`）——改走原生 `collection._collection.upsert(ids, embeddings, documents, metadatas)`（与既有的 `_collection.count()` 同层实践）。
 - **老库列缺失在真实库暴露**：离线测试库是新建的（init_db 建全列）而真实 app.db 是老 schema——upload 未调 init_db 直接 `OperationalError: no column named questions`。按「所有访问入口幂等初始化」纪律给 upload/reindex/doc_chunks/refresh-meta/_enrich_doc_meta/spaces upload 补齐 `init_db` 兜底。
 - **整批降级而非半增强**：问题生成任一切片失败 → 整批返回 None 回落普通嵌入——半增强会让同文档切片的向量空间不一致，比不增强更不可控。
+
+
+---
+
+## 26 v1.12.0 验证记录：复刻 WeKnora 五期——平台能力与对话闭环（2026-10-25）
+
+### 26.1 自动化用例（`tests/test_weknora_v112.py` 新文件，12 条）
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `TestScheduleMath` ×4 | 纯函数 | PASS | parse_daily_time 非法 None；daily 今日未过=今日/已过=明日（跨午夜）；interval 从未运行=到期；is_due 禁用不判 |
+| `TestRunOne.test_run_one_offline_full_flow` | 集成 | PASS | 离线执行产出会话（⏰ 标题）+ qa_record + run=done（摘要/时长）+ creator 通知 + last_status 刷新 |
+| `TestRunOne.test_run_one_missing_agent_fails` | 集成 | PASS | agent 99999 → run=failed + 通知，不抛异常 |
+| `TestRunOne.test_run_due_only_enabled_and_due` | 集成 | PASS | 到期执行 / 未到期跳过 / 禁用跳过 |
+| `TestAutomationsApi.test_crud_and_admin_gate` | API | PASS | employee 403；非法 daily_time 400；interval=1 → **422**（Pydantic 范围）；CRUD + run-now（离线可跑）+ runs 历史 + 级联删 |
+| `TestNotificationsApi.test_flow_and_isolation` | API | PASS | 运行产生通知；他人隔离 0；单条置读 + 越权 404；read-all 清零 |
+| `TestFavoritesApi.test_flow_idempotent_and_isolation` | API | PASS | 收藏/幂等（created=False）/列表 JOIN；他人会话 404；取消；**孤儿清理**（删会话后收藏消失） |
+| `TestSuggestions.test_suggest_followups_pure` | 纯函数 | PASS | 编号剥离/空 None/异常 None |
+| `TestSuggestions.test_offline_sse_no_suggest` | API 回归 | PASS | 离线 SSE 无 suggest 事件（行为与 v1.11 一致） |
+| **全量回归** | pytest | PASS | **204/204** 全绿（192 基线 + 12 新增），全部离线可跑 |
+
+### 26.2 在线 E2E 实测（真实链路，DeepSeek + Tavily）
+
+| 用例 | 结果 |
+|---|---|
+| 创建自动化（深度推理智能体 + 30 分钟间隔） | 200；非法 daily_time「25:00」400 ✅ |
+| 立即执行 | **15.5s 真实完成** route=web；运行历史 done + 会话 `auto-1-20261025204749` + 摘要「知识库目前收录240篇文章，覆盖Java、Go、Redis、Kafka、微服务架构…」 ✅ |
+| 通知 | unread=1「自动化「E2E巡检」执行完成」；单条置读成功 ✅ |
+| 会话收藏 | 收藏「⏰ E2E巡检 10-25 20:47」（1 轮）列表可见 ✅ |
+| **追问推荐** | 「公司年假有几天？」回答后 suggest 事件产出 3 个自包含追问：「累计工作年限如何证明用于计算年假天数？」「公司高于法定标准的年假天数在哪里查看？」「新入职员工当年年假天数具体怎么折算？」 ✅ |
+| 调度器线程 | 服务启动日志「自动化调度器已启动（每 60s 检查一次到期任务）」 ✅ |
+| E2E 清理 | 自动化、收藏、会话、通知残留全部清除 ✅ |
+
+### 26.3 关键设计决策留痕
+
+- **免新依赖调度器**：守护线程 + sleep 轮询（60s），调度数学（next_run_at/is_due）纯函数 + now 注入——离线可测且无需 APScheduler；错过窗口不补偿（防重启风暴）；单 worker 口径（多 worker 重复调度已在 README/交接文档声明）。
+- **产物即会话**：自动化运行结果就是普通会话（thread_id=`auto-{id}-{ts}`），引用/产物/用量/收藏全部天然复用——不另造结果存储（WeKnora 同思路：automations 绑定 assistant，产出 message）。
+- **通知逐用户落行**：不做「广播行 + 已读状态分离」——管理员数量有限（≤3），逐行落库把已读/隔离语义全部交给主键，简单且无歧义。
+- **suggest 瞬时事件**：追问推荐不落库（刷新即失）——展示层增益，持久化 suggestion sets 是 v1.13+ 增强（WeKnora 的 message_suggestion_sets 含 status/事件表，本项目按需精简）。
+- **Pydantic 422 vs 业务 400**：`Field(ge=5, le=1440)` 范围违约在 Pydantic 层返回 422，业务校验（HH:MM 合法性）才是 400——前端/测试对范围类错误需接受 422。

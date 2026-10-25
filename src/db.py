@@ -182,6 +182,57 @@ CREATE TABLE IF NOT EXISTS message_usage (
 );
 CREATE INDEX IF NOT EXISTS idx_usage_session ON message_usage(session_id);
 CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
+-- ===== v1.12.0 自动化任务（对齐 WeKnora 迁移 v45–50 automations）=====
+-- schedule_type：daily（每天 daily_time 'HH:MM' 本地时区）/ interval（每 interval_minutes 分钟）
+CREATE TABLE IF NOT EXISTS automation (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    name             TEXT    NOT NULL,
+    agent_id         INTEGER REFERENCES agent(id),
+    question         TEXT    NOT NULL,
+    schedule_type    TEXT    NOT NULL DEFAULT 'daily' CHECK(schedule_type IN ('daily','interval')),
+    daily_time       TEXT,
+    interval_minutes INTEGER NOT NULL DEFAULT 60,
+    enabled          INTEGER NOT NULL DEFAULT 1,
+    last_run_at      TEXT,
+    last_status      TEXT,
+    creator_id       INTEGER NOT NULL REFERENCES user(id),
+    created_at       TEXT    NOT NULL
+);
+CREATE TABLE IF NOT EXISTS automation_run (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    automation_id  INTEGER NOT NULL REFERENCES automation(id),
+    status         TEXT NOT NULL CHECK(status IN ('running','done','failed')),
+    session_id     TEXT,
+    route          TEXT,
+    answer_preview TEXT,
+    error          TEXT,
+    duration_ms    INTEGER,
+    started_at     TEXT NOT NULL,
+    finished_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_auto_run ON automation_run(automation_id);
+-- ===== v1.12.0 通知中心（对齐 WeKnora notifications）=====
+-- 逐用户落行（无广播歧义）：生产方为自动化执行与入库任务收口
+CREATE TABLE IF NOT EXISTS notification (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES user(id),
+    type       TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    body       TEXT,
+    read       INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notif_user ON notification(user_id, read);
+-- ===== v1.12.0 会话收藏（对齐 WeKnora user/favorites）=====
+-- target_type 预留扩展（v1.12 仅 session）；UNIQUE 幂等收藏
+CREATE TABLE IF NOT EXISTS favorite (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES user(id),
+    target_type TEXT NOT NULL DEFAULT 'session' CHECK(target_type IN ('session')),
+    target_id   TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    UNIQUE(user_id, target_type, target_id)
+);
 """
 
 
@@ -1887,5 +1938,340 @@ def delete_agent(db_path: str, agent_id: int) -> bool:
         )
         conn.commit()
         return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# =====================================================================
+# v1.12.0 平台能力：自动化任务 / 通知中心 / 会话收藏（对齐 WeKnora
+# automations / notifications / favorites）。调度数学在
+# src/automation/scheduler.py（纯函数可离线测试）。
+# =====================================================================
+
+def list_automations(db_path: str) -> list[dict]:
+    """自动化列表：created_at 倒序，附执行计数 runs。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT a.*, COUNT(r.id) AS runs
+               FROM automation a
+               LEFT JOIN automation_run r ON r.automation_id = a.id
+               GROUP BY a.id
+               ORDER BY a.created_at DESC, a.id DESC"""
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_automation(db_path: str, automation_id: int) -> dict | None:
+    """单条自动化；不存在返回 None。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM automation WHERE id = ?", (automation_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_automation(
+    db_path: str, name: str, agent_id: int | None, question: str,
+    schedule_type: str, daily_time: str | None, interval_minutes: int,
+    creator_id: int,
+) -> dict:
+    """新建自动化（API 层已校验字段合法性，db 层原样落库）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                """INSERT INTO automation
+                   (name, agent_id, question, schedule_type, daily_time,
+                    interval_minutes, creator_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (name, agent_id, question, schedule_type, daily_time,
+                 int(interval_minutes), creator_id, now),
+            )
+            row = conn.execute(
+                "SELECT * FROM automation WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+_AUTO_UPDATE_KEYS = ("name", "agent_id", "question", "schedule_type",
+                     "daily_time", "interval_minutes", "enabled")
+
+
+def update_automation(db_path: str, automation_id: int, config: dict) -> bool:
+    """部分更新自动化（白名单键动态 SET）；不存在返回 False。"""
+    sets = {k: config[k] for k in _AUTO_UPDATE_KEYS if k in config}
+    if not sets:
+        return False
+    clause = ", ".join(f"{k} = ?" for k in sets)
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                f"UPDATE automation SET {clause} WHERE id = ?",
+                (*sets.values(), automation_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_automation(db_path: str, automation_id: int) -> int:
+    """删除自动化并级联删运行记录。返回删除数（0 = 不存在）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                "DELETE FROM automation_run WHERE automation_id = ?",
+                (automation_id,),
+            )
+            cur = conn.execute(
+                "DELETE FROM automation WHERE id = ?", (automation_id,)
+            )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def set_automation_run_state(
+    db_path: str, automation_id: int, last_run_at: str, last_status: str,
+) -> None:
+    """调度器执行后刷新最近运行状态。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE automation SET last_run_at = ?, last_status = ? WHERE id = ?",
+                (last_run_at, last_status, automation_id),
+            )
+    finally:
+        conn.close()
+
+
+def create_automation_run(db_path: str, automation_id: int) -> int:
+    """开一条 running 运行记录，返回 run id。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                """INSERT INTO automation_run (automation_id, status, started_at)
+                   VALUES (?, 'running', ?)""",
+                (automation_id, now),
+            )
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def finish_automation_run(
+    db_path: str, run_id: int, status: str, session_id: str | None,
+    route: str | None, answer_preview: str | None, error: str | None,
+    duration_ms: int,
+) -> None:
+    """收口运行记录。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """UPDATE automation_run
+                   SET status = ?, session_id = ?, route = ?, answer_preview = ?,
+                       error = ?, duration_ms = ?, finished_at = ?
+                   WHERE id = ?""",
+                (status, session_id, route, answer_preview, error,
+                 int(duration_ms), now, run_id),
+            )
+    finally:
+        conn.close()
+
+
+def list_automation_runs(db_path: str, automation_id: int, limit: int = 50) -> list[dict]:
+    """运行历史（最近优先）。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT * FROM automation_run WHERE automation_id = ?
+               ORDER BY id DESC LIMIT ?""",
+            (automation_id, max(1, min(limit, 200))),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+# ----- 通知中心 -----
+
+def create_notification(
+    db_path: str, user_id: int, type: str, title: str, body: str | None = None,
+) -> int:
+    """落一条站内通知（逐用户）。返回通知 id。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                """INSERT INTO notification (user_id, type, title, body, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (user_id, type, title, body, now),
+            )
+        return cur.lastrowid
+    finally:
+        conn.close()
+
+
+def list_notifications(db_path: str, user_id: int, limit: int = 50) -> list[dict]:
+    """本人通知：未读优先 → 时间倒序；read 布尔化。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT * FROM notification WHERE user_id = ?
+               ORDER BY read ASC, id DESC LIMIT ?""",
+            (user_id, max(1, min(limit, 200))),
+        ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["read"] = bool(item["read"])
+            out.append(item)
+        return out
+    finally:
+        conn.close()
+
+
+def unread_notification_count(db_path: str, user_id: int) -> int:
+    """未读角标数。"""
+    conn = get_conn(db_path)
+    try:
+        return conn.execute(
+            "SELECT COUNT(*) FROM notification WHERE user_id = ? AND read = 0",
+            (user_id,),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def mark_notification_read(db_path: str, notification_id: int, user_id: int) -> bool:
+    """单条置读（归属校验：非本人 False，防越权置读）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE notification SET read = 1 WHERE id = ? AND user_id = ?",
+                (notification_id, user_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def mark_all_notifications_read(db_path: str, user_id: int) -> int:
+    """全部置读，返回置读条数。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE notification SET read = 1 WHERE user_id = ? AND read = 0",
+                (user_id,),
+            )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+# ----- 会话收藏 -----
+
+
+def add_favorite(db_path: str, user_id: int, target_id: str) -> tuple[int, bool]:
+    """收藏会话（UNIQUE 幂等）。返回 (favorite_id, 是否新建)。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            row = conn.execute(
+                """SELECT id FROM favorite
+                   WHERE user_id = ? AND target_type = 'session' AND target_id = ?""",
+                (user_id, target_id),
+            ).fetchone()
+            if row:
+                return row["id"], False
+            cur = conn.execute(
+                """INSERT INTO favorite (user_id, target_type, target_id, created_at)
+                   VALUES (?, 'session', ?, ?)""",
+                (user_id, target_id, now),
+            )
+        return cur.lastrowid, True
+    finally:
+        conn.close()
+
+
+def remove_favorite(db_path: str, user_id: int, favorite_id: int) -> bool:
+    """取消收藏（归属校验）。返回是否删除成功。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM favorite WHERE id = ? AND user_id = ?",
+                (favorite_id, user_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def list_favorites(db_path: str, user_id: int) -> list[dict]:
+    """本人会话收藏（JOIN 会话信息，按收藏时间倒序）。
+
+    孤儿清理：会话已删除的收藏行先删再列——收藏列表永远干净。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """DELETE FROM favorite
+                   WHERE user_id = ? AND target_type = 'session'
+                     AND target_id NOT IN (SELECT id FROM session)""",
+                (user_id,),
+            )
+            rows = conn.execute(
+                """SELECT f.id, f.target_id AS session_id, f.created_at AS favorited_at,
+                          s.title, s.turns, s.updated_at
+                   FROM favorite f
+                   LEFT JOIN (
+                       SELECT session.id, session.title, session.updated_at,
+                              COUNT(qa_record.id) AS turns
+                       FROM session LEFT JOIN qa_record ON qa_record.session_id = session.id
+                       GROUP BY session.id
+                   ) s ON s.id = f.target_id
+                   WHERE f.user_id = ? AND f.target_type = 'session'
+                   ORDER BY f.id DESC""",
+                (user_id,),
+            ).fetchall()
+        out = []
+        for r in rows:
+            item = dict(r)
+            item["title"] = strip_pin(item["title"] or "") or "（无标题）"
+            out.append(item)
+        return out
+    finally:
+        conn.close()
+
+
+def list_admin_ids(db_path: str) -> list[int]:
+    """全部管理员用户 id（v1.12.0：入库任务收口逐管理员发通知）。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT id FROM user WHERE role = 'admin' ORDER BY id"
+        ).fetchall()
+        return [r["id"] for r in rows]
     finally:
         conn.close()

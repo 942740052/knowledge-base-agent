@@ -142,6 +142,10 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `message_usage` | `id, session_id, user_id, route, model_name, prompt_tokens, completion_tokens, total_tokens, duration_ms, created_at`（v1.10.0） | 每轮问答一条；token 三列上游未上报存 NULL（不伪造 0，聚合 `with_tokens` 区分）；索引 `(session_id)` / `(created_at)` |
 | `chunk.questions`（列，v1.11.0） | TEXT，该切片生成的「可能的问题」JSON 数组 | 问题增强召回：与原文联合向量化（存储 content 保持原文）；切片编辑置 NULL（内容已变旧问题失效）；幂等 ALTER（`_ensure_columns`） |
 | `doc_meta.summary` / `doc_meta.tags`（列，v1.11.0） | TEXT / TEXT(JSON 数组) | 文档摘要（≤120 字）与 3–5 个标签，入库后台 LLM 生成（`document/enrich.py`）；未生成为 NULL |
+| `automation`（v1.12.0） | `id, name, agent_id→agent(id), question, schedule_type ∈ daily/interval, daily_time, interval_minutes(>=5), enabled, last_run_at, last_status, creator_id→user(id), created_at` | 自动化任务（对齐 WeKnora automations）；调度数学在 `automation/scheduler.py` |
+| `automation_run`（v1.12.0） | `id, automation_id, status ∈ running/done/failed, session_id(产出会话), route, answer_preview(前120字), error, duration_ms, started_at, finished_at` | 运行历史；产物即普通会话（thread_id=`auto-{id}-{ts}`），不另造结果存储 |
+| `notification`（v1.12.0） | `id, user_id→user(id), type(automation/task), title, body, read(默认0), created_at` | 站内通知（逐用户落行）；生产方：自动化执行 + 入库任务收口 |
+| `favorite`（v1.12.0） | `id, user_id, target_type ∈ session, target_id, created_at, UNIQUE(user_id,target_type,target_id)` | 会话收藏（幂等）；孤儿行在 list 时自动清理 |
 
 `agent` 表 v1.8.2/v1.8.3 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
 

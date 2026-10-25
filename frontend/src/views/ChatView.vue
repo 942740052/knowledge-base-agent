@@ -126,6 +126,17 @@
                   重新生成
                 </button>
               </div>
+              <!-- v1.12 追问推荐（SSE suggest 事件，点击即问） -->
+              <div
+                v-if="i === messages.length - 1 && suggestChips.length && !streaming"
+                class="ma-suggest"
+              >
+                <AppIcon name="sparkles" :size="12" class="ma-suggest-ic" />
+                <button
+                  v-for="q in suggestChips" :key="q" type="button"
+                  class="ma-suggest-chip" @click="ask(q)"
+                >{{ q }}</button>
+              </div>
             </div>
           </template>
 
@@ -438,6 +449,7 @@ interface Msg {
 const route = useRoute()
 const messages = ref<Msg[]>([])
 const threadId = ref('')
+const suggestChips = ref<string[]>([])  // v1.12 追问推荐（仅最后一轮展示）
 const input = ref('')
 const streaming = ref(false)
 const streamHtml = ref('')
@@ -886,6 +898,7 @@ function streamQuestion(q: string) {
   streaming.value = true
   streamHtml.value = ''
   stages.value = { rewrite: 'running' }
+  suggestChips.value = []  // v1.12：新一轮开始清空上一轮追问推荐
   if (!threadId.value) threadId.value = crypto.randomUUID()
   let full = ''
   // @ 限定（v1.8 StageC）：发送前快照，extras 带上后立即清空（单发生效）；
@@ -938,6 +951,10 @@ function streamQuestion(q: string) {
     // 刷新侧栏会话列表即可看到新标题（离线/失败后端不触发）
     () => {
       window.dispatchEvent(new Event('zhiku:sessions-updated'))
+    },
+    // v1.12.0：追问推荐（event: suggest，瞬时事件）——渲染在最后一条回答下方
+    (data: { questions?: string[] }) => {
+      suggestChips.value = (data.questions || []).slice(0, 3)
     },
   )
 }

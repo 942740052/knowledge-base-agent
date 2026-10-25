@@ -198,6 +198,16 @@ def _split_and_add(cfg, source: str, stages: list) -> list[Document]:
     return chunks
 
 
+def _notify_admins(cfg, title: str, body: str | None = None) -> None:
+    """给全部管理员落站内通知（v1.12.0 通知中心生产方：任务收口）。"""
+    try:
+        from db import create_notification, list_admin_ids
+        for uid in list_admin_ids(cfg.db_path_abs):
+            create_notification(cfg.db_path_abs, uid, "task", title, body)
+    except Exception as e:  # noqa: BLE001 —— 通知是旁路，不影响任务
+        logger.warning("管理员通知落库失败（降级跳过）：%s", e)
+
+
 def _enrich_doc_meta(cfg, source: str) -> None:
     """后台生成文档摘要与标签（v1.11.0，对齐 WeKnora auto_tag）。
 
@@ -241,6 +251,8 @@ def _reindex_one(cfg, req_source: str, task_id: int) -> None:
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, str(path), "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
+        # v1.12.0：任务收口通知（管理员）
+        _notify_admins(cfg, f"重索引完成：{path.name}", f"共 {len(chunks)} 个切片")
         # v1.11.0：重索引成功后同步生成摘要标签（本就在后台线程，可承受
         # 一次 LLM 调用；失败内部只 WARN，不影响任务状态）
         if not cfg.offline and cfg.doc_meta_enrich:
@@ -248,6 +260,7 @@ def _reindex_one(cfg, req_source: str, task_id: int) -> None:
     except Exception as e:  # noqa: BLE001 —— 后台任务失败落任务与元数据，不炸进程
         upsert_doc_meta(cfg.db_path_abs, str(path), "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
+        _notify_admins(cfg, f"重索引失败：{path.name}", str(e)[:200])
 
 
 @router.get("")
@@ -287,9 +300,12 @@ def upload(file: UploadFile, background: BackgroundTasks,
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, str(dest), "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
+        # v1.12.0：任务收口通知（管理员）
+        _notify_admins(cfg, f"文档入库完成：{name}", f"共 {len(chunks)} 个切片")
     except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
         upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
+        _notify_admins(cfg, f"文档入库失败：{name}", str(e)[:200])
         raise
     # v1.11.0：摘要标签后台生成（不阻塞上传响应；TestClient 同步执行
     # BackgroundTasks，响应返回时已收口）

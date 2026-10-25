@@ -98,6 +98,7 @@ export function chatStream(
   extras?: ChatExtras,
   onError?: (message: string) => void,
   onMeta?: (data: { session_title?: string }) => void,
+  onSuggest?: (data: { questions?: string[] }) => void,
 ): AbortController {
   const controller = new AbortController()
   const token = localStorage.getItem('zhiku_token')
@@ -148,6 +149,7 @@ export function chatStream(
             else if (event === 'stage') onStage?.(data.stage, data.status)
             else if (event === 'final') onFinal(data)
             else if (event === 'meta') onMeta?.(data)
+            else if (event === 'suggest') onSuggest?.(data)
           }
           return consume()
         })
