@@ -28,6 +28,30 @@
       </div>
     </div>
 
+    <!-- ===== v1.17 知识库卡片行（admin 管理 / 全员浏览） ===== -->
+    <section v-if="kbs.length" class="kb-kbrow">
+      <div class="kb-kbrow-head">
+        <span class="kb-kbrow-title">知识库（{{ kbs.length }}）</span>
+        <button v-if="isAdmin" type="button" class="kb-cta" @click="openKbForm()">
+          <AppIcon name="plus" :size="13" /> 新建知识库
+        </button>
+      </div>
+      <div class="kb-kb-grid">
+        <button
+          v-for="kb in kbs" :key="kb.id" type="button"
+          class="kb-kb-card" :class="{ 'is-active': kbFilter === kb.id, 'is-off': !kb.enabled }"
+          @click="toggleKbFilter(kb.id)"
+        >
+          <span class="kb-kb-name">{{ kb.name }}</span>
+          <span class="kb-kb-type" :class="'is-' + kb.kb_type">{{ kb.kb_type === 'faq' ? 'FAQ' : '文档' }}</span>
+          <span v-if="!kb.enabled" class="kb-kb-off">已停用</span>
+          <span class="kb-kb-meta">{{ kb.chunk_size }} / {{ kb.chunk_overlap }}</span>
+          <span v-if="isAdmin && kb.id !== 1" class="kb-kb-del" title="删除知识库"
+                @click.stop="delKb(kb)">×</span>
+        </button>
+      </div>
+    </section>
+
     <!-- ===== 文档卡片网格（WeKnora KB 卡风格） ===== -->
     <div class="kb-grid">
       <article v-for="d in filtered" :key="d.source" class="kb-card" @click="goDetail()">
@@ -111,11 +135,47 @@
         </li>
       </ul>
     </section>
+      <!-- ===== 新建知识库对话框（WeKnora 基本信息 + 分块设置） ===== -->
+    <div v-if="kbFormOpen" class="kb-mask" @click.self="kbFormOpen = false">
+      <div class="kb-dlg">
+        <div class="kb-dlg-title">新建知识库</div>
+        <label class="kb-dlg-field"><span>名称</span>
+          <input v-model.trim="kbForm.name" class="kb-dlg-input" placeholder="如 FAQ 常见问题库" />
+        </label>
+        <label class="kb-dlg-field"><span>描述（可选）</span>
+          <input v-model.trim="kbForm.description" class="kb-dlg-input" placeholder="一句话说明用途" />
+        </label>
+        <div class="kb-dlg-field"><span>知识库类型</span>
+          <div class="kb-dlg-seg">
+            <button type="button" class="kb-dlg-seg-btn" :class="{ on: kbForm.kb_type === 'document' }"
+                    @click="kbForm.kb_type = 'document'">文档</button>
+            <button type="button" class="kb-dlg-seg-btn" :class="{ on: kbForm.kb_type === 'faq' }"
+                    @click="kbForm.kb_type = 'faq'">问答</button>
+          </div>
+          <div class="kb-dlg-hint">文档型支持文件解析与分块；FAQ 型适合问答对数据。</div>
+        </div>
+        <div class="kb-dlg-row2">
+          <label class="kb-dlg-field"><span>切块大小</span>
+            <input v-model.number="kbForm.chunk_size" type="number" min="100" max="4000" class="kb-dlg-input" />
+          </label>
+          <label class="kb-dlg-field"><span>切块重叠</span>
+            <input v-model.number="kbForm.chunk_overlap" type="number" min="0" max="1000" class="kb-dlg-input" />
+          </label>
+        </div>
+        <div class="kb-dlg-bar">
+          <button type="button" class="kb-cta" :disabled="kbSaving" @click="saveKb">
+            {{ kbSaving ? '创建中…' : '创建知识库' }}
+          </button>
+          <button type="button" class="kb-dlg-cancel" @click="kbFormOpen = false">取消</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
@@ -127,6 +187,64 @@ const isAdmin = auth.isAdmin
 interface DocRow { source: string; chunks: number; sections: string[]; pct: number }
 
 const docs = ref<DocRow[]>([])
+// v1.17 多知识库
+const kbs = ref<any[]>([])
+const kbFilter = ref<number | null>(null)
+const kbFormOpen = ref(false)
+const kbSaving = ref(false)
+const kbForm = ref<any>({
+  name: '', description: '', kb_type: 'document', chunk_size: 600, chunk_overlap: 100,
+})
+
+function openKbForm() {
+  kbForm.value = { name: '', description: '', kb_type: 'document', chunk_size: 600, chunk_overlap: 100 }
+  kbFormOpen.value = true
+}
+
+async function saveKb() {
+  if (!kbForm.value.name) return
+  kbSaving.value = true
+  try {
+    // collection_name 由名称生成（拼音不可靠，用 kb_<id 前缀随机>——后端要求唯一；
+    // 前端按名称生成安全 slug，冲突时后端 400 提示）
+    const slug = 'kb_' + (kbForm.value.name.replace(/[^a-zA-Z0-9_-]/g, '') ||
+      Math.random().toString(36).slice(2, 8)) + '_' + Math.random().toString(36).slice(2, 6)
+    await api.post('/kbs', { ...kbForm.value, collection_name: slug })
+    kbFormOpen.value = false
+    await loadKbs()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    kbSaving.value = false
+  }
+}
+
+async function delKb(kb: any) {
+  try {
+    await ElMessageBox.confirm(`删除知识库「${kb.name}」？库内需先清空文档。`, '删除确认', { type: 'warning' })
+  } catch { return }
+  try {
+    await api.delete(`/kbs/${kb.id}`)
+    if (kbFilter.value === kb.id) kbFilter.value = null
+    await loadKbs()
+  } catch {
+    /* 拦截器已提示（含「还有文档」400） */
+  }
+}
+
+function toggleKbFilter(id: number) {
+  kbFilter.value = kbFilter.value === id ? null : id
+  loadDocs()
+}
+
+async function loadKbs() {
+  try {
+    const { data } = await api.get('/kbs')
+    kbs.value = data
+  } catch {
+    kbs.value = []  // 非 admin 403 → 隐藏 KB 行（仅 admin 管理）
+  }
+}
 const search = ref('')
 const sortBy = ref<'updated' | 'chunks' | 'name'>('updated')
 
@@ -170,15 +288,24 @@ const statDocs = computed(() => docs.value.length)
 const statChunks = computed(() => docs.value.reduce((a, d) => a + d.chunks, 0))
 const statSections = computed(() => docs.value.reduce((a, d) => a + (d.sections?.length || 0), 0))
 
+async function loadDocs() {
+  try {
+    const { data } = await api.get('/docs', kbFilter.value ? { params: { kb_id: kbFilter.value } } : {})
+    const max = Math.max(1, ...data.map((d: any) => d.chunks || 0))
+    docs.value = data.map((d: any) => ({
+      source: d.source,
+      chunks: d.chunks || 0,
+      sections: d.sections || [],
+      pct: Math.round(((d.chunks || 0) / max) * 100),
+    }))
+  } catch {
+    docs.value = []
+  }
+}
+
 onMounted(async () => {
-  const { data } = await api.get('/docs')
-  const max = Math.max(1, ...data.map((d: any) => d.chunks || 0))
-  docs.value = data.map((d: any) => ({
-    source: d.source,
-    chunks: d.chunks || 0,
-    sections: d.sections || [],
-    pct: Math.round(((d.chunks || 0) / max) * 100),
-  }))
+  await loadKbs()
+  await loadDocs()
 })
 </script>
 
@@ -191,6 +318,74 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 22px;
+}
+
+/* ---- v1.17 知识库卡片行 ---- */
+.kb-kbrow { display: flex; flex-direction: column; gap: 10px; }
+.kb-kbrow-head { display: flex; align-items: center; justify-content: space-between; }
+.kb-kbrow-title { font-size: 13px; font-weight: 600; color: var(--zhiku-ink-2); }
+.kb-kb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.kb-kb-card {
+  position: relative;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  background: var(--zhiku-card); border: 1px solid var(--zhiku-border);
+  border-radius: 10px; padding: 12px 14px;
+  font-family: inherit; cursor: pointer; text-align: left;
+  transition: border-color .15s, box-shadow .15s;
+}
+.kb-kb-card:hover { border-color: var(--zhiku-primary); }
+.kb-kb-card.is-active { border-color: var(--zhiku-primary); background: var(--zhiku-brand-wash); }
+.kb-kb-card.is-off { opacity: .6; }
+.kb-kb-name { font-size: 13px; font-weight: 600; color: var(--zhiku-ink); }
+.kb-kb-type {
+  font-family: var(--zhiku-font-mono); font-size: 10px;
+  border-radius: 999px; padding: 2px 8px;
+}
+.kb-kb-type.is-document { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+.kb-kb-type.is-faq { background: #fdf3e3; color: var(--zhiku-state-warning); }
+.kb-kb-off { font-size: 10.5px; color: var(--zhiku-state-error); }
+.kb-kb-meta { font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3); margin-left: auto; }
+.kb-kb-del {
+  position: absolute; top: 4px; right: 8px;
+  border: none; background: transparent; color: var(--zhiku-ink-3);
+  font-size: 14px; cursor: pointer; line-height: 1;
+}
+.kb-kb-del:hover { color: var(--zhiku-state-error); }
+
+/* ---- 新建知识库对话框 ---- */
+.kb-mask {
+  position: fixed; inset: 0; z-index: 3000;
+  background: rgba(20, 26, 23, .4);
+  display: flex; align-items: center; justify-content: center;
+}
+.kb-dlg {
+  width: 460px; background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: 14px;
+  box-shadow: var(--zhiku-shadow-2); padding: 20px;
+}
+.kb-dlg-title { font-size: 15px; font-weight: 700; color: var(--zhiku-ink); margin-bottom: 14px; }
+.kb-dlg-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--zhiku-ink-2); }
+.kb-dlg-input {
+  height: 36px; padding: 0 10px; border: 1px solid var(--zhiku-border);
+  border-radius: 8px; background: var(--zhiku-card);
+  font-family: inherit; font-size: 13px; color: var(--zhiku-ink); outline: none;
+  box-sizing: border-box; width: 100%;
+}
+.kb-dlg-input:focus { border-color: var(--zhiku-ring); }
+.kb-dlg-seg { display: inline-flex; gap: 2px; height: 34px; padding: 3px; background: var(--zhiku-surface-2); border-radius: 8px; }
+.kb-dlg-seg-btn {
+  height: 28px; padding: 0 16px; border: none; background: transparent;
+  border-radius: 6px; font-family: inherit; font-size: 12.5px;
+  color: var(--zhiku-ink-2); cursor: pointer;
+}
+.kb-dlg-seg-btn.on { background: var(--zhiku-card); color: var(--zhiku-ink); font-weight: 500; }
+.kb-dlg-hint { font-size: 11px; color: var(--zhiku-ink-3); }
+.kb-dlg-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kb-dlg-bar { display: flex; gap: 8px; margin-top: 16px; }
+.kb-dlg-cancel {
+  border: 1px solid var(--zhiku-border); background: var(--zhiku-card);
+  border-radius: 8px; padding: 8px 16px; font-family: inherit;
+  font-size: 12.5px; color: var(--zhiku-ink-2); cursor: pointer;
 }
 
 /* ---- WeKnora 式页头 ---- */

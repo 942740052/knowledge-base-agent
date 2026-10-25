@@ -54,6 +54,10 @@
             <AppIcon name="search" :size="14" class="docs-search-ic" />
             <input v-model="search" type="text" placeholder="搜索文件名…">
           </div>
+          <select v-model="uploadKbId" class="docs-kb-select" title="上传目标知识库">
+            <option :value="0">上传到：默认知识库</option>
+            <option v-for="kb in kbOptions" :key="kb.id" :value="kb.id">上传到：{{ kb.name }}</option>
+          </select>
           <div class="docs-seg" role="group" aria-label="类型筛选">
             <button
               v-for="t in extFilters" :key="t" type="button"
@@ -234,6 +238,18 @@ interface Folder {
 }
 
 const rows = ref<DocRow[]>([])
+// v1.17：上传目标知识库
+const uploadKbId = ref<number>(0)
+const kbOptions = ref<any[]>([])
+
+async function loadKbOptions() {
+  try {
+    const { data } = await api.get('/kbs', { params: { enabled: 1 } })
+    kbOptions.value = data
+  } catch {
+    kbOptions.value = []
+  }
+}
 const folders = ref<Folder[]>([])
 const folderId = ref<number | null>(null) // null=全部 / -1=未分类 / 文件夹 id
 const search = ref('')
@@ -290,6 +306,8 @@ async function load() {
 async function onFiles(file: any) {
   const fd = new FormData()
   fd.append('file', file.raw)
+  // v1.17：上传目标知识库（默认 = 默认库）
+  if (uploadKbId.value) fd.append('kb_id', String(uploadKbId.value))
   try {
     const { data } = await api.post('/docs', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
@@ -446,7 +464,10 @@ async function saveChunk(c: any) {
 
 const shortTime = (t: string) => (t || '').replace('T', ' ').slice(5, 16)
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  loadKbOptions()
+})
 </script>
 
 <style scoped>
@@ -610,6 +631,12 @@ onMounted(load)
   color: var(--zhiku-ink);
 }
 .docs-search input::placeholder { color: var(--zhiku-ink-3); }
+.docs-kb-select {
+  height: 36px; padding: 0 10px; border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md); background: var(--zhiku-card);
+  font-family: inherit; font-size: 12.5px; color: var(--zhiku-ink-2);
+  outline: none; cursor: pointer;
+}
 .docs-seg {
   display: flex;
   align-items: center;

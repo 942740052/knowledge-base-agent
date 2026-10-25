@@ -1801,6 +1801,77 @@ CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 
 **4）实测与回归**：pytest **215/215**（212 基线 + 3 新增）+ `npm run build` 通过；浏览器 E2E——搜索「大模型幻觉」真实命中 10 个切片（bge-m3 在线嵌入），结果卡含来源名/节标题/**相似度徽章**（58.3% 橙 / 48.4% 橙分档着色）/全文折叠展开。**实现期修正**：chromadb 首次并发建 PersistentClient 偶发瞬时 `KeyError`（缓存竞争，同路径二次创建即成功）→ search 入口加重试一次。
 
+#### v1.17.0 全量对齐 WeKnora：多知识库注册表 + KB 类型（2026-10-25）
+
+> **架构决策**：WeKnora 的核心模型是**多知识库**（每库独立向量存储 / 类型 / 分块配置）。本项目此前为单 collection + 空间授权视图（v1.9 口径：空间不动检索内核）。本批引入 **KB 注册表**：每库独立 Chroma collection + 类型（document/faq）+ 分块参数；检索侧做**多库融合**（向量逐库检索按相似度归并 + BM25 语料跨库拼接，重排/阈值内核零改动）；空间授权（doc_visibility 按 source）跨库通用不受影响。
+
+**1）数据模型（`db.py`）**
+
+```sql
+CREATE TABLE IF NOT EXISTS knowledge_base (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL,
+    description     TEXT    NOT NULL DEFAULT '',
+    kb_type         TEXT    NOT NULL DEFAULT 'document' CHECK(kb_type IN ('document','faq')),
+    collection_name TEXT    NOT NULL UNIQUE,
+    chunk_size      INTEGER NOT NULL DEFAULT 600,
+    chunk_overlap   INTEGER NOT NULL DEFAULT 100,
+    enabled         INTEGER NOT NULL DEFAULT 1,
+    creator_id      INTEGER REFERENCES user(id),
+    created_at      TEXT    NOT NULL
+);
+-- doc_meta 幂等加列：kb_id INTEGER DEFAULT 1（存量文档归属默认库）
+```
+
+默认种子（init_db 幂等）：`默认知识库`（collection=kb_collection，type=document）——存量数据零迁移。
+
+**2）db.py 新增函数**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `list_kbs` / `get_kb` / `get_kb_by_collection` | 常规读 | `list_kbs(enabled_only=True)` |
+| `create_kb` | `(db_path, name, description, kb_type, collection_name, chunk_size, chunk_overlap, creator_id) -> dict` | collection_name 唯一 |
+| `update_kb` / `delete_kb` | 白名单更新 / 删除（**有文档 → 400 在 API 层**） | — |
+| `set_doc_kb` | `(db_path, source, kb_id) -> bool` | doc_meta.kb_id 回填 |
+| `count_kb_docs` | `(db_path, kb_id) -> int` | 删除闸 |
+
+**3）检索内核（`retrieval/hybrid.py` 多库融合，重排/阈值零改动）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `vector_search_multi` | `(query, collections: list, k, visible) -> list[Document]` | 逐库 `search_with_score` → distance→similarity → **跨库归并取前 k**（同名 content 去重保最优） |
+| `build_hybrid_ctx_multi` | `(collections, cfg) -> (corpus拼接, None)` | 语料跨库拼接（BM25 通道一次构建）；非 hybrid/离线返回 (None, None) |
+| `hybrid_retrieve`（改） | 新增可选 `collections: list \| None` | 传入时向量通道走 `vector_search_multi`；未传行为不变（单库兼容） |
+
+**4）链路接线**
+
+| 层 | 改动 |
+|---|---|
+| `graph.build_graph` | 新参 `kb_ids: list[int] \| None`（None=全部启用库）→ 读注册表 → collections 列表 → `hybrid_retrieve(..., collections=…)`；config.collection_name 作为兜底单库 |
+| `api/chat.py` | `ChatBody.kb_ids: list[int] \| None` 透传 build_graph（@ mention / bindings / 可见性仍按 source 跨库生效） |
+| `api/docs.py` | upload/reindex 表单加 `kb_id`（缺省=默认库）→ `_split_and_add` 用该库 collection_name + chunk 参数；`_sync_chunks` 不变（chunk 表按 source 全局唯一） |
+| `api/knowledge.py::search` | 支持多库：逐库检索归并（复用 vector_search_multi）+ 可选 kb_id 过滤 |
+| 校验 | kb_id 不存在/停用 → 400；collection_name 冲突 400 |
+
+**5）前端**
+
+| 文件 | 改动 |
+|---|---|
+| `views/KbOverviewView.vue` | 顶部新增 **KB 卡片行**（名称/类型徽标 文档·FAQ/描述/分块参数/启停）+ 「新建知识库」对话框（类型 radio 文档/问答 + 分块参数，对齐 WeKnora 基本信息/分块设置）+ 文档区 KB 下拉过滤 |
+| `views/ChatView.vue` | @ 弹层顶部新增 **KB 多选 chips**（勾选 → ChatBody.kb_ids；全不选 = 全部启用库） |
+| `views/KnowledgeSearchView.vue` | KB 下拉过滤（可选） |
+
+**6）测试（`tests/test_weknora_v117.py`）**
+
+| 用例 | 断言 |
+|---|---|
+| db：KB CRUD / 默认种子幂等 / collection 唯一 / 删除闸 | — |
+| 多库融合（离线） | 两个临时库各存不同文档 → vector_search_multi 跨库归并；hybrid_retrieve_multi 命中两库内容 |
+| API | KB CRUD admin 闸 / collection 冲突 400 / 有文档拒删 400；upload 带 kb_id → 文档落对应库（doc_meta.kb_id 断言）+ list 过滤；chat kb_ids 生效（离线图） |
+| 回归 | 全量 pytest + `npm run build` |
+
+**7）实测与回归**：pytest **219/219**（215 基线 + 4 新增）+ `npm run build` 通过；在线 E2E 五步全过——浏览器新建「FAQ 常见问题库」（faq/400/50）✅ → 上传 faq.md 到该库（2 chunks per-KB 分块）✅ → `/docs?kb_id` 归属断言 ✅ → 跨库知识搜索两查命中 ✅ → **chat kb_ids 限定 FAQ 库真实生效**（route=kb，答案「满1年5天、满10年10天、满20年15天 [1]」正是 FAQ 内容）✅。**实现期修正三处**：① FastAPI 标量参数不从 multipart 表单绑定——upload 的 kb_id 必须 `Form(default=0)`（实测 POST data 被静默丢弃，doc_meta.kb_id 落 1）；② /docs 列表只扫默认 collection——多库文档不可见 → `_list_sources_all` 跨库聚合（detail/delete/spaces 同步，delete 按归属库删向量）；③ build_graph 的 `list_kbs` 在 init_db 之前调用（老测试临时库未先建表 → no such table）→ 注册表读取前幂等 init_db。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

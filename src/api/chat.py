@@ -117,6 +117,7 @@ class ChatBody(BaseModel):
     mention_sources: list[str] | None = None   # v1.8 StageC：@ 文档限定检索
     attachments: list[dict] | None = None      # v1.8 StageD：附件（{id, name}）
     params: dict | None = None           # v1.9：检索参数（白名单校验，见 _clean_params）
+    kb_ids: list[int] | None = None      # v1.17：多知识库选择（None/空 = 全部启用库）
 
 
 # ===== v1.9 检索参数（per-request，不写回配置）=====
@@ -460,7 +461,8 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         chat_model = get_chat_model(cfg, overrides)
     graph = build_graph(cfg, user, chat_model=chat_model, agent=agent,
                         mentions=body.mention_sources or None,
-                        attachments=attachments)
+                        attachments=attachments,
+                        kb_ids=body.kb_ids or None)
     tid = body.thread_id or str(uuid.uuid4())
     # ===== v1.10.0 分叉会话上下文播种（对齐 WeKnora session_fork）=====
     # 检查点无历史但 qa_record 有轮次 = 分叉会话（复制了问答记录而无

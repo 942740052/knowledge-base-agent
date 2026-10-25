@@ -268,6 +268,20 @@ CREATE TABLE IF NOT EXISTS search_provider (
     creator_id  INTEGER REFERENCES user(id),
     created_at  TEXT    NOT NULL
 );
+-- ===== v1.17.0 多知识库注册表（对齐 WeKnora 多 KB 架构）=====
+-- 每库独立 Chroma collection + 类型 + 分块参数；doc_meta.kb_id 归属
+CREATE TABLE IF NOT EXISTS knowledge_base (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT    NOT NULL,
+    description     TEXT    NOT NULL DEFAULT '',
+    kb_type         TEXT    NOT NULL DEFAULT 'document' CHECK(kb_type IN ('document','faq')),
+    collection_name TEXT    NOT NULL UNIQUE,
+    chunk_size      INTEGER NOT NULL DEFAULT 600,
+    chunk_overlap   INTEGER NOT NULL DEFAULT 100,
+    enabled         INTEGER NOT NULL DEFAULT 1,
+    creator_id      INTEGER REFERENCES user(id),
+    created_at      TEXT    NOT NULL
+);
 """
 
 
@@ -331,6 +345,8 @@ def _migrate_agent(conn: sqlite3.Connection) -> None:
 _ENRICH_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "chunk": [("questions", "TEXT")],
     "doc_meta": [("summary", "TEXT"), ("tags", "TEXT")],
+    # v1.17.0：文档归属知识库（默认库 id=1，存量数据零迁移）
+    "doc_meta": [("summary", "TEXT"), ("tags", "TEXT"), ("kb_id", "INTEGER DEFAULT 1")],
 }
 
 
@@ -352,6 +368,15 @@ def init_db(db_path: str) -> None:
                     "INSERT INTO user (username, password_hash, role, created_at) "
                     "VALUES (?, ?, ?, ?)",
                     ("cli_user", "(seed)", "admin", now),
+                )
+            # v1.17.0：默认知识库种子（幂等）——存量 collection 与文档归属于此
+            if conn.execute("SELECT COUNT(*) FROM knowledge_base").fetchone()[0] == 0:
+                conn.execute(
+                    "INSERT INTO knowledge_base"
+                    " (name, description, kb_type, collection_name, creator_id, created_at)"
+                    " VALUES (?, ?, 'document', ?, 1, ?)",
+                    ("默认知识库", "存量文档所在库（自动创建）",
+                     "kb_collection", now),
                 )
     finally:
         conn.close()
@@ -2597,5 +2622,139 @@ def set_search_provider_check(
                    WHERE id = ?""",
                 (status, error, now, provider_id),
             )
+    finally:
+        conn.close()
+
+
+# =====================================================================
+# v1.17.0 多知识库注册表（对齐 WeKnora 多 KB 架构）
+# =====================================================================
+
+def list_kbs(db_path: str, enabled_only: bool = False) -> list[dict]:
+    """知识库列表（created_at 升序——默认库恒在最前）。"""
+    conn = get_conn(db_path)
+    try:
+        where = "WHERE enabled = 1" if enabled_only else ""
+        rows = conn.execute(
+            f"SELECT * FROM knowledge_base {where} ORDER BY id ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_kb(db_path: str, kb_id: int) -> dict | None:
+    """单条知识库；不存在返回 None。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM knowledge_base WHERE id = ?", (kb_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_kb_by_collection(db_path: str, collection_name: str) -> dict | None:
+    """按 collection_name 查（唯一性校验用）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM knowledge_base WHERE collection_name = ?",
+            (collection_name,),
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_kb(
+    db_path: str, name: str, description: str, kb_type: str,
+    collection_name: str, chunk_size: int, chunk_overlap: int, creator_id: int,
+) -> dict:
+    """新建知识库（API 层已校验唯一性/语义）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                """INSERT INTO knowledge_base
+                   (name, description, kb_type, collection_name,
+                    chunk_size, chunk_overlap, creator_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (name, description, kb_type, collection_name,
+                 int(chunk_size), int(chunk_overlap), creator_id, now),
+            )
+            row = conn.execute(
+                "SELECT * FROM knowledge_base WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+_KB_UPDATE_KEYS = ("name", "description", "kb_type", "chunk_size",
+                   "chunk_overlap", "enabled")
+
+
+def update_kb(db_path: str, kb_id: int, config: dict) -> bool:
+    """部分更新（白名单键；collection_name 建后不可改——向量库路径绑定）。"""
+    sets: dict = {}
+    for k in _KB_UPDATE_KEYS:
+        if k not in config:
+            continue
+        v = config[k]
+        if k in ("chunk_size", "chunk_overlap", "enabled"):
+            v = int(v)
+        sets[k] = v
+    if not sets:
+        return False
+    clause = ", ".join(f"{k} = ?" for k in sets)
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                f"UPDATE knowledge_base SET {clause} WHERE id = ?",
+                (*sets.values(), kb_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def count_kb_docs(db_path: str, kb_id: int) -> int:
+    """库内文档数（删除闸：>0 拒删）。doc_meta.kb_id 缺失视为默认库。"""
+    conn = get_conn(db_path)
+    try:
+        return conn.execute(
+            "SELECT COUNT(*) FROM doc_meta WHERE COALESCE(kb_id, 1) = ?",
+            (kb_id,),
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def delete_kb(db_path: str, kb_id: int) -> int:
+    """删除知识库注册行（不删 Chroma 数据——拒删闸在 API 层）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM knowledge_base WHERE id = ?", (kb_id,)
+            )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def set_doc_kb(db_path: str, source: str, kb_id: int) -> bool:
+    """设置文档归属知识库（v1.17.0）。doc_meta 无此行返回 False。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE doc_meta SET kb_id = ? WHERE source = ?", (kb_id, source)
+            )
+        return cur.rowcount > 0
     finally:
         conn.close()

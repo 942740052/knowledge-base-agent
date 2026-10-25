@@ -22,7 +22,7 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from langchain_core.documents import Document
 from pydantic import BaseModel
@@ -98,6 +98,7 @@ class FolderBody(BaseModel):
 
 class ReindexBody(BaseModel):
     sources: list[str]
+    kb_id: int | None = None  # v1.17：重索引目标库（None = 维持原归属/默认库）
 
 
 class ChunkBody(BaseModel):
@@ -166,7 +167,7 @@ def _sync_chunks(cfg, chunks: list[Document]) -> None:
         replace_chunks(cfg.db_path_abs, src, rows)
 
 
-def _split_and_add(cfg, source: str, stages: list) -> list[Document]:
+def _split_and_add(cfg, source: str, stages: list, kb: dict | None = None) -> list[Document]:
     """加载 → 切分 → 向量入库（上传与重索引共用），记录阶段时间线。
 
     v1.11.0 问题增强（在线 + chunk_questions 开启）：为切片生成「可能的
@@ -174,8 +175,14 @@ def _split_and_add(cfg, source: str, stages: list) -> list[Document]:
     metadata 双写 SQLite。任何一步失败降级普通嵌入，不阻塞入库。
     """
     docs = load_document(source)
-    chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+    # v1.17.0 多知识库：kb 行非空时使用该库的 collection_name 与分块参数
+    chunk_size = kb["chunk_size"] if kb else cfg.chunk_size
+    chunk_overlap = kb["chunk_overlap"] if kb else cfg.chunk_overlap
+    collection_name = kb["collection_name"] if kb else cfg.collection_name
+    chunks = split_documents(docs, build_splitter(chunk_size, chunk_overlap))
     stages.append({"stage": "split", "at": _now(), "chunks": len(chunks)})
+    if kb:
+        stages[-1]["kb"] = kb["name"]
     embeddings = None
     if not cfg.offline and cfg.chunk_questions:
         model = resolve_ingest_model(cfg)
@@ -192,10 +199,37 @@ def _split_and_add(cfg, source: str, stages: list) -> list[Document]:
                         doc.metadata["questions"] = json.dumps(qs, ensure_ascii=False)
         stages.append({"stage": "questions", "at": _now(),
                        "enhanced": embeddings is not None})
-    add_documents(chunks, get_embedder(cfg), cfg.collection_name, cfg.persist_dir_abs,
+    add_documents(chunks, get_embedder(cfg), collection_name, cfg.persist_dir_abs,
                   embeddings=embeddings)
     stages.append({"stage": "embed", "at": _now()})
     return chunks
+
+
+def _list_sources_all(cfg) -> list[dict]:
+    """跨全部启用知识库聚合文档列表（v1.17.0 多库）。
+
+    逐库 list_sources 按 source 合并（同 source 理论上只在一个库——
+    上传按 kb 归属写库；老数据在默认库）。
+    """
+    from db import list_kbs
+    seen: dict[str, dict] = {}
+    kbs = list_kbs(cfg.db_path_abs, enabled_only=True)
+    names = [k["collection_name"] for k in kbs] or [cfg.collection_name]
+    for coll_name in dict.fromkeys(names):  # 保序去重
+        try:
+            for row in list_sources(coll_name, cfg.persist_dir_abs, get_embedder(cfg)):
+                seen.setdefault(row["source"], row)
+        except Exception as e:  # noqa: BLE001 —— 单库不可达跳过（FR-026）
+            logger.warning("知识库 collection「%s」不可达，跳过列示：%s", coll_name, e)
+    return sorted(seen.values(), key=lambda r: r["source"])
+
+
+def _resolve_collection_name(cfg, source: str) -> str:
+    """按文档归属解析 collection（v1.17）：doc_meta.kb_id → 该库；缺失回默认。"""
+    from db import get_kb
+    meta = list_doc_meta(cfg.db_path_abs).get(source) or {}
+    kb = get_kb(cfg.db_path_abs, meta.get("kb_id") or 1)
+    return kb["collection_name"] if kb else cfg.collection_name
 
 
 def _notify_admins(cfg, title: str, body: str | None = None) -> None:
@@ -234,7 +268,7 @@ def _enrich_doc_meta(cfg, source: str) -> None:
         logger.warning("文档摘要标签生成失败（降级跳过）：%s", e)
 
 
-def _reindex_one(cfg, req_source: str, task_id: int) -> None:
+def _reindex_one(cfg, req_source: str, task_id: int, kb: dict | None = None) -> None:
     """单文档重索引（BackgroundTasks 线程池执行，v1.7）。
 
     优先取原始 source 路径（上传与 build 的 source 元数据均为文件绝对路径），
@@ -247,9 +281,12 @@ def _reindex_one(cfg, req_source: str, task_id: int) -> None:
     try:
         if not path.exists():
             raise FileNotFoundError(f"源文件不存在：{path}")
-        chunks = _split_and_add(cfg, str(path), stages)
+        chunks = _split_and_add(cfg, str(path), stages, kb=kb)
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, str(path), "indexed", chunk_count=len(chunks))
+        if kb:
+            from db import set_doc_kb
+            set_doc_kb(cfg.db_path_abs, str(path), kb["id"])
         finish_task(cfg.db_path_abs, task_id, "done", stages)
         # v1.12.0：任务收口通知（管理员）
         _notify_admins(cfg, f"重索引完成：{path.name}", f"共 {len(chunks)} 个切片")
@@ -264,9 +301,16 @@ def _reindex_one(cfg, req_source: str, task_id: int) -> None:
 
 
 @router.get("")
-def list_docs(user: dict = Depends(get_current_user)):
+def list_docs(kb_id: int | None = None, user: dict = Depends(get_current_user)):
     cfg = get_cfg()
-    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    init_db(cfg.db_path_abs)
+    rows = _list_sources_all(cfg)
+    if kb_id:
+        # v1.17：按知识库过滤（doc_meta.kb_id，缺失视为默认库 1）
+        metas0 = list_doc_meta(cfg.db_path_abs)
+        rows = [r for r in rows
+                if (metas0.get(r["source"]) or {}).get("kb_id") == kb_id
+                or (kb_id == 1 and (metas0.get(r["source"]) or {}).get("kb_id") is None)]
     # 可见性过滤（FR-029）：admin 全量；employee 仅可见已授权来源
     if user["role"] != "admin":
         visible = set(get_visibility(cfg.db_path_abs, "employee"))
@@ -287,18 +331,26 @@ def list_docs(user: dict = Depends(get_current_user)):
 
 @router.post("")
 def upload(file: UploadFile, background: BackgroundTasks,
-           user: dict = Depends(require_admin)):
+           kb_id: int = Form(default=0), user: dict = Depends(require_admin)):
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容：chunk.questions / doc_meta.summary 等列幂等补齐
+    from db import get_kb, set_doc_kb
+    kb = None
+    if kb_id:
+        kb = get_kb(cfg.db_path_abs, kb_id)
+        if kb is None or not kb.get("enabled"):
+            raise HTTPException(400, "目标知识库不存在或已停用")
     name = Path(file.filename or "").name or "unnamed"
     dest = Path(cfg.data_dir_abs) / name
     dest.write_bytes(file.file.read())
     task_id = create_task(cfg.db_path_abs, str(dest), "upload")
     stages = [{"stage": "load", "at": _now()}]
     try:
-        chunks = _split_and_add(cfg, str(dest), stages)
+        chunks = _split_and_add(cfg, str(dest), stages, kb=kb)
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, str(dest), "indexed", chunk_count=len(chunks))
+        if kb:
+            set_doc_kb(cfg.db_path_abs, str(dest), kb["id"])
         finish_task(cfg.db_path_abs, task_id, "done", stages)
         # v1.12.0：任务收口通知（管理员）
         _notify_admins(cfg, f"文档入库完成：{name}", f"共 {len(chunks)} 个切片")
@@ -381,10 +433,16 @@ def reindex(body: ReindexBody, background: BackgroundTasks,
     """批量重新入库（v1.7）：BackgroundTasks 逐文档后台执行，立即返回任务数。"""
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容（v1.11 增强列幂等补齐）
+    from db import get_kb as _get_kb
+    kb = None
+    if body.kb_id:
+        kb = _get_kb(cfg.db_path_abs, body.kb_id)
+        if kb is None or not kb.get("enabled"):
+            raise HTTPException(400, "目标知识库不存在或已停用")
     task_ids = []
     for src in body.sources:
         tid = create_task(cfg.db_path_abs, src, "reindex")
-        background.add_task(_reindex_one, cfg, src, tid)
+        background.add_task(_reindex_one, cfg, src, tid, kb)
         task_ids.append(tid)
     return {"queued": len(task_ids), "task_ids": task_ids}
 
@@ -441,7 +499,7 @@ def doc_detail(source: str, user: dict = Depends(get_current_user)):
     """
     cfg = get_cfg()
     _visible_source_or_404(cfg, user, source)
-    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    rows = _list_sources_all(cfg)
     row = next((r for r in rows if r["source"] == source), None)
     if row is None:
         raise HTTPException(404, "文档不在索引中")
@@ -513,7 +571,10 @@ def doc_chunks(source: str, user: dict = Depends(get_current_user)):
 def delete(source: str, user: dict = Depends(require_admin)):
     cfg = get_cfg()
     task_id = create_task(cfg.db_path_abs, source, "delete")
-    deleted = delete_by_source(source, cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    # v1.17：按文档归属库删向量（跨库文档不在默认 collection）
+    deleted = delete_by_source(
+        source, _resolve_collection_name(cfg, source),
+        cfg.persist_dir_abs, get_embedder(cfg))
     delete_doc_meta(cfg.db_path_abs, source)
     # 源文件同步清理（仅 data/ 内，避免误删外部目录文件）：否则删除后
     # 残留文件会被 CLI 批量入库重新扫回，且占用磁盘（E2E 实测发现）

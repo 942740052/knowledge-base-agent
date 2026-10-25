@@ -86,6 +86,7 @@ def create_app() -> FastAPI:
         chat,
         docs,
         favorites,
+        kb as kb_registry,
         knowledge,
         mcp_services,
         memories,
@@ -122,6 +123,8 @@ def create_app() -> FastAPI:
     app.include_router(search_providers.router, prefix="/api/search-providers", tags=["integrations"])
     # v1.16.0：知识库语义搜索（对齐 WeKnora knowledge-search）
     app.include_router(knowledge.router, prefix="/api/knowledge", tags=["knowledge"])
+    # v1.17.0：多知识库注册中心
+    app.include_router(kb_registry.router, prefix="/api/kbs", tags=["knowledge"])
 
     @app.get("/api/health")
     def health():

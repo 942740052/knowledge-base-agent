@@ -62,7 +62,8 @@ def _file_time(path: Path) -> str | None:
 
 def _doc_items(cfg) -> list[dict]:
     """全部已入库文档 → 空间视图条目（含可见性 / 文件体积 / 索引时间）。"""
-    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    from api.docs import _list_sources_all
+    rows = _list_sources_all(cfg)
     metas = list_doc_meta(cfg.db_path_abs)
     visible = set(get_visibility(cfg.db_path_abs, "employee"))
     data_dir = Path(cfg.data_dir_abs)
@@ -169,7 +170,8 @@ def _apply_visibility(cfg, source: str, key: str) -> bool:
 
 
 def _source_exists(cfg, source: str) -> bool:
-    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    from api.docs import _list_sources_all
+    rows = _list_sources_all(cfg)
     return any(r["source"] == source for r in rows)
 
 

@@ -143,20 +143,58 @@ def _cosine_retrieve(query, collection, cfg, visible=None) -> list[tuple[Documen
     ]
 
 
+def vector_search_multi(
+    query: str, collections: list, k: int, visible: list[str] | None = None,
+) -> list[tuple[Document, float]]:
+    """多库向量检索（v1.17.0 多知识库）：逐库召回 → 跨库按相似度归并取前 k。
+
+    Returns:
+        [(Document, similarity)]，similarity ∈ [0,1] 降序；跨库同内容
+        （page_content 一致）去重保最优，避免 RRF/重排重复计票。
+    """
+    merged: dict[str, tuple[Document, float]] = {}
+    for coll in collections:
+        for doc, dist in search_with_score(query, coll, k, visible):
+            sim = distance_to_similarity(dist)
+            key = doc.page_content
+            if key not in merged or sim > merged[key][1]:
+                merged[key] = (doc, sim)
+    ranked = sorted(merged.values(), key=lambda p: -p[1])
+    return ranked[:k]
+
+
+def build_hybrid_ctx_multi(collections: list, cfg):
+    """多库混合检索上下文：语料跨库拼接（BM25 通道一次构建）。
+
+    非 hybrid 模式 / 离线返回 (None, None)——与单库 build_hybrid_ctx 同口径。
+    """
+    if cfg.retrieval_mode != "hybrid" or cfg.offline:
+        return None, None
+    corpus: list[Document] = []
+    for coll in collections:
+        corpus.extend(load_corpus(coll))
+    logger.info("多库混合检索上下文就绪：BM25 语料 %d 块（%d 库）", len(corpus), len(collections))
+    return corpus, None
+
+
 def hybrid_retrieve(query, collection, cfg,
                     all_docs=None, bm25_retriever=None,
-                    visible=None) -> tuple[list, str]:
+                    visible=None,
+                    collections: list | None = None) -> tuple[list, str]:
     """混合检索统一入口（FR-016/017，LLD §1.2 hybrid.py）。
 
     Args:
         query: 用户问题。
-        collection: Chroma collection（向量通道）。
+        collection: 主 Chroma collection（向量通道；collections 缺省时使用）。
         cfg: Config（retrieval_mode / hybrid_candidate_k / rrf_k / rerank 参数）。
-        all_docs: BM25 语料（build_hybrid_ctx 预构建，None 则无法走 hybrid）。
+        all_docs: BM25 语料（build_hybrid_ctx / build_hybrid_ctx_multi 预构建）。
         bm25_retriever: 预构建的 BM25Retriever（可选，惰性构建兜底）。
         visible: 可见 source 白名单（v0.4.6，FR-029，LLD §2.9）。None = 不过滤
             （admin/免登录）；空列表 = 检索恒空；非空 = 向量 where 过滤 +
             BM25 语料预过滤（rerank 候选集已继承过滤）。
+        collections:（v1.17.0 多知识库）非空时向量通道逐库检索跨库归并
+            （vector_search_multi），collection 参数被忽略；BM25 语料仍来自
+            all_docs（build_hybrid_ctx_multi 拼接）。
 
     Returns:
         ([(Document, 分数)], 分数口径)：
@@ -166,15 +204,32 @@ def hybrid_retrieve(query, collection, cfg,
           cfg.effective_refuse_threshold。
         分数统一「越大越相关」，调用方 max() 后按口径传阈值即可。
     """
-    # 降级判定：vector 对照模式 / 离线自检 / 无 BM25 语料 → 纯向量
+    # 降级判定：vector 对照模式 / 离线 / 无 BM25 语料（collections 模式下
+    # all_docs 由 build_hybrid_ctx_multi 提供，同样走此判定）
     if cfg.retrieval_mode != "hybrid" or cfg.offline or all_docs is None:
+        if collections:
+            # 多库 + vector 模式：逐库 cosine 归并（对照链路也跨库）
+            merged: list[tuple[Document, float]] = []
+            seen: set[str] = set()
+            for coll in collections:
+                for doc, dist in search_with_score(query, coll, cfg.top_k, visible):
+                    if doc.page_content in seen:
+                        continue
+                    seen.add(doc.page_content)
+                    merged.append((doc, distance_to_similarity(dist)))
+            merged.sort(key=lambda p: -p[1])
+            return merged[: cfg.top_k], "cosine"
         return _cosine_retrieve(query, collection, cfg, visible), "cosine"
     try:
         # 向量通道：source 白名单过滤（FR-029，LLD §2.9）
-        vec_hits = [
-            doc for doc, _ in search_with_score(
-                query, collection, cfg.hybrid_candidate_k, visible)
-        ]
+        if collections:
+            vec_hits = [doc for doc, _ in vector_search_multi(
+                query, collections, cfg.hybrid_candidate_k, visible)]
+        else:
+            vec_hits = [
+                doc for doc, _ in search_with_score(
+                    query, collection, cfg.hybrid_candidate_k, visible)
+            ]
         # BM25 通道：语料按 visible 预过滤，避免未授权块进入 RRF 融合
         if visible is not None:
             corpus = [d for d in all_docs if d.metadata.get("source") in visible]
@@ -188,4 +243,10 @@ def hybrid_retrieve(query, collection, cfg,
         return ranked, "rerank"
     except Exception as e:  # noqa: BLE001 —— FR-026 降级：重排失败回退纯向量
         logger.warning("混合检索降级为纯向量链路（FR-026）：%s", e)
+        if collections:
+            merged = []
+            for coll in collections:
+                merged.extend(_cosine_retrieve(query, coll, cfg, visible))
+            merged.sort(key=lambda p: -p[1])
+            return merged[: cfg.top_k], "cosine"
         return _cosine_retrieve(query, collection, cfg, visible), "cosine"

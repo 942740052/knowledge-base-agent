@@ -14,14 +14,18 @@ from config import get_embedder
 from db import init_db
 from document.indexer import get_collection
 from guard.refuse import distance_to_similarity
+from utils.logger import get_logger
 from retrieval.retriever import search_with_score
 
 router = APIRouter()
+
+logger = get_logger("api.knowledge")
 
 
 class SearchBody(BaseModel):
     query: str = ""
     top_k: int = Field(default=10, ge=1, le=20)
+    kb_id: int | None = None  # v1.17：限定知识库（None = 全部启用库）
 
 
 @router.post("/search")
@@ -35,16 +39,30 @@ def search(body: SearchBody, user: dict = Depends(get_current_user)):
         raise HTTPException(400, "搜索词不能为空")
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容（与其他入口一致的幂等纪律）
-    try:
-        collection = get_collection(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
-    except KeyError:
-        # chromadb 首次并发建 PersistentClient 的缓存竞争（实测瞬时 KeyError，
-        # 同路径二次创建即成功）——重试一次
-        collection = get_collection(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
+    # v1.17 多知识库：全部启用库（可选 kb_id 过滤）逐库检索跨库归并
+    from db import list_kbs
+    from retrieval.hybrid import vector_search_multi
+    kbs = list_kbs(cfg.db_path_abs, enabled_only=True)
+    if body.kb_id:
+        kbs = [k for k in kbs if k["id"] == body.kb_id]
+    collections = []
+    for kb in kbs:
+        try:
+            collections.append(get_collection(
+                kb["collection_name"], cfg.persist_dir_abs, get_embedder(cfg)))
+        except Exception as e:  # noqa: BLE001 —— 单库不可达跳过
+            logger.warning("知识库「%s」向量库不可达，跳过：%s", kb["name"], e)
+    if not collections:
+        try:
+            collections = [get_collection(
+                cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))]
+        except KeyError:
+            collections = [get_collection(
+                cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))]
     visible = visible_sources(cfg.db_path_abs, user)
-    hits = search_with_score(query, collection, min(body.top_k, 20), visible)
+    hits = vector_search_multi(query, collections, min(body.top_k, 20), visible)
     results = []
-    for doc, dist in hits:
+    for doc, sim in hits:
         meta = doc.metadata or {}
         source = meta.get("source", "")
         results.append({
@@ -53,7 +71,7 @@ def search(body: SearchBody, user: dict = Depends(get_current_user)):
             "chunk_index": meta.get("chunk_index"),
             "section": meta.get("section", ""),
             "content": doc.page_content,
-            "similarity": round(distance_to_similarity(dist), 4),
+            "similarity": round(sim, 4),
         })
     results.sort(key=lambda r: -r["similarity"])
     return {"query": query, "count": len(results), "results": results}

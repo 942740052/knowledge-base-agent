@@ -73,7 +73,8 @@ from guard.refuse import (
 from qa.generator import stream_answer_safe
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.rewrite import rewrite_query
-from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
+from retrieval.hybrid import (build_hybrid_ctx, build_hybrid_ctx_multi,
+                              hybrid_retrieve)
 from utils.logger import get_logger
 
 logger = get_logger("agent.graph")
@@ -217,7 +218,8 @@ def _react_with_tools(bound_model, msgs: list, tool_set: list,
 def build_graph(config: Config, user: dict | None = None,
                 chat_model=None, agent: dict | None = None,
                 mentions: list[str] | None = None,
-                attachments: list[dict] | None = None):
+                attachments: list[dict] | None = None,
+                kb_ids: list[int] | None = None):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
@@ -240,18 +242,45 @@ def build_graph(config: Config, user: dict | None = None,
     上传端点解析的临时全文，不入库）——编入编号资料（source=附件名，
     引用照常标注），检索未命中/低分时仍强制走 kb 以附件作答；
     None / 空 = 无附件（原行为）。
+    kb_ids（v1.17.0 多知识库）：启用知识库 id 列表——None / 空 =
+    全部启用库；非空时按注册表过滤。多库时向量通道逐库检索跨库
+    归并、BM25 语料跨库拼接（hybrid.py multi 系列）；仅一个库时
+    行为与单库完全一致。
     """
     from auth import visible_sources
     from config import get_chat_model, get_embedder
+    from db import get_kb, init_db as _init_db, list_kbs
 
+    # v1.17：注册表读取前幂等建表（老测试临时库未先 init_db——时序兜底）
+    _init_db(config.db_path_abs)
     embedder = get_embedder(config)
     chat_model = chat_model or get_chat_model(config)
-    collection = get_collection(
-        config.collection_name, config.persist_dir_abs, embedder
-    )
+    # v1.17.0 多知识库：按注册表解析目标 collections（保序去重；
+    # 注册表为空/解析失败回落 config.collection_name 单库）
+    collections: list = []
+    kb_rows = list_kbs(config.db_path_abs, enabled_only=True)
+    if kb_ids:
+        wanted = set(kb_ids)
+        kb_rows = [k for k in kb_rows if k["id"] in wanted]
+    for kb in kb_rows:
+        try:
+            collections.append(get_collection(
+                kb["collection_name"], config.persist_dir_abs, embedder))
+        except Exception as e:  # noqa: BLE001 —— 单库不可达跳过（FR-026）
+            logger.warning("知识库「%s」向量库不可达，跳过：%s", kb["name"], e)
+    if not collections:
+        collection = get_collection(
+            config.collection_name, config.persist_dir_abs, embedder
+        )
+        collections = [collection]
+    collection = collections[0]  # 兼容既有引用（memory 等）
     # 混合检索上下文（FR-016/017）：hybrid 模式预构建 BM25 语料 + 索引，
-    # 逐题复用；vector / 离线模式为 (None, None)，走纯向量零开销
-    hybrid_ctx = build_hybrid_ctx(collection, config)
+    # 逐题复用；vector / 离线模式为 (None, None)，走纯向量零开销。
+    # 多库：语料跨库拼接（hybrid_ctx[1]=None，BM25 在检索时惰性构建）
+    if len(collections) > 1:
+        hybrid_ctx = build_hybrid_ctx_multi(collections, config)
+    else:
+        hybrid_ctx = build_hybrid_ctx(collection, config)
     checkpointer = SqliteSaver(
         sqlite3.connect(config.db_path_abs, check_same_thread=False)
     )
@@ -421,7 +450,8 @@ def build_graph(config: Config, user: dict | None = None,
                 return {"route": "direct", "context": []}
             try:
                 scored, metric = hybrid_retrieve(
-                    query, collection, config, *hybrid_ctx, visible=visible
+                    query, collection, config, *hybrid_ctx, visible=visible,
+                    collections=collections if len(collections) > 1 else None,
                 )
             except Exception as e:  # noqa: BLE001 —— 检索失败降级拒答（§4.2）
                 logger.warning("检索失败，降级为拒答（暂不可用文案）：%s", e)
