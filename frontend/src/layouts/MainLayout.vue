@@ -19,7 +19,10 @@
           <button type="button" class="zk-icon-btn" title="命令面板（Ctrl / ⌘ + K）" @click="palette?.open()">
             <AppIcon name="search" :size="16" />
           </button>
-          <button type="button" class="zk-icon-btn" :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed">
+          <button
+            type="button" class="zk-icon-btn zk-toggle"
+            :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed"
+          >
             <AppIcon name="panel-left" :size="16" />
           </button>
         </div>
@@ -477,11 +480,14 @@ function onDocClick(e: MouseEvent) {
 .zk-sidebar.is-collapsed { width: 72px; }
 .zk-sidebar.is-collapsed .zk-brand-name,
 .zk-sidebar.is-collapsed .zk-brand-badge,
-.zk-sidebar.is-collapsed .zk-brand-actions,
 .zk-sidebar.is-collapsed .zk-nav-label,
 .zk-sidebar.is-collapsed .zk-nav-title,
 .zk-sidebar.is-collapsed .zk-sess-area,
 .zk-sidebar.is-collapsed .zk-user-col { display: none; }
+/* v1.18.3fix：收起态保留展开按钮（原把整组 brand-actions 藏掉，
+   收起按钮自身也被隐藏——收起后无入口展开的死局）；只隐藏通知/命令面板两钮 */
+.zk-sidebar.is-collapsed .zk-brand-actions .zk-icon-btn:not(.zk-toggle) { display: none; }
+.zk-sidebar.is-collapsed .zk-brand-actions { gap: 0; }
 .zk-sidebar.is-collapsed .zk-brand-row { justify-content: center; padding: 14px 12px 10px; }
 .zk-sidebar.is-collapsed .zk-navgroup { padding: 8px 12px; }
 .zk-sidebar.is-collapsed .zk-nav { justify-content: center; padding: 10px 0; }
