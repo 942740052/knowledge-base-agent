@@ -87,7 +87,8 @@ export async function uploadChatAttachment(file: File): Promise<ChatAttachment> 
   return resp.json()
 }
 
-/** 发起流式问答：onDelta 每块增量，onStage 管线阶段进度（rewrite/retrieve/generate × running/done），onFinal 终态（含回答），extras 附加参数展开进请求体。返回 AbortController 用于中断。 */
+/** 发起流式问答：onDelta 每块增量，onStage 管线阶段进度（rewrite/retrieve/generate × running/done），onFinal 终态（含回答），extras 附加参数展开进请求体。返回 AbortController 用于中断。
+ *  v1.10.0：onMeta 接收首轮自动生成的会话标题（event: meta，离线/失败不触发）。 */
 export function chatStream(
   question: string,
   threadId: string,
@@ -96,6 +97,7 @@ export function chatStream(
   onStage?: (stage: string, status: string) => void,
   extras?: ChatExtras,
   onError?: (message: string) => void,
+  onMeta?: (data: { session_title?: string }) => void,
 ): AbortController {
   const controller = new AbortController()
   const token = localStorage.getItem('zhiku_token')
@@ -145,6 +147,7 @@ export function chatStream(
             if (event === 'token') onDelta(data.delta)
             else if (event === 'stage') onStage?.(data.stage, data.status)
             else if (event === 'final') onFinal(data)
+            else if (event === 'meta') onMeta?.(data)
           }
           return consume()
         })

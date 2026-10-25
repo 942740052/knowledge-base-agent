@@ -65,6 +65,7 @@ chroma_db/
 | `wiki_page` / `wiki_edge` | Wiki 页面与关联边（知识图谱，v1.7） | FR-031 |
 | `model_config` | 第三方 OpenAI 兼容模型配置（v1.8 StageA） | FR-034 |
 | `agent` | 自定义智能体（v1.8.3 扩至 19 个扩展列 / 20 项配置） | FR-030 |
+| `message_usage` | 每轮问答用量（route/模型/token/耗时，v1.10.0） | v1.10 复刻 WeKnora 三期 |
 
 ### 3.2 表结构
 
@@ -138,6 +139,7 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `wiki_edge` | `id, src_page_id, dst_page_id, label`，`UNIQUE(src,dst)` | 图谱边；生成前注入既有标题列表避免悬空引用（v1.7.1） |
 | `model_config` | `id, name, provider, base_url, api_key, model_name, temperature, is_default, creator_id, created_at` | **api_key 只在服务端使用，列表接口永不回显**；is_default 唯一默认行 |
 | `agent` | `id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at` + 19 个扩展列 | 扩展列见下表；`is_builtin=1` 内置种子禁删可改 |
+| `message_usage` | `id, session_id, user_id, route, model_name, prompt_tokens, completion_tokens, total_tokens, duration_ms, created_at`（v1.10.0） | 每轮问答一条；token 三列上游未上报存 NULL（不伪造 0，聚合 `with_tokens` 区分）；索引 `(session_id)` / `(created_at)` |
 
 `agent` 表 v1.8.2/v1.8.3 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
 
@@ -201,6 +203,7 @@ CREATE TABLE IF NOT EXISTS qa_record (
 );
 
 CREATE INDEX IF NOT EXISTS idx_qa_session ON qa_record(session_id);
+-- v1.10.0：message_usage 表 DDL 见 src/db.py _DDL（对齐 WeKnora message_usage）
 CREATE INDEX IF NOT EXISTS idx_vis_source ON doc_visibility(source);
 -- (source, role) 唯一索引（v0.4.6）：授权幂等依赖唯一约束（INSERT OR IGNORE）
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vis_source_role ON doc_visibility(source, role);

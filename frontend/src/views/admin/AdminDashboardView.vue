@@ -23,6 +23,44 @@
       </div>
     </section>
 
+    <!-- Token 用量卡（v1.10.0，对齐 WeKnora message_usage / chat-history-stats） -->
+    <section class="pg-card" aria-label="Token 用量">
+      <div class="pg-card-head">
+        <h2 class="pg-card-title">Token 用量（近 30 天）</h2>
+        <span class="pg-usage-note">token 由上游模型上报，未上报的轮次不计入合计</span>
+      </div>
+      <div class="pg-usage-kpi">
+        <div class="pg-usage-seg">
+          <div class="pg-kpi-num">{{ usage.totals.turns }}</div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">问答轮次</span></div>
+        </div>
+        <div class="pg-usage-seg">
+          <div class="pg-kpi-num">{{ fmtTokens(usage.totals.total_tokens) }}</div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">总 token</span></div>
+        </div>
+        <div class="pg-usage-seg">
+          <div class="pg-kpi-num">{{ usage.totals.with_tokens }}</div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">含 token 统计轮次</span></div>
+        </div>
+        <div class="pg-usage-seg">
+          <div class="pg-kpi-num">{{ usage.totals.avg_duration_ms }}ms</div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">平均耗时</span></div>
+        </div>
+      </div>
+      <div class="pg-usage-days">
+        <div v-for="d in usageDays" :key="d.day" class="pg-usage-day">
+          <span class="pg-usage-day-label">{{ d.day.slice(5) }}</span>
+          <span class="pg-usage-day-track">
+            <span class="pg-usage-day-bar" :style="{ width: barWidth(d.total_tokens) }"></span>
+          </span>
+          <span class="pg-usage-day-num">{{ d.total_tokens || '—' }}</span>
+        </div>
+      </div>
+      <div v-if="usage.by_route.length" class="pg-usage-routes">
+        <span v-for="r in usage.by_route" :key="r.route" class="pg-route-badge">{{ r.route }} · {{ r.turns }} 轮</span>
+      </div>
+    </section>
+
     <!-- 双栏区 -->
     <div class="pg-grid">
       <section class="pg-card pg-card-sessions">
@@ -68,6 +106,22 @@ const docs = ref<any[]>([])
 const sessions = ref<any[]>([])
 const users = ref<any[]>([])
 const logs = ref<any[]>([])
+// v1.10.0 Token 用量（admin 全量口径，all=true）
+const usage = ref<any>({
+  totals: { turns: 0, with_tokens: 0, total_tokens: 0, avg_duration_ms: 0 },
+  by_route: [], by_day: [],
+})
+
+const usageDays = computed(() => usage.value.by_day.slice(-14))
+const maxDayTokens = computed(() => Math.max(1, ...usageDays.value.map((d: any) => d.total_tokens || 0)))
+
+function fmtTokens(n: number) {
+  return n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n || 0)
+}
+
+function barWidth(n: number) {
+  return `${Math.round(((n || 0) / maxDayTokens.value) * 100)}%`
+}
 
 const statDocs = computed(() => docs.value.length)
 const statChunks = computed(() => docs.value.reduce((a, d) => a + (d.chunks || 0), 0))
@@ -109,16 +163,19 @@ function fmtClock(v?: string) {
 }
 
 onMounted(async () => {
-  const [d, s, u, l] = await Promise.all([
+  const [d, s, u, l, usageResp] = await Promise.all([
     api.get('/docs'),
     api.get('/sessions', { params: { limit: 500 } }),
     api.get('/admin/users'),
     api.get('/admin/logs'),
+    // v1.10.0：admin 全量用量（本接口本人/全量双口径，非 admin 传 all 403）
+    api.get('/usage/summary', { params: { all: true, days: 30 } }).catch(() => null),
   ])
   docs.value = d.data
   sessions.value = s.data
   users.value = u.data
   logs.value = l.data
+  if (usageResp) usage.value = usageResp.data
 })
 </script>
 
@@ -295,4 +352,63 @@ onMounted(async () => {
   white-space: nowrap;
 }
 .pg-empty { padding: 16px 0; font-size: 13px; color: var(--zhiku-ink-3); }
+
+/* ---- v1.10.0 Token 用量卡 ---- */
+.pg-usage-note { font-size: 12px; color: var(--zhiku-ink-2); }
+.pg-usage-kpi {
+  display: flex;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--zhiku-border);
+}
+.pg-usage-seg { flex: 1; min-width: 0; }
+.pg-usage-seg + .pg-usage-seg { border-left: 1px solid var(--zhiku-border); padding-left: 24px; }
+.pg-usage-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px 18px;
+  padding: 14px 0 4px;
+}
+.pg-usage-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pg-usage-day-label {
+  flex-shrink: 0;
+  width: 36px;
+  font-family: var(--zhiku-font-mono);
+  font-size: 11px;
+  color: var(--zhiku-ink-3);
+}
+.pg-usage-day-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--zhiku-surface-2);
+  overflow: hidden;
+}
+.pg-usage-day-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--zhiku-brand-mid);
+  min-width: 0;
+}
+.pg-usage-day-num {
+  flex-shrink: 0;
+  min-width: 44px;
+  text-align: right;
+  font-family: var(--zhiku-font-mono);
+  font-size: 11px;
+  color: var(--zhiku-ink-2);
+}
+.pg-usage-routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--zhiku-border);
+}
+.pg-usage-routes:empty { display: none; }
 </style>

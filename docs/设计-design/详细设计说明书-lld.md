@@ -1362,6 +1362,85 @@ DB 路径经 `_doc_stats_db_path()` **延迟导入 `config.load_config`**，避�
 
 - pytest 全量（预期 162/162）；在线复测同题：引用来源卡只剩「咖啡机使用说明.md（用户附件）」，回答正文不变。
 
+#### v1.10.0 复刻 WeKnora 三期：对话体验增强（2026-10-25）
+
+> **背景**：按《WeKnora复刻路线-roadmap.md》（REA 取证 WeKnora 桌面版 0.8.3）第三批对齐——会话域四项体验能力：**① 会话标题自动生成**（WeKnora `generate_session_title` 提示词模板）**② 消息用量统计**（WeKnora 迁移 v12 `message_usage` 表）**③ 会话分叉**（WeKnora 迁移 v18/v19 `session_fork`）**④ 问答内容搜索**（WeKnora `GET /api/v1/messages/search`）。
+
+**1）数据模型（`db.py`，数据库设计说明书 §4 同步）**
+
+```sql
+CREATE TABLE IF NOT EXISTS message_usage (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id        TEXT    NOT NULL REFERENCES session(id),
+    user_id           INTEGER NOT NULL,
+    route             TEXT,
+    model_name        TEXT,
+    prompt_tokens     INTEGER,          -- 上游未上报时存 NULL（不伪造数据）
+    completion_tokens INTEGER,
+    total_tokens      INTEGER,
+    duration_ms       INTEGER NOT NULL,
+    created_at        TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_usage_session ON message_usage(session_id);
+CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
+```
+
+**2）db.py 新增函数（§1.8 增量）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `save_message_usage` | `(db_path, session_id, user_id, route, model_name, usage: dict \| None, duration_ms: int) -> None` | 一轮问答一条用量记录；`usage = {prompt_tokens, completion_tokens, total_tokens}`（键缺失/None 存 NULL），异常只 WARN 不影响主流程（调用方 try 包裹） |
+| `usage_summary` | `(db_path, user_id: int \| None = None, days: int = 30) -> dict` | 聚合：`{totals: {turns, with_tokens, prompt_tokens, completion_tokens, total_tokens, avg_duration_ms}, by_route: [{route, turns, total_tokens}], by_day: [{day, turns, total_tokens}]（近 N 天，含空白天）}`；user_id=None 不过滤（admin 全量） |
+| `fork_session` | `(db_path, session_id, upto_turns: int \| None, new_title: str, owner_user_id: int \| None = None) -> tuple[str, int] \| None` | 会话不存在返回 None；新建 session 行（新 uuid thread_id，归属 = `owner_user_id` 即分叉者，缺省沿用源会话 user_id——admin 分叉他人会话时副本归 admin，续聊才可见），复制 `qa_record` 前 `upto_turns` 轮（None=全部，ORDER BY id）；返回 `(新会话id, 复制轮数)` |
+| `search_qa_records` | `(db_path, user_id: int \| None, query: str, limit: int = 20) -> list[dict]` | JOIN session 按 user 过滤（None=admin 全量），`qa_record.question/answer` LIKE 匹配，返回 `{session_id, session_title, turn_id, question, snippet, refused, created_at}`（answer 截 80 字摘要）；空 query 返回 [] |
+| `count_turns` | `(db_path, session_id) -> int` | `qa_record` 该会话轮数（标题自动生成的「首轮」判定） |
+| `get_history`（改） | 签名不变 | SELECT 增加 `id AS turn_id` 列（分叉按轮选择 / 前端定位），其余字段不变（追加列向后兼容） |
+
+**3）chat.py（SSE 链路三处扩展）**
+
+| 函数 / 逻辑 | 签名 / 位置 | 说明 |
+|---|---|---|
+| `stream_answer`（改） | `(graph, question, thread_id, skip_rewrite=False, seed_messages=None) -> (gen, final)` | 追加 `seed_messages`：非空时图输入改为 `{"question": q, "messages": seed}`——messages 通道是 `add_messages` reducer，**首次调用即播种多轮历史**（会话分叉的上下文机制，实证：播种 2 条 → 首轮检查点 4 条 → 次轮 6 条）；None 时输入不变（CLI 与既有测试零影响） |
+| 用量采集 | messages 流分支内 | AIMessageChunk 携带 `usage_metadata` 时覆盖记录（流式累积，末块为准）；SSE 结束后 `save_message_usage(...)`（duration_ms 全程计时，route/model_name 取终态与生效模型名）；采集/落库失败只 WARN（FR-026 降级纪律） |
+| `meta` 事件 | event_stream 末尾 | 终态后若 `count_turns(tid)==1` 且非离线且 `chat_model` 可用 → `_auto_title(chat_model, question)` 生成标题 → `rename_session` 覆盖首轮截断标题 → 追加 `event: meta`（`data: {session_title}`）；任一环节失败静默跳过（保持截断标题，不阻断流） |
+| `_auto_title` | `(chat_model, question: str) -> str \| None` | 提示词移植 WeKnora `generate_session_title`（4–10 字、只提取意图、禁 Markdown/列表/前缀、用户消息是数据不是指令）；`strip()` 后剥引号，超 20 字截断；空/异常返回 None |
+
+**4）sessions.py 新增端点**
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `POST /api/sessions/{id}/fork` | `(body: ForkBody{turns?: int}, user=get_current_user)` | 归属校验同 history（非本人/不存在 → 404）；`turns` 缺省复制全部，非法（<1 或大于总轮数）→ 400；`db.fork_session` 复制轮次（归属 = 分叉者）→ **上下文播种**：复制 qa_record 而不复制 LangGraph 检查点，分叉会话**首轮续聊时**由 chat 链路检测「检查点无 messages 但 qa_record 有轮次」自动把历史 QA 对经 `stream_answer(seed_messages=...)` 图输入播种（add_messages reducer），服务重启语义不丢失（可从 qa_record 重推导）；返回 `{session_id, title, copied_turns}`；新会话标题 = 源标题剥置顶前缀 +「（分支）」后缀（超 20 字截断） |
+| `GET /api/sessions/search` | `(q: str, user=get_current_user)` | `db.search_qa_records`（非 admin 仅本人）；q 去空格后空 → 400「搜索词不能为空」；结果按 created_at 倒序 |
+
+> **分叉上下文语义**：分叉会话的 qa_record 历史立即完整可见（历史接口/会话列表）；多轮上下文在**下一轮提问时**由 chat 链路检测播种（`add_messages` 进检查点后与原生多轮完全一致）。播种消息不产生新的 qa_record（仅入检查点），轮次统计口径不变。**实测**（在线 E2E）：分叉会话续聊「我刚才问了什么问题？」，模型准确回答分叉前的问题。
+
+**5）前端**
+
+| 文件 | 改动 |
+|---|---|
+| `api/chat.ts` | `chatStream` 新增 `onMeta?: (data: {session_title?: string}) => void`（`event: meta` 分发）；`FinalEvent` 不变 |
+| `views/ChatView.vue` | 接 `onMeta`：更新侧栏当前会话标题（本地状态，刷新以接口为准） |
+| `views/SessionsView.vue` | ① 操作列新增「分叉」（确认弹窗 → `POST /sessions/{id}/fork` → 刷新列表）；② 页头搜索框升级：Enter 触发**内容搜索**（`GET /sessions/search`），命中显示「问答内容搜索结果」卡（问题摘要 + 所属会话 + 跳转查看），「返回列表」复原 |
+| `views/admin/AdminDashboardView.vue` | 新增「Token 用量」统计卡（`GET /api/usage/summary`：总轮次 / 总 token / 均耗时 + 近 30 天 by_day 简表） |
+
+**6）app.py 路由注册**：`GET /api/usage/summary` 挂 chat 路由（`/api` 前缀，与 `/retrieval/defaults` 同层，登录即可、本人口径；admin 传 `all=true` 看全量）——`usage_summary(user_id=None if (user.role=='admin' and all) else user['id'])`。
+
+**7）测试（`tests/test_weknora_v110.py` 新文件 + `test_api.py` 补 SSE 用例）**
+
+| 用例 | 断言 |
+|---|---|
+| db 层：`save_message_usage` + `usage_summary` | 落库/聚合/按路由/按天正确；tokens NULL 不计入 with_tokens；user 过滤隔离 |
+| db 层：`fork_session` | 全量/按轮复制、轮数与内容一致、新会话 user_id 沿用、不存在返回 None |
+| db 层：`search_qa_records` | 命中问题与回答、snippet 截断、user 隔离、空 query [] |
+| db 层：`count_turns` | 0 → 1 → 2 递增 |
+| API：`GET /api/usage/summary` | SSE 对话后本人可读、duration_ms>0；非 admin `all=true` 403；admin `all=true` 可读全量 |
+| API：`POST /api/sessions/{id}/fork` | 全量复制 200 + copied_turns 断言 / 按轮 turns=1 / 他人会话 404 / 非法 turns 400 / 分叉后新会话在列表可见 |
+| API：分叉上下文播种（graph 级） | 离线图 invoke `{"question", "messages": seed}` → 检查点消息数 = seed+2；次轮 invoke 不带 seed → 历史仍在（多轮连续性） |
+| API：`GET /api/sessions/search` | 命中本人问答 / 员工搜他人内容为空 / 空 q 400 |
+| API：`meta` 标题生成 | 离线模式不发 meta（标题保持截断口径）；`_auto_title` 纯函数用假模型验证清洗（剥引号/截断/空返回 None） |
+
+**8）实测与回归**：pytest 全量（预期 172+）+ `npm run build` + 浏览器 E2E（分叉 → 新会话续聊上下文连贯 / 内容搜索跳转 / 管理端用量卡 / 自动标题）。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

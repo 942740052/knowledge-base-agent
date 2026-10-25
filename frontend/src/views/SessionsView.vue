@@ -14,7 +14,11 @@
           </div>
           <label class="pg-search">
             <AppIcon name="search" :size="14" class="pg-search-ic" />
-            <input v-model="search" class="pg-search-input" type="text" placeholder="搜索会话…">
+            <input
+              v-model="search" class="pg-search-input" type="text"
+              placeholder="搜会话标题；回车搜问答内容"
+              @keyup.enter="runContentSearch"
+            >
           </label>
         </div>
       </template>
@@ -36,8 +40,30 @@
       </div>
     </div>
 
-    <!-- 会话表卡 -->
-    <div class="pg-table-card">
+    <!-- 问答内容搜索结果（v1.10.0：回车触发，替代会话表展示） -->
+    <div v-if="contentHits !== null" class="pg-table-card" style="margin-bottom: 16px;">
+      <div class="pg-row pg-row-head pg-hit-head">
+        <span class="pg-col-title">问答内容命中 {{ contentHits.length }} 条（关键词：{{ search.trim() }}）</span>
+        <span class="pg-hit-back">
+          <a href="javascript:void(0)" class="pg-link" @click="clearContentSearch">返回会话列表</a>
+        </span>
+      </div>
+      <div v-for="h in contentHits" :key="h.turn_id" class="pg-row pg-row-data pg-hit-row">
+        <span class="pg-col-title">
+          <span class="pg-hit-q">{{ h.question }}</span>
+          <span class="pg-hit-snippet">{{ h.snippet || '（未作答）' }}</span>
+        </span>
+        <span class="pg-col-turns" :title="h.session_title">{{ h.session_title || '（无标题）' }}</span>
+        <span class="pg-col-time">{{ fmtTime(h.created_at) }}</span>
+        <span class="pg-col-action">
+          <a href="javascript:void(0)" class="pg-link" @click="continueChat(h)">查看会话</a>
+        </span>
+      </div>
+      <div v-if="!contentHits.length" class="pg-empty">没有命中的问答内容（仅搜索你可见的会话）</div>
+    </div>
+
+    <!-- 会话表卡（内容搜索结果展示时隐藏） -->
+    <div v-else class="pg-table-card">
       <div class="pg-row pg-row-head">
         <span class="pg-col-title">会话</span>
         <span class="pg-col-turns">轮次</span>
@@ -50,6 +76,11 @@
         <span class="pg-col-time">{{ fmtTime(s.updated_at) }}</span>
         <span class="pg-col-action">
           <a href="javascript:void(0)" class="pg-link" @click="continueChat(s)">查看</a>
+          <a
+            href="javascript:void(0)" class="pg-link pg-link-fork"
+            :class="{ 'is-busy': forkingId === s.id }"
+            @click="forkSession(s)"
+          >{{ forkingId === s.id ? '分叉中…' : '分叉' }}</a>
         </span>
       </div>
       <div v-if="!filtered.length" class="pg-empty">暂无符合条件的会话</div>
@@ -65,6 +96,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
@@ -73,6 +105,9 @@ const router = useRouter()
 const sessions = ref<any[]>([])
 const filter = ref<'all' | 'week' | 'early'>('all')
 const search = ref('')
+// v1.10.0 问答内容搜索：null = 未触发（展示会话表）；[] = 已搜索无命中
+const contentHits = ref<any[] | null>(null)
+const forkingId = ref('')
 
 const filters = [
   { key: 'all', label: '全部' },
@@ -130,10 +165,55 @@ function continueChat(s: any) {
   router.push('/')
 }
 
-onMounted(async () => {
+async function reload() {
   const { data } = await api.get('/sessions', { params: { limit: 500 } })
   sessions.value = data
-})
+}
+
+// v1.10.0 会话分叉（对齐 WeKnora session_fork）：复制全部问答为新会话
+async function forkSession(s: any) {
+  try {
+    await ElMessageBox.confirm(
+      `将复制会话「${s.title || '（无标题）'}」的全部 ${s.turns} 轮问答为新会话，原会话保持不变。继续分叉？`,
+      '分叉会话',
+      { type: 'info', confirmButtonText: '分叉', cancelButtonText: '取消' },
+    )
+  } catch {
+    return // 用户取消
+  }
+  forkingId.value = s.id
+  try {
+    const { data } = await api.post(`/sessions/${s.id}/fork`, {})
+    ElMessage.success(`已分叉出新会话「${data.title}」（复制 ${data.copied_turns} 轮）`)
+    window.dispatchEvent(new Event('zhiku:sessions-updated'))
+    await reload()
+  } catch {
+    /* 错误提示由 axios 拦截器统一弹出 */
+  } finally {
+    forkingId.value = ''
+  }
+}
+
+// v1.10.0 问答内容搜索（对齐 WeKnora messages/search）：回车触发
+async function runContentSearch() {
+  const q = search.value.trim()
+  if (!q) {
+    contentHits.value = null
+    return
+  }
+  try {
+    const { data } = await api.get('/sessions/search', { params: { q } })
+    contentHits.value = data
+  } catch {
+    /* 错误提示由 axios 拦截器统一弹出 */
+  }
+}
+
+function clearContentSearch() {
+  contentHits.value = null
+}
+
+onMounted(reload)
 </script>
 
 <style scoped>
@@ -181,4 +261,13 @@ onMounted(async () => {
 /* 底部行 */
 .pg-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
 .pg-note { font-size: 12px; color: var(--zhiku-ink-3); }
+
+/* ---- v1.10.0 问答内容搜索结果卡 ---- */
+.pg-hit-head { grid-template-columns: 1fr 120px; }
+.pg-hit-back { text-align: right; }
+.pg-hit-row { grid-template-columns: 1fr 150px 100px 100px; height: auto; min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
+.pg-hit-q { display: block; font-weight: 500; color: var(--zhiku-ink); }
+.pg-hit-snippet { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-link-fork { margin-left: 10px; }
+.pg-link-fork.is-busy { color: var(--zhiku-ink-3); pointer-events: none; }
 </style>

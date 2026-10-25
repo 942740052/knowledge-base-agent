@@ -1009,3 +1009,52 @@
 - **fire-and-forget async 体内 throw 无人接**：`chatStream` 是 `void (async () => …)()`，体内 throw = 未处理 rejection，UI 状态机（streaming）永远不恢复——**异步消费型函数的错误必须经回调上抛**，不能依赖调用方 catch（调用方拿不到 Promise）。
 - **附加条款编号动态化**：`build_prompt` 的记忆（原 5）/ 智能体设定（原 6）条款改为 extras 列表从 5 起连续编号——插入新条款（附件来源）不再写死序号，避免后续每次加条款都手动重排。
 - **IAB 无法打开文件选择器时的上传测试法**：页内 `DataTransfer` + `new File(...)` 注入 `input[type=file]` 后派发 `change` 事件——已沉淀经验仓库，供后续浏览器 E2E 复用。
+
+
+---
+
+## 24 v1.10.0 验证记录：复刻 WeKnora 三期——对话体验增强（2026-10-25）
+
+> 按《WeKnora复刻路线-roadmap.md》（REA 取证本机 WeKnora 桌面版 0.8.3）第三批对齐，落地会话域四能力：标题自动生成 / 消息用量统计 / 会话分叉 / 问答内容搜索。签名级依据 LLD §1.10.4 v1.10.0 小节。
+
+### 24.1 自动化用例（`tests/test_weknora_v110.py` 新文件，17 条）
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `TestUsageDb.test_save_and_summary` | 单测 | PASS | 两条用量落库后 totals：turns=2 / **with_tokens=1**（上游未上报的轮不计 token，不伪造 0）/ avg_duration=75；by_route 按 route 分桶；by_day 近 7 天含空白天 |
+| `TestUsageDb.test_summary_user_isolation` | 单测 | PASS | user_id 过滤隔离；None=admin 全量 |
+| `TestForkDb.test_fork_full_and_partial` | 单测 | PASS | 全量复制 3 轮 / turns=1 只复制首轮，question 序列一致 |
+| `TestForkDb.test_fork_ownership_and_missing` | 单测 | PASS | 归属=分叉者（admin 分叉他人副本归 admin）/ 缺省沿用源会话 / 不存在返回 None |
+| `TestSearchDb.test_search_match_and_isolation` | 单测 | PASS | 问题与回答双通道命中；session_title 随行；员工搜不到他人问答；admin 全量；空 query 返回 [] |
+| `TestSearchDb.test_search_snippet_truncation` | 单测 | PASS | 摘要严格 80 字（`SEARCH_SNIPPET_LEN`） |
+| `TestCountTurns.test_count_increments` | 单测 | PASS | 0 → 1 递增（标题自动生成「首轮」判定依据） |
+| `TestSeedContext.test_seed_messages_persist_across_turns` | 图级 | PASS | 图输入 `messages` 播种 2 条 → 首轮检查点 4 条 → 次轮不带 seed 仍 6 条（add_messages reducer + 检查点连续性）——**分叉上下文机制的核心证据** |
+| `TestUsageApi.test_usage_after_chat` | API | PASS | SSE 对话后 `GET /api/usage/summary` turns=1 / duration>=0 / 离线 with_tokens=0 |
+| `TestUsageApi.test_usage_requires_auth` | API | PASS | 401 |
+| `TestUsageApi.test_usage_all_admin_gate` | API | PASS | admin `all=true` 全量 / admin 缺省本人口径 / employee `all=true` **403** |
+| `TestForkApi.test_fork_flow` | API | PASS | 全量分叉 copied_turns=3 + 标题「（分支）」后缀 + 新会话入列表；turns=1 按轮；turns=0/9 → **400** |
+| `TestForkApi.test_fork_ownership_404` | API | PASS | 员工分叉他人会话 / 不存在会话 → **404**（不泄露存在性） |
+| `TestForkApi.test_fork_then_chat_seeds_checkpoint` | API 集成 | PASS | 分叉会话续聊后构建同库图 `get_state`：检查点 messages 含源会话问题 / 手工补录轮 / 当轮问题——**chat 链路自动播种全链路打通** |
+| `TestSearchApi.test_search_flow` | API | PASS | 命中本人问答 + 空词 400 + 未授权 401 |
+| `TestAutoTitle.test_offline_chat_has_no_meta` | API | PASS | 离线模式 SSE 无 `event: meta`（不伪造标题） |
+| `TestAutoTitle.test_auto_title_sanitization` | 纯函数 | PASS | 多行取首行 / 剥引号「」/ 剥「标题：」前缀 / 超 20 字截断 / 空返回 None / content blocks 形态兜底 |
+| **全量回归** | pytest | PASS | **179/179** 全绿（162 基线 + 17 新增），全部离线可跑 |
+
+### 24.2 在线 E2E 实测（真实链路，DeepSeek + Tavily）
+
+| 用例 | 结果 |
+|---|---|
+| SSE 首轮对话（「公司年假有几天？」，route=web） | 200，110 个 token 块 + 6 stage + 1 final + **1 meta** ✅ |
+| 自动标题 | `meta` 返回 `{"session_title": "公司年假天数"}`（6 字，符合 4–10 字口径）；会话列表标题同步更新 ✅ |
+| 用量统计 | `GET /api/usage/summary`：turns=1 / with_tokens=1 / **total_tokens=4475**（DeepSeek 流式上报）/ avg_duration≈9.9s / by_route=web ✅ |
+| 会话分叉 | `POST /api/sessions/e2e-v110-t3/fork` → `{session_id: uuid, title: "公司年假天数（分支）", copied_turns: 1}` ✅ |
+| 分叉播种续聊 | 分叉会话（无检查点）问「我刚才问了什么问题？」→ 模型回答「**你刚才问的是：「公司年假有几天？」**」——播种上下文生效 ✅ |
+| 内容搜索 | `GET /api/sessions/search?q=年假` 命中 6 条（含分叉副本与历史会话）；空词 400「搜索词不能为空」 ✅ |
+| E2E 数据清理 | 测试会话（e2e-v110-* / 分支副本）已从 app.db 清除（qa_record / message_usage / session 级联） ✅ |
+
+### 24.3 关键设计决策留痕
+
+- **分叉不复制检查点，播种在续聊时检测**：LangGraph checkpoints 与 thread_id 绑定且无跨 thread 复制接口；fork 端点若预写检查点需要 build_graph 依赖 + update_state 的 as_node 语义风险。改为 chat 链路每次检测「检查点空 + qa_record 有轮次」→ 图输入播种——**可从 qa_record 重推导，服务重启语义不丢失**，且覆盖「检查点丢失的历史会话」场景（自愈）。
+- **token 三列 NULL 口径**：部分 OpenAI 兼容实现（实测 DeepSeek 流式）`usage_metadata` 只可靠上报 total_tokens（prompt/completion 为 0）——落库保留原值，聚合 `with_tokens` 单列区分「有 token 统计的轮次」，**宁缺毋伪**。
+- **`add_messages` reducer 的播种通道**：State.messages 本就是 `add_messages`，图输入直接带 `messages` 键即等价「首轮前注入历史」——比 update_state / 重放调用干净一个数量级；实证：播种 2 条 → 首轮检查点 4 条 → 次轮 6 条。
+- **meta 事件的降级边界**：离线 / 无模型 / 非首轮 / 生成失败 / 落库失败任一环节不满足即不发 meta——前端不依赖该事件（刷新侧栏即见），保证「标题生成」纯增益、零破坏。

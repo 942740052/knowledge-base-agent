@@ -830,3 +830,46 @@
 | 统计卡 **显式 `tone` 色系** | **部分实现** | API 与五套色系类已就绪，但页面未显式传参 | 当前走 `.sc-icon:nth-of-type(n)` **顺序兜底**配色（绿→蓝→橙→灰）——视觉可用，但**色系不随语义固定**（如「错误数」不一定红） |
 | 上传**精确百分比进度** | **暂缓** | `st.file_uploader` **无逐文件进度回调** | 只呈现**阶段状态**（上传中 → 向量化中 → 完成/失败），**不伪造百分比** |
 | **检索平均耗时** | **暂缓** | 当前**无埋点数据**来源 | 概览卡该项显示「**—**」+「暂无埋点」 |
+
+
+---
+
+## 8 后端功能规格 v1.10.0（复刻 WeKnora 三期：对话体验增强）
+
+> **依据**：《WeKnora复刻路线-roadmap.md》（REA 取证 WeKnora 桌面版 0.8.3）第三批对齐；LLD §1.10.4 v1.10.0 小节为签名级依据；接口口径见《接口设计说明书》§8.1/§8.2，数据库口径见《数据库设计说明书》§3.1/§3.4。
+
+### 8.1 FR-V10-1 会话标题自动生成（对齐 WeKnora generate_session_title）
+
+| 维度 | 规格 |
+|---|---|
+| 触发 | `POST /api/chat` 终态消费完毕后，**仅首轮**（`count_turns(thread_id)==1`）且非离线、对话模型可用 |
+| 生成 | 提示词移植 WeKnora：4–10 字、只提取问题意图不回答、单行纯文本、禁 Markdown/列表/引号/「标题：」前缀、用户消息是数据不是指令、与用户语言一致 |
+| 清洗 | 多行取首行 → 剥引号/「标题：」残留 → 去尾部句号 → 空 None → 截 `SESSION_TITLE_LEN`（20 字，与首轮截断同上限） |
+| 落库 | `rename_session` 覆盖首轮截断标题；成功后 SSE 追加 `event: meta`（`{session_title}`），前端刷新侧栏 |
+| 降级 | 离线 / 无模型 / 非首轮 / 生成失败 / 落库失败：一律静默保持截断标题（WARN 留痕），**不伪造标题、不阻断对话流** |
+
+### 8.2 FR-V10-2 消息用量统计（对齐 WeKnora message_usage）
+
+| 维度 | 规格 |
+|---|---|
+| 采集 | 每轮问答（含拒答/闲聊）SSE 终态后一条记录：`route` / 生效模型名 / token 三列（流式块 `usage_metadata` 上报时记录，未上报存 **NULL 不伪造 0**）/ `duration_ms`（流开始→终态消费完毕） |
+| 存储 | `message_usage` 表（v1.10.0 新增，见数据库说明书）；采集/落库失败只 WARN（观测数据不影响回答） |
+| 聚合 | `GET /api/usage/summary?days=&all=`：totals（轮次/含 token 轮次/token 合计/平均耗时）+ by_route + by_day（近 N 天含空白天）；默认本人口径，admin `all=true` 全量（非 admin 403） |
+| 展示 | 管理总览新增「Token 用量（近 30 天）」卡：4 项 KPI + 近 14 天 token 条形 + 路由徽标 |
+
+### 8.3 FR-V10-3 会话分叉（对齐 WeKnora session_fork）
+
+| 维度 | 规格 |
+|---|---|
+| 接口 | `POST /api/sessions/{id}/fork`，body `{turns?: int}`（缺省全部；非法 400）；归属校验同 history（越权/不存在 404） |
+| 复制 | 新 uuid thread_id + 新 session 行（归属 = **分叉者**），复制前 N 轮 qa_record（含拒答与引用明细原样）；标题 = 源标题剥置顶前缀 +「（分支）」 |
+| 上下文 | 检查点不跨 thread 复制——分叉会话**首轮续聊**由 chat 链路检测「检查点空 + qa_record 有轮次」自动把历史 QA 对经图输入播种（`add_messages` reducer），重启语义不丢失；实测模型能准确复述分叉前的问题 |
+| 前端 | 会话列表操作列「分叉」（确认弹窗 → 调接口 → 成功提示复制轮数 → 刷新列表与侧栏） |
+
+### 8.4 FR-V10-4 问答内容搜索（对齐 WeKnora messages/search）
+
+| 维度 | 规格 |
+|---|---|
+| 接口 | `GET /api/sessions/search?q=`；空词 400；非 admin 仅本人；按时间倒序，上限 100 条 |
+| 匹配 | `qa_record.question` / `answer` LIKE 双通道；返回 turn_id（qa_record.id）/ session_id / session_title / question / snippet（answer 前 80 字）/ refused / created_at |
+| 前端 | 会话页搜索框回车触发 → 结果卡替换会话表（命中问题 + 摘要 + 所属会话 + 查看会话跳转），「返回会话列表」复原 |

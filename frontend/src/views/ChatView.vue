@@ -934,6 +934,11 @@ function streamQuestion(q: string) {
       stages.value = {}
       ElMessage.error(msg || '对话请求失败')
     },
+    // v1.10.0：首轮回答后后端自动生成会话标题（event: meta）——
+    // 刷新侧栏会话列表即可看到新标题（离线/失败后端不触发）
+    () => {
+      window.dispatchEvent(new Event('zhiku:sessions-updated'))
+    },
   )
 }
 

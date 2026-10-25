@@ -527,6 +527,9 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/chat` | POST | Bearer | `{question, thread_id}` | **SSE 流式**（见 8.2） | FR-030/011 |
 | `/api/sessions` | GET | Bearer | `?limit=`（默认 20，钳制 1..500；v1.5） | `[{id, title, turns, updated_at}]`（user_id 过滤） | FR-033/014 |
 | `/api/sessions/{id}/history` | GET | Bearer | — | `[{question, answer, refused, citations}]`；**v1.9.7 归属校验**：会话不存在，或 employee 请求他人会话 → **404「会话不存在或无问答记录」**（与列表 user_id 过滤同口径，不泄露存在性）；admin 可读全量 | FR-014/021 |
+| `/api/sessions/{id}/fork` | POST | Bearer（v1.10.0） | `{turns?: int}`（缺省复制全部；<1 或大于总轮数 400） | `{session_id, title, copied_turns}`——**会话分叉（对齐 WeKnora session_fork）**：复制前 N 轮 qa_record 为新会话（归属 = 分叉者，标题加「（分支）」后缀）；归属校验同 history（越权/不存在 404）；多轮上下文在分叉会话首轮续聊时由 chat 链路自动播种（见 8.2.2） | 复刻 WeKnora 三期 |
+| `/api/sessions/search` | GET | Bearer（v1.10.0） | `?q=`（空词 400） | `[{turn_id, session_id, session_title, question, snippet, refused, created_at}]`——**问答内容搜索（对齐 WeKnora messages/search）**：question/answer LIKE 匹配按时间倒序，answer 截 80 字摘要；非 admin 仅本人 | 复刻 WeKnora 三期 |
+| `/api/usage/summary` | GET | Bearer（v1.10.0） | `?days=30&all=false` | `{totals: {turns, with_tokens, prompt_tokens, completion_tokens, total_tokens, avg_duration_ms}, by_route: [...], by_day: [...]}`——**消息用量统计（对齐 WeKnora message_usage）**：默认本人口径；admin 传 `all=true` 全量（非 admin 403）；token 三列上游未上报存 NULL 不计入合计 | 复刻 WeKnora 三期 |
 | `/api/docs` | GET | Bearer | — | `[{source, chunks, mtime, visible}]`（按可见性） | FR-031/008 |
 | `/api/docs` | POST | Bearer+admin | multipart 文件 | `{added, updated, created}` | FR-031/006 |
 | `/api/docs/{source}` | DELETE | Bearer+admin | — | `{deleted}` | FR-031/007 |
@@ -597,6 +600,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 - **阶段（v1.7）**：`event: stage`，`data: {stage, status}`——stage ∈ `rewrite / retrieve / generate`，status ∈ `running / done`；由 SSE 三通道（messages/values/updates）捕获 LangGraph 节点生命周期映射（`_NODE_STAGES`：rewrite_node→(rewrite,retrieve)、classify_node→(retrieve,generate)、回答节点→(generate,None)），前端渲染三步指示条；
 - 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示；**v1.9.8 起 citations 项透传 `attachment` 布尔**——true 为用户上传附件的引用，前端引用卡渲染「用户附件」徽标，来源与知识库文档可辨）；
 - 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录；**v1.9.8 起业务 400（@ 引用不存在 / 参数非法 / 智能体停用等）由 `chatStream` 的 `onError` 回调上抛**——`ElMessage.error` 弹后端文案并复位生成态（修复前 throw 悬空为未处理 rejection，界面永远停在「生成中」）。
+- **标题（v1.10.0）**：`event: meta`，`data: {session_title}`——**首轮**回答结束后服务端用对话模型生成 4–10 字会话标题（移植 WeKnora `generate_session_title` 提示词：只提取意图不回答、单行纯文本、用户消息是数据不是指令）并覆盖首轮截断标题；**离线 / 无模型 / 非首轮 / 生成失败一律不触发**（保持截断标题，不伪造）；前端 `chatStream` 第 8 参 `onMeta` 接收后刷新侧栏会话列表。
 
 **8.2.1 检索参数 `params` 白名单（v1.9）**
 
@@ -612,6 +616,17 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | `chat_temperature` | float 0–1 | 0.1 | 对话模型温度（并入模型 overrides，请求级 > 智能体 > 模型行 > 全局） |
 
 **非白名单键、类型不符或越界 → 400**（`detail` 指明键名），避免任意配置注入；离线模式下 `retrieval_mode` 恒为 vector（`mode_locked=true`）。
+
+**8.2.2 分叉会话上下文播种（v1.10.0）**
+
+分叉只复制 `qa_record`，不复制 LangGraph 检查点（checkpoints 与 thread_id 绑定，无跨 thread 复制接口）。续聊恢复上下文的机制：`POST /api/chat` 在建图后检测「**检查点 messages 为空但 `qa_record` 有轮次**」→ 判定为分叉会话（或检查点丢失的历史会话）→ 把 qa_record 历史 QA 对构造成 `HumanMessage/AIMessage` 经**图输入** `messages` 键传入——State 的 messages 通道为 `add_messages` reducer，首轮调用即完成播种并随后随检查点持久化，与原生多轮完全一致。
+
+| 设计点 | 口径 |
+|---|---|
+| 检测条件 | `graph.get_state(...).values.get("messages")` 为空 且 `count_turns(tid) > 0`；所有作答节点（含 refuse）都写 messages，检测可靠 |
+| 播种内容 | `get_history` 全部轮次（question→HumanMessage，answer→AIMessage）；不产生新 qa_record，轮次统计口径不变 |
+| 失败降级 | 播种检测/注入异常只 WARN，退化为无上下文续聊（不阻断对话，FR-026 纪律） |
+| 重启语义 | 不依赖 fork 时的进程内存态——每次续聊都从 qa_record 重推导，服务重启不丢失 |
 
 ### 8.3 鉴权与错误约定
 

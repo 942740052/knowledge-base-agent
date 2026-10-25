@@ -15,7 +15,8 @@
 
 import json
 import sqlite3
-from datetime import datetime
+import uuid
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # CLI 无登录态时的默认归属用户（init_db 种子数据）
@@ -163,6 +164,24 @@ CREATE TABLE IF NOT EXISTS agent (
 -- agent_type：rag（知识库）/ web（全网）/ hybrid（先库后网）
 -- model_config_id：专属模型配置（NULL = 跟随全局默认）
 -- tools / skills / mcp_servers / recommended_questions 均为 JSON 数组
+-- ===== v1.10.0 消息用量统计（对齐 WeKnora 迁移 v12 message_usage）=====
+-- 每轮问答一条：route / 生效模型名 / token 用量 / 全程耗时。
+-- token 三列在上游未上报（离线假模型 / 部分 OpenAI 兼容实现）时存 NULL——
+-- 宁可缺数不伪造，聚合口径 with_tokens 单列区分。
+CREATE TABLE IF NOT EXISTS message_usage (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id        TEXT    NOT NULL REFERENCES session(id),
+    user_id           INTEGER NOT NULL,
+    route             TEXT,
+    model_name        TEXT,
+    prompt_tokens     INTEGER,
+    completion_tokens INTEGER,
+    total_tokens      INTEGER,
+    duration_ms       INTEGER NOT NULL,
+    created_at        TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_usage_session ON message_usage(session_id);
+CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 """
 
 
@@ -270,6 +289,22 @@ def get_session_user(db_path: str, session_id: str) -> int | None:
             "SELECT user_id FROM session WHERE id = ?", (session_id,)
         ).fetchone()
         return row["user_id"] if row else None
+    finally:
+        conn.close()
+
+
+def get_session_title_raw(db_path: str, session_id: str) -> str | None:
+    """会话原始标题（v1.10.0）：含置顶前缀原样返回；不存在返回 None。
+
+    分叉端点取源标题派生「（分支）」标题用——rename/session 展示口径
+    都会剥前缀，这里需要原始值。
+    """
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT title FROM session WHERE id = ?", (session_id,)
+        ).fetchone()
+        return row["title"] if row else None
     finally:
         conn.close()
 
@@ -422,11 +457,14 @@ def list_sessions(
 
 
 def get_history(db_path: str, session_id: str) -> list[dict]:
-    """单会话历史（FR-014）：按提问顺序（id 升序），citations 反序列化。"""
+    """单会话历史（FR-014）：按提问顺序（id 升序），citations 反序列化。
+
+    v1.10.0：增加 `turn_id`（qa_record.id）——会话分叉按轮选择 / 前端定位。
+    """
     conn = get_conn(db_path)
     try:
         rows = conn.execute(
-            """SELECT question, answer, refused, citations, created_at
+            """SELECT id AS turn_id, question, answer, refused, citations, created_at
                FROM qa_record WHERE session_id = ? ORDER BY id""",
             (session_id,),
         ).fetchall()
@@ -439,6 +477,233 @@ def get_history(db_path: str, session_id: str) -> list[dict]:
             )
             history.append(item)
         return history
+    finally:
+        conn.close()
+
+
+def count_turns(db_path: str, session_id: str) -> int:
+    """会话问答轮数（v1.10.0）：标题自动生成的「首轮」判定依据。"""
+    conn = get_conn(db_path)
+    try:
+        return conn.execute(
+            "SELECT COUNT(*) FROM qa_record WHERE session_id = ?", (session_id,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+
+
+# ===== v1.10.0 消息用量统计（对齐 WeKnora message_usage）=====
+
+def save_message_usage(
+    db_path: str,
+    session_id: str,
+    user_id: int,
+    route: str | None,
+    model_name: str | None,
+    usage: dict | None,
+    duration_ms: int,
+) -> None:
+    """一轮问答一条用量记录（v1.10.0）。
+
+    usage：{prompt_tokens, completion_tokens, total_tokens}，键缺失或值为
+    None 时对应列存 NULL（上游未上报 ≠ 0，聚合口径 with_tokens 区分）。
+    """
+    def _int(key: str) -> int | None:
+        if not usage or usage.get(key) is None:
+            return None
+        return int(usage[key])
+
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """INSERT INTO message_usage
+                   (session_id, user_id, route, model_name,
+                    prompt_tokens, completion_tokens, total_tokens,
+                    duration_ms, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    session_id, user_id, route, model_name,
+                    _int("prompt_tokens"), _int("completion_tokens"),
+                    _int("total_tokens"), int(duration_ms), now,
+                ),
+            )
+    finally:
+        conn.close()
+
+
+def usage_summary(
+    db_path: str,
+    user_id: int | None = None,
+    days: int = 30,
+) -> dict:
+    """用量聚合（v1.10.0）：总量 / 按路由 / 按天（近 days 天，含空白天）。
+
+    user_id 为 None 时不过滤（admin 全量口径，同 list_sessions）。
+    token 三列 NULL（上游未上报）不计入 token 合计，轮次照计。
+    """
+    conn = get_conn(db_path)
+    try:
+        where = "WHERE user_id = ?" if user_id is not None else ""
+        params = (user_id,) if user_id is not None else ()
+        rows = conn.execute(
+            f"""SELECT route, prompt_tokens, completion_tokens, total_tokens,
+                       duration_ms, created_at
+                FROM message_usage {where}""",
+            params,
+        ).fetchall()
+
+        days = max(1, int(days))
+        day_keys = [
+            (datetime.now() - timedelta(days=offset)).strftime("%Y-%m-%d")
+            for offset in range(days - 1, -1, -1)
+        ]
+        by_day: dict[str, dict] = {
+            d: {"day": d, "turns": 0, "total_tokens": 0} for d in day_keys
+        }
+        totals = {
+            "turns": 0, "with_tokens": 0,
+            "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
+            "duration_ms_total": 0,
+        }
+        by_route: dict[str, dict] = {}
+        for r in rows:
+            totals["turns"] += 1
+            totals["duration_ms_total"] += r["duration_ms"] or 0
+            p, c, t = r["prompt_tokens"], r["completion_tokens"], r["total_tokens"]
+            if t is not None:
+                totals["with_tokens"] += 1
+                totals["prompt_tokens"] += p or 0
+                totals["completion_tokens"] += c or 0
+                totals["total_tokens"] += t
+            day = (r["created_at"] or "")[:10]
+            if day in by_day:
+                by_day[day]["turns"] += 1
+                if t is not None:
+                    by_day[day]["total_tokens"] += t
+            route = r["route"] or "unknown"
+            bucket = by_route.setdefault(
+                route, {"route": route, "turns": 0, "total_tokens": 0}
+            )
+            bucket["turns"] += 1
+            if t is not None:
+                bucket["total_tokens"] += t
+
+        routes = sorted(by_route.values(), key=lambda x: -x["turns"])
+        return {
+            "totals": {
+                **totals,
+                "avg_duration_ms": (
+                    round(totals["duration_ms_total"] / totals["turns"])
+                    if totals["turns"] else 0
+                ),
+            },
+            "by_route": routes,
+            "by_day": [by_day[d] for d in day_keys],
+        }
+    finally:
+        conn.close()
+
+
+# ===== v1.10.0 会话分叉（对齐 WeKnora session_fork）=====
+
+def fork_session(
+    db_path: str,
+    session_id: str,
+    upto_turns: int | None,
+    new_title: str,
+    owner_user_id: int | None = None,
+) -> tuple[str, int] | None:
+    """复制源会话前 upto_turns 轮问答到新会话（v1.10.0）。
+
+    - 新会话 id = 新 uuid（thread_id 语义不变）；归属 = 分叉者
+      （owner_user_id，缺省沿用源会话 user_id）——admin 分叉他人会话时
+      副本归 admin，续聊才可见；
+    - upto_turns=None 复制全部；按 qa_record.id 升序取前 N 轮；
+    - 会话不存在返回 None；返回 (新会话id, 复制轮数)。
+    多轮上下文由调用方以图输入播种（见 api/chat.py 分叉检测）。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            src = conn.execute(
+                "SELECT user_id FROM session WHERE id = ?", (session_id,)
+            ).fetchone()
+            if src is None:
+                return None
+            rows = conn.execute(
+                """SELECT question, answer, refused, citations, created_at
+                   FROM qa_record WHERE session_id = ? ORDER BY id""",
+                (session_id,),
+            ).fetchall()
+            if upto_turns is not None:
+                rows = rows[: max(0, int(upto_turns))]
+            new_id = uuid.uuid4().hex
+            now = datetime.now().isoformat(timespec="seconds")
+            conn.execute(
+                """INSERT INTO session (id, user_id, title, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (new_id, owner_user_id or src["user_id"], new_title, now, now),
+            )
+            conn.executemany(
+                """INSERT INTO qa_record
+                   (session_id, question, answer, refused, citations, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                [
+                    (new_id, r["question"], r["answer"], r["refused"],
+                     r["citations"], r["created_at"])
+                    for r in rows
+                ],
+            )
+        return new_id, len(rows)
+    finally:
+        conn.close()
+
+
+# ===== v1.10.0 问答内容搜索（对齐 WeKnora messages/search）=====
+
+SEARCH_SNIPPET_LEN = 80  # 回答摘要长度（搜索结果卡展示用）
+
+
+def search_qa_records(
+    db_path: str,
+    user_id: int | None,
+    query: str,
+    limit: int = 20,
+) -> list[dict]:
+    """问答内容搜索（v1.10.0）：question/answer LIKE 匹配，按时间倒序。
+
+    user_id 为 None 时不过滤（admin 全量）；返回条目携带
+    session_id/session_title 供前端跳转会话，answer 截
+    SEARCH_SNIPPET_LEN 字摘要（命中词附近不保证，全量预览走历史接口）。
+    """
+    query = (query or "").strip()
+    if not query:
+        return []
+    conn = get_conn(db_path)
+    try:
+        where = "WHERE s.user_id = ?" if user_id is not None else ""
+        params: tuple = (user_id,) if user_id is not None else ()
+        like = f"%{query}%"
+        rows = conn.execute(
+            f"""SELECT q.id AS turn_id, q.session_id, s.title AS session_title,
+                       q.question, q.answer, q.refused, q.created_at
+                FROM qa_record q JOIN session s ON q.session_id = s.id
+                {where}
+                {"AND" if where else "WHERE"} (q.question LIKE ? OR q.answer LIKE ?)
+                ORDER BY q.created_at DESC, q.id DESC
+                LIMIT ?""",
+            (*params, like, like, max(1, min(limit, 100))),
+        ).fetchall()
+        results = []
+        for r in rows:
+            item = dict(r)
+            item["refused"] = bool(item["refused"])
+            answer = item["answer"] or ""
+            item["snippet"] = answer[:SEARCH_SNIPPET_LEN]
+            results.append(item)
+        return results
     finally:
         conn.close()
 

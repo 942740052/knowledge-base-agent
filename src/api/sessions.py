@@ -3,12 +3,23 @@
 `GET /api/sessions` 会话列表（非 admin 仅本人，user_id 过滤）；
 `GET /api/sessions/{id}/history` 单会话逐轮明细（含拒答标记与引用）；
 非 admin 仅能读取本人会话，越权一律 404（不泄露会话是否存在）。
+v1.10.0 追加：`POST /{id}/fork` 会话分叉（对齐 WeKnora session_fork）、
+`GET /search` 问答内容搜索（对齐 WeKnora messages/search）。
 """
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user
-from db import get_history, get_session_user, list_sessions
+from db import (
+    SESSION_TITLE_LEN,
+    fork_session,
+    get_history,
+    get_session_user,
+    list_sessions,
+    search_qa_records,
+    strip_pin,
+)
 
 router = APIRouter()
 
@@ -19,6 +30,20 @@ def sessions(limit: int = 20, user: dict = Depends(get_current_user)):
     user_id = user["id"] if user["role"] != "admin" else None
     # limit 供会话列表页一次拉全（如 limit=500），默认 20
     return list_sessions(cfg.db_path_abs, user_id=user_id, limit=max(1, min(limit, 500)))
+
+
+@router.get("/search")
+def search(q: str = "", user: dict = Depends(get_current_user)):
+    """问答内容搜索（v1.10.0）：question/answer 关键词匹配，按时间倒序。
+
+    非 admin 仅搜本人问答；空关键词 400（前端输入框 Enter 触发）。
+    """
+    query = (q or "").strip()
+    if not query:
+        raise HTTPException(400, "搜索词不能为空")
+    cfg = get_cfg()
+    user_id = user["id"] if user["role"] != "admin" else None
+    return search_qa_records(cfg.db_path_abs, user_id, query)
 
 
 @router.get("/{session_id}/history")
@@ -33,3 +58,42 @@ def history(session_id: str, user: dict = Depends(get_current_user)):
     if not rows:
         raise HTTPException(404, "会话不存在或无问答记录")
     return rows
+
+
+class ForkBody(BaseModel):
+    turns: int | None = None  # 复制前 N 轮；None = 全部
+
+
+@router.post("/{session_id}/fork")
+def fork(session_id: str, body: ForkBody, user: dict = Depends(get_current_user)):
+    """会话分叉（v1.10.0，对齐 WeKnora session_fork）：复制问答历史为新会话。
+
+    - 归属校验同 history（越权/不存在 404，不泄露存在性）；
+    - turns 非法（<1 或大于总轮数）→ 400；
+    - 新会话归属**分叉者**（admin 分叉他人会话时副本归 admin，续聊才可见）；
+    - 多轮上下文不在本接口预写检查点：分叉会话首轮对话时由 chat 链路
+      检测「检查点无历史但 qa_record 有轮次」自动播种（见 api/chat.py），
+      服务重启也不丢失该语义（可从 qa_record 重推导）。
+    """
+    cfg = get_cfg()
+    owner = get_session_user(cfg.db_path_abs, session_id)
+    if owner is None or (user["role"] != "admin" and owner != user["id"]):
+        raise HTTPException(404, "会话不存在或无问答记录")
+    history = get_history(cfg.db_path_abs, session_id)
+    if not history:
+        raise HTTPException(404, "会话不存在或无问答记录")
+    turns = body.turns
+    if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int)
+                              or turns < 1 or turns > len(history)):
+        raise HTTPException(400, f"turns 需为 1-{len(history)} 的整数")
+    # 源标题加「（分支）」后缀；置顶标记不带入（新会话从列表尾部重新开始）
+    from db import get_session_title_raw
+    src_title = get_session_title_raw(cfg.db_path_abs, session_id) or ""
+    base = strip_pin(src_title).strip() or "未命名会话"
+    new_title = f"{base[:SESSION_TITLE_LEN]}（分支）"
+    result = fork_session(cfg.db_path_abs, session_id, turns, new_title,
+                          owner_user_id=user["id"])
+    if result is None:  # 理论不可达（上方已 404），防御性兜底
+        raise HTTPException(404, "会话不存在或无问答记录")
+    new_id, copied = result
+    return {"session_id": new_id, "title": new_title, "copied_turns": copied}
