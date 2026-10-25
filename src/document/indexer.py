@@ -96,11 +96,18 @@ def add_documents(
     embedder,
     collection_name: str,
     persist_dir: str,
+    embeddings: list | None = None,
 ) -> dict:
     """增量更新入库（FR-006）：同 source 先删后入，新 source 追加。
 
     与 build_index 的全量幂等拦截互补：增量入口允许对已有 collection
     追加（幂等只保护首次全量 build 不重复）。
+
+    Args:
+        embeddings（v1.11.0）：预计算向量（切片问题增强，见 document/enrich.py）。
+        非 None 时长度须等于 chunks，Chroma 直接采用（跳过 embedder 对
+        page_content 的默认嵌入——嵌入文本含生成问题、存储文本保持原文）；
+        None 行为与 v1.10 完全一致。
 
     Returns:
         {"added": 新增块数, "updated": 更新（先删后入）的 source 列表,
@@ -108,6 +115,10 @@ def add_documents(
     """
     if not chunks:
         sys.exit("[增量拦截] 没有可入库的文档块。")
+    if embeddings is not None and len(embeddings) != len(chunks):
+        raise ValueError(
+            f"embeddings 数量与切片不一致：{len(embeddings)} != {len(chunks)}"
+        )
     collection = get_collection(collection_name, persist_dir, embedder)
     existing_sources = {m.get("source") for m in collection.get()["metadatas"]}
 
@@ -116,6 +127,12 @@ def add_documents(
     for chunk in chunks:
         by_source.setdefault(chunk.metadata.get("source", ""), []).append(chunk)
 
+    # 预计算向量按对象引用对齐（by_source 持有 chunks 的同一对象）
+    vec_by_id = (
+        {id(doc): vec for doc, vec in zip(chunks, embeddings)}
+        if embeddings is not None else None
+    )
+    Chroma = _chroma_class()
     for source, docs in by_source.items():
         if source in existing_sources:  # 更新语义：先删旧块再入新块
             delete_by_source(source, collection_name, persist_dir, embedder)
@@ -123,14 +140,24 @@ def add_documents(
         else:
             created.append(source)
         docs, ids = _with_chunk_index(docs)
-        Chroma = _chroma_class()
-        Chroma.from_documents(
-            documents=docs,
-            embedding=embedder,
-            ids=ids,
-            collection_name=collection_name,
-            persist_directory=persist_dir,
-        )
+        if vec_by_id is not None:
+            # 预计算向量：langchain-chroma 的 from_documents 不支持 embeddings
+            # 透传（v1.11.0 实测 TypeError），改走原生 upsert（embeddings 与
+            # ids/documents 一一对应）——嵌入文本含生成问题、存储文本保持原文
+            get_collection(collection_name, persist_dir, embedder)._collection.upsert(
+                ids=ids,
+                embeddings=[vec_by_id[id(d)] for d in docs],
+                documents=[d.page_content for d in docs],
+                metadatas=[d.metadata for d in docs],
+            )
+        else:
+            Chroma.from_documents(
+                documents=docs,
+                embedding=embedder,
+                ids=ids,
+                collection_name=collection_name,
+                persist_directory=persist_dir,
+            )
     return {"added": len(chunks), "updated": updated, "created": created}
 
 

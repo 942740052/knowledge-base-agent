@@ -1058,3 +1058,44 @@
 - **token 三列 NULL 口径**：部分 OpenAI 兼容实现（实测 DeepSeek 流式）`usage_metadata` 只可靠上报 total_tokens（prompt/completion 为 0）——落库保留原值，聚合 `with_tokens` 单列区分「有 token 统计的轮次」，**宁缺毋伪**。
 - **`add_messages` reducer 的播种通道**：State.messages 本就是 `add_messages`，图输入直接带 `messages` 键即等价「首轮前注入历史」——比 update_state / 重放调用干净一个数量级；实证：播种 2 条 → 首轮检查点 4 条 → 次轮 6 条。
 - **meta 事件的降级边界**：离线 / 无模型 / 非首轮 / 生成失败 / 落库失败任一环节不满足即不发 meta——前端不依赖该事件（刷新侧栏即见），保证「标题生成」纯增益、零破坏。
+
+
+---
+
+## 25 v1.11.0 验证记录：复刻 WeKnora 四期——检索与入库增强（2026-10-25）
+
+### 25.1 自动化用例（`tests/test_weknora_v111.py` 新文件，13 条）
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `TestDbMigration.test_ensure_columns_idempotent` | 单测 | PASS | chunk.questions / doc_meta.summary·tags 幂等补列，二次 init_db 不抛错 |
+| `TestDbMigration.test_chunk_questions_roundtrip_and_edit_clears` | 单测 | PASS | replace_chunks 带 questions 落库、get_chunks 反序列化（无键→[]）；**编辑内容后 questions 置空** |
+| `TestDbMigration.test_doc_enrich_set_and_clear` | 单测 | PASS | set/clear_doc_enrich 读写；doc_meta 无此行返回 False |
+| `TestEnrich.test_generate_chunk_questions` | 纯函数 | PASS | 编号前缀剥离；模型异常/空输出 → 整批 None |
+| `TestEnrich.test_generate_doc_enrichment` | 纯函数 | PASS | 剥代码围栏；非法 JSON/空字段 → None |
+| `TestEnrich.test_augmented_vectors` | 纯函数 | PASS | 嵌入文本含问题后缀；数量不齐 → None |
+| `TestPreviewSplit.test_preview_md` | API | PASS | count>0 + params 同源 + 切片 160 字摘要 + 离线 question_enhanced=False |
+| `TestPreviewSplit.test_preview_unsupported_and_auth` | API | PASS | .exe 400；未授权 401 |
+| `TestOfflineIngestNoQuestions.test_upload_offline_unchanged` | API 回归 | PASS | 离线上传：切片 questions 全空、任务无 questions 阶段——**行为与 v1.10 完全一致** |
+| `TestOfflineIngestNoQuestions.test_docs_list_and_detail_carry_enrich_fields` | API | PASS | 列表/详情携带 summary/tags 字段并正确读写 |
+| `TestRefreshMeta.test_offline_400_and_missing_404` | API | PASS | 离线 400（在线路径由 E2E 覆盖） |
+| `TestTypePresets.test_presets_shape_and_key_whitelist` | API | PASS | 5 预设 id 齐全；**config 键 ⊆ _CONFIG_KEYS（防漂移红灯）** |
+| `TestTypePresets.test_presets_requires_auth` | API | PASS | 401 |
+| **全量回归** | pytest | PASS | **192/192** 全绿（179 基线 + 13 新增），全部离线 |
+
+### 25.2 在线 E2E 实测（真实链路，DeepSeek + 硅基流动）
+
+| 用例 | 结果 |
+|---|---|
+| 预览切分（AI产品知识库.md，10 块） | `question_enhanced=True` + 首块节标题与摘要正确 ✅ |
+| 上传「深海鱼类研究简报.md」（3 块） | 200；每切片生成 3 个高质量问题（如「灯塔鱼是怎么发光的」「巨口鱼分布在什么深度的水域」）✅ |
+| 摘要标签后台生成 | 摘要「介绍灯塔鱼发光共生机制、巨口鱼负压伏击捕食策略及深海鱼长繁殖周期与幼体垂直洄游习性」+ 5 标签 ✅ |
+| **召回增强实证** | 问「哪种深海鱼靠细菌发光？」（原文无此措辞）→ **`route=kb`** 准确命中灯塔鱼切片并带 [1] 引用 ✅ |
+| E2E 数据清理 | 测试文档（DELETE /api/docs）与会话已清除 ✅ |
+
+### 25.3 关键设计决策与踩坑留痕
+
+- **检索内核零改动**：问题生成只改「入库时嵌入的文本」（原文 + 问题联合向量化、存储 content 保持原文）——已调优的检索参数（v1.9.6）与存量文档行为完全不变，增强只作用于新入库文档。
+- **langchain-chroma `from_documents` 不支持 `embeddings` 透传**（实测 `Chroma.__init__() got an unexpected keyword argument 'embeddings'`）——改走原生 `collection._collection.upsert(ids, embeddings, documents, metadatas)`（与既有的 `_collection.count()` 同层实践）。
+- **老库列缺失在真实库暴露**：离线测试库是新建的（init_db 建全列）而真实 app.db 是老 schema——upload 未调 init_db 直接 `OperationalError: no column named questions`。按「所有访问入口幂等初始化」纪律给 upload/reindex/doc_chunks/refresh-meta/_enrich_doc_meta/spaces upload 补齐 `init_db` 兜底。
+- **整批降级而非半增强**：问题生成任一切片失败 → 整批返回 None 回落普通嵌入——半增强会让同文档切片的向量空间不一致，比不增强更不可控。

@@ -873,3 +873,32 @@
 | 接口 | `GET /api/sessions/search?q=`；空词 400；非 admin 仅本人；按时间倒序，上限 100 条 |
 | 匹配 | `qa_record.question` / `answer` LIKE 双通道；返回 turn_id（qa_record.id）/ session_id / session_title / question / snippet（answer 前 80 字）/ refused / created_at |
 | 前端 | 会话页搜索框回车触发 → 结果卡替换会话表（命中问题 + 摘要 + 所属会话 + 查看会话跳转），「返回会话列表」复原 |
+
+
+---
+
+## 9 后端功能规格 v1.11.0（复刻 WeKnora 四期：检索与入库增强）
+
+> **依据**：《WeKnora复刻路线-roadmap.md》第四批；LLD §1.10.4 v1.11.0 小节为签名级依据。**检索内核零改动**——问题生成只改入库时的嵌入文本（原文 + 问题联合向量化、存储 content 保持原文），已入库文档行为不变。
+
+### 9.1 FR-V11-1 切分预览（对齐 WeKnora chunker/preview）
+
+`POST /api/docs/preview-split`（admin，multipart）：当前 `chunk_size/overlap` 实际切分，**不入库不向量化**；返回块数 + 每切片节标题与 160 字摘要（≤50 片）+ `question_enhanced` 口径；文档管理页「预览切分」对话框消费。
+
+### 9.2 FR-V11-2 切片问题生成增强召回（对齐 WeKnora generate_questions）
+
+| 维度 | 规格 |
+|---|---|
+| 生成 | 入库时（上传/重索引/空间上传共用 `_split_and_add`）逐切片一次 LLM 调用（提示词移植 WeKnora：只生成该内容能完整回答的问题 / 自包含无指代 / ≤30 字 / 一行一个），默认每片 3 个（`chunk_question_count` 1–5） |
+| 向量化 | 嵌入文本 = `原文 + 「该内容可以回答的问题：」+ 问题列表`（`augmented_vectors` 预计算，经 `add_documents(embeddings=)` 原生 upsert 写入）；**存储 page_content 保持原文**——引用/切片抽屉/BM25 语料不受污染，问题只增强向量通道 |
+| 持久化 | 问题 JSON 存 `chunk.questions` 列 + Chroma metadata（切片抽屉展示）；切片编辑（PUT /api/chunks/{id}）后置 NULL（内容已变，旧问题失效） |
+| 降级 | 离线 / 无模型 / 生成失败 / 向量化失败 → 整批回落普通嵌入（半增强的向量空间不一致，比不增强更不可控）；任务 stage 记录 `questions.enhanced` |
+| 配置 | `chunk_questions`（默认 True）/ `chunk_question_count`（默认 3），JSON 覆盖支持 |
+
+### 9.3 FR-V11-3 文档自动摘要与标签（对齐 WeKnora knowledge_profiles / auto_tag）
+
+入库成功后后台任务（`_enrich_doc_meta`）取切片真身前 4000 字 → LLM 生成 ≤120 字摘要 + 3–5 标签（JSON 输出，剥代码围栏解析）→ 落 `doc_meta.summary/tags`；文档列表/详情/空间详情面板展示（「AI 摘要」区块 + 标签 chips）；`POST /api/docs/{source}/refresh-meta` 手动再生；离线/失败静默 NULL（可重索引再生）。配置 `doc_meta_enrich`（默认 True）。
+
+### 9.4 FR-V11-4 智能体类型预设（对齐 WeKnora agent_type_presets）
+
+`GET /api/agents/type-presets` 下发 5 预设（快速问答 / 深度推理 / 严格知识库 / 数据分析师 / 联网助手），config 键全部为 POST /api/agents 既有字段（只播种表单不引入第二套校验；测试断言键 ⊆ `_CONFIG_KEYS` 防漂移）；前端创建态「从预设开始」下拉一键填充（仅覆盖预设声明的键）。WeKnora 的 kb_filter（按知识库能力过滤）不适配单 collection 架构，范围限定由 bindings 承担（roadmap §2.4 已记录差异）。

@@ -32,6 +32,11 @@ class Config:
     chunk_size: int = 600            # 切分块字符数（800→600：主题更聚焦，见 FR-042 调优）
     chunk_overlap: int = 100          # 块间重叠，防语义切断
 
+    # --- 入库增强（v1.11.0，对齐 WeKnora chunker/preview + generate_questions）---
+    chunk_questions: bool = True      # 入库时为切片生成「可能的问题」并参与向量化（仅在线；离线自动跳过）
+    chunk_question_count: int = 3     # 每切片生成问题数（1–5）
+    doc_meta_enrich: bool = True      # 入库成功后后台生成文档摘要与标签（仅在线）
+
     # --- 检索与拒答（FR-009 / FR-018） ---
     top_k: int = 4                    # 检索返回片段数
     refuse_threshold: float = 0.39    # 余弦相似度拒答阈值（bge-m3 评测分隔带中点，LLD §4 范围内），低于则拒答

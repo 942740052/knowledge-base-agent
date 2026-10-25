@@ -4,6 +4,10 @@
   <div class="docs-page">
     <PageHeader icon="file-text" title="文档管理" sub="上传、归类、切片浏览与重新入库">
       <template #actions>
+        <button type="button" class="docs-preview-btn" @click="previewOpen = true">
+          <AppIcon name="search" :size="14" class="docs-upload-ic" />
+          <span>预览切分</span>
+        </button>
         <el-upload
           multiple
           accept=".md,.txt,.pdf,.docx"
@@ -71,6 +75,9 @@
             <div class="docs-file" :title="r.source">
               <AppIcon name="file-text" :size="14" class="docs-file-ic" />
               <span>{{ r.name }}</span>
+              <span v-if="(r.tags || []).length" class="docs-tags">
+                <span v-for="t in r.tags" :key="t" class="docs-tag">{{ t }}</span>
+              </span>
             </div>
             <div class="docs-cell-2">{{ r.sections }}</div>
             <div class="docs-chunks">{{ r.chunks }}</div>
@@ -112,6 +119,13 @@
             </button>
           </div>
           <div v-if="editingId !== c.id" class="dk-content">{{ c.content }}</div>
+          <div
+            v-if="editingId !== c.id && (c.questions || []).length"
+            class="dk-questions"
+          >
+            <span class="dk-q-label">可能的问题</span>
+            <span v-for="q in c.questions" :key="q" class="dk-q">{{ q }}</span>
+          </div>
           <template v-else>
             <textarea v-model="editBuf" class="dk-textarea" rows="7"></textarea>
             <div class="dk-editbar">
@@ -142,6 +156,52 @@
         </div>
       </div>
     </div>
+    <!-- ===== 切分预览对话框（v1.11：上传前看切分效果，不入库） ===== -->
+    <div v-if="previewOpen" class="move-mask" @click.self="previewOpen = false">
+      <div class="move-card preview-card">
+        <div class="move-title">切分预览<span class="pv-sub">（用当前参数实际切分，不入库）</span></div>
+        <el-upload
+          v-if="!previewResult"
+          accept=".md,.txt,.pdf,.docx"
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="runPreview"
+        >
+          <button type="button" class="dk-btn is-primary" :disabled="previewing">
+            <AppIcon name="file-text" :size="12" />
+            {{ previewing ? '切分中…' : '选择文件并预览' }}
+          </button>
+        </el-upload>
+        <template v-else>
+          <div class="pv-meta">
+            <span class="docs-badge is-indexed">{{ previewResult.count }} 块</span>
+            <span class="pv-param">chunk_size {{ previewResult.params.chunk_size }} · overlap {{ previewResult.params.chunk_overlap }}</span>
+            <span
+              v-if="previewResult.params.question_enhanced"
+              class="docs-badge is-indexed"
+              title="入库时将为切片生成「可能的问题」并参与向量化（召回增强）"
+            >问题增强</span>
+            <span class="pv-name">{{ previewName }}</span>
+          </div>
+          <div class="pv-list">
+            <div v-for="c in previewResult.chunks" :key="c.chunk_index" class="pv-item">
+              <div class="dk-head">
+                <span class="dk-no">#{{ c.chunk_index + 1 }}</span>
+                <span class="dk-sec" :title="c.section">{{ c.section || '未命名节' }}</span>
+              </div>
+              <div class="pv-snippet">{{ c.preview }}</div>
+            </div>
+            <div v-if="previewResult.truncated" class="dk-empty">
+              仅展示前 {{ previewResult.chunks.length }} 块，其余 {{ previewResult.count - previewResult.chunks.length }} 块省略
+            </div>
+          </div>
+          <div class="move-bar">
+            <button type="button" class="dk-btn" @click="previewResult = null">换个文件</button>
+            <button type="button" class="dk-btn is-primary" @click="previewOpen = false">关闭</button>
+          </div>
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -162,6 +222,8 @@ interface DocRow {
   status: string
   folder_id: number | null
   error?: string
+  summary?: string | null
+  tags?: string[]
 }
 
 interface Folder {
@@ -236,6 +298,30 @@ async function onFiles(file: any) {
     load()
   } catch {
     /* 拦截器已提示 */
+  }
+}
+
+// ===== 切分预览（v1.11，对齐 WeKnora chunker/preview）=====
+const previewOpen = ref(false)
+const previewing = ref(false)
+const previewResult = ref<any | null>(null)
+const previewName = ref('')
+
+async function runPreview(file: any) {
+  previewing.value = true
+  previewResult.value = null
+  previewName.value = file.name || ''
+  try {
+    const fd = new FormData()
+    fd.append('file', file.raw)
+    const { data } = await api.post('/docs/preview-split', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    previewResult.value = data
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    previewing.value = false
   }
 }
 
@@ -462,6 +548,35 @@ onMounted(load)
 }
 .docs-upload-btn:hover { background: var(--zhiku-brand-deep); }
 .docs-upload-ic { width: 14px; height: 14px; }
+.docs-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-right: 8px;
+  background: var(--zhiku-card);
+  color: var(--zhiku-ink-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid var(--zhiku-border);
+  padding: 8px 16px;
+  border-radius: var(--zhiku-radius-md);
+  cursor: pointer;
+}
+.docs-preview-btn:hover { border-color: var(--zhiku-brand-mid); color: var(--zhiku-brand-mid); }
+
+/* ---- 文档标签 chips（v1.11） ---- */
+.docs-tags { display: inline-flex; gap: 4px; margin-left: 8px; flex-shrink: 0; }
+.docs-tag {
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+  white-space: nowrap;
+}
 
 /* ---- 工具行 ---- */
 .docs-toolbar {
@@ -717,6 +832,76 @@ onMounted(load)
   text-align: center;
   font-size: 12.5px;
   color: var(--zhiku-ink-3);
+}
+
+/* ---- 切片「可能的问题」（v1.11） ---- */
+.dk-questions {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 12px;
+  border-top: 1px dashed var(--zhiku-border);
+  background: var(--zhiku-surface-2);
+}
+.dk-q-label {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-family: var(--zhiku-font-mono);
+  color: var(--zhiku-ink-3);
+}
+.dk-q {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--zhiku-ink-2);
+}
+.dk-q::before { content: '· '; color: var(--zhiku-brand-mid); }
+
+/* ---- 切分预览对话框（v1.11） ---- */
+.preview-card { width: 640px; max-height: 80vh; display: flex; flex-direction: column; }
+.pv-sub { font-weight: 400; font-size: 11.5px; color: var(--zhiku-ink-3); }
+.pv-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.pv-param {
+  font-family: var(--zhiku-font-mono);
+  font-size: 11px;
+  color: var(--zhiku-ink-3);
+}
+.pv-name {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--zhiku-ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+.pv-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pv-item {
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+  overflow: hidden;
+}
+.pv-item .dk-head { border-bottom: none; }
+.pv-snippet {
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--zhiku-ink-2);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 /* ---- 归类对话框 ---- */

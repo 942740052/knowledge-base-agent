@@ -221,16 +221,31 @@ _AGENT_EXTRA_COLUMNS: list[tuple[str, str]] = [
 ]
 
 
+def _ensure_columns(conn: sqlite3.Connection, table: str,
+                    cols: list[tuple[str, str]]) -> None:
+    """通用幂等列补齐（v1.11.0，抽取自 _migrate_agent）：PRAGMA 读现有列，
+    缺哪列 ALTER 加哪列。表结构变更统一走这里，避免逐表手写迁移。"""
+    have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+    for name, ddl in cols:
+        if name not in have:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}")
+
+
 def _migrate_agent(conn: sqlite3.Connection) -> None:
-    """老库列补齐（幂等）：PRAGMA 读现有列，缺哪列 ALTER 加哪列。
+    """老库 agent 表配置列补齐（v1.8.2，幂等）。
 
     项目纪律「表结构变更需在所有访问入口幂等初始化」：老库升级后
     agent 表没有 v1.8.2 的配置列，直接 SELECT 会 KeyError / 建表失败。
     """
-    have = {r["name"] for r in conn.execute("PRAGMA table_info(agent)")}
-    for name, ddl in _AGENT_EXTRA_COLUMNS:
-        if name not in have:
-            conn.execute(f"ALTER TABLE agent ADD COLUMN {name} {ddl}")
+    _ensure_columns(conn, "agent", _AGENT_EXTRA_COLUMNS)
+
+
+# v1.11.0 入库增强列：chunk.questions（切片生成的问题 JSON）/ 
+# doc_meta.summary + tags（文档摘要与标签）。幂等 ALTER 同 _migrate_agent。
+_ENRICH_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "chunk": [("questions", "TEXT")],
+    "doc_meta": [("summary", "TEXT"), ("tags", "TEXT")],
+}
 
 
 def init_db(db_path: str) -> None:
@@ -244,6 +259,8 @@ def init_db(db_path: str) -> None:
         with conn:
             conn.executescript(_DDL)
             _migrate_agent(conn)  # v1.8.2：老库 agent 表配置列补齐（幂等）
+            for table, cols in _ENRICH_COLUMNS.items():  # v1.11.0：入库增强列
+                _ensure_columns(conn, table, cols)
             if conn.execute("SELECT COUNT(*) FROM user").fetchone()[0] == 0:
                 conn.execute(
                     "INSERT INTO user (username, password_hash, role, created_at) "
@@ -1056,11 +1073,14 @@ def replace_chunks(db_path: str, source: str, rows: list[dict]) -> int:
             conn.execute("DELETE FROM chunk WHERE doc_source = ?", (source,))
             conn.executemany(
                 """INSERT INTO chunk
-                   (doc_source, chunk_index, content, section, content_hash, chroma_id, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                   (doc_source, chunk_index, content, section, content_hash, chroma_id,
+                    questions, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 [
                     (source, r["chunk_index"], r["content"], r.get("section") or "",
-                     r.get("content_hash"), r.get("chroma_id"), now)
+                     r.get("content_hash"), r.get("chroma_id"),
+                     json.dumps(r["questions"], ensure_ascii=False)
+                     if r.get("questions") else None, now)
                     for r in rows
                 ],
             )
@@ -1074,15 +1094,26 @@ def replace_chunks(db_path: str, source: str, rows: list[dict]) -> int:
 
 
 def get_chunks(db_path: str, source: str) -> list[dict]:
-    """切片真身列表（v1.7）：按 chunk_index 升序，供切片抽屉浏览。"""
+    """切片真身列表（v1.7）：按 chunk_index 升序，供切片抽屉浏览。
+
+    v1.11.0：questions 反序列化为 list（NULL/旧索引 → []）。
+    """
     conn = get_conn(db_path)
     try:
         rows = conn.execute(
-            """SELECT id, chunk_index, section, content, content_hash, updated_at
+            """SELECT id, chunk_index, section, content, content_hash, questions, updated_at
                FROM chunk WHERE doc_source = ? ORDER BY chunk_index""",
             (source,),
         ).fetchall()
-        return [dict(r) for r in rows]
+        out = []
+        for r in rows:
+            item = dict(r)
+            try:
+                item["questions"] = json.loads(item["questions"]) if item["questions"] else []
+            except (json.JSONDecodeError, TypeError):
+                item["questions"] = []
+            out.append(item)
+        return out
     finally:
         conn.close()
 
@@ -1100,6 +1131,9 @@ def get_chunk(db_path: str, chunk_id: int) -> dict | None:
 def update_chunk_content(db_path: str, chunk_id: int, content: str, content_hash: str) -> dict | None:
     """切片编辑落库（v1.7）：更新内容 / 哈希 / 时间，返回定位信息供重嵌入。
 
+    v1.11.0：内容已变 → 生成的问题失效，questions 置 NULL（重索引重新
+    生成；重嵌入走原文，问题增强不适用于手工改写的切片）。
+
     Returns:
         {"doc_source", "chunk_index", "section", "chroma_id"}；切片不存在返回 None。
         Chroma 侧同 chroma_id 覆盖由调用方（api/docs.py）执行。
@@ -1109,7 +1143,8 @@ def update_chunk_content(db_path: str, chunk_id: int, content: str, content_hash
     try:
         with conn:
             cur = conn.execute(
-                "UPDATE chunk SET content = ?, content_hash = ?, updated_at = ? WHERE id = ?",
+                "UPDATE chunk SET content = ?, content_hash = ?, questions = NULL, "
+                "updated_at = ? WHERE id = ?",
                 (content, content_hash, now, chunk_id),
             )
             if cur.rowcount == 0:
@@ -1119,6 +1154,36 @@ def update_chunk_content(db_path: str, chunk_id: int, content: str, content_hash
                 (chunk_id,),
             ).fetchone()
         return dict(row)
+    finally:
+        conn.close()
+
+
+def set_doc_enrich(db_path: str, source: str, summary: str, tags: list[str]) -> bool:
+    """写入文档摘要与标签（v1.11.0，对齐 WeKnora knowledge_profiles）。
+
+    doc_meta 无此行（CLI 老文档未重索引）返回 False，调用方自行降级。
+    """
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE doc_meta SET summary = ?, tags = ? WHERE source = ?",
+                (summary, json.dumps(tags, ensure_ascii=False), source),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def clear_doc_enrich(db_path: str, source: str) -> None:
+    """清空文档摘要与标签（v1.11.0）：refresh-meta 重生成前置 / 失败回退。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                "UPDATE doc_meta SET summary = NULL, tags = NULL WHERE source = ?",
+                (source,),
+            )
     finally:
         conn.close()
 

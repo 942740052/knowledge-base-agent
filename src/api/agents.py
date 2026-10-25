@@ -40,6 +40,48 @@ _NON_NULL_KEYS = {"mode", "agent_type", "history_rounds", "welcome_message",
                   "web_search", "attachment_enabled", "tools", "mcp_servers",
                   "skills", "long_term_memory", "enabled", "sort_order"}
 
+# ===== v1.11.0 智能体类型预设（对齐 WeKnora agent_type_presets）=====
+# 只播种创建/编辑表单：config 键 ⊆ _CONFIG_KEYS（测试断言防漂移）。
+# WeKnora 的 kb_filter 不适配单 collection 架构，范围限定走 bindings。
+AGENT_TYPE_PRESETS: list[dict] = [
+    {
+        "id": "fast-qa", "name": "快速问答",
+        "desc": "单轮直答知识库检索，秒级返回，适合高频简单咨询",
+        "config": {"mode": "fast", "agent_type": "rag", "kb_enabled": True,
+                   "strict_kb": False, "web_search": False, "temperature": 0.7,
+                   "max_tokens": 512, "history_rounds": 4},
+    },
+    {
+        "id": "deep-reasoning", "name": "深度推理",
+        "desc": "先库后网 + 多步推理脚手架，适合复杂分析与对比类问题",
+        "config": {"mode": "reasoning", "agent_type": "hybrid", "kb_enabled": True,
+                   "strict_kb": False, "web_search": True, "temperature": 0.7,
+                   "max_tokens": 2048, "history_rounds": 6},
+    },
+    {
+        "id": "strict-kb", "name": "严格知识库",
+        "desc": "只依据企业知识库作答，未达阈值直接拒答（合规场景）",
+        "config": {"mode": "reasoning", "agent_type": "rag", "kb_enabled": True,
+                   "strict_kb": True, "web_search": False, "max_tokens": 1024,
+                   "history_rounds": 6},
+    },
+    {
+        "id": "data-analyst", "name": "数据分析师",
+        "desc": "文档统计 + 只读 SQL 真实取数，适合知识库盘点与数据问询",
+        "config": {"mode": "reasoning", "agent_type": "rag", "kb_enabled": True,
+                   "strict_kb": False, "web_search": False, "temperature": 0.1,
+                   "max_tokens": 2048, "history_rounds": 6,
+                   "tools": ["get_doc_stats", "query_db"]},
+    },
+    {
+        "id": "web-assistant", "name": "联网助手",
+        "desc": "跳过知识库直接联网检索，适合资讯 / 行情 / 时效类问题",
+        "config": {"mode": "fast", "agent_type": "web", "kb_enabled": False,
+                   "strict_kb": False, "web_search": True, "max_tokens": 1024,
+                   "history_rounds": 4},
+    },
+]
+
 
 class McpServerBody(BaseModel):
     """MCP 服务项（对齐 WeKnora：stdio 启动命令或远程 URL）。"""
@@ -178,6 +220,18 @@ def catalog(user: dict = Depends(get_current_user)):
         "skills": SKILLS,
         "mcp_transports": ["stdio", "sse", "streamable_http"],
     }
+
+
+@router.get("/type-presets")
+def type_presets(user: dict = Depends(get_current_user)):
+    """智能体类型预设（v1.11.0，对齐 WeKnora agent_type_presets + GET /agents/type-presets）。
+
+    前端新建/编辑智能体时「从预设填充」：config 键全部是 POST /api/agents
+    已有字段（只播种表单，不引入第二套校验路径；测试断言键 ⊆ _CONFIG_KEYS
+    防漂移）。WeKnora 的 kb_filter（按知识库能力过滤可选库）不适配本项目
+    单 collection 架构，限定知识范围由 bindings 承担——见 roadmap §2.4。
+    """
+    return {"presets": AGENT_TYPE_PRESETS}
 
 
 @router.get("")

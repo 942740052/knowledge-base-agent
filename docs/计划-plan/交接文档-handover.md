@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.10（2026-10-25）
+> 交接版本：v1.11（2026-10-25）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -13,8 +13,8 @@
 | 维度 | 状态 |
 |---|---|
 | 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成）；v1.8.x 另交付 4 项平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件），不占 FR 编号 |
-| 当前版本 | **v1.10.0（复刻 WeKnora 三期：对话体验增强——标题自动生成 / 用量统计 / 会话分叉 / 内容搜索，见 §26）** ← v1.9.9 附件低分噪声丢弃 ← v1.9.8 无效 @ 显式 400 ← v1.9（知识库空间文档管理 + 问答检索参数面板）← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
-| 测试 | pytest **179/179 全绿**（v1.10.0 新增 test_weknora_v110.py 17 条）（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块；v1.9 覆盖空间详情 / 下载 / 参数面板） |
+| 当前版本 | **v1.11.0（复刻 WeKnora 四期：检索与入库增强——切分预览 / 切片问题生成 / 摘要标签 / 类型预设，见 §27）** ← v1.10.0 复刻三期（对话体验增强，见 §26）← v1.9.9 附件低分噪声丢弃 ← v1.9.8 无效 @ 显式 400 ← v1.9（知识库空间文档管理 + 问答检索参数面板）← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
+| 测试 | pytest **192/192 全绿**（v1.10 新增 17 条 + v1.11 新增 test_weknora_v111.py 13 条）（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块；v1.9 覆盖空间详情 / 下载 / 参数面板） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
 | 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）**；v1.8.2 起认证响应白名单脱敏（id / username / role / created_at），不再返回 `password_hash` |
@@ -1276,3 +1276,46 @@ v1.9.5 收口后用户要求「先不提交，继续测试其他功能」。回�
 - **列举型推荐问题仍空壳**（§25.6 遗留，未修）。
 - **用量观测口径**：`prompt/completion_tokens` 部分上游只报 total——如需细分，需在请求侧带 `stream_options.include_usage` 或切换聚合口径（见测试用例说明书 §24.3）。
 - **分叉不随带的临时态**：附件临时态（进程内存）/ Wiki 引用不随分叉复制（roadmap v1.11 建议范畴）。
+
+
+---
+
+## 27. v1.11.0 接手章节：复刻 WeKnora 四期——检索与入库增强（2026-10-25）
+
+### 27.1 本轮四能力（签名级依据 LLD §1.10.4 v1.11.0 小节）
+
+| 能力 | 对齐 WeKnora | 要点 |
+|---|---|---|
+| 切分预览 | `chunker/preview` | `POST /api/docs/preview-split`（不入库不向量化）+ 文档管理页「预览切分」对话框 |
+| 切片问题生成增强召回 | `generate_questions` | 新模块 `document/enrich.py`：入库时逐切片生成 3 问题 → 「原文+问题」联合向量化（存储 content 保持原文，**检索内核零改动**）；`chunk.questions` 落库 + 切片抽屉展示；编辑置 NULL；失败整批降级普通嵌入 |
+| 文档自动摘要与标签 | `knowledge_profiles` / `auto_tag` | `doc_meta.summary/tags` + 入库后台 `_enrich_doc_meta` + `POST /api/docs/{source}/refresh-meta` 再生 + 列表/详情/空间详情展示 |
+| 智能体类型预设 | `agent_type_presets` | `AGENT_TYPE_PRESETS`（5 预设）+ `GET /api/agents/type-presets` + 创建态「从预设开始」播种（config 键 ⊆ `_CONFIG_KEYS` 测试防漂移）；kb_filter 不适配单 collection 架构由 bindings 承担 |
+
+### 27.2 接手必读约束
+
+1. **检索内核零改动是本批红线**：问题增强只作用于「入库时嵌入的文本」（`augmented_vectors` 预计算 → `add_documents(embeddings=)` 原生 upsert），`hybrid_retrieve` / rerank / 阈值一字未动——改检索路径前先跑评测对照。
+2. **langchain-chroma 不支持 `embeddings` 透传**：`Chroma.from_documents(..., embeddings=)` 报 `TypeError`（kwargs 被转给 `__init__`）——预计算向量必须走 `collection._collection.upsert(ids, embeddings, documents, metadatas)`。
+3. **所有入库端点必须 `init_db` 幂等兜底**：upload / reindex / doc_chunks / refresh-meta / `_enrich_doc_meta` / 空间上传——离线测试库是新建全列库，真实 app.db 是老 schema，缺 init_db 会在真实库 `OperationalError: no column named questions`（本轮实测踩坑）。新增表列时同查所有访问入口。
+4. **问题生成整批降级**：任一切片失败 → 整批 None 回落普通嵌入（半增强向量空间不一致，比不增强更不可控）；任务 stage 记录 `questions.enhanced` 便于观测。
+5. **切片编辑（PUT /api/chunks/{id}）后 questions 置 NULL**：内容已变旧问题失效；重索引重新生成。
+6. **预设只播种表单**：`AGENT_TYPE_PRESETS.config` 键新增时必须同步测试 `test_presets_shape_and_key_whitelist` 的 `_CONFIG_KEYS` 白名单断言（防漂移红灯）。
+7. **入库增强三开关**（`config.py`，JSON 可覆盖）：`chunk_questions`（默认 True）/ `chunk_question_count`（3，1–5）/ `doc_meta_enrich`（True）——离线一律跳过。
+
+### 27.3 当前运行与验证
+
+- pytest **192/192** 全绿（179 + 13 新增 `test_weknora_v111.py`）；`npm run build` 通过
+- 在线 E2E：预览 10 块 ✅ / 上传 3 块每片 3 问题 ✅ / 摘要+5 标签 ✅ / **召回增强实证**：「哪种深海鱼靠细菌发光？」原文无此措辞仍 `route=kb` 命中 ✅（E2E 文档与会话已清理）
+
+### 27.4 Git 落点
+
+- v1.10.0：`backup/v1.9.9` 分支 + tag **v1.10.0**（e6b7617）
+- v1.11.0：master 提交 + tag **v1.11.0** + `backup/v1.10.0` 快照（本地；**推送待用户执行**）
+- `docs/设计-design/登录页美化-design/` 仍按用户此前要求留在工作区未提交
+
+### 27.5 遗留与下一步
+
+- **会话管理 Web 端无入口**（§25.6 遗留，未修）。
+- **列举型推荐问题仍空壳**（§25.6 遗留，未修）。
+- **存量文档未获问题增强**：增强只对新入库/重索引文档生效——如需全量增强，管理端批量重索引即可（注意产生逐切片 LLM 调用成本）。
+- **问题生成为逐切片串行 LLM 调用**：大文档入库变慢（后台任务可承受）；如需提速可改并发或批量 prompt（roadmap v1.12 建议）。
+- **下一批 v1.12（roadmap）**：自动化任务 / 收藏 / 通知 / 推荐问题生成 / 队列运行时观测。

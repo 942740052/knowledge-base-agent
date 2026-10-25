@@ -530,6 +530,12 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/sessions/{id}/fork` | POST | Bearer（v1.10.0） | `{turns?: int}`（缺省复制全部；<1 或大于总轮数 400） | `{session_id, title, copied_turns}`——**会话分叉（对齐 WeKnora session_fork）**：复制前 N 轮 qa_record 为新会话（归属 = 分叉者，标题加「（分支）」后缀）；归属校验同 history（越权/不存在 404）；多轮上下文在分叉会话首轮续聊时由 chat 链路自动播种（见 8.2.2） | 复刻 WeKnora 三期 |
 | `/api/sessions/search` | GET | Bearer（v1.10.0） | `?q=`（空词 400） | `[{turn_id, session_id, session_title, question, snippet, refused, created_at}]`——**问答内容搜索（对齐 WeKnora messages/search）**：question/answer LIKE 匹配按时间倒序，answer 截 80 字摘要；非 admin 仅本人 | 复刻 WeKnora 三期 |
 | `/api/usage/summary` | GET | Bearer（v1.10.0） | `?days=30&all=false` | `{totals: {turns, with_tokens, prompt_tokens, completion_tokens, total_tokens, avg_duration_ms}, by_route: [...], by_day: [...]}`——**消息用量统计（对齐 WeKnora message_usage）**：默认本人口径；admin 传 `all=true` 全量（非 admin 403）；token 三列上游未上报存 NULL 不计入合计 | 复刻 WeKnora 三期 |
+| `/api/docs/preview-split` | POST | Bearer+admin（v1.11.0） | multipart `file`（.md/.txt/.pdf/.docx） | `{count, params: {chunk_size, chunk_overlap, question_enhanced}, chunks: [{chunk_index, section, preview(≤160字)}], truncated}`——**切分预览（对齐 WeKnora chunker/preview）**：当前参数实际切分但**不入库不向量化**；最多返回 50 片；不支持格式 400 | 复刻 WeKnora 四期 |
+| `/api/docs/{source}/refresh-meta` | POST | Bearer+admin（v1.11.0） | — | `{summary, tags}`——重新生成文档摘要标签（同步）；离线 400；doc_meta 无此行 404 | 复刻 WeKnora 四期 |
+| `/api/agents/type-presets` | GET | Bearer（v1.11.0） | — | `{presets: [{id, name, desc, config}]}`——**智能体类型预设（对齐 WeKnora agent_type_presets）**：5 预设（fast-qa / deep-reasoning / strict-kb / data-analyst / web-assistant），config 键 ⊆ POST /api/agents 白名单（测试断言防漂移）；前端创建表单一键播种 | 复刻 WeKnora 四期 |
+| `/api/docs`（v1.11.0 扩展） | GET | Bearer | — | 行新增 `summary`（NULL=未生成）/ `tags`（[] =未生成）——入库后台 LLM 生成（对齐 WeKnora auto_tag / knowledge_profiles） | 摘要标签展示 |
+| `/api/docs/{source}/detail`（v1.11.0 扩展） | GET | Bearer | — | 新增 `summary` / `tags`；前端详情面板「AI 摘要」区块 | 摘要标签展示 |
+| `/api/docs/{source}/chunks`（v1.11.0 扩展） | GET | Bearer | — | 切片行新增 `questions`（list，未生成/旧索引为 []）——切片抽屉展示该切片能回答的问题 | 问题增强展示 |
 | `/api/docs` | GET | Bearer | — | `[{source, chunks, mtime, visible}]`（按可见性） | FR-031/008 |
 | `/api/docs` | POST | Bearer+admin | multipart 文件 | `{added, updated, created}` | FR-031/006 |
 | `/api/docs/{source}` | DELETE | Bearer+admin | — | `{deleted}` | FR-031/007 |

@@ -1,7 +1,7 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-10-25（v1.10.0：复刻 WeKnora 三期——对话体验增强（标题自动生成 / 用量统计 / 会话分叉 / 内容搜索）+ pytest 179/179）
+> 最后更新：2026-10-25（v1.11.0：复刻 WeKnora 四期——检索与入库增强（切分预览 / 切片问题生成 / 摘要标签 / 类型预设）+ pytest 192/192）
 > 当前状态：第一阶段全部完成 ✅；第三阶段核心 + 检索质量升级完成 ✅；第四阶段功能开发全部完成 ✅（v0.8.0 前端第三轮精修完成，40/42 项已实现）；第七阶段（前端第三轮精修 v0.8.0）✅ 完成；**第八阶段（前后端分离演进 v1.1）✅ 三阶段全部落地**（API 化 + Vue 3 SPA + 收尾）；**第九阶段（前后端分离收尾）✅ v1.1.1 登录页改版 + v1.2 Streamlit 移除全部完成**（主入口唯一为 FastAPI :8000，pytest 86/86）；**第十阶段（v1.3 → v1.8.5 连续迭代）✅ 完成**（WeKnora 对齐七期：模型管理 / 智能体 / @知识库 / 附件 / 文件夹与切片 / 任务中心 / Wiki 图谱 / 企业级配置 / 行为差异化 / 配置联动 / 模型配置校验）；**v1.9 知识库空间文档管理 + 检索参数面板 ✅ 完成**（空间真实统计与文档域管理 + 请求级检索参数，pytest 134/134）；**v1.9.1 知识库未命中自动联网 + 回答来源徽标 ✅**（种子 3→4 快速问答/深度推理改 hybrid，pytest 135/135）；**v1.9.2 口语日期检索规范化 + 默认链路联网 ✅**（`normalize_web_query` + `agent=None` 非离线按 hybrid，pytest 136/136）；**v1.9.3 联网召回质量升级 ✅**（日期混写形态全覆盖 + Tavily `advanced/8` + 摘要优先 + 数据口径，pytest 137/137）；**v1.9.4 修复覆盖面专项验证 + 数据分析师真实取数 ✅**（20 例跨场景验证 v1.9.3 修复全面成立 + 新增 `get_doc_stats` 文档统计工具，pytest 144/144）；**v1.9.5 Text2SQL 只读查询 + 按类型拆分块数 ✅**（§21.6 两条遗留项实测确认「真实未实现」→ 新增 `query_db` 只读 SQL 工具（四层安全闸）+ `get_doc_stats` 双计数桶 + 有界多轮 ReAct + 种子 v6，pytest 157/157）；**v1.9.6 检索召回宽度修正 + 统计口径对齐 ✅**（全智能体×全路由回归发现两处真缺陷：固定 `RERANK_CANDIDATES=10` 截断正确块致答案缺章漏节 / `get_doc_stats` 只读 doc_meta 漏计 CLI 文档；`hybrid_candidate_k` 8→16 + 重排上限跟随候选 + 统计改以向量库为主表，pytest 158/158）；**v1.9.7 会话越权 + 归类校验修复 ✅**（其余模块回归发现：`GET /api/sessions/{id}/history` 未做归属校验，员工可按 thread_id 读他人问答；文档归类接受不存在的 folder_id 留悬空数据；两处已修并补 pytest 断言，同时写入用户提供的 TAVILY_API_KEY 实测 `route=web` 真实检索通过）
 
 ---
@@ -324,6 +324,19 @@
 - [x] **文档全联动**——README 版本链 v1.10.0 / 本页第二十阶段 + 进度追踪 / LLD v1.10.0 小节 / 数据库设计说明书 message_usage / 接口设计说明书 §8.1 三端点 + §8.2 meta 事件 + §8.2.2 播种机制 / 功能规格说明书 §8 / 测试用例说明书 v1.10 批次 / 交接文档 §26 / WeKnora复刻路线-roadmap.md
 - [x] **遗留记录**——管理端用量卡 token 由上游上报口径（部分 OpenAI 兼容实现只报 total_tokens，prompt/completion 为 0 属上游行为）；分叉仅复制问答记录（附件临时态 / Wiki 引用不随分叉，见 roadmap v1.11 建议）
 
+## 第二十一阶段：复刻 WeKnora 四期——检索与入库增强（v1.11.0，2026-10-25）✅ 已完成
+
+> 按《WeKnora复刻路线-roadmap.md》第四批对齐。**检索内核零改动**：问题生成只改入库时嵌入文本，检索查询路径一字不动，已调优参数与存量文档行为不变。签名见 LLD §1.10.4 v1.11.0 小节。
+
+- [x] **① 切分预览**——`POST /api/docs/preview-split`（不入库不向量化）+ 文档管理页「预览切分」对话框（块数统计 + 节标题 + 160 字摘要 + 问题增强徽标）
+- [x] **② 切片问题生成增强召回**——新模块 `document/enrich.py`（generate_chunk_questions / augmented_vectors / generate_doc_enrichment / resolve_ingest_model）+ `add_documents(embeddings=)` 原生 upsert + `chunk.questions` 列 + 切片抽屉展示 + 编辑置 NULL + 失败整批降级
+- [x] **③ 文档自动摘要与标签**——`doc_meta.summary/tags` 列 + 入库后台 `_enrich_doc_meta` + 列表/详情/空间详情展示 + `POST /api/docs/{source}/refresh-meta` 手动再生
+- [x] **④ 智能体类型预设**——`AGENT_TYPE_PRESETS` 5 预设 + `GET /api/agents/type-presets` + 前端创建态「从预设开始」播种（config 键 ⊆ _CONFIG_KEYS 测试防漂移）
+- [x] **实现期修正**——langchain-chroma `from_documents` 不支持 `embeddings` 透传（TypeError）→ 原生 `_collection.upsert`；入库端点（upload/reindex/doc_chunks/refresh-meta/enrich/空间上传）补 `init_db` 幂等兜底（老库缺新列在真实库 OperationalError，离线新建库未暴露）
+- [x] **测试**——pytest **192/192** 全绿（新增 `tests/test_weknora_v111.py` 13 条）；`npm run build` 通过
+- [x] **在线 E2E**——预览切分 10 块 ✅ / 上传 3 块每片 3 问题 ✅ / 摘要标签自动生成 ✅ / **召回增强实证**：「哪种深海鱼靠细菌发光？」原文无此措辞仍 `route=kb` 命中 ✅
+- [x] **文档全联动**——README 版本链 v1.11.0 / 本页第二十一阶段 + 进度追踪 / LLD v1.11.0 小节（含实现期修正）/ 数据库设计说明书（chunk.questions + doc_meta.summary/tags）/ 接口设计说明书（3 新端点 + 3 扩展字段）/ 功能规格说明书 §9 / 测试用例说明书 §25 / 交接文档 §27 / 功能清单变更记录 / 经验仓库
+
 ## 进度追踪
 
 | 里程碑 | 状态 | 完成时间 | 版本 |
@@ -354,6 +367,7 @@
 | **无效 @ 引用显式 400 + 附件来源标注 + chatStream 错误回调** | ✅ | 10-25 | **v1.9.8** |
 | **附件强制作答丢弃低分检索噪声** | ✅ | 10-25 | **v1.9.9** |
 | **复刻 WeKnora 三期（标题自动生成 / 用量统计 / 会话分叉 / 内容搜索）** | ✅ | 10-25 | **v1.10.0** |
+| **复刻 WeKnora 四期（切分预览 / 切片问题生成 / 摘要标签 / 类型预设）** | ✅ | 10-25 | **v1.11.0** |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
 
 ---

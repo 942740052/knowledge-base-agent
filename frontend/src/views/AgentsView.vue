@@ -63,6 +63,15 @@
             <AppIcon name="x" :size="14" />
           </button>
         </div>
+        <!-- v1.11：类型预设一键填充（对齐 WeKnora agent_type_presets，仅创建态） -->
+        <div v-if="!editing && presets.length" class="agv-preset-bar">
+          <span class="agv-preset-label">从预设开始</span>
+          <select v-model="presetId" class="agv-preset-select">
+            <option value="">选择类型预设…</option>
+            <option v-for="p in presets" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <span v-if="presetDesc" class="agv-preset-desc">{{ presetDesc }}</span>
+        </div>
 
         <div class="agv-dialog-body">
           <nav class="agv-nav">
@@ -494,6 +503,29 @@ const modeName = (m: string) => catalog.value.modes?.find((x: any) => x.id === m
 const typeName = (t: string) => catalog.value.agent_types?.find((x: any) => x.id === t)?.name || t
 const fileName = (s: string) => s.replace(/^.*[\\/]/, '')
 
+// ===== v1.11 类型预设（对齐 WeKnora agent_type_presets）=====
+const presets = ref<any[]>([])
+const presetId = ref('')
+const presetDesc = computed(() =>
+  presets.value.find((p) => p.id === presetId.value)?.desc || '')
+
+async function loadPresets() {
+  try {
+    const { data } = await api.get('/agents/type-presets')
+    presets.value = data.presets || []
+  } catch {
+    /* 静默：预设加载失败不影响表单 */
+  }
+}
+
+watch(presetId, (id) => {
+  const p = presets.value.find((x) => x.id === id)
+  if (!p) return
+  // 只覆盖预设声明的键，其余保持当前表单值
+  form.value = { ...form.value, ...p.config }
+  ElMessage.success(`已套用预设「${p.name}」，可继续微调`)
+})
+
 function defaults() {
   return {
     name: '', description: '', icon: 'bot', prompt: '', bindings: [],
@@ -551,6 +583,7 @@ function start(a: AgentRow) {
 function openForm(a?: AgentRow) {
   editing.value = a || null
   active.value = 'basic'
+  presetId.value = ''  // v1.11：预设选择只在创建态展示，打开时重置
   if (a) {
     form.value = {
       name: a.name, description: a.description, icon: a.icon, prompt: a.prompt,
@@ -638,6 +671,7 @@ async function removeAgent(a: AgentRow) {
 onMounted(async () => {
   await loadAgents()
   await loadRefs()
+  loadPresets()
 })
 </script>
 
@@ -721,6 +755,24 @@ onMounted(async () => {
   color: var(--zhiku-ink-3); cursor: pointer;
 }
 .agv-close:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }
+/* v1.11：类型预设条（创建态，标题栏与表单之间） */
+.agv-preset-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 20px; border-bottom: 1px solid var(--zhiku-border);
+  background: var(--zhiku-surface-2);
+}
+.agv-preset-label { flex-shrink: 0; font-size: 12px; color: var(--zhiku-ink-2); }
+.agv-preset-select {
+  height: 30px; padding: 0 8px; max-width: 200px;
+  border: 1px solid var(--zhiku-border); border-radius: 6px;
+  background: var(--zhiku-card); font-family: inherit; font-size: 12.5px;
+  color: var(--zhiku-ink); outline: none;
+}
+.agv-preset-select:focus { border-color: var(--zhiku-ring); }
+.agv-preset-desc {
+  flex: 1; min-width: 0; font-size: 11.5px; color: var(--zhiku-ink-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .agv-dialog-body { flex: 1; display: flex; min-height: 0; }
 .agv-nav {
   width: 190px; flex-shrink: 0; padding: 14px 10px;

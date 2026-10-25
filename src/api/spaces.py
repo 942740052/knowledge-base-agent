@@ -13,10 +13,10 @@
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 
 from api.deps import get_cfg, require_admin
-from api.docs import _now, _split_and_add, _sync_chunks
+from api.docs import _enrich_doc_meta, _now, _split_and_add, _sync_chunks
 from config import get_embedder
 from db import (
     create_task,
@@ -129,11 +129,15 @@ def space_docs(key: str, user: dict = Depends(require_admin)):
 
 
 @router.post("/{key}/docs")
-def upload_to_space(key: str, file: UploadFile, user: dict = Depends(require_admin)):
+def upload_to_space(key: str, file: UploadFile, background: BackgroundTasks,
+                    user: dict = Depends(require_admin)):
     """空间内上传（v1.9）：入库后按空间自动授权——shared 授权 employee，
-    private 收回授权；失败落元数据/任务后原样抛出（与 docs.upload 同口径）。"""
+    private 收回授权；失败落元数据/任务后原样抛出（与 docs.upload 同口径）。
+    v1.11.0：成功后后台生成摘要标签（与 docs.upload 同口径）。"""
     _check_key(key)
     cfg = get_cfg()
+    from db import init_db
+    init_db(cfg.db_path_abs)  # 老库兼容：v1.11 增强列幂等补齐
     name = Path(file.filename or "").name or "unnamed"
     dest = Path(cfg.data_dir_abs) / name
     dest.write_bytes(file.file.read())
@@ -148,6 +152,8 @@ def upload_to_space(key: str, file: UploadFile, user: dict = Depends(require_adm
         upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         raise
+    if not cfg.offline and cfg.doc_meta_enrich:
+        background.add_task(_enrich_doc_meta, cfg, str(dest))
     visible = _apply_visibility(cfg, str(dest), key)
     return {"added": len(chunks), "chunks": len(chunks), "source": str(dest),
             "visible": visible}

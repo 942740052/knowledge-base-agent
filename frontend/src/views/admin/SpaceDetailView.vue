@@ -108,6 +108,14 @@
         <div class="sd-kv"><span>授权</span><b>{{ detail.visible ? '员工可见' : '仅管理员' }}</b></div>
         <div class="sd-kv"><span>索引时间</span><b>{{ detail.indexed_at || '—' }}</b></div>
         <p v-if="detail.error" class="sd-detail-err">{{ detail.error }}</p>
+        <!-- v1.11：AI 摘要与标签（入库后台生成，未生成为空则整块隐藏） -->
+        <template v-if="detail.summary || (detail.tags || []).length">
+          <div class="sd-detail-sub">AI 摘要</div>
+          <p v-if="detail.summary" class="sd-summary">{{ detail.summary }}</p>
+          <div v-if="(detail.tags || []).length" class="sd-chips">
+            <span v-for="t in detail.tags" :key="t" class="sd-chip is-tag" :title="t">{{ t }}</span>
+          </div>
+        </template>
         <div class="sd-detail-sub">内容节（{{ detail.section_count }}）</div>
         <div class="sd-chips">
           <span v-for="(s, i) in detail.section_titles" :key="i" class="sd-chip" :title="s">{{ s }}</span>
@@ -142,6 +150,8 @@ interface SpaceDoc {
 interface DocDetail extends SpaceDoc {
   section_titles: string[]
   error: string | null
+  summary?: string | null
+  tags?: string[]
 }
 
 const route = useRoute()
@@ -423,6 +433,12 @@ onMounted(load)
   max-width: 100%; padding: 3px 8px; border-radius: 6px;
   background: var(--zhiku-surface-2); color: var(--zhiku-ink-2);
   font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sd-chip.is-tag { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
+/* v1.11：AI 摘要（详情面板） */
+.sd-summary {
+  margin: 6px 0 8px; font-size: 11.5px; line-height: 1.7;
+  color: var(--zhiku-ink-2); word-break: break-word;
 }
 .sd-chip-empty { font-size: 11px; color: var(--zhiku-ink-3); }
 .sd-detail-path {

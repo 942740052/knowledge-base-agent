@@ -1441,6 +1441,95 @@ CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 
 **8）实测与回归**：pytest 全量（预期 172+）+ `npm run build` + 浏览器 E2E（分叉 → 新会话续聊上下文连贯 / 内容搜索跳转 / 管理端用量卡 / 自动标题）。
 
+#### v1.11.0 复刻 WeKnora 四期：检索与入库增强（2026-10-25）
+
+> **背景**：按《WeKnora复刻路线-roadmap.md》第四批对齐——入库与检索侧四能力：**① 切分预览**（WeKnora `POST /api/v1/chunker/preview`）**② 切片问题生成增强召回**（WeKnora `generate_questions.yaml`：入库时为切片生成「用户会怎么问」的问题并参与向量化）**③ 文档自动摘要与标签**（WeKnora 迁移 v21 `knowledge_profiles` / `summary_status` / `auto_tag_config`）**④ 智能体类型预设**（WeKnora `agent_type_presets.yaml` + `GET /agents/type-presets`）。
+>
+> **检索内核零改动**：问题生成只改「入库时嵌入的文本」（content + 问题一起向量化、content 原文照存），检索查询路径（rewrite → hybrid_retrieve → rerank → 阈值）一字不动——已入库文档行为不变，存量文档重索引后获得增强。
+
+**1）配置（`config.py` 新增字段，JSON 覆盖自动支持）**
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `chunk_questions` | `True` | 入库时为切片生成问题并参与向量化（仅在线；离线自动跳过） |
+| `chunk_question_count` | `3` | 每切片生成问题数（1–5 钳制） |
+| `doc_meta_enrich` | `True` | 入库成功后后台生成文档摘要与标签（仅在线） |
+
+**2）数据模型（`db.py` 幂等 ALTER，老库升级零手工）**
+
+| 表 | 新列 | 说明 |
+|---|---|---|
+| `chunk` | `questions TEXT` | 该切片生成的问题 JSON 数组（NULL=未生成/离线/旧索引） |
+| `doc_meta` | `summary TEXT`、`tags TEXT` | 文档摘要（≤120 字）与标签 JSON 数组（NULL=未生成） |
+
+新增 `_ensure_columns(conn, table, cols: list[tuple[str, str]])`：通用幂等 ALTER（`PRAGMA table_info` 对比缺列补齐），`_migrate_agent` 重构为其调用（行为不变）。
+
+**3）db.py 新增 / 变更函数（§1.8 增量）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `_ensure_columns` | `(conn, table: str, cols: list[tuple[str, str]]) -> None` | 通用幂等列补齐（替代逐表手写迁移） |
+| `replace_chunks`（改） | 签名不变 | rows 支持 `questions` 键（缺省 NULL）随 INSERT 落库 |
+| `get_chunks`（改） | 签名不变 | SELECT 增 `questions` 列（反序列化为 list，NULL→[]） |
+| `update_chunk_content`（改） | 签名不变 | 切片内容编辑后 `questions` **置 NULL**（内容已变，旧问题失效；重索引重新生成） |
+| `set_doc_enrich` | `(db_path, source: str, summary: str, tags: list[str]) -> bool` | 写 doc_meta.summary/tags；doc_meta 无此行返回 False |
+| `clear_doc_enrich` | `(db_path, source: str) -> None` | 置 NULL（刷新失败回退 / 删除前置） |
+
+**4）新模块 `document/enrich.py`（入库增强，LLD §1 新增小节）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `resolve_ingest_model` | `(cfg) -> BaseChatModel \| None` | 入库侧模型解析：DB 默认行（`get_default_model_config`）→ `build_chat_model_from_config`；无默认行 → `get_chat_model(cfg)`（env）；离线返回 None |
+| `generate_chunk_questions` | `(chunks: list[Document], model, count: int = 3) -> list[list[str]] \| None` | 逐切片一次调用（提示词移植 WeKnora generate_questions：只生成该内容能完整回答的问题 / 自包含无指代 / ≤30 字 / 一行一个）；解析为列表；**整批任一异常返回 None**（降级为普通嵌入，不阻塞入库） |
+| `augmented_vectors` | `(chunks, questions: list[list[str]], embedder) -> list[list[float]]` | 嵌入文本 = `原文 + \n\n该内容可以回答的问题：\n问题1\n问题2…`——向量空间对齐「用户的问法」，存储 page_content 保持原文干净（引用/切片抽屉不受污染）；BM25 语料仍用原文（问题只增强向量通道） |
+| `generate_doc_enrichment` | `(text: str, model) -> dict \| None` | 摘要（≤120 字）+ 3–5 个标签，要求 JSON 输出；剥代码围栏后 `json.loads`，失败返回 None |
+
+**5）indexer.py / docs.py 改造**
+
+| 函数 | 签名 / 位置 | 逻辑 |
+|---|---|---|
+| `add_documents`（改） | `(chunks, embedder, collection_name, persist_dir, embeddings: list \| None = None)` | 新增可选 `embeddings`：非 None 时透传 `Chroma.from_documents(embeddings=…)`（预计算向量，跳过 embedder 对 page_content 的默认嵌入）；None 行为不变 |
+| `docs.py::_split_and_add`（改） | 签名不变 | 切分后：在线 + `chunk_questions` 开 → `resolve_ingest_model` → `generate_chunk_questions` → `augmented_vectors` → `add_documents(embeddings=…)`；问题写入 chunk.metadata 供 `_chunk_rows` 双写 SQLite；**任何一步失败降级普通入库**（stage 记录 `questions: n/failed`） |
+| `docs.py::upload / _reindex_one`（改） | — | 成功后 `BackgroundTasks.add_task(_enrich_doc_meta, cfg, source)` 后台生成摘要标签（upload 本就同步返回，enrich 不阻塞响应；reindex 已是后台任务链尾追加） |
+| `docs.py::_enrich_doc_meta` | `(cfg, source: str) -> None` | 取 chunk 表前 4000 字 → `generate_doc_enrichment` → `set_doc_enrich`；离线/无模型/失败只 WARN（重索引或 refresh-meta 可再生） |
+| `POST /api/docs/preview-split` | `(file: UploadFile, user=require_admin)` | **切分预览**：临时目录解析 → `split_documents`（用当前 `chunk_size/overlap`）→ `{count, params: {chunk_size, chunk_overlap, question_enhanced: bool}, chunks: [{chunk_index, section, preview(前 160 字)}]}`；不入库不向量化；不支持格式 400 |
+| `POST /api/docs/{source}/refresh-meta` | `(user=require_admin)` | 手动重新生成摘要标签：`clear_doc_enrich` → 同步执行 `_enrich_doc_meta`；离线 400「离线模式不可用」；doc_meta 不存在 404 |
+| `GET /api/docs`、`GET /api/docs/{source}/detail`（改） | — | 响应增加 `summary` / `tags`（metas 合并已有，反序列化 tags；detail 返回完整 summary） |
+| `docs.py::_chunk_rows`（改） | — | metadata 带 `questions`（JSON 字符串）时随行落 SQLite |
+
+**6）agents.py 类型预设（对齐 WeKnora agent_type_presets + GET /agents/type-presets）**
+
+| 函数 / 常量 | 签名 | 逻辑 |
+|---|---|---|
+| `AGENT_TYPE_PRESETS` | `list[dict]` 常量 | 5 个预设（id/name/desc/config 种子）：`fast-qa` 快速问答（fast/rag/0.7/512）、`deep-reasoning` 深度推理（reasoning/hybrid/联网/2048）、`strict-kb` 严格知识库（reasoning/strict_kb/禁网）、`data-analyst` 数据分析师（reasoning/tools=[get_doc_stats,query_db]/0.1）、`web-assistant` 联网助手（fast/web/联网）。config 键全部为 POST /api/agents 已有字段（预设只播种表单，不新建校验路径） |
+| `GET /api/agents/type-presets` | `(user=get_current_user)` | 返回 `{presets: AGENT_TYPE_PRESETS}`（登录即可，创建/编辑表单播种用） |
+
+> WeKnora 的 `kb_filter`（按知识库能力过滤可选库）不适配本项目单 collection 架构——预设仅播种配置项；bindings（文档绑定）已承担「限定知识范围」职责，roadmap 已记录该差异。
+
+**7）前端**
+
+| 文件 | 改动 |
+|---|---|
+| `views/admin/DocsView.vue` | ① 页头「预览切分」按钮 + 对话框（el-upload 选文件 → `POST /docs/preview-split` → 块数统计 + 切片表：序号/节标题/160 字摘要 + 「问题增强」徽标）；② 切片抽屉切片行显示 questions（浅色小字「可能的问题：…」）；③ 文档行 tag chips（doc_meta.tags） |
+| `views/admin/SpaceDetailView.vue` | 右侧详情面板新增「摘要」区块与标签 chips |
+| `views/AgentsView.vue` | 新建/编辑对话框顶部「从预设填充」下拉（`GET /agents/type-presets`）→ 确认后按 config 键覆盖表单（仅覆盖预设声明的键） |
+| `api/client.ts` | 零改动（axios 通用） |
+
+**8）测试（`tests/test_weknora_v111.py` 新文件）**
+
+| 用例 | 断言 |
+|---|---|
+| db 层：`_ensure_columns` + chunk.questions / doc_meta.summary/tags | 老库幂等补列；replace_chunks 带 questions 落库、get_chunks 反序列化 |
+| db 层：`update_chunk_content` 置空 questions / `set_doc_enrich` / `clear_doc_enrich` | 编辑失效语义与写入读回 |
+| enrich 纯函数：`generate_chunk_questions`（假模型正常/异常返回 None）、`generate_doc_enrichment`（剥代码围栏/非法 JSON 返回 None）、`augmented_vectors` 维度与原文保持 | 降级语义与嵌入文本构成 |
+| API：`POST /docs/preview-split` | md 文件返回 count>0 且 chunks 含 section/preview；不支持格式 400；未授权 401/403 |
+| API：入库问题增强（离线） | 离线 config 跳过生成（chunk.questions 为空、行为与 v1.10 完全一致——回归护栏） |
+| API：`refresh-meta` | 离线 400 / 不存在 404（在线路径 E2E 验证） |
+| API：`GET /agents/type-presets` | 5 预设 + config 键 ⊆ agents POST 白名单（防漂移断言） |
+| 回归 | 全量 pytest + `npm run build` |
+
+**9）实测与回归**：pytest **192/192**（179 基线 + 13 新增）+ `npm run build` 通过；在线 E2E 全过——预览切分（10 块 + question_enhanced=True）/ 上传 3 块带问题增强 / 摘要「介绍灯塔鱼发光共生机制、巨口鱼负压伏击捕食策略及深海鱼长繁殖周期与幼体垂直洄游习性」+ 5 标签 / 每切片 3 问题 / **召回增强实证**：「哪种深海鱼靠细菌发光？」（原文无此措辞）`route=kb` 准确命中灯塔鱼切片。**实现期修正两处**：① langchain-chroma `from_documents` 不支持 `embeddings` 透传（实测 TypeError）→ 改走原生 `_collection.upsert`（embeddings 与 ids/documents 一一对应）；② upload/reindex/doc_chunks/refresh-meta/enrich 缺 `init_db` 幂等兜底（老库缺新列 OperationalError，离线测试库新建未暴露）→ 按「所有访问入口幂等初始化」纪律补齐。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

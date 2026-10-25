@@ -140,6 +140,8 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `model_config` | `id, name, provider, base_url, api_key, model_name, temperature, is_default, creator_id, created_at` | **api_key 只在服务端使用，列表接口永不回显**；is_default 唯一默认行 |
 | `agent` | `id, name, description, icon, prompt, bindings, is_builtin, creator_id, created_at` + 19 个扩展列 | 扩展列见下表；`is_builtin=1` 内置种子禁删可改 |
 | `message_usage` | `id, session_id, user_id, route, model_name, prompt_tokens, completion_tokens, total_tokens, duration_ms, created_at`（v1.10.0） | 每轮问答一条；token 三列上游未上报存 NULL（不伪造 0，聚合 `with_tokens` 区分）；索引 `(session_id)` / `(created_at)` |
+| `chunk.questions`（列，v1.11.0） | TEXT，该切片生成的「可能的问题」JSON 数组 | 问题增强召回：与原文联合向量化（存储 content 保持原文）；切片编辑置 NULL（内容已变旧问题失效）；幂等 ALTER（`_ensure_columns`） |
+| `doc_meta.summary` / `doc_meta.tags`（列，v1.11.0） | TEXT / TEXT(JSON 数组) | 文档摘要（≤120 字）与 3–5 个标签，入库后台 LLM 生成（`document/enrich.py`）；未生成为 NULL |
 
 `agent` 表 v1.8.2/v1.8.3 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
 

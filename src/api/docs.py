@@ -1,9 +1,12 @@
-"""文档管理路由（v1.1 演进，LLD §1.10.4；v1.7 知识库管理深化）。
+"""文档管理路由（v1.1 演进，LLD §1.10.4；v1.7 知识库管理深化；v1.11 入库增强）。
 
 文档：`GET /api/docs` 来源列表（合并 doc_meta 状态，按可见性过滤）；
-`POST /api/docs` 上传入库（admin，切片双写 SQLite）；`DELETE /api/docs/{source}`
-按来源删除（admin，同步清理元数据）；`POST /api/docs/reindex` 批量重新入库
-（admin，BackgroundTasks 后台执行）；`GET /api/docs/{source}/chunks` 切片真身列表。
+`POST /api/docs` 上传入库（admin，切片双写 SQLite + 问题增强嵌入 + 后台
+摘要标签）；`DELETE /api/docs/{source}` 按来源删除（admin，同步清理元数据）；
+`POST /api/docs/reindex` 批量重新入库（admin，BackgroundTasks 后台执行）；
+`GET /api/docs/{source}/chunks` 切片真身列表；`POST /api/docs/preview-split`
+切分预览（v1.11，不入库）；`POST /api/docs/{source}/refresh-meta` 重新生成
+摘要标签（v1.11）。
 
 切片：`GET /api/docs/chunk` 按 (source, chunk_index) 取原文（v1.7 引用 popover）；
 `PUT /api/chunks/{id}`（chunk_router）切片编辑——SQLite 更新 → 重嵌入 → Chroma
@@ -14,6 +17,8 @@
 """
 
 import hashlib
+import json
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -25,7 +30,9 @@ from pydantic import BaseModel
 from api.deps import get_cfg, get_current_user, require_admin
 from config import get_embedder
 from db import (
+    clear_doc_enrich,
     create_folder,
+    init_db,
     create_task,
     delete_doc_meta,
     delete_folder,
@@ -40,8 +47,15 @@ from db import (
     rename_folder,
     replace_chunks,
     set_doc_folder,
+    set_doc_enrich,
     update_chunk_content,
     upsert_doc_meta,
+)
+from document.enrich import (
+    augmented_vectors,
+    generate_chunk_questions,
+    generate_doc_enrichment,
+    resolve_ingest_model,
 )
 from document.indexer import (
     add_documents,
@@ -50,14 +64,21 @@ from document.indexer import (
     get_collection,
     list_sources,
 )
-from document.loader import load_document
+from document.loader import is_supported, load_document
 from document.splitter import build_splitter, split_documents
+from utils.logger import get_logger
+
+logger = get_logger("api.docs")
 
 router = APIRouter()
 # 切片编辑挂独立前缀 /api/chunks（与计划 API 设计一致，见 app.py 装配）
 chunk_router = APIRouter()
 # 入库任务中心挂独立前缀 /api/tasks
 task_router = APIRouter()
+
+# 切分预览（v1.11）单切片摘要长度与返回上限
+PREVIEW_SNIPPET_LEN = 160
+PREVIEW_MAX_CHUNKS = 50
 
 
 @task_router.get("")
@@ -92,6 +113,14 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+def _parse_tags(raw) -> list[str]:
+    """doc_meta.tags（JSON 字符串）→ list[str]；NULL / 损坏 → []。"""
+    try:
+        return json.loads(raw) if raw else []
+    except (json.JSONDecodeError, TypeError):
+        return []
+
+
 def _visible_source_or_404(cfg, user: dict, source: str) -> None:
     """可见性闸（FR-029）：employee 仅可见已授权来源，否则按不存在处理
     （不泄露存在性，与检索口径一致）。"""
@@ -106,12 +135,18 @@ def _chunk_rows(chunks: list[Document]) -> dict[str, list[dict]]:
 
     chunk_index 由 add_documents 的 _with_chunk_index 注入 metadata，
     chroma_id 与其稳定 ID 规则一致（f"{source}::{index}"）。
+    v1.11.0：metadata.questions（JSON 字符串，问题增强）随行落 SQLite。
     """
     grouped: dict[str, list[dict]] = {}
     for c in chunks:
         src = c.metadata.get("source", "")
         idx = c.metadata.get("chunk_index")
         content = c.page_content
+        raw_q = c.metadata.get("questions")
+        try:
+            questions = json.loads(raw_q) if raw_q else None
+        except (json.JSONDecodeError, TypeError):
+            questions = None
         grouped.setdefault(src, []).append(
             {
                 "chunk_index": idx,
@@ -119,6 +154,7 @@ def _chunk_rows(chunks: list[Document]) -> dict[str, list[dict]]:
                 "section": c.metadata.get("section", ""),
                 "content_hash": hashlib.sha256(content.encode("utf-8")).hexdigest(),
                 "chroma_id": f"{src}::{idx}",
+                "questions": questions,
             }
         )
     return grouped
@@ -131,13 +167,61 @@ def _sync_chunks(cfg, chunks: list[Document]) -> None:
 
 
 def _split_and_add(cfg, source: str, stages: list) -> list[Document]:
-    """加载 → 切分 → 向量入库（上传与重索引共用），记录阶段时间线。"""
+    """加载 → 切分 → 向量入库（上传与重索引共用），记录阶段时间线。
+
+    v1.11.0 问题增强（在线 + chunk_questions 开启）：为切片生成「可能的
+    问题」→「原文 + 问题」联合向量化（存储内容保持原文）→ 问题随
+    metadata 双写 SQLite。任何一步失败降级普通嵌入，不阻塞入库。
+    """
     docs = load_document(source)
     chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
     stages.append({"stage": "split", "at": _now(), "chunks": len(chunks)})
-    add_documents(chunks, get_embedder(cfg), cfg.collection_name, cfg.persist_dir_abs)
+    embeddings = None
+    if not cfg.offline and cfg.chunk_questions:
+        model = resolve_ingest_model(cfg)
+        if model is not None:
+            questions = generate_chunk_questions(
+                chunks, model, count=max(1, min(cfg.chunk_question_count, 5))
+            )
+            if questions:
+                embeddings = augmented_vectors(chunks, questions, get_embedder(cfg))
+                if embeddings is not None:
+                    for doc, qs in zip(chunks, questions):
+                        # Chroma metadata 只收标量：序列化为 JSON 字符串，
+                        # _chunk_rows 落 SQLite 时还原为 list
+                        doc.metadata["questions"] = json.dumps(qs, ensure_ascii=False)
+        stages.append({"stage": "questions", "at": _now(),
+                       "enhanced": embeddings is not None})
+    add_documents(chunks, get_embedder(cfg), cfg.collection_name, cfg.persist_dir_abs,
+                  embeddings=embeddings)
     stages.append({"stage": "embed", "at": _now()})
     return chunks
+
+
+def _enrich_doc_meta(cfg, source: str) -> None:
+    """后台生成文档摘要与标签（v1.11.0，对齐 WeKnora auto_tag）。
+
+    文本取切片真身前 4000 字（无真身的旧索引回退原文件解析）；离线 /
+    无模型 / 生成失败只 WARN——摘要标签是增益数据，重索引或
+    refresh-meta 可再生。
+    """
+    try:
+        init_db(cfg.db_path_abs)  # 老库兼容：增强列幂等补齐
+        rows = get_chunks(cfg.db_path_abs, source)
+        text = "\n".join(r["content"] for r in rows[:8])[:4000]
+        if not text.strip():
+            return
+        model = resolve_ingest_model(cfg)
+        result = generate_doc_enrichment(text, model)
+        if result is None:
+            return
+        ok = set_doc_enrich(cfg.db_path_abs, source,
+                            result["summary"], result["tags"])
+        if ok:
+            logger.info("文档摘要标签生成完成：%s（%d 个标签）",
+                        Path(source).name, len(result["tags"]))
+    except Exception as e:  # noqa: BLE001 —— 后台增强失败不影响入库
+        logger.warning("文档摘要标签生成失败（降级跳过）：%s", e)
 
 
 def _reindex_one(cfg, req_source: str, task_id: int) -> None:
@@ -157,6 +241,10 @@ def _reindex_one(cfg, req_source: str, task_id: int) -> None:
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, str(path), "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
+        # v1.11.0：重索引成功后同步生成摘要标签（本就在后台线程，可承受
+        # 一次 LLM 调用；失败内部只 WARN，不影响任务状态）
+        if not cfg.offline and cfg.doc_meta_enrich:
+            _enrich_doc_meta(cfg, str(path))
     except Exception as e:  # noqa: BLE001 —— 后台任务失败落任务与元数据，不炸进程
         upsert_doc_meta(cfg.db_path_abs, str(path), "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
@@ -171,6 +259,7 @@ def list_docs(user: dict = Depends(get_current_user)):
         visible = set(get_visibility(cfg.db_path_abs, "employee"))
         rows = [r for r in rows if r["source"] in visible]
     # 合并 doc_meta（v1.7）：入库状态 / 归属文件夹 / 失败原因；旧索引无元数据按 indexed 展示
+    # v1.11.0：附带摘要标签（后台生成，未生成为 NULL → [] / None）
     metas = list_doc_meta(cfg.db_path_abs)
     for r in rows:
         m = metas.get(r["source"]) or {}
@@ -178,12 +267,16 @@ def list_docs(user: dict = Depends(get_current_user)):
         r["folder_id"] = m.get("folder_id")
         r["error"] = m.get("error")
         r["indexed_at"] = m.get("indexed_at")
+        r["summary"] = m.get("summary")
+        r["tags"] = _parse_tags(m.get("tags"))
     return rows
 
 
 @router.post("")
-def upload(file: UploadFile, user: dict = Depends(require_admin)):
+def upload(file: UploadFile, background: BackgroundTasks,
+           user: dict = Depends(require_admin)):
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：chunk.questions / doc_meta.summary 等列幂等补齐
     name = Path(file.filename or "").name or "unnamed"
     dest = Path(cfg.data_dir_abs) / name
     dest.write_bytes(file.file.read())
@@ -198,7 +291,72 @@ def upload(file: UploadFile, user: dict = Depends(require_admin)):
         upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         raise
+    # v1.11.0：摘要标签后台生成（不阻塞上传响应；TestClient 同步执行
+    # BackgroundTasks，响应返回时已收口）
+    if not cfg.offline and cfg.doc_meta_enrich:
+        background.add_task(_enrich_doc_meta, cfg, str(dest))
     return {"added": len(chunks), "chunks": len(chunks)}
+
+
+@router.post("/preview-split")
+async def preview_split(file: UploadFile, user: dict = Depends(require_admin)):
+    """切分预览（v1.11.0，对齐 WeKnora chunker/preview）：上传前看切分效果。
+
+    用当前 chunk_size/overlap 实际切分但**不入库、不向量化、不落任何
+    存储**（临时目录用毕即删）；返回切片数与每切片节标题 + 前 160 字
+    摘要（最多 50 片，超出部分只计数）。
+    """
+    cfg = get_cfg()
+    name = Path(file.filename or "").name or "unnamed"
+    if not is_supported(name):
+        raise HTTPException(400, "不支持的文档格式（支持：.md/.txt/.pdf/.docx）")
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td) / name
+        tmp.write_bytes(await file.read())
+        try:
+            docs = load_document(str(tmp))
+            chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+        except Exception as e:  # noqa: BLE001 —— 解析失败原样提示
+            raise HTTPException(400, f"文档解析失败：{e}") from e
+    return {
+        "count": len(chunks),
+        "params": {
+            "chunk_size": cfg.chunk_size,
+            "chunk_overlap": cfg.chunk_overlap,
+            "question_enhanced": bool(not cfg.offline and cfg.chunk_questions),
+        },
+        "chunks": [
+            {
+                "chunk_index": i,
+                "section": c.metadata.get("section", ""),
+                "preview": c.page_content[:PREVIEW_SNIPPET_LEN],
+            }
+            for i, c in enumerate(chunks[:PREVIEW_MAX_CHUNKS])
+        ],
+        "truncated": len(chunks) > PREVIEW_MAX_CHUNKS,
+    }
+
+
+@router.post("/{source:path}/refresh-meta")
+def refresh_meta(source: str, user: dict = Depends(require_admin)):
+    """重新生成文档摘要标签（v1.11.0）：同步执行，模型可用即出结果。
+
+    离线模式无对话模型 → 400；doc_meta 无此行（CLI 老文档未重索引）→ 404。
+    """
+    cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：doc_meta.summary/tags 幂等补齐
+    if cfg.offline:
+        raise HTTPException(400, "离线模式不支持摘要标签生成")
+    metas = list_doc_meta(cfg.db_path_abs)
+    if source not in metas:
+        raise HTTPException(404, "文档元数据不存在（请先重新入库）")
+    clear_doc_enrich(cfg.db_path_abs, source)
+    _enrich_doc_meta(cfg, source)
+    meta = list_doc_meta(cfg.db_path_abs).get(source) or {}
+    return {
+        "summary": meta.get("summary"),
+        "tags": _parse_tags(meta.get("tags")),
+    }
 
 
 @router.post("/reindex")
@@ -206,6 +364,7 @@ def reindex(body: ReindexBody, background: BackgroundTasks,
             user: dict = Depends(require_admin)):
     """批量重新入库（v1.7）：BackgroundTasks 逐文档后台执行，立即返回任务数。"""
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容（v1.11 增强列幂等补齐）
     task_ids = []
     for src in body.sources:
         tid = create_task(cfg.db_path_abs, src, "reindex")
@@ -294,6 +453,9 @@ def doc_detail(source: str, user: dict = Depends(get_current_user)):
         "folder_id": meta.get("folder_id"),
         "indexed_at": indexed_at,
         "error": meta.get("error"),
+        # v1.11.0：摘要与标签（后台生成，未生成为 None / []）
+        "summary": meta.get("summary"),
+        "tags": _parse_tags(meta.get("tags")),
     }
 
 
@@ -325,6 +487,7 @@ def doc_chunks(source: str, user: dict = Depends(get_current_user)):
     前端提示「重新入库后可浏览与编辑切片」。
     """
     cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：chunk.questions 幂等补齐
     _visible_source_or_404(cfg, user, source)
     rows = get_chunks(cfg.db_path_abs, source)
     return {"origin": "sqlite" if rows else "legacy", "chunks": rows}
