@@ -1770,6 +1770,37 @@ CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 
 **4）实测与回归**：`npm run build` 通过 + pytest **212/212**（纯前端）；浏览器截图对比——知识库页与 WeKnora 实机同构（大标题行/搜索/排序/上传绿钮 + 文档卡片网格 + WeKnora 式空态）；智能体页同构（「全部 4 / 内置 4 / 自定义 0」过滤段 + 三列卡片网格含能力 chips 与开始对话↗）；**Onboarding 引导流上线**（4 步白卡 + 进度点 + 跳过/上下步，localStorage 标记，实测「欢迎使用知库 1/4」弹出与走完消失）。KB 类型（文档/问答 radio）与多区配置对话框 = v1.16 能力面批次。
 
+#### v1.16.0 全量对齐 WeKnora：知识库语义搜索（knowledge-search）（2026-10-25）
+
+> **缺口**：WeKnora 有独立「知识库搜索」路由（`knowledge-search`，对知识库内容做语义检索而非问答），本项目此前只有问答链路检索与问答记录搜索（v1.10），无知识内容直达搜索。本批补齐：后端语义搜索端点 + 前端独立搜索页（主侧栏入口）。KB 类型/多区配置对话框等能力面顺延 v1.17。
+
+**1）后端（新模块 `src/api/knowledge.py`，挂 `/api/knowledge`）**
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `POST /api/knowledge/search` | `(body {query, top_k?=10}, user=get_current_user)` | query 非空 400；`search_with_score(query, collection, min(top_k,20), visible)`——visible 走 `auth.visible_sources`（admin None / employee 授权列表，FR-029 口径）；distance → `distance_to_similarity` 换算相似度；返回 `[{source, name, chunk_index, section, content(全文), similarity(0~1 四舍五入 4 位)}]` 按 similarity 降序 |
+| `GET /api/knowledge/search/hint` | `(user=get_current_user)` | `{doc_count}`（提示语用；空库前端展示引导） |
+
+**2）前端（新页 `views/KnowledgeSearchView.vue`，路由 `/knowledge-search`，主导航入口）**
+
+| 区 | 规格 |
+|---|---|
+| 页头 | 「知识搜索」大标题 + 描述「语义检索知识库内容，直达切片原文」 |
+| 搜索 | 居中大搜索框（回车/按钮触发，空词不请求）+ top_k 展示 |
+| 结果卡 | 来源名 + 节标题 + **相似度徽章**（百分比，≥0.8 绿 / ≥0.5 橙 / 其余灰）+ 内容全文（pre-wrap，max-height 折叠）+ chunk_index（可跳转切片：admin 跳 /admin/docs 切片抽屉口径提示） |
+| 空态/引导 | 空库 / 无结果显示引导（admin 去上传 / employee 提示授权） |
+| 导航 | MainLayout 主导航「知识库」下新增「知识搜索」（search 图标） |
+
+**3）测试（`tests/test_weknora_v116.py`）**
+
+| 用例 | 断言 |
+|---|---|
+| API search | 离线建库后语义命中（假 embedding 词频）；similarity ∈ [0,1]；chunk_index/section 随行 |
+| 可见性 | employee 未授权 → 结果空（不泄露存在性）；授权后命中 |
+| 校验 | 空 query 400；未授权 401；top_k 钳制 20 |
+
+**4）实测与回归**：pytest **215/215**（212 基线 + 3 新增）+ `npm run build` 通过；浏览器 E2E——搜索「大模型幻觉」真实命中 10 个切片（bge-m3 在线嵌入），结果卡含来源名/节标题/**相似度徽章**（58.3% 橙 / 48.4% 橙分档着色）/全文折叠展开。**实现期修正**：chromadb 首次并发建 PersistentClient 偶发瞬时 `KeyError`（缓存竞争，同路径二次创建即成功）→ search 入口加重试一次。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

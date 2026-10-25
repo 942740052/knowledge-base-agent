@@ -104,7 +104,8 @@ system(/admins /queues /settings)  settings  toolbox/:section?
 | **v1.13** | **全量对齐启动：集成中心一期**（用户指示放弃毕设口径、全量对齐 WeKnora） | **MCP 服务注册中心**（mcp-services：注册表 + 真实连接测试 + 工具发现 + 智能体引用制）/ **联网搜索提供商**（web-search-providers：多提供商 + 连通性测试 + 默认行优先级链） | ✅ 2026-10-25 |
 | **v1.14** | **全量对齐：UI 复刻一期**（用户要求 UI 同样复刻） | **实机取证**（运行 WeKnora-lite.exe 逐页截图 + 运行时令牌提取：品牌绿 #07c05f 系）+ tokens.css 令牌 WeKnora 化 + 登录页全复刻 + 对话欢迎态对齐 | ✅ 2026-10-25 |
 | **v1.15** | **全量对齐：UI 复刻二期** | 知识库页重构（大标题行/卡片网格/空态）+ 智能体页 WeKnora 化（过滤段/卡片网格）+ **Onboarding 引导流**（4 步白卡）；KB 类型与多区配置对话框 = v1.16 能力面 | ✅ 2026-10-25 |
-| v1.16（全量对齐） | 能力面 + 集成中心二期 | KB 类型（document/faq）与多区配置对话框（索引策略/分块/图谱）/ 数据源集成（Notion / 飞书 / ima——需外部账号）/ IM 渠道 / MCP OAuth 托管端点 | ⬜ |
+| **v1.16** | **全量对齐：知识库语义搜索** | `knowledge-search` 路由缺口补齐：后端语义检索端点（复用检索内核 + FR-029 可见性）+ 前端独立搜索页（主导航入口/相似度徽章/全文折叠）| ✅ 2026-10-25 |
+| v1.17（全量对齐） | 能力面 + 集成中心二期 | KB 类型（document/faq）与多区配置对话框（索引策略/分块/图谱）/ 数据源集成（Notion / 飞书 / ima——需外部账号）/ IM 渠道 / MCP OAuth 托管端点 | ⬜ |
 | v1.16（全量对齐） | 安全与企业身份 | 沙箱代码执行（sandbox-configs + me/env-vars）/ OIDC 登录 / 多租户与组织（tenants / organizations / 邀请注册）/ system admin 增强（api-keys / 队列运行时 / parser-engines / storage-engine） | ⬜ |
 | v1.17（全量对齐） | 基础设施可插拔 | vector-stores / storage-backends 可插拔（Chroma 之外接 Milvus/pgvector 等）/ image-pipelines（VLM OCR）/ Langfuse 可观测 / 知识库能力面（capabilities + faq 类型）| ⬜ |
 | 远期（可选） | 进阶 | 智能体协作 / 共享（collaborations + grants + shared-agents）/ 记忆巩固与向量检索 / 数据分析智能体强化（已有 Text2SQL 基础）/ Langfuse 可观测 | ⬜ |

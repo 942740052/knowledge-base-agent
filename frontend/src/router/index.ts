@@ -19,6 +19,11 @@ const router = createRouter({
           component: () => import('../views/KbOverviewView.vue'),
         },
         {
+          path: 'knowledge-search',
+          name: 'knowledge-search',
+          component: () => import('../views/KnowledgeSearchView.vue'),
+        },
+        {
           path: 'profile',
           name: 'profile',
           component: () => import('../views/ProfileView.vue'),

@@ -177,6 +177,7 @@ function onDragStart(e: MouseEvent) {
 const mainNav = [
   { name: 'chat', to: { name: 'chat' }, icon: 'message-square-plus', label: '新对话' },
   { name: 'kb-overview', to: '/kb-overview', icon: 'library', label: '知识库' },
+  { name: 'knowledge-search', to: '/knowledge-search', icon: 'search', label: '知识搜索' },
   { name: 'wiki', to: '/wiki', icon: 'book-open', label: 'Wiki' },
   { name: 'agents', to: '/agents', icon: 'bot', label: '智能体' },
   { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
