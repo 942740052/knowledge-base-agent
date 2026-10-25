@@ -931,3 +931,30 @@
 ### 10.4 FR-V12-4 追问推荐生成（对齐 WeKnora message_suggestion_sets，v1.12 精简）
 
 SSE 终态后（meta 之后）基于问答生成 3 个自包含追问（≤30 字），`event: suggest` 瞬时下发（route ∈ kb/casual/web/tools/direct 才触发，拒答/兜底不发，离线不发）；**不落库**（WeKnora 的持久化 suggestion sets 记为后续增强）；前端渲染追问 chips 点击即问。
+
+
+---
+
+## 11 后端功能规格 v1.13.0（全量对齐 WeKnora · 集成中心一期：MCP 服务注册中心 + 联网搜索提供商）
+
+> **背景**：用户指示放弃毕业设计口径限制、全量对齐 WeKnora 桌面版，点名缺口「插件、MCP 服务」。本批对齐 `/mcp-services` + `/web-search-providers` 域；数据源/IM 渠道/沙箱/OIDC/多租户见 roadmap v1.14+。
+
+### 11.1 FR-V13-1 MCP 服务注册中心（对齐 WeKnora mcp-services）
+
+| 维度 | 规格 |
+|---|---|
+| 注册表 | `mcp_service` 表全局唯一名称；transport ∈ stdio（command+args+env_vars）/ sse / streamable_http / http（url）；连接测试落 `last_status/last_error/tool_names/checked_at` |
+| 连接测试 | `POST /{id}/check` 真实连接（MultiServerMCPClient）并列工具清单——**不是模拟**；stdio 进程按需拉起、用毕退出 |
+| 智能体接入 | 引用制：`mcp_servers: [{service_id, enabled}]`（注册表引用，停用即对所有智能体生效）+ 旧内联形态兼容（v1.8.2 配置原样可用）；运行时 `expand_mcp_services(db, servers)` 展开（不存在/停用丢弃 + WARN） |
+| 安全 | env_vars 值脱敏返回（`***`）；DELETE 被引用 400；service_id 存在性校验 |
+| 前端 | IntegrationsView「MCP 服务」Tab（列表/连接测试结果条/启停开关/新建编辑对话框）；AgentsView MCP 区改注册表多选 |
+
+### 11.2 FR-V13-2 联网搜索提供商（对齐 WeKnora web-search-providers）
+
+| 维度 | 规格 |
+|---|---|
+| 注册表 | `search_provider` 表；provider ∈ tavily（执行器已实现）/ serpapi / bing（预留，test 返回 400）；is_default 全局唯一（set_default 事务保证） |
+| 密钥优先级链 | `web_search` 工具：**DB 默认行（enabled + key 非空）→ `.env` TAVILY_API_KEY 兜底**；base_url 可自定义；两者皆无可读提示 |
+| 连通性测试 | `POST /{id}/test` 真实调用 Tavily `query=ping`；ok/failed 落库；无 Key 不发网络请求直接 failed |
+| 安全 | api_key 永不回显（`key_configured` 布尔）；PATCH 空 key = 保留旧值 |
+| 前端 | IntegrationsView「联网搜索」Tab（列表/测试连接/设为默认/新建编辑，密钥框 password 形态） |

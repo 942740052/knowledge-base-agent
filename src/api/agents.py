@@ -84,8 +84,13 @@ AGENT_TYPE_PRESETS: list[dict] = [
 
 
 class McpServerBody(BaseModel):
-    """MCP 服务项（对齐 WeKnora：stdio 启动命令或远程 URL）。"""
+    """MCP 服务项（对齐 WeKnora：stdio 启动命令或远程 URL）。
 
+    v1.13.0：支持注册表引用形态 `{service_id}`（集成中心配置，运行时
+    expand_mcp_services 展开）；旧内联形态（name/transport/command…）兼容保留。
+    """
+
+    service_id: int | None = None      # 注册表引用（集成中心）
     name: str = ""
     transport: Literal["stdio", "sse", "streamable_http", "http"] = "stdio"
     command: str = ""                 # stdio：可执行命令（如 python）
@@ -190,6 +195,15 @@ def _validate_config(cfg, data: dict, current: dict | None = None) -> None:
         raise HTTPException(400, f"未知技能：{'、'.join(bad_skills)}")
     for s in data.get("mcp_servers") or []:
         item = s if isinstance(s, dict) else s.model_dump()
+        # v1.13.0：注册表引用形态（{service_id}）→ 校验服务存在且启用；
+        # 旧内联形态（v1.8.2）维持原校验
+        sid = item.get("service_id")
+        if sid is not None:
+            from db import get_mcp_service
+            svc = get_mcp_service(cfg.db_path_abs, int(sid))
+            if svc is None:
+                raise HTTPException(400, f"MCP 服务不存在（service_id={sid}）")
+            continue
         transport = item.get("transport") or "stdio"
         if transport == "stdio" and not (item.get("command") or "").strip():
             raise HTTPException(400, "MCP 服务（stdio）必须填写启动命令")

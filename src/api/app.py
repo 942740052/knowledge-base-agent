@@ -86,10 +86,12 @@ def create_app() -> FastAPI:
         chat,
         docs,
         favorites,
+        mcp_services,
         memories,
         model_configs,
         models,
         notifications,
+        search_providers,
         sessions,
         spaces,
         tools as toolsreg,
@@ -114,6 +116,9 @@ def create_app() -> FastAPI:
     app.include_router(automations.router, prefix="/api/automations", tags=["automations"])
     app.include_router(notifications.router, prefix="/api/notifications", tags=["notifications"])
     app.include_router(favorites.router, prefix="/api/favorites", tags=["favorites"])
+    # v1.13.0：集成中心（MCP 服务注册中心 / 联网搜索提供商）
+    app.include_router(mcp_services.router, prefix="/api/mcp-services", tags=["integrations"])
+    app.include_router(search_providers.router, prefix="/api/search-providers", tags=["integrations"])
 
     @app.get("/api/health")
     def health():

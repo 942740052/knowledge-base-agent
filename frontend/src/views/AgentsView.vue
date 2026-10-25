@@ -342,31 +342,32 @@
             <section v-show="active === 'mcp'" class="agv-sec">
               <div class="agv-sec-head">
                 <h3>MCP 服务</h3>
-                <p>接入外部 MCP Server（stdio 本地进程或远程 SSE / Streamable HTTP）</p>
+                <p>从集成中心勾选已接入的 MCP 服务（v1.13 注册表引用；停用即生效）</p>
               </div>
-              <div v-for="(s, i) in form.mcp_servers" :key="i" class="agv-mcp">
-                <div class="agv-mcp-head">
-                  <input v-model.trim="s.name" class="agv-input" placeholder="服务名称，如 demo-tools" />
-                  <select v-model="s.transport" class="agv-input is-narrow">
-                    <option value="stdio">stdio</option>
-                    <option value="sse">sse</option>
-                    <option value="streamable_http">streamable_http</option>
-                  </select>
-                  <button type="button" class="agv-switch is-sm" :class="{ on: s.enabled }" @click="s.enabled = !s.enabled"><i /></button>
-                  <button type="button" class="agv-btn is-danger" @click="form.mcp_servers.splice(i, 1)">删除</button>
+              <div class="agv-mcp-pick">
+                <label v-for="svc in mcpCatalog" :key="svc.id" class="agv-mcp-svc">
+                  <input
+                    type="checkbox" :checked="pickedServiceIds.has(svc.id)"
+                    @change="toggleSvc(svc.id, $event)"
+                  >
+                  <span class="agv-mcp-svc-name">{{ svc.name }}</span>
+                  <span class="agv-mcp-svc-meta">{{ svc.transport === 'stdio' ? 'stdio' : '远程' }}
+                    · {{ (svc.tool_names || []).length || '?' }} 工具</span>
+                </label>
+                <div v-if="!mcpCatalog.length" class="agv-note">
+                  集成中心还没有接入 MCP 服务——先到「管理 → 集成中心」接入
                 </div>
-                <template v-if="s.transport === 'stdio'">
-                  <input v-model.trim="s.command" class="agv-input" placeholder="启动命令，如 python" />
-                  <input v-model.trim="s.argsText" class="agv-input" placeholder="启动参数（空格分隔），如 mcp_server.py --port 9000" />
-                </template>
-                <input v-else v-model.trim="s.url" class="agv-input" placeholder="服务 URL，如 http://127.0.0.1:9000/sse" />
               </div>
-              <button type="button" class="agv-add-mini" @click="addMcp">
-                <AppIcon name="plus" :size="12" />添加 MCP 服务
-              </button>
+              <!-- 旧内联配置（v1.8.2 兼容，只读展示） -->
+              <div v-for="(s, i) in legacyMcpRows" :key="'lg' + i" class="agv-mcp is-legacy">
+                <div class="agv-mcp-head">
+                  <span class="agv-mcp-legacy-tag">内联配置（旧）</span>
+                  <input :value="s.name" class="agv-input" readonly />
+                </div>
+              </div>
               <div class="agv-note">
-                stdio 服务由后端按需拉起；远程服务需保证本机可访问。连接失败自动降级为空工具集，
-                不影响问答主流程。
+                服务在「管理 → 集成中心」统一接入与连接测试；对话时按需拉起 stdio 进程，
+                连接失败自动降级为空工具集，不影响问答主流程。在集成中心停用服务即对所有智能体生效。
               </div>
             </section>
 
@@ -607,6 +608,12 @@ function openForm(a?: AgentRow) {
   }
   formOpen.value = true
   loadRefs()
+  // v1.13：回填注册表选中态（service_id 项）
+  pickedServiceIds.value = new Set(
+    (form.value.mcp_servers || [])
+      .filter((r: any) => r.service_id != null)
+      .map((r: any) => r.service_id))
+  loadMcpCatalog()
 }
 
 function toggleBind(source: string, e: Event) {
@@ -625,11 +632,35 @@ function toggleIn(key: 'tools' | 'skills', id: string, e: Event) {
   form.value[key] = [...list]
 }
 
-function addMcp() {
-  form.value.mcp_servers.push({
-    name: '', transport: 'stdio', command: '', args: [], argsText: '',
-    url: '', enabled: true,
-  })
+// ===== v1.13 MCP 注册表多选（集成中心引用制）=====
+const mcpCatalog = ref<any[]>([])
+const pickedServiceIds = ref<Set<number>>(new Set())
+// 旧内联配置（无 service_id 的 v1.8.2 项）：兼容展示与提交
+const legacyMcpRows = computed(() =>
+  (form.value.mcp_servers || []).filter((r: any) => r.service_id == null))
+
+async function loadMcpCatalog() {
+  try {
+    const { data } = await api.get('/mcp-services', { params: { enabled: 1 } })
+    mcpCatalog.value = data
+  } catch {
+    /* 静默：目录加载失败不阻断表单 */
+  }
+}
+
+function toggleSvc(id: number, e: Event) {
+  const on = (e.target as HTMLInputElement).checked
+  const rows: any[] = form.value.mcp_servers || []
+  const rest = rows.filter((r) => r.service_id == null)  // 旧内联保留
+  if (on) {
+    form.value.mcp_servers = [...rest, { service_id: id, enabled: true }]
+    pickedServiceIds.value = new Set([...pickedServiceIds.value, id])
+  } else {
+    form.value.mcp_servers = rest
+    const next = new Set(pickedServiceIds.value)
+    next.delete(id)
+    pickedServiceIds.value = next
+  }
 }
 
 async function save() {
@@ -640,11 +671,14 @@ async function save() {
     const payload: any = { ...form.value }
     payload.recommended_questions = questionsText.value
       .split('\n').map((s) => s.trim()).filter(Boolean)
-    payload.mcp_servers = (payload.mcp_servers || []).map((s: McpRow) => ({
-      name: s.name, transport: s.transport, command: s.command,
-      args: (s.argsText || '').split(/\s+/).filter(Boolean),
-      url: s.url, enabled: s.enabled,
-    }))
+    payload.mcp_servers = (payload.mcp_servers || []).map((s: any) => {
+      if (s.service_id != null) return { service_id: s.service_id, enabled: true }  // v1.13 注册表引用
+      return {
+        name: s.name, transport: s.transport, command: s.command,
+        args: (s.argsText || '').split(/\s+/).filter(Boolean),
+        url: s.url, enabled: s.enabled,
+      }
+    })
     // 数值留空 = 跟随模型默认（null），避免空字符串触发后端校验失败
     for (const k of ['temperature', 'top_p', 'max_tokens']) {
       if (payload[k] === '' || payload[k] === undefined) payload[k] = null
@@ -866,6 +900,20 @@ onMounted(async () => {
 .agv-check:has(input:checked) { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
 .agv-check-body b { display: block; font-size: 12.5px; color: var(--zhiku-ink); font-weight: 600; }
 .agv-check-body small { display: block; font-size: 11.5px; color: var(--zhiku-ink-3); margin-top: 2px; line-height: 1.5; }
+.agv-mcp-pick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.agv-mcp-svc {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md);
+  font-size: 12.5px; cursor: pointer;
+}
+.agv-mcp-svc:hover { border-color: var(--zhiku-brand-mid); }
+.agv-mcp-svc-name { color: var(--zhiku-ink); font-weight: 500; }
+.agv-mcp-svc-meta { font-family: var(--zhiku-font-mono); font-size: 11px; color: var(--zhiku-ink-3); }
+.agv-mcp.is-legacy { opacity: .75; }
+.agv-mcp-legacy-tag {
+  font-size: 10px; font-family: var(--zhiku-font-mono); color: var(--zhiku-state-warning, #b88230);
+  border: 1px dashed var(--zhiku-border); border-radius: 5px; padding: 2px 6px;
+}
 .agv-mcp {
   display: flex; flex-direction: column; gap: 8px;
   padding: 12px; border: 1px solid var(--zhiku-border);

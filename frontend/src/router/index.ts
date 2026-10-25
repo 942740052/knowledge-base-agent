@@ -82,6 +82,12 @@ const router = createRouter({
           component: () => import('../views/AutomationsView.vue'),
           meta: { admin: true },
         },
+        {
+          path: 'integrations',
+          name: 'integrations',
+          component: () => import('../views/IntegrationsView.vue'),
+          meta: { admin: true },
+        },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

@@ -768,6 +768,7 @@ class TestAgentConfigV182:
             "attachment_enabled": False,
             "tools": ["get_current_time", "web_search"],
             "mcp_servers": [{
+                "service_id": None,  # v1.13.0 线格式新增注册表引用字段（内联项恒 None）
                 "name": "demo", "transport": "stdio", "command": "python",
                 "args": ["mcp_demo_server.py"], "url": "", "enabled": True,
             }],

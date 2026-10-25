@@ -1139,3 +1139,36 @@
 - **通知逐用户落行**：不做「广播行 + 已读状态分离」——管理员数量有限（≤3），逐行落库把已读/隔离语义全部交给主键，简单且无歧义。
 - **suggest 瞬时事件**：追问推荐不落库（刷新即失）——展示层增益，持久化 suggestion sets 是 v1.13+ 增强（WeKnora 的 message_suggestion_sets 含 status/事件表，本项目按需精简）。
 - **Pydantic 422 vs 业务 400**：`Field(ge=5, le=1440)` 范围违约在 Pydantic 层返回 422，业务校验（HH:MM 合法性）才是 400——前端/测试对范围类错误需接受 422。
+
+
+---
+
+## 27 v1.13.0 验证记录：全量对齐·集成中心一期（2026-10-25）
+
+### 27.1 自动化用例（`tests/test_weknora_v113.py` 新文件，8 条）
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `TestDb.test_mcp_service_crud_and_check` | 单测 | PASS | CRUD + 同名查重 + check 落库（tool_names）+ enabled_only 过滤 |
+| `TestDb.test_search_provider_default_unique` | 单测 | PASS | 设默认切换（旧行让位）；**PATCH 空 key 保留旧值** |
+| `TestExpand.test_expand_service_id_and_legacy` | 纯函数 | PASS | 注册表展开（含 env）/ 旧内联透传 / 停用丢弃 / 不存在丢弃 |
+| `TestMcpServicesApi.test_crud_and_gates` | API 集成 | PASS | employee 403；语义校验 400；同名 400；**env_vars 脱敏 `***`**；**真实 stdio 连接测试**（mcp_demo_server.py 子进程 → get_notice）；tools 端点；被引用 DELETE 400；service_id 不存在 400 |
+| `TestSearchProvidersApi.test_crud_and_masking` | API | PASS | **api_key 永不回显**（key_configured 布尔）；types 矩阵三类型；设默认；无 Key test failed 不发网络请求 |
+| `TestSearchChain` ×3 | 纯函数 | PASS | **DB 默认行优先**（清空 env 后仍解析 DB key）；env 兜底；两者皆无可读提示 |
+| **全量回归** | pytest | PASS | **212/212** 全绿（204 基线 + 8 新增），全部离线可跑（连接测试用本地子进程） |
+
+### 27.2 在线 E2E 实测（真实链路）
+
+| 用例 | 结果 |
+|---|---|
+| 集成中心新建「公告查询服务」（stdio 拉起 mcp_demo_server.py） | 创建成功；**连接测试真实通过**，结果条「发现 1 个工具：get_notice」，服务端日志 ListToolsRequest ✅ |
+| 智能体 MCP 注册表多选 | 快速问答编辑 → MCP 区显示「公告查询服务 stdio · 1 工具」复选框，勾选保存成功 ✅ |
+| 对话链路消费 | 日志「**MCP 服务工具装载：1 个（['公告查询服务']）**」——注册表引用在 build_graph 真实展开 ✅ |
+| 联网搜索提供商 | 「Tavily 主账号」密钥服务端注入（页面只显示「已配置」）→ 设默认 → **连通性测试真实通过** ✅ |
+| E2E 清理 | 测试数据保留为演示样例（MCP 服务 + 搜索提供商为长期配置，非垃圾数据） |
+
+### 27.3 关键设计决策留痕
+
+- **引用制而非复制**：智能体 mcp_servers 存 `{service_id}` 引用注册表——集成中心「停用」即对所有智能体生效（WeKnora 同思路：mcp_services 全局表 + agents 关联）；旧内联配置原样兼容（v1.8.2 用户配置零迁移）。
+- **Pydantic 字段陷阱**：`McpServerBody` 未声明 `service_id` 时 Pydantic **静默丢弃**该键（默认忽略额外字段）——新线格式字段必须显式进 Body 模型；v1.8.2 roundtrip 测试同步适配。
+- **真实测试而非 mock 展示**：连接测试/连通性测试都发真实网络/子进程调用并把结果落库（last_status/checked_at）——「测试」按钮的结果是观测数据不是装饰。

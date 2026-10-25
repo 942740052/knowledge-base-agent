@@ -364,13 +364,35 @@ def normalize_web_query(query: str) -> str:
     return _DATE_MD.sub(_norm_md, q)
 
 
+def _resolve_search_provider() -> tuple[str, str] | None:
+    """联网搜索密钥解析（v1.13.0 提供商优先级链，对齐 WeKnora web-search-providers）。
+
+    1. DB 默认行（enabled + api_key 非空，集成中心配置）→ (key, base_url)；
+    2. 兜底 `.env` / 环境变量 TAVILY_API_KEY（向后兼容）→ (key, 官方地址)；
+    两者皆无 → None（调用方给可读提示）。DB 读取失败视同无默认行。
+    """
+    key = os.getenv("TAVILY_API_KEY", "").strip()
+    fallback = (key, "https://api.tavily.com") if key else None
+    try:
+        from config import load_config
+        from db import get_default_search_provider
+        cfg = load_config(offline=False)
+        row = get_default_search_provider(cfg.db_path_abs)
+        if row and (row.get("api_key") or "").strip():
+            return (row["api_key"].strip(), row.get("base_url") or "https://api.tavily.com")
+    except Exception as e:  # noqa: BLE001 —— DB 不可达时回退 env
+        logger.warning("读取搜索提供商配置失败，回退 env：%s", e)
+    return fallback
+
+
 @tool
 def web_search(query: str) -> str:
-    """联网搜索最新信息（网络搜索工具，需服务端配置 TAVILY_API_KEY）。"""
-    key = os.getenv("TAVILY_API_KEY", "").strip()
-    if not key:
-        return ("网络搜索未启用：服务端未配置 TAVILY_API_KEY。"
-                "请在 .env 配置该密钥后重启服务。")
+    """联网搜索最新信息（网络搜索工具，密钥来自集成中心默认提供商或 TAVILY_API_KEY）。"""
+    resolved = _resolve_search_provider()
+    if resolved is None:
+        return ("网络搜索未启用：集成中心未配置联网搜索提供商，"
+                "服务端也未配置 TAVILY_API_KEY。请在「集成中心 → 联网搜索」新增提供商。")
+    key, base_url = resolved
     import json as _json
     import urllib.request
 
@@ -384,7 +406,7 @@ def web_search(query: str) -> str:
         "search_depth": "advanced", "include_answer": True,
     }).encode("utf-8")
     req = urllib.request.Request(
-        "https://api.tavily.com/search", data=payload,
+        f"{base_url.rstrip('/')}/search", data=payload,
         headers={"Content-Type": "application/json"},
     )
     try:
@@ -582,6 +604,47 @@ def load_mcp_tools(command: list[str]) -> list[BaseTool]:
         return []
 
 
+def expand_mcp_services(db_path: str, servers: list[dict]) -> list[dict]:
+    """展开智能体 mcp_servers 中的注册表引用（v1.13.0 集成中心）。
+
+    - 含 `service_id` 的项：读 `mcp_service` 注册表展开为内联形态；
+      服务不存在或 enabled=0 → 丢弃并 WARN（停用即生效）；
+    - 无 service_id 的旧内联项（v1.8.2 配置）原样保留（向后兼容）。
+    """
+    if not servers:
+        return servers
+    from db import get_mcp_service
+    out: list[dict] = []
+    for s in servers:
+        sid = s.get("service_id") if isinstance(s, dict) else None
+        if sid is None:
+            out.append(s)  # 旧内联配置
+            continue
+        row = get_mcp_service(db_path, int(sid))
+        if row is None:
+            logger.warning("MCP 服务注册项不存在（service_id=%s），跳过", sid)
+            continue
+        if not row.get("enabled"):
+            logger.warning("MCP 服务「%s」已在集成中心停用，跳过", row["name"])
+            continue
+        import json as _json
+        try:
+            args = _json.loads(row.get("args") or "[]")
+            env = _json.loads(row.get("env_vars") or "{}")
+        except (json.JSONDecodeError, TypeError):
+            args, env = [], {}
+        out.append({
+            "name": row["name"],
+            "transport": row["transport"],
+            "command": row.get("command") or "",
+            "args": args,
+            "url": row.get("url") or "",
+            "env": env,
+            "enabled": True,
+        })
+    return out
+
+
 def load_mcp_servers(servers: list[dict]) -> list[BaseTool]:
     """按智能体 mcp_servers 配置装载 MCP 工具（v1.8.2，对齐 WeKnora MCP 服务）。
 
@@ -589,7 +652,8 @@ def load_mcp_servers(servers: list[dict]) -> list[BaseTool]:
       {"name": "demo", "transport": "stdio", "command": "python",
        "args": ["server.py"], "url": "", "enabled": true}
     - stdio：command + args 拉起本地进程；
-    - sse / streamable_http：url 远程接入。
+    - sse / streamable_http：url 远程接入；
+    - v1.13.0：含 service_id 的注册表引用须先经 expand_mcp_services 展开。
     多个 server 一次连接；单个非法/不可达在内部跳过（FR-026 降级：
     失败不影响其余 server 与本地工具）。
     """
@@ -608,8 +672,12 @@ def load_mcp_servers(servers: list[dict]) -> list[BaseTool]:
             if not cmd:
                 logger.warning("MCP 服务「%s」缺少启动命令，跳过", name)
                 continue
-            conns[name] = {"transport": "stdio", "command": cmd,
-                           "args": list(s.get("args") or [])}
+            conn: dict = {"transport": "stdio", "command": cmd,
+                          "args": list(s.get("args") or [])}
+            env = s.get("env") or {}
+            if env:
+                conn["env"] = {k: str(v) for k, v in env.items()}
+            conns[name] = conn
         elif transport in ("sse", "streamable_http", "http"):
             url = (s.get("url") or "").strip()
             if not url:

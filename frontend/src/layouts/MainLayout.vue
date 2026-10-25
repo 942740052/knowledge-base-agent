@@ -189,6 +189,7 @@ const adminNav = [
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库空间' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
   { name: 'automations', to: '/automations', icon: 'zap', label: '自动化' },
+  { name: 'integrations', to: '/integrations', icon: 'plug', label: '集成中心' },
   { name: 'models', to: '/models', icon: 'cpu', label: '模型目录' },
 ]
 

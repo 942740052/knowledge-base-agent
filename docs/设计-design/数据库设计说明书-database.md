@@ -146,6 +146,8 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `automation_run`（v1.12.0） | `id, automation_id, status ∈ running/done/failed, session_id(产出会话), route, answer_preview(前120字), error, duration_ms, started_at, finished_at` | 运行历史；产物即普通会话（thread_id=`auto-{id}-{ts}`），不另造结果存储 |
 | `notification`（v1.12.0） | `id, user_id→user(id), type(automation/task), title, body, read(默认0), created_at` | 站内通知（逐用户落行）；生产方：自动化执行 + 入库任务收口 |
 | `favorite`（v1.12.0） | `id, user_id, target_type ∈ session, target_id, created_at, UNIQUE(user_id,target_type,target_id)` | 会话收藏（幂等）；孤儿行在 list 时自动清理 |
+| `mcp_service`（v1.13.0） | `id, name(UNIQUE), description, transport ∈ stdio/sse/streamable_http/http, command, args(JSON), url, env_vars(JSON), enabled, last_status, last_error, tool_names(JSON), checked_at, creator_id, created_at` | MCP 服务全局注册表（对齐 WeKnora mcp-services）；智能体经 service_id 引用，运行时 `expand_mcp_services` 展开；连接测试落工具清单 |
+| `search_provider`（v1.13.0） | `id, name, provider ∈ tavily/serpapi/bing, api_key, base_url, enabled, is_default(全局唯一), last_status, last_error, checked_at, creator_id, created_at` | 联网搜索提供商（对齐 WeKnora web-search-providers）；web_search 工具优先级链第一环；api_key 永不回显 |
 
 `agent` 表 v1.8.2/v1.8.3 扩展列（`_AGENT_EXTRA_COLUMNS`，`init_db` 内 `_migrate_agent` 按 `PRAGMA table_info` 幂等 `ALTER ADD COLUMN` 补齐老库）：
 

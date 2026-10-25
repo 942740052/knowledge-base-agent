@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.12（2026-10-25）
+> 交接版本：v1.13（2026-10-25）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -13,8 +13,8 @@
 | 维度 | 状态 |
 |---|---|
 | 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成）；v1.8.x 另交付 4 项平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件），不占 FR 编号 |
-| 当前版本 | **v1.12.0（复刻 WeKnora 五期：平台能力与对话闭环——自动化任务 / 通知中心 / 会话收藏 / 追问推荐，见 §28）** ← v1.11.0 复刻四期（检索与入库增强，见 §27）← v1.10.0 复刻三期（对话体验增强，见 §26）← v1.9.9 附件低分噪声丢弃 ← v1.9.8 无效 @ 显式 400 ← v1.9（知识库空间文档管理 + 问答检索参数面板）← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
-| 测试 | pytest **204/204 全绿**（v1.10 +17 / v1.11 +13 / v1.12 新增 test_weknora_v112.py +12）（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块；v1.9 覆盖空间详情 / 下载 / 参数面板） |
+| 当前版本 | **v1.13.0（全量对齐 WeKnora·集成中心一期：MCP 服务注册中心 + 联网搜索提供商，见 §29）** ← v1.12.0 复刻五期（平台能力与对话闭环，见 §28）← v1.11.0 复刻四期（检索与入库增强，见 §27）← v1.10.0 复刻三期（对话体验增强，见 §26）← v1.9.9 附件低分噪声丢弃 ← v1.9.8 无效 @ 显式 400 ← v1.9（知识库空间文档管理 + 问答检索参数面板）← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
+| 测试 | pytest **212/212 全绿**（v1.10 +17 / v1.11 +13 / v1.12 +12 / v1.13 新增 test_weknora_v113.py +8）（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器全功能 E2E（v1.8.2 起覆盖全部模块；v1.9 覆盖空间详情 / 下载 / 参数面板） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
 | 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）**；v1.8.2 起认证响应白名单脱敏（id / username / role / created_at），不再返回 `password_hash` |
@@ -1365,3 +1365,53 @@ v1.9.5 收口后用户要求「先不提交，继续测试其他功能」。回�
 - **自动化执行无用量统计**：run_one 直调图不经 chat SSE 链路，message_usage 无记录（如需观测可在 run_one 里补采集）。
 - **daily 计划时区**：按服务器本地时区（Asia/Shanghai）；跨时区部署需显式处理。
 - **下一批方向（roadmap 远期）**：智能体协作与共享 / 记忆巩固与向量检索 / 数据分析智能体强化 / Langfuse 可观测；或按用户实测反馈优先。
+
+
+---
+
+## 29. v1.13.0 接手章节：全量对齐 WeKnora·集成中心一期（2026-10-25）
+
+### 29.1 口径变更（重要）
+
+**用户指示：放弃毕业设计口径限制，全量对齐 WeKnora 桌面版所有功能**（点名「插件、MCP 服务」缺口）。roadmap 已重排：
+- **v1.13（本批）**：MCP 服务注册中心 + 联网搜索提供商 ✅
+- **v1.14**：数据源集成（Notion/飞书/ima，需外部账号）+ IM 渠道（企业微信/钉钉/飞书机器人）+ MCP OAuth 托管端点
+- **v1.15**：沙箱代码执行 + OIDC + 多租户/组织/邀请 + system admin 增强
+- **v1.16**：可插拔 vector-stores/storage-backends + image-pipelines（VLM OCR）+ Langfuse + KB 能力面
+
+### 29.2 本批能力（签名级依据 LLD §1.10.4 v1.13.0 小节）
+
+| 能力 | 对齐 WeKnora | 要点 |
+|---|---|---|
+| MCP 服务注册中心 | mcp-services + 迁移 v22/v34 | `mcp_service` 全局注册表 + **真实连接测试**（MultiServerMCPClient 拉工具清单落库）+ 智能体**引用制**（`{service_id}`，停用即生效）+ env_vars 脱敏 + 被引用拒删 |
+| 联网搜索提供商 | web-search-providers | `search_provider` 表（tavily 先行/serpapi·bing 预留）+ **真实连通性测试** + is_default 唯一 + web_search 密钥优先级链（DB 默认行 → env 兜底）+ api_key 永不回显 |
+| 集成中心页 | integrations | IntegrationsView 双 Tab（MCP 服务/联网搜索）+ AgentsView MCP 注册表多选 |
+
+### 29.3 接手必读约束
+
+1. **引用制是 MCP 的唯一新形态**：智能体 mcp_servers 两形态并存——`{service_id}`（新，注册表引用）与旧内联（v1.8.2，零迁移兼容）；运行时 **必须先 `expand_mcp_services` 再 `load_mcp_servers`**（graph.py 装载点已 hook，新增装载点同查）。
+2. **Pydantic 新线格式字段必须显式声明**：`McpServerBody.service_id` 曾因未声明被静默丢弃——给 Body 模型加字段时同步检查 roundtrip 测试。
+3. **连接测试/连通性测试必须真实**：发真实子进程/网络调用并落库（last_status/checked_at）——不要做成 mock 展示。
+4. **api_key/env_vars 永不回显**：env_vars 值脱敏 `***`、api_key 只回 key_configured；PATCH 空 = 保留旧值（update_search_provider 已实现该语义）。
+5. **DELETE 引用闸**：`count_mcp_service_references` 扫描所有 agent 的 mcp_servers——被引用 400 并提示解绑。
+6. **web_search 密钥链**：`_resolve_search_provider()` = DB 默认行 → env TAVILY_API_KEY；测试注入用 monkeypatch `config.load_config`。
+7. **新 API 模块 init_db 兜底**：mcp-services/search-providers 的 GET 也 init_db（老库缺新表幂等补齐——v1.11 老库坑的既定纪律）。
+
+### 29.4 当前运行与验证
+
+- pytest **212/212** 全绿（204 + 8 新增）；`npm run build` 通过
+- 在线 E2E：MCP 真实连接测试（get_notice）✅ / 智能体多选 + 对话日志「工具装载 1 个」✅ / Tavily 连通性真实通过（密钥服务端注入）✅
+- 演示样例保留：「公告查询服务」MCP 服务 + 「Tavily 主账号」提供商（长期配置非垃圾数据）
+
+### 29.5 Git 落点
+
+- v1.12.0：`backup/v1.11.0` 分支 + tag **v1.12.0**（a72e75c）
+- v1.13.0：master 提交 + tag **v1.13.0** + `backup/v1.12.0` 快照（本地；**推送待用户执行**）
+- `docs/设计-design/登录页美化-design/` 仍按用户此前要求留在工作区未提交
+
+### 29.6 遗留与下一步
+
+- **v1.14（数据源 + IM 渠道）需要外部账号**：Notion/飞书开放平台应用、企业微信/钉钉机器人 webhook——开工前需用户提供或注册。
+- **MCP OAuth 托管端点**（mcp-endpoints + tool risk）是 WeKnora 更深的一层：本服务作为 MCP Server 对外暴露工具——架构方向待定（对齐 WeKnora 的 endpoints 表）。
+- **suggest 推荐持久化**、**会话管理 Web 入口**、**列举型工具** 等旧遗留不变。
+- 服务运行中：`http://localhost:8000`（演示用；生产部署口径不变）。

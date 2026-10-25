@@ -1629,6 +1629,77 @@ CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 
 **8）实测与回归**：pytest **204/204**（192 基线 + 12 新增）+ `npm run build` 通过；在线 E2E 五步全过——创建自动化（深度推理智能体 + 30 分钟间隔，非法 daily_time 400）→ **立即执行 15.5s 真实完成**（route=web，运行历史含会话 `auto-1-20261025204749` 与摘要「知识库目前收录240篇文章，覆盖Java、Go、Redis、Kafka、微服务架构…」）→ 通知 unread=1「自动化「E2E巡检」执行完成」+ 单条置读 → 收藏会话「⏰ E2E巡检 10-25 20:47」（1 轮）→ **追问推荐质量实证**：「公司年假有几天？」回答后 suggest 事件产出 3 个自包含追问（累计工作年限如何证明 / 高于法定标准的年假天数在哪里查看 / 新入职员工当年年假怎么折算）。实现期注意：Pydantic `Field(ge=5)` 范围违约返回 **422**（业务校验才是 400），测试双断言。
 
+#### v1.13.0 全量对齐 WeKnora：MCP 服务注册中心 + 联网搜索提供商（集成中心一期）（2026-10-25）
+
+> **背景**：用户指示**放弃毕业设计口径限制，全量对齐 WeKnora 桌面版**（对照 REA 取证的 ~120 端点 / integrations 页 / mcp-services + mcp-endpoints 体系），并点名缺口「插件、MCP 服务」。本批为集成中心一期：
+> **① MCP 服务注册中心**——从「智能体内联 JSON 手填」升级为**全局注册表 + 真实连接测试 + 工具发现**（对齐 WeKnora `/mcp-services` + 迁移 v22/v34/v43 的 endpoints/metadata/tool risk 精神；OAuth 托管端点记入 v1.14）；
+> **② 联网搜索提供商管理**——对齐 WeKnora `/web-search-providers`（types + test）：搜索从「写死 Tavily 环境变量」升级为提供商注册表（多提供商 + 连通性测试 + 默认行），`web_search` 工具走 DB 优先级链。
+> 数据源集成（Notion/飞书/ima）、IM 渠道、沙箱、OIDC、多租户见 roadmap v1.14+ 批次。
+
+**1）数据模型（`db.py` 两新表，IF NOT EXISTS 幂等）**
+
+| 表 | 字段要点 |
+|---|---|
+| `mcp_service` | `id, name(UNIQUE), description, transport ∈ stdio/sse/streamable_http/http, command(stdio), args(JSON数组), url(远程), env_vars(JSON对象), enabled, last_status(ok/failed/unchecked), last_error, tool_names(JSON数组), checked_at, creator_id, created_at` |
+| `search_provider` | `id, name, provider ∈ tavily/serpapi/bing, api_key, base_url, enabled, is_default, last_status, last_error, checked_at, creator_id, created_at`（is_default 全局唯一） |
+
+**2）db.py 新增函数（§1.8 增量）**
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `list_mcp_services` / `get_mcp_service` / `get_mcp_service_by_name` | 常规 CRUD 读 | enabled 过滤变体 `list_mcp_services(enabled_only=True)` 供智能体编辑 |
+| `create_mcp_service` | `(db_path, name, description, transport, command, args, url, env_vars, creator_id) -> dict` | API 层校验语义 |
+| `update_mcp_service` | `(db_path, service_id, config: dict) -> bool` | 白名单键（name/description/transport/command/args/url/env_vars/enabled） |
+| `delete_mcp_service` | `(db_path, service_id) -> int` | 删除行（智能体引用校验在 API 层：被引用时 400 提示先解绑） |
+| `set_mcp_service_check` | `(db_path, service_id, status, error, tool_names: list[str]) -> None` | 连接测试结果落库 |
+| `list_search_providers` / `get_search_provider` | 常规读 | `get_default_search_provider(db_path)` 取 enabled 默认行 |
+| `create_search_provider` / `update_search_provider` | 同 MCP 模式 | `set_default_search_provider(db_path, provider_id)` 事务内清其他 is_default |
+| `delete_search_provider` / `set_search_provider_check` | 同上 | — |
+
+**3）agent/tools.py 改造**
+
+| 函数 | 签名 / 位置 | 逻辑 |
+|---|---|---|
+| `expand_mcp_services` | `(db_path, servers: list[dict]) -> list[dict]` | **注册表展开**：含 `service_id` 的项 → 读 `mcp_service` 行（不存在或 enabled=0 → 丢弃并 WARN）展开为内联形态；无 service_id 的旧内联项原样保留（向后兼容 v1.8.2 配置）；`graph.py:362` 调 `load_mcp_servers` 前先展开 |
+| `web_search`（改） | 签名不变 | **提供商优先级链**：`resolve_search_key()` = DB 默认行（enabled + api_key 非空）→ `.env` TAVILY_API_KEY 兜底；base_url 取行值（默认 api.tavily.com）；DB 行存在但无可用 key → 可读提示。api_key 不进日志 |
+
+**4）API 新模块（app.py 注册）**
+
+| 接口 | 签名 | 逻辑 |
+|---|---|---|
+| `GET /api/mcp-services` | `(user=require_admin)` | 列表（env_vars **脱敏**为 `{key: "***"}` 形态；含 tool_names/status） |
+| `POST /api/mcp-services` | 校验：name 非空唯一、transport 语义（stdio 需 command；远程需 url）、args/env_vars 合法 JSON | 违者 400 |
+| `PATCH /api/mcp-services/{id}` / `DELETE` | DELETE 被智能体引用 → **400**（提示先解绑；扫描所有 agent 的 mcp_servers service_id） | — |
+| `POST /api/mcp-services/{id}/check` | **真实连接测试**：MultiServerMCPClient 按配置连接 → 列工具 → `set_mcp_service_check(ok, None, tool_names)` → 返回 `{status, tools: [{name, description}]}`；异常 → failed + last_error 落库返回 `{status, error}` |
+| `GET /api/mcp-services/{id}/tools` | 最近一次 check 的工具清单（不重连；未 check 过 409） |
+| `GET/POST/PATCH/DELETE /api/search-providers` | 同 CRUD 模式（api_key 永不回显，只回 `key_configured` 布尔；is_default 唯一由 set_default 保证） |
+| `POST /api/search-providers/{id}/test` | **真实连通性测试**：按该行 api_key/base_url 调 Tavily 一次 `query="ping", max_results=1` → ok/failed 落库返回 |
+| `GET /api/search-providers/types` | `[{id: tavily, name, desc}]`（执行器矩阵：tavily 已实现，serpapi/bing 预留） |
+
+**5）智能体校验与前端**
+
+| 层 | 改动 |
+|---|---|
+| `api/agents.py::_validate` | mcp_servers 项含 `service_id` 时校验存在性（400）；旧内联项维持原校验（stdio 需 command 等） |
+| `views/IntegrationsView.vue`（**新页**，/integrations，admin） | 双 Tab 集成中心：**MCP 服务**（列表：名称/传输/最近状态/工具数/启停开关/连接测试（结果条展示工具清单）/编辑/删除 + 新建编辑对话框：传输分段 stdio/远程 + 命令/参数/URL/环境变量）；**联网搜索**（列表 + 新建编辑 + 测试连接 + 设为默认 + 启停） |
+| `views/AgentsView.vue` MCP 区 | 改为**注册表多选**：从 `/api/mcp-services?enabled=1` 勾选服务（chips 展示），payload 提交 `[{service_id}]`；旧内联项显示「内联配置（旧）」chips 照旧提交（兼容） |
+| `layouts/MainLayout.vue` | adminNav 新增「集成中心」（plug 图标） |
+| `router/index.ts` | `/integrations`（meta.admin） |
+
+**6）测试（`tests/test_weknora_v113.py` 新文件）**
+
+| 用例 | 断言 |
+|---|---|
+| db 层：mcp_service/search_provider CRUD + 脱敏 + is_default 唯一 + check 状态落库 | — |
+| `expand_mcp_services` | service_id 展开 / 服务禁用丢弃 / 旧内联透传 / 混合 |
+| API mcp-services | CRUD admin 闸；语义校验 400；DELETE 被引用 400；`/check` 用**本地假 MCP server**（tests 起 `mcp_demo_server.py` 子进程或内联 FastMCP）真实连接返回工具清单 |
+| API search-providers | CRUD + api_key 脱敏 + is_default 切换；`/test` mock/真实分支（离线 → 未配置提示） |
+| 智能体校验 | service_id 不存在 400 |
+| web_search 链 | DB 默认行优先（monkeypatch）；无任何 key → 可读提示 |
+| 回归 | 全量 pytest + `npm run build` |
+
+**7）实测与回归**：pytest **212/212**（204 基线 + 8 新增）+ `npm run build` 通过；在线 E2E 全过——集成中心新建「公告查询服务」（stdio 拉起 `mcp_demo_server.py`）→ **连接测试真实成功并列出 get_notice 工具**（服务端日志 ListToolsRequest）→ 智能体 MCP 区改为注册表多选并勾选 → 对话链路日志「MCP 服务工具装载：1 个（['公告查询服务']）」；联网搜索「Tavily 主账号」密钥服务端注入（页面只显示「已配置」）→ **连通性测试真实通过**。实现期修正：`McpServerBody` 缺 `service_id` 字段被 Pydantic 丢弃 → 补字段（`service_id: int | None = None`，v1.8.2 roundtrip 测试同步适配线格式）；AgentsView 旧内联编辑模板改注册表多选后残留死代码被 vue-tsc 拦截 → 清除。
+
 ### 1.10.5 v0.8.0 组件风格统一与信息层级优化
 
 > **编号说明**：本节原拟编号 §1.10.4，但该编号已被「v1.1 前后端分离演进」占用（并行 session 同期新增），故顺延为 **§1.10.5**——**§1.10 / §1.10.2 / §1.10.3 均未改动**（只更新了 §1.10.3.6 的落地状态差异表）。

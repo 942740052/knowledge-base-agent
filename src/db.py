@@ -233,6 +233,41 @@ CREATE TABLE IF NOT EXISTS favorite (
     created_at  TEXT NOT NULL,
     UNIQUE(user_id, target_type, target_id)
 );
+-- ===== v1.13.0 MCP 服务注册中心（对齐 WeKnora mcp-services / 迁移 v22/v34）=====
+-- 全局注册表：智能体通过 service_id 引用；连接测试落 tool_names/status
+CREATE TABLE IF NOT EXISTS mcp_service (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    description TEXT    NOT NULL DEFAULT '',
+    transport   TEXT    NOT NULL DEFAULT 'stdio' CHECK(transport IN ('stdio','sse','streamable_http','http')),
+    command     TEXT    NOT NULL DEFAULT '',
+    args        TEXT    NOT NULL DEFAULT '[]',
+    url         TEXT    NOT NULL DEFAULT '',
+    env_vars    TEXT    NOT NULL DEFAULT '{}',
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    last_status TEXT,
+    last_error  TEXT,
+    tool_names  TEXT,
+    checked_at  TEXT,
+    creator_id  INTEGER REFERENCES user(id),
+    created_at  TEXT    NOT NULL
+);
+-- ===== v1.13.0 联网搜索提供商（对齐 WeKnora web-search-providers）=====
+-- is_default 全局唯一（set_default 事务内保证）；api_key 永不回显
+CREATE TABLE IF NOT EXISTS search_provider (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL,
+    provider    TEXT    NOT NULL DEFAULT 'tavily' CHECK(provider IN ('tavily','serpapi','bing')),
+    api_key     TEXT    NOT NULL DEFAULT '',
+    base_url    TEXT    NOT NULL DEFAULT 'https://api.tavily.com',
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    is_default  INTEGER NOT NULL DEFAULT 0,
+    last_status TEXT,
+    last_error  TEXT,
+    checked_at  TEXT,
+    creator_id  INTEGER REFERENCES user(id),
+    created_at  TEXT    NOT NULL
+);
 """
 
 
@@ -2273,5 +2308,294 @@ def list_admin_ids(db_path: str) -> list[int]:
             "SELECT id FROM user WHERE role = 'admin' ORDER BY id"
         ).fetchall()
         return [r["id"] for r in rows]
+    finally:
+        conn.close()
+
+
+# =====================================================================
+# v1.13.0 集成中心：MCP 服务注册中心 / 联网搜索提供商
+# （对齐 WeKnora mcp-services / web-search-providers）
+# =====================================================================
+
+def list_mcp_services(db_path: str, enabled_only: bool = False) -> list[dict]:
+    """MCP 服务列表（created_at 倒序）；enabled_only 供智能体编辑选择。"""
+    conn = get_conn(db_path)
+    try:
+        where = "WHERE enabled = 1" if enabled_only else ""
+        rows = conn.execute(
+            f"SELECT * FROM mcp_service {where} ORDER BY created_at DESC, id DESC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_mcp_service(db_path: str, service_id: int) -> dict | None:
+    """单条 MCP 服务；不存在返回 None。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM mcp_service WHERE id = ?", (service_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_mcp_service_by_name(db_path: str, name: str) -> dict | None:
+    """按名称查（UNIQUE 校验用）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM mcp_service WHERE name = ?", (name,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_mcp_service(
+    db_path: str, name: str, description: str, transport: str,
+    command: str, args: list, url: str, env_vars: dict, creator_id: int,
+) -> dict:
+    """新建 MCP 服务（API 层已校验语义，db 层原样落库）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                """INSERT INTO mcp_service
+                   (name, description, transport, command, args, url, env_vars,
+                    creator_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (name, description, transport, command,
+                 json.dumps(args, ensure_ascii=False), url,
+                 json.dumps(env_vars, ensure_ascii=False), creator_id, now),
+            )
+            row = conn.execute(
+                "SELECT * FROM mcp_service WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+_MCP_UPDATE_KEYS = ("name", "description", "transport", "command", "args",
+                    "url", "env_vars", "enabled")
+
+
+def update_mcp_service(db_path: str, service_id: int, config: dict) -> bool:
+    """部分更新 MCP 服务（白名单键；args/env_vars 传 list/dict 时序列化）。"""
+    sets: dict = {}
+    for k in _MCP_UPDATE_KEYS:
+        if k not in config:
+            continue
+        v = config[k]
+        if k in ("args", "env_vars") and not isinstance(v, str):
+            v = json.dumps(v, ensure_ascii=False)
+        if k == "enabled":
+            v = int(bool(v))
+        sets[k] = v
+    if not sets:
+        return False
+    clause = ", ".join(f"{k} = ?" for k in sets)
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                f"UPDATE mcp_service SET {clause} WHERE id = ?",
+                (*sets.values(), service_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_mcp_service(db_path: str, service_id: int) -> int:
+    """删除 MCP 服务。返回删除数（0 = 不存在）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM mcp_service WHERE id = ?", (service_id,)
+            )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def set_mcp_service_check(
+    db_path: str, service_id: int, status: str, error: str | None,
+    tool_names: list[str] | None,
+) -> None:
+    """连接测试结果落库（status ∈ ok/failed）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """UPDATE mcp_service
+                   SET last_status = ?, last_error = ?, tool_names = ?, checked_at = ?
+                   WHERE id = ?""",
+                (status, error,
+                 json.dumps(tool_names, ensure_ascii=False) if tool_names else None,
+                 now, service_id),
+            )
+    finally:
+        conn.close()
+
+
+def count_mcp_service_references(db_path: str, service_id: int) -> int:
+    """统计引用该服务的智能体数（删除闸：>0 拒删）。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute("SELECT mcp_servers FROM agent").fetchall()
+        count = 0
+        for r in rows:
+            try:
+                items = json.loads(r["mcp_servers"] or "[]")
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if any(isinstance(it, dict) and it.get("service_id") == service_id
+                   for it in items):
+                count += 1
+        return count
+    finally:
+        conn.close()
+
+
+# ----- 联网搜索提供商 -----
+
+def list_search_providers(db_path: str) -> list[dict]:
+    """搜索提供商列表（created_at 倒序）。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM search_provider ORDER BY created_at DESC, id DESC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_search_provider(db_path: str, provider_id: int) -> dict | None:
+    """单条提供商；不存在返回 None。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM search_provider WHERE id = ?", (provider_id,)
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_default_search_provider(db_path: str) -> dict | None:
+    """enabled 的默认提供商（web_search 工具优先级链第一环）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM search_provider WHERE is_default = 1 AND enabled = 1"
+        ).fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_search_provider(
+    db_path: str, name: str, provider: str, api_key: str, base_url: str,
+    creator_id: int,
+) -> dict:
+    """新建搜索提供商（API 层已校验）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                """INSERT INTO search_provider
+                   (name, provider, api_key, base_url, creator_id, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (name, provider, api_key, base_url, creator_id, now),
+            )
+            row = conn.execute(
+                "SELECT * FROM search_provider WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+        return dict(row)
+    finally:
+        conn.close()
+
+
+_SEARCH_UPDATE_KEYS = ("name", "provider", "api_key", "base_url", "enabled")
+
+
+def update_search_provider(db_path: str, provider_id: int, config: dict) -> bool:
+    """部分更新（白名单键；api_key 为 None/'' 表示保留旧 Key）。"""
+    sets: dict = {}
+    for k in _SEARCH_UPDATE_KEYS:
+        if k not in config:
+            continue
+        v = config[k]
+        if k == "enabled":
+            v = int(bool(v))
+        if k == "api_key" and (v is None or v == ""):
+            continue  # 空 = 保留
+        sets[k] = v
+    if not sets:
+        return False
+    clause = ", ".join(f"{k} = ?" for k in sets)
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                f"UPDATE search_provider SET {clause} WHERE id = ?",
+                (*sets.values(), provider_id),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def set_default_search_provider(db_path: str, provider_id: int) -> bool:
+    """设为默认（事务内清其他 is_default，保证全局唯一）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute("UPDATE search_provider SET is_default = 0")
+            cur = conn.execute(
+                "UPDATE search_provider SET is_default = 1, enabled = 1 WHERE id = ?",
+                (provider_id,),
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def delete_search_provider(db_path: str, provider_id: int) -> int:
+    """删除提供商。返回删除数。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM search_provider WHERE id = ?", (provider_id,)
+            )
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
+def set_search_provider_check(
+    db_path: str, provider_id: int, status: str, error: str | None,
+) -> None:
+    """连通性测试结果落库（status ∈ ok/failed）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                """UPDATE search_provider
+                   SET last_status = ?, last_error = ?, checked_at = ?
+                   WHERE id = ?""",
+                (status, error, now, provider_id),
+            )
     finally:
         conn.close()

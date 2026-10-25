@@ -360,7 +360,12 @@ def build_graph(config: Config, user: dict | None = None,
                 with_web=web_enabled and not config.offline,
             )
             if agent.get("mcp_servers"):
-                tool_set = tool_set + load_mcp_servers(agent["mcp_servers"])
+                # v1.13.0：先展开集成中心注册表引用（service_id → 内联配置，
+                # 停用/不存在的服务丢弃），旧内联配置原样透传（v1.8.2 兼容）
+                from agent.tools import expand_mcp_services
+                mcp_cfg = expand_mcp_services(db_path, agent["mcp_servers"])
+                if mcp_cfg:
+                    tool_set = tool_set + load_mcp_servers(mcp_cfg)
         else:
             tool_set = get_local_tools()
             if config.mcp_command:
