@@ -28,32 +28,34 @@
         </div>
       </div>
 
-      <!-- 主导航（5 项） -->
-      <nav class="zk-navgroup" aria-label="主导航">
-        <router-link
-          v-for="n in mainNav" :key="n.name" :to="n.to"
-          class="zk-nav" :data-active="route.name === n.name"
-        >
-          <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
-          <span class="zk-nav-label">{{ n.label }}</span>
-        </router-link>
-      </nav>
-
-      <!-- 管理区导航（仅 admin 可见，沿用主导航样式） -->
-      <template v-if="isAdmin">
-        <div class="zk-nav-title">管理</div>
-        <nav class="zk-navgroup zk-navgroup-admin" aria-label="管理区导航">
+      <!-- 导航区（v1.20：17 项导航独立滚动，不再挤压会话区） -->
+      <div class="zk-nav-scroll">
+        <nav class="zk-navgroup" aria-label="主导航">
           <router-link
-            v-for="n in adminNav" :key="n.name" :to="n.to"
+            v-for="n in mainNav" :key="n.name" :to="n.to"
             class="zk-nav" :data-active="route.name === n.name"
           >
             <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
             <span class="zk-nav-label">{{ n.label }}</span>
           </router-link>
         </nav>
-      </template>
 
-      <!-- 会话列表区（flex:1 内部滚动） -->
+        <!-- 管理区导航（仅 admin 可见，沿用主导航样式） -->
+        <template v-if="isAdmin">
+          <div class="zk-nav-title">管理</div>
+          <nav class="zk-navgroup zk-navgroup-admin" aria-label="管理区导航">
+            <router-link
+              v-for="n in adminNav" :key="n.name" :to="n.to"
+              class="zk-nav" :data-active="route.name === n.name"
+            >
+              <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
+              <span class="zk-nav-label">{{ n.label }}</span>
+            </router-link>
+          </nav>
+        </template>
+      </div>
+
+      <!-- 会话列表区（v1.20：保底 180px 独立滚动，至少可见约 3 条会话） -->
       <div class="zk-sess-area">
         <div class="zk-sess-head">
           <span class="zk-sess-label">会话</span>
@@ -377,7 +379,18 @@ function onDocClick(e: MouseEvent) {
   padding: 8px 20px 2px;
 }
 
-/* 导航区 */
+/* 导航区（v1.20）：17 项导航超出高度时自己滚动，不再压缩会话区 */
+.zk-nav-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.zk-nav-scroll::-webkit-scrollbar { width: 6px; }
+.zk-nav-scroll::-webkit-scrollbar-thumb {
+  background: var(--zhiku-border);
+  border-radius: 999px;
+}
 .zk-navgroup { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
 .zk-nav {
   display: flex; align-items: center; gap: 10px;
@@ -401,13 +414,20 @@ function onDocClick(e: MouseEvent) {
 .zk-nav[data-active="true"] .zk-nav-ic,
 .zk-nav[data-active="true"]:hover .zk-nav-ic { color: var(--zhiku-brand-mid); }
 
-/* 会话列表区（flex:1 内部滚动） */
+/* 会话列表区（v1.20：保底 180px 后独立滚动，50 条会话只在本区内滚） */
 .zk-sess-area {
-  flex: 1; min-height: 0;
+  flex: 1 1 0;
+  min-height: 180px;
   overflow-y: auto;
   padding: 8px;
   border-top: 1px solid var(--zhiku-border);
   display: flex; flex-direction: column; gap: 2px;
+  scrollbar-width: thin;
+}
+.zk-sess-area::-webkit-scrollbar { width: 6px; }
+.zk-sess-area::-webkit-scrollbar-thumb {
+  background: var(--zhiku-border);
+  border-radius: 999px;
 }
 .zk-sess-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 10px 6px; }
 .zk-sess-label { font-size: 12px; color: var(--zhiku-ink-3); }

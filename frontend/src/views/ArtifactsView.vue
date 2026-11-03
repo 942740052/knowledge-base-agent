@@ -31,7 +31,7 @@
       >
         <div class="afv-card-top">
           <span class="afv-badge"><AppIcon :name="typeMeta(a.type).icon" :size="13" />{{ a.type }}</span>
-          <span class="afv-time">{{ a.last_time }}</span>
+          <span class="afv-time">{{ fmtTime(a.last_time) }}</span>
         </div>
         <div class="afv-name">{{ a.name }}</div>
         <div class="afv-meta">
@@ -92,6 +92,15 @@ const typeTabs = [
 const filtered = computed(() =>
   items.value.filter((a) => (type.value === 'all' || a.type === type.value) && (!kw.value || a.name.includes(kw.value))),
 )
+
+// v1.20：时间统一为 MM-DD HH:mm（后端 created_at 为本地时间字符串，无时区后缀，按本地解析）
+function fmtTime(v?: string) {
+  if (!v) return '—'
+  const d = new Date(v.includes('T') ? v : v.replace(' ', 'T'))
+  if (isNaN(d.getTime())) return v
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 // 点击产物卡 → 打开最近一次引用它的会话（查看来源问答）
 function openSource(a: Artifact) {
@@ -158,7 +167,8 @@ onMounted(async () => {
 
 .afv-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  /* v1.20：下限 250 → 268；1440 视口仍 4 列，1920 视口降到 5 列，单卡约 315px，标题截断明显减少 */
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
   gap: 14px;
 }
 .afv-card {

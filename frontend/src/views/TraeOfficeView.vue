@@ -14,7 +14,7 @@
         <div class="view-presets" aria-label="场景视角"><button type="button" :class="{ active: cameraView === 'overview' }" @click="setCameraView('overview')">总览</button><button type="button" :class="{ active: cameraView === 'work' }" @click="setCameraView('work')">工位</button><button type="button" :class="{ active: cameraView === 'lounge' }" @click="setCameraView('lounge')">休闲区</button></div>
         <el-switch v-model="autoRun" active-text="自主行动" />
         <button type="button" class="office-btn" :disabled="pipelineBusy || !liveData" @click="askQuestion()">💬 发起真实问答</button>
-        <button type="button" class="office-btn office-btn-warn" :disabled="pipelineBusy" @click="injectFault()">⚠ 注入故障</button>
+        <button type="button" class="office-btn office-btn-warn" :disabled="pipelineBusy" @click="injectFault()">⚠ 模拟故障</button>
       </div>
     </header>
 
@@ -1364,8 +1364,9 @@ onBeforeUnmount(() => {
 .office-btn:hover:not(:disabled) { border-color: var(--zhiku-primary); color: var(--zhiku-primary); }
 .office-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .office-btn:focus-visible { outline: 2px solid var(--zhiku-ring); outline-offset: 1px; }
-.office-btn-warn { color: #ef4444; border-color: #f5c2c2; }
-.office-btn-warn:hover:not(:disabled) { border-color: #ef4444; color: #ef4444; }
+/* v1.20：故障演练降为次按钮（文字/描边同 office-btn，仅保留警示图标语义） */
+.office-btn-warn { color: var(--zhiku-ink-3); border-color: var(--zhiku-border); }
+.office-btn-warn:hover:not(:disabled) { color: var(--zhiku-state-warning); border-color: var(--zhiku-state-warning); }
 .office-body { flex: 1; min-height: 0; display: flex; gap: 14px; }
 .office-stage {
   flex: 1; min-width: 0; position: relative; background: var(--zhiku-card);

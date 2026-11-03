@@ -19,7 +19,7 @@
             <option value="name">排序 · 名称</option>
           </select>
         </div>
-        <button v-if="isAdmin" type="button" class="kb-cta" @click="goUpload">
+        <button v-if="isAdmin" type="button" class="kb-cta" @click="openUpload">
           <AppIcon name="upload" :size="14" /> 上传文档
         </button>
         <button v-else type="button" class="kb-cta" @click="goAsk">
@@ -32,7 +32,7 @@
     <section v-if="kbs.length" class="kb-kbrow">
       <div class="kb-kbrow-head">
         <span class="kb-kbrow-title">知识库（{{ kbs.length }}）</span>
-        <button v-if="isAdmin" type="button" class="kb-cta" @click="openKbForm()">
+        <button v-if="isAdmin" type="button" class="kb-cta is-ghost" @click="openKbForm()">
           <AppIcon name="plus" :size="13" /> 新建知识库
         </button>
       </div>
@@ -45,7 +45,7 @@
           <span class="kb-kb-name">{{ kb.name }}</span>
           <span class="kb-kb-type" :class="'is-' + kb.kb_type">{{ kb.kb_type === 'faq' ? 'FAQ' : '文档' }}</span>
           <span v-if="!kb.enabled" class="kb-kb-off">已停用</span>
-          <span class="kb-kb-meta">{{ kb.chunk_size }} / {{ kb.chunk_overlap }}</span>
+          <span class="kb-kb-meta" title="该知识库的分块大小 / 分块重叠字符数">分块 {{ kb.chunk_size }} / 重叠 {{ kb.chunk_overlap }}</span>
           <span v-if="isAdmin && kb.id !== 1" class="kb-kb-del" title="删除知识库"
                 @click.stop="delKb(kb)">×</span>
         </button>
@@ -63,9 +63,9 @@
         <div class="kb-card-meta">
           <span>{{ d.chunks }} 块</span>
           <span>{{ (d.sections || []).length }} 节</span>
-          <span class="kb-card-pct">{{ d.pct }}%</span>
+          <span class="kb-card-pct" title="该文档切片数占本页最大切片数的比例（非索引进度）">切片占比 {{ d.pct }}%</span>
         </div>
-        <div class="kb-card-bar"><span class="kb-card-fill" :style="{ width: d.pct + '%' }"></span></div>
+        <div class="kb-card-bar" aria-hidden="true"><span class="kb-card-fill" :style="{ width: d.pct + '%' }"></span></div>
       </article>
     </div>
     <!-- WeKnora 式空态 -->
@@ -73,7 +73,7 @@
       <div class="kb-empty-ic"><AppIcon name="library" :size="30" /></div>
       <div class="kb-empty-title">{{ search ? '没有匹配的文档' : '暂无文档' }}</div>
       <div class="kb-empty-desc">{{ search ? '换个关键词试试' : (isAdmin ? '点击右上角「上传文档」添加第一个文档' : '管理员上传文档后将在此显示') }}</div>
-      <button v-if="isAdmin && !search" type="button" class="kb-cta" @click="goUpload">
+      <button v-if="isAdmin && !search" type="button" class="kb-cta" @click="openUpload">
         <AppIcon name="upload" :size="14" /> 上传文档
       </button>
     </div>
@@ -93,11 +93,6 @@
       <div class="kb-stat">
         <div class="kb-stat-num">{{ statSections }}<span class="kb-stat-unit">节</span></div>
         <div class="kb-stat-label">内容节</div>
-      </div>
-      <div class="kb-stat-sep" role="presentation"></div>
-      <div class="kb-stat">
-        <div class="kb-stat-num">100<span class="kb-stat-unit">%</span></div>
-        <div class="kb-stat-label">引用可溯源</div>
       </div>
     </section>
 
@@ -135,6 +130,30 @@
         </li>
       </ul>
     </section>
+      <!-- ===== 上传文档对话框（v1.20：就地入库，不再跳文档管理页） ===== -->
+    <div v-if="uploadOpen" class="kb-mask" @click.self="uploadOpen = false">
+      <div class="kb-dlg">
+        <div class="kb-dlg-title">上传文档</div>
+        <div class="kb-dlg-field"><span>目标知识库</span>
+          <select v-model.number="uploadKbId" class="kb-dlg-input">
+            <option :value="0">默认知识库</option>
+            <option v-for="kb in kbs.filter(k => k.enabled)" :key="kb.id" :value="kb.id">{{ kb.name }}</option>
+          </select>
+        </div>
+        <div class="kb-dlg-hint">支持 PDF / Markdown / Word / TXT；入库后自动分块并建立向量索引。</div>
+        <div class="kb-dlg-bar">
+          <el-upload
+            accept=".md,.txt,.pdf,.docx"
+            :auto-upload="false" :show-file-list="false" :on-change="onUpload"
+          >
+            <button type="button" class="kb-cta" :disabled="uploading">
+              <AppIcon name="upload" :size="14" /> {{ uploading ? '入库中…' : '选择文件并上传' }}
+            </button>
+          </el-upload>
+          <button type="button" class="kb-dlg-cancel" @click="uploadOpen = false">取消</button>
+        </div>
+      </div>
+    </div>
       <!-- ===== 新建知识库对话框（WeKnora 基本信息 + 分块设置） ===== -->
     <div v-if="kbFormOpen" class="kb-mask" @click.self="kbFormOpen = false">
       <div class="kb-dlg">
@@ -175,7 +194,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
@@ -276,8 +295,33 @@ const filtered = computed(() => {
   return rows
 })
 
-function goUpload() {
-  router.push('/admin/docs')
+// v1.20：上传文档就地弹框入库（复用 el-upload + POST /api/docs），不再跳文档管理页
+const uploadOpen = ref(false)
+const uploading = ref(false)
+const uploadKbId = ref(0)
+
+function openUpload() {
+  uploadKbId.value = kbFilter.value ?? 0
+  uploadOpen.value = true
+}
+
+async function onUpload(file: any) {
+  uploading.value = true
+  try {
+    const fd = new FormData()
+    fd.append('file', file.raw)
+    if (uploadKbId.value) fd.append('kb_id', String(uploadKbId.value))
+    const { data } = await api.post('/docs', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    ElMessage.success(`入库完成：新增 ${data.added} 块`)
+    uploadOpen.value = false
+    await loadDocs()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    uploading.value = false
+  }
 }
 function goAsk() {
   router.push('/')
@@ -421,6 +465,18 @@ onMounted(async () => {
   border: none; padding: 9px 16px; border-radius: 8px; cursor: pointer;
 }
 .kb-cta:hover { background: var(--zhiku-brand-deep); }
+/* 次按钮：新建知识库（v1.20 与上传文档分主次，避免双主按钮竞争） */
+.kb-cta.is-ghost {
+  background: var(--zhiku-card);
+  color: var(--zhiku-ink-2);
+  border: 1px solid var(--zhiku-border);
+  font-weight: 500;
+}
+.kb-cta.is-ghost:hover {
+  background: var(--zhiku-surface-2);
+  border-color: var(--zhiku-brand-mid);
+  color: var(--zhiku-brand-mid);
+}
 
 /* ---- 文档卡片网格（WeKnora KB 卡风格） ---- */
 .kb-grid {
@@ -463,8 +519,9 @@ onMounted(async () => {
   font-family: var(--zhiku-font-mono); font-size: 11px; color: var(--zhiku-ink-3);
 }
 .kb-card-pct { margin-left: auto; }
-.kb-card-bar { height: 5px; border-radius: 999px; background: var(--zhiku-surface-2); overflow: hidden; }
-.kb-card-fill { display: block; height: 100%; border-radius: inherit; background: var(--zhiku-primary); }
+/* 切片占比条（v1.20 弱化为相对量提示，避免被误读为索引进度） */
+.kb-card-bar { height: 3px; border-radius: 999px; background: var(--zhiku-surface-2); overflow: hidden; }
+.kb-card-fill { display: block; height: 100%; border-radius: inherit; background: var(--zhiku-brand-mid); opacity: .4; }
 
 /* ---- WeKnora 式空态 ---- */
 .kb-empty {

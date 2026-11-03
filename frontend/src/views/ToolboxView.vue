@@ -241,8 +241,9 @@ onMounted(async () => {
   color: var(--zhiku-brand-mid);
   display: flex; align-items: center; justify-content: center;
 }
-.tbv-name { font-size: 14.5px; font-weight: 600; color: var(--zhiku-ink); flex: 1; }
+.tbv-name { font-size: 14.5px; font-weight: 600; color: var(--zhiku-ink); flex: 1; min-width: 0; }
 .tbv-state {
+  flex-shrink: 0; white-space: nowrap;
   font-family: var(--zhiku-font-mono); font-size: 10px; letter-spacing: .04em;
   border-radius: 999px; padding: 2px 8px;
 }

@@ -780,16 +780,22 @@ onMounted(async () => {
 }
 .agv-add:hover { filter: brightness(0.97); }
 .agv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
-.agv-card-wrap { display: flex; flex-direction: column; gap: 6px; }
+/* v1.20：白色卡片边界收敛到 wrap，操作按钮不再悬浮在卡片外 */
+.agv-card-wrap {
+  display: flex; flex-direction: column;
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-lg);
+  overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.agv-card-wrap:hover { border-color: var(--zhiku-brand-mid); box-shadow: var(--zhiku-shadow-2); transform: translateY(-2px); }
 .agv-card-wrap.is-off .agv-card { opacity: 0.6; }
 .agv-card {
   display: flex; flex-direction: column; gap: 10px; flex: 1;
-  text-align: left; background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-lg);
+  text-align: left; background: transparent;
+  border: none; border-radius: 0;
   padding: 18px; font-family: inherit; cursor: pointer;
-  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
 }
-.agv-card:hover { border-color: var(--zhiku-brand-mid); box-shadow: var(--zhiku-shadow-2); transform: translateY(-2px); }
 .agv-top { display: flex; align-items: center; gap: 11px; }
 .agv-badge {
   width: 36px; height: 36px; flex-shrink: 0;
@@ -812,7 +818,7 @@ onMounted(async () => {
 }
 .agv-cap.is-mode { color: var(--zhiku-brand-mid); border-color: var(--zhiku-brand-wash); background: var(--zhiku-brand-wash); }
 .agv-cta { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--zhiku-brand-mid); }
-.agv-acts { display: flex; gap: 6px; }
+.agv-acts { display: flex; gap: 6px; padding: 10px 18px 14px; border-top: 1px solid var(--zhiku-border); }
 .agv-btn {
   font-size: 11.5px; color: var(--zhiku-ink-2); background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-sm, 6px);

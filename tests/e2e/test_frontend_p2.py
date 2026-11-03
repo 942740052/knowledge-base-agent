@@ -246,6 +246,57 @@ def test_sidebar_drag_collapse_then_drag_expand(page):
     assert page.evaluate("() => localStorage.getItem('zhiku_sidebar_w')") == "260"
 
 
+def test_sidebar_session_area_scrollable_across_heights(page):
+    """v1.20 回归：17 项导航独立滚动，会话区保底 180px 可滚；889/768/900 三高度均可用，
+    收起态 72px 无横向溢出，常规态宽度仍 260px。"""
+    login(page, "admin")
+    page.wait_for_selector(".zk-sess-area")
+    _wait_data(page, ".zk-sess", 1)
+
+    for h in (889, 768, 900):
+        page.set_viewport_size({"width": 1440, "height": h})
+        page.wait_for_timeout(300)
+        box = page.locator(".zk-sess-area").bounding_box()
+        assert box, f"视口 {h} 下会话区不可见"
+        assert box["height"] >= 170, f"视口 {h} 下会话区高度仅 {box['height']}"
+        metrics = page.evaluate(
+            """() => {
+              const el = document.querySelector('.zk-sess-area');
+              return { ch: el.clientHeight, sh: el.scrollHeight };
+            }"""
+        )
+        assert metrics["sh"] >= metrics["ch"] >= 170, f"视口 {h} 下会话区未独立滚动：{metrics}"
+        # 首条会话顶部不被裁切（落在会话区可视范围内）
+        first = page.locator(".zk-sess").first.bounding_box()
+        assert first and first["y"] >= box["y"] - 1, f"视口 {h} 下首条会话被裁切"
+        # 导航区同样有独立滚动容器，未把溢出推给会话区/整栏
+        assert page.locator(".zk-nav-scroll").count() == 1
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.wait_for_timeout(200)
+    assert abs(_sidebar_width(page) - 260) <= 2
+
+    page.click(".zk-toggle")
+    page.wait_for_function(
+        "() => document.querySelector('.zk-sidebar').classList.contains('is-collapsed')"
+    )
+    page.wait_for_timeout(350)
+    assert abs(_sidebar_width(page) - 72) <= 2
+    assert not page.locator(".zk-sess-area").is_visible()
+    overflow_x = page.evaluate(
+        "() => { const n = document.querySelector('.zk-nav-scroll');"
+        " return n.scrollWidth - n.clientWidth; }"
+    )
+    assert overflow_x <= 0, f"收起态导航区出现横向溢出 {overflow_x}px"
+
+    page.click(".zk-toggle")
+    page.wait_for_function(
+        "() => !document.querySelector('.zk-sidebar').classList.contains('is-collapsed')"
+    )
+    page.wait_for_timeout(350)
+    assert abs(_sidebar_width(page) - 260) <= 2
+
+
 # ============================================================
 # 组 3：v1.19.0 3D 办公室
 # ============================================================

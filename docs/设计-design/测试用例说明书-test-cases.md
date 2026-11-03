@@ -1301,9 +1301,9 @@
 | TC-1194-02 用户权限三端点 | API 走查 | PASS | 新增/升降级/重置密码；改自己 400、降级最后管理员 400 |
 | TC-1194-03 自定义技能注册 | API 走查 | PASS | `/api/skills` 增删改查；与内置合并；内置不可删 |
 | TC-1194-04 原话复检与网页来源 | 代码走查 | PASS | 话题切换回退原问题检索；`web_sources` 归档并新增「网页」产物类 |
-| 回归 | pytest | PASS | **238/238**（无 v1.19.x 专用用例，包含 v1.19.5 新增 6 条） |
+| 回归 | pytest | PASS | **269/269**（v1.19.0–v1.19.4 的自动化缺口已由 §32 P0 13 条 + §33 P1 18 条 + §34 P2 浏览器 E2E 13 条补齐） |
 
-**待确认**：v1.19.0–v1.19.4 无独立 pytest 覆盖；3D 场景交互、MCP 故障隔离、思考过程 `detail` 均依赖人工 E2E，后续建议补 API 层断言与前端关键路径用例。
+**已覆盖（原「待确认」结项）**：v1.19.0–v1.19.4 的 3D 场景交互、MCP 故障隔离、思考过程 `detail` 已分别由 §34 P2 E2E（TC-P2-E2E-08/09）、§32 P0（TC-119X-07~11）、§33 P1 覆盖；仅「真实模型答复质量」仍按人工抽检处理。
 
 ## 32 v1.19.x P0 自动化补齐验证记录（v1.19.7，2026-11-03）
 
@@ -1383,3 +1383,27 @@
 **证据**：`tests/e2e/artifacts/` 下每例 `<测试名>.png` 与 `.log`，失败自动加 `FAIL__` 前缀；汇总 `junit.xml`。
 
 **仍需人工**：<960px 窄视口视觉走查、轮播动画观感、3D 光影材质观感、真实模型答复质量（E2E 不验证语义）。
+
+## 35 管理端 UI 可用性修复验证记录（v1.20.0，2026-11-04）
+
+> 范围：UI 走查发现的 11 条（P1-1 ~ P1-6、P2-7 ~ P2-11），涉及 5 个 Vue 文件 + 1 条新增 E2E。不含后端改动。
+
+| 用例 | 改动 | 验证方式 | 结果 |
+|---|---|---|---|
+| TC-1200-01 侧栏会话区保底可滚 | `MainLayout.vue`：新增 `.zk-nav-scroll` 独立滚动；`.zk-sess-area` `flex:1 1 0` + `min-height:180px` | E2E `test_sidebar_session_area_scrollable_across_heights`（1440×{889,768,900}）+ 截图 | PASS |
+| TC-1200-02 文档卡百分比口径 | `KbOverviewView.vue`：`{{pct}}%` → 「切片占比 {{pct}}%」+ tooltip 注明非索引进度；进度条 5px→3px、主色→`brand-mid` 40% 透明度 | 代码走查 + 截图（`/kb-overview`） | PASS |
+| TC-1200-03 删除「100% 引用可溯源」 | 同文件：数据带第 4 项与其分隔符删除，保留文档/切块/内容节三项 | 代码走查 + 截图 | PASS |
+| TC-1200-04 产物时间格式化 | `ArtifactsView.vue`：新增 `fmtTime()` → `MM-DD HH:mm`（兼容 `YYYY-MM-DD HH:mm:ss` 与 ISO，本地时区） | 截图（产出卡右上角）+ 控制台取值 | PASS |
+| TC-1200-05 技能卡标题不被挤压 | `ToolboxView.vue`：`.tbv-state` 加 `flex-shrink:0; white-space:nowrap`，`.tbv-name` 加 `min-width:0` | 截图（技能管理页） | PASS |
+| TC-1200-06 知识库页签补标签 | `KbOverviewView.vue`：`600 / 100` → 「分块 600 / 重叠 100」+ tooltip | 代码走查 + 截图 | PASS |
+| TC-1200-07 上传文档就地弹框 | 同文件：新增上传对话框（`el-upload` + `POST /api/docs`，可选目标知识库），移除跳转 `/admin/docs` | 截图（弹框结构/目标库下拉/按钮） | 弹框 PASS；真实入库未跑（避免污染在线库） |
+| TC-1200-08 智能体操作按钮入卡 | `AgentsView.vue`：白底/描边/圆角收敛到 `.agv-card-wrap`，`.agv-card` 透明化，`.agv-acts` 加顶部分隔线置于卡片底部 | E2E TC-P2-E2E-04 + 截图 | PASS |
+| TC-1200-09 知识库主次按钮 | `KbOverviewView.vue`：「新建知识库」改 `.kb-cta.is-ghost` 次按钮样式 | 截图 | PASS |
+| TC-1200-10 产物列宽与断点 | `ArtifactsView.vue`：`minmax(250px,1fr)` → `minmax(268px,1fr)`；1440 视口保持 4 列、1920 视口由 6 列降为 5 列（单卡约 315px） | 截图 + `grid-template-columns` 取值 | PASS |
+| TC-1200-11 故障按钮降级 | `TraeOfficeView.vue`：红底主按钮 → 灰描边次按钮，文案「注入故障」→「模拟故障」 | E2E TC-P2-E2E-09（点「模拟故障」仍产生 HUD 告警）+ 截图 | PASS |
+
+**断言调整**：无。既有 13 条 E2E 断言全部沿用；新增 1 条（TC-1200-01）。
+
+**执行**：`npm run build` PASS；`tests/e2e/run_e2e.ps1` → **14 passed**；`pytest tests -q` → **269 passed, 14 skipped**。
+
+**证据**：`tests/e2e/artifacts/`（含新增用例截图与日志）。
