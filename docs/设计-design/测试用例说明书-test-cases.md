@@ -1328,3 +1328,32 @@
 **执行**：2026-11-03 全量 `pytest tests -q` → **251/251 PASS**（新增 13 条全绿，既有 238 条无回归）。
 
 **未覆盖（P1/P2，详见测试计划 §8.2）**：v1.14/v1.15/v1.18.4/v1.19.3 前端展示与交互、v1.19.0 3D 场景、v1.19.0/1 时效检索参数、v1.19.2 MCP 故障隔离、v1.19.4 SSE `detail` 与 `web_sources`、改写提示词语义；「降级最后一名管理员」被自锁护栏先行拦截，接口层不可达。
+
+## 33 v1.19.x P1 自动化补齐验证记录（v1.19.8，2026-11-03）
+
+> 文件：`tests/test_weknora_v119x_p1.py`（18 条，全离线，不触网、不启浏览器）。只补测试，不修改业务逻辑。
+
+| 用例 | 对应测试 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|---|
+| TC-119X-P1-01 收起类绑定与宽度 | `TestSidebarCollapsedSource::test_collapsed_class_binding_and_72px_width` | 源码 | PASS | `is-collapsed` 由 `collapsed` 驱动；收起态与 `<959.98px` 视口均 72px |
+| TC-119X-P1-02 toggle 唯一保留 | `TestSidebarCollapsedSource::test_toggle_is_the_only_top_icon_left_visible` | 源码 | PASS | `zk-icon-btn zk-toggle` 存在且 onClick 切换；`not(.zk-toggle)` 才隐藏 |
+| TC-119X-P1-03 文案隐藏与居中 | `TestSidebarCollapsedSource::test_labels_hidden_icons_kept_and_centered` | 源码 | PASS | brand/nav/user 标签隐藏、图标 `inline-flex`、三块居中 |
+| TC-119X-P1-04 拖拽收起/展开 | `TestSidebarCollapsedSource::test_drag_collapse_and_expand_branches` | 源码 | PASS | `<=200px` 收起、已收起右拖展开、`localStorage.setItem` 持久化 |
+| TC-119X-P1-05 时效请求参数 | `TestWebSearchRecencyParams::test_recency_uses_news_topic_days_and_12_results` | 单测 | PASS | `topic=news`、`days=2`、`max_results=12`、`advanced`、`exclude_terms` 五项、扩词与时效提示 |
+| TC-119X-P1-06 非时效默认形态 | `TestWebSearchRecencyParams::test_non_recency_keeps_default_shape` | 单测 | PASS | 8 条、无 `topic/days/exclude_terms`、不扩词、有摘要段 |
+| TC-119X-P1-07 锚词不扩词 | `TestWebSearchRecencyParams::test_anchor_query_is_not_expanded_but_still_news` | 单测 | PASS | 原句不变；仍 `news/2/12` |
+| TC-119X-P1-08 降级路径 | `TestWebSearchRecencyParams::test_missing_provider_and_network_failure_degrade` | 单测 | PASS | 无 provider →「未启用」；网络异常 →「网络搜索请求失败」 |
+| TC-119X-P1-09 时效正则边界 | `TestRecencyExpansionAndHint::test_recency_regex_matches_keywords_only` | 单测 | PASS | 新闻/最新/战报/结果/直播命中；制度类、切分策略不命中 |
+| TC-119X-P1-10 扩词条件 | `TestRecencyExpansionAndHint::test_expand_only_when_no_result_anchor` | 单测 | PASS | 无锚词追加「赛果 比分 战报」；四类锚词原样返回 |
+| TC-119X-P1-11 提示注入位置 | `TestRecencyExpansionAndHint::test_hint_is_first_line_and_keeps_payload` | 单测 | PASS | 首行时效说明含近 2 天/注明日期/0:0 未开赛；正文行不变 |
+| TC-119X-P1-12 单服务故障隔离 | `TestMcpPerServiceIsolation::test_one_bad_service_does_not_block_healthy_ones` | 单测 | PASS | good/bad/good → 健康工具齐全、坏服务不出现、独立 client=3 |
+| TC-119X-P1-13 一客户端一服务 | `TestMcpPerServiceIsolation::test_each_client_carries_exactly_one_service` | 单测 | PASS | client 数=服务数，每个只含 1 个且顺序一致 |
+| TC-119X-P1-14 非法配置与全坏 | `TestMcpPerServiceIsolation::test_invalid_entries_skipped_and_all_bad_returns_empty` | 单测 | PASS | 未启用/缺 command/缺 url/未知 transport 连接前挡下；仅坏服务 → 空且不抛 |
+| TC-119X-P1-15 未命中 detail | `TestSseStageDetail::test_miss_detail_and_optional_field_contract` | 接口 | PASS | `retrieve done` =「知识库未命中片段」；running/rewrite 无 detail；final 字段齐全 |
+| TC-119X-P1-16 命中 detail | `TestSseStageDetail::test_hit_detail_contains_count_and_source_name` | 接口 | PASS | `命中 N 个片段 · *.md` 且 N>0 |
+| TC-119X-P1-17 web_sources 结构 | `TestWebSourcesStructure::test_web_state_and_audit_citations_keep_url` | 结构 | PASS | `[{source,section}]` 顺序稳定；审计 citations 与 state 完全一致 |
+| TC-119X-P1-18 提示词话题切换 | `TestRewritePromptTopicSwitch::test_prompt_contains_topic_switch_instruction` | 静态 | PASS | 含话题切换判定/完全忽略历史/原样返回当前问题/历史主题绝不渗入 |
+
+**执行**：单文件 **18 passed**；全量 `pytest tests -q` → **269 passed**（新增 18，既有 251 零回归）。
+
+**未覆盖（P2，下一轮）**：v1.14/v1.15 设计令牌与页面、v1.18.4 渲染效果、v1.19.0 3D 办公室、v1.19.3 工具箱/会话草稿/产物页签，需浏览器 E2E；改写提示词的模型实际遵从度保留人工/在线抽检。

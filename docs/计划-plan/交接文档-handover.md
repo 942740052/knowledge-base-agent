@@ -1852,3 +1852,56 @@ v1.9.5 收口后用户要求「先不提交，继续测试其他功能」。回�
 
 - 版本口径：**v1.19.7**（测试补齐，不改业务代码）。
 - master 提交 + `backup/v1.19.6` 快照（提交前 HEAD `f6ce60f`）+ tag **v1.19.7**，随 master 推送 Gitee。
+
+## 41. v1.19.x P1 自动化覆盖补齐（v1.19.8，2026-11-03）
+
+### 41.1 背景与范围
+
+§40.2 留下六项 P1 未落地，本轮按用户要求**只做 P1，P2 浏览器 E2E 留到下一轮**：
+
+1. v1.18.4 侧栏收起态（源码级）；
+2. v1.19.0 时效检索参数；
+3. v1.19.1 时效扩词/排除词/提示注入；
+4. v1.19.2 MCP 逐服务独立连接与故障隔离；
+5. v1.19.4 SSE `stage.detail`；
+6. v1.19.4 `web_sources` 与改写提示词「话题切换」。
+
+### 41.2 本轮落地（`tests/test_weknora_v119x_p1.py`，18 条，全离线）
+
+- **侧栏 4 条**：直接读 `frontend/src/layouts/MainLayout.vue` 原文，断言 `is-collapsed` 类绑定、收起态/窄视口 72px、`zk-toggle` 是唯一保留的顶部图标、文案隐藏与三块居中、拖拽 `<=200px` 收起与右拖展开、`localStorage` 持久化。
+- **时效参数 4 条**：mock `_resolve_search_provider` + `urllib.request.urlopen` 捕获真实请求体——时效问法 `topic=news` / `days=2` / `max_results=12` / `advanced` / `exclude_terms`；非时效 8 条且无时效字段；锚词不扩词仍走 news；无 provider / 网络异常两条降级文案。
+- **扩词/提示 3 条**：`_RECENCY_QUERY_RE` 正反例、`_expand_recency_query` 仅在无 `赛果/比分/战报/结果` 锚词时追加、`_inject_recency_hint` 首行含「近 2 天 / 注明日期 / 0:0 未开赛」且正文不变。
+- **MCP 隔离 3 条**：mock `MultiServerMCPClient`——`good/bad/good` 后健康工具齐全、坏服务不出现、独立 client=3；每个 client 只含 1 个服务；非法配置 0 client，仅坏服务返回空且不抛出（只 WARN）。
+- **SSE detail 2 条**：offline 夹具走真实 `/api/chat`——空库 `retrieve done` 为「知识库未命中片段」；建库后为 `命中 N 个片段 · *.md`；`running` 与离线 `rewrite done` 不带 `detail`；`final` 字段不回归。
+- **web_sources + 提示词 2 条**：`build_graph(agent_type=web)` + fake 工具/fake 模型，断言 state 与审计 `citations` 两处 URL/标题一致；`_REWRITE_SYSTEM` 含话题切换四句关键指令。
+
+### 41.3 口径校正与不留假通过
+
+- 用户口径「`days=12`」实为 `max_results=12`：代码为 `days=2` + 12 条。用例断言 `days == 2`、`max_results == 12` 并加 `days != 12` 反向断言，未为了迎合口径放宽。
+- 六项 P1 均可离线，**无降级**。
+- 明确保留 P2：v1.14/v1.15 设计令牌与页面、v1.18.4 渲染效果、v1.19.0 3D 办公室、v1.19.3 工具箱/会话草稿/产物页签（需浏览器 E2E）。
+- 改写提示词的「模型实际是否遵守话题切换」不可离线证伪，只做文本静态断言，语义效果留人工/在线抽检。
+
+### 41.4 接手必读约束
+
+- 新增用例只依赖 `offline_cfg` / `client`，不触网、不启浏览器；`TestWebSourcesStructure` 用 `dataclasses.replace(offline_cfg, offline=False)` 但向量器与模型均打桩，不会真实调用外部 API。
+- 侧栏断言绑定 `MainLayout.vue` 的具体文本，**改该文件样式/类名时需同步更新用例**，否则会红灯——这是有意为之的回归护栏。
+- 时效相关断言绑定 `agent/tools.py` 的请求体键名（`topic/days/max_results/exclude_terms`），改 Tavily 调用参数需同步用例。
+
+### 41.5 当前运行与验证
+
+- 单文件：`pytest tests/test_weknora_v119x_p1.py -q` → **18 passed**。
+- 全量：`pytest tests -q` → **269 passed**（新增 18，既有 251 零回归）。
+- 无业务代码改动。
+
+### 41.6 Git 落点
+
+- 版本口径：**v1.19.8**（测试与文档补齐，不改业务代码）。
+- master 提交 + `backup/v1.19.7` 快照（提交前 HEAD）+ tag **v1.19.8**，随 master 推送 Gitee。
+
+### 41.7 遗留与下一步（P2）
+
+- v1.14/v1.15 设计令牌、登录页、欢迎态、知识库页、智能体页、Onboarding 的浏览器 E2E；
+- v1.18.4 侧栏收起后的实际渲染与交互；
+- v1.19.0 3D Trae 办公室路由与机柜卡；
+- v1.19.3 工具箱归位、员工端不请求 `/api/kbs`、会话草稿、产物页签。

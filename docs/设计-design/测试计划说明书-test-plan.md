@@ -132,3 +132,31 @@
 
 - 新增 `tests/test_weknora_v119x_p0.py`，13 条用例，全部离线（临时 db + `offline_cfg`）可复现。
 - 2026-11-03 全量回归：`251/251 PASS`（238 既有 + 13 新增）。
+
+## 9 自动化补齐：v1.19.x P1（v1.19.8，2026-11-03）
+
+- **目标**：把 §8.1 中六项 P1 全部落地，仍不修改业务逻辑、不引入新框架。
+- **文件**：新增 `tests/test_weknora_v119x_p1.py`，沿用 `offline_cfg` / `client` 与既有 helper 命名。
+- **口径校正**：用户口径写作「`news`、`days=2`、`days=12`」，代码事实为 **`topic=news`、`days=2`、`max_results=12`**——12 是返回条数而非天数。用例显式断言 `days == 2` 且 `max_results == 12`，并加 `days != 12` 反向断言，不做迎合式放宽。
+
+### 9.1 六项落地结果
+
+| # | 版本 | 功能点 | 层级 | 用例数 | 关键断言 |
+|---|---|---|---|---|---|
+| 1 | v1.18.4 | 侧栏收起态可用性 | 源码级（不依赖浏览器） | 4 | `:class` 按 `collapsed` 切 `is-collapsed`；收起态与 `<959.98px` 视口均 72px；`zk-toggle` 保留且是唯一未隐藏的顶部图标；文案/会话区/用户列 `display:none`，图标 `inline-flex`；拖拽 `<=200px` 收起、已收起右拖展开、`localStorage` 持久化 |
+| 2 | v1.19.0 | 时效检索参数取值与生效路径 | 单测（mock 检索层） | 4 | 时效问法请求体 `topic=news` / `days=2` / `max_results=12` / `advanced` / `include_answer` / `exclude_terms` 五项齐全；非时效保持 `max_results=8` 且无 `topic/days/exclude_terms`；带锚词（比分/赛果）不扩词但仍走 news；无 provider 与网络异常分别降级为「未启用」「网络搜索请求失败」 |
+| 3 | v1.19.1 | 时效扩词、排除词、提示注入 | 单测 | 3 | `_RECENCY_QUERY_RE` 命中新闻/最新/战报/结果/直播，不命中制度类与切分策略；`_expand_recency_query` 仅在无 `赛果/比分/战报/结果` 锚词时追加，锚词原样返回；`_inject_recency_hint` 首行含「近 2 天 / 注明日期 / 0:0 未开赛」，其余行原样保留 |
+| 4 | v1.19.2 | MCP 逐服务独立连接与故障隔离 | 单测（mock client） | 3 | `good → bad → good` 时健康服务工具全部返回、坏服务工具不出现、独立 client 数为 3；每个 client 只携带 1 个服务且顺序一致；非法配置（未启用 / 缺 command / 缺 url / 未知 transport）在连接前被挡下（0 client）；仅坏服务时连接失败只 WARN、返回空工具且不抛出 |
+| 5 | v1.19.4 | SSE `stage.detail` | 接口测试（offline 夹具） | 2 | 空库 `retrieve done` 的 `detail == 知识库未命中片段`；命中后 `detail` 匹配 `命中 N 个片段 · *.md` 且 N>0；`running` 事件不带 `detail`，离线首轮 `rewrite done` 也不带；`final` 仍含 `route/answer/citations` |
+| 6 | v1.19.4 | `web_sources` 网页产物 + 改写提示词话题切换 | 结构断言 + 静态断言 | 2 | `web_node` 产出的 `web_sources` 为 `[{source: URL, section: 标题}]` 且顺序稳定；审计落库 `citations` 与状态中的 `web_sources` 完全一致；`_REWRITE_SYSTEM` 含「话题切换判定 / 完全忽略历史 / 原样返回当前问题 / 历史主题绝不允许渗入」 |
+
+### 9.2 降级与未完成
+
+- 六项 P1 **全部离线可验证，无一项降级**。
+- 明确保留：v1.14/v1.15 设计令牌与页面、v1.18.4 渲染效果、v1.19.0 3D 办公室、v1.19.3 工具箱/会话草稿/产物页签仍属 P2，必须浏览器 E2E，下一轮处理。
+- 改写提示词的「实际模型是否遵守话题切换」仍无法离线证伪；本轮只做提示词文本静态断言，语义效果保留人工/在线抽检。
+
+### 9.3 执行记录
+
+- 单文件：`pytest tests/test_weknora_v119x_p1.py -q` → **18 passed**。
+- 全量：`pytest tests -q` → **269 passed**（既有 251 零回归 + 新增 18）。
