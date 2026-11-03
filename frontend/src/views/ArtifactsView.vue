@@ -81,10 +81,13 @@ function typeMeta(t: string) {
   return { icon: TYPE_ICONS[t] || 'file-text' }
 }
 
-const typeTabs = computed(() => {
-  const present = [...new Set(items.value.map((a) => a.type))]
-  return [{ key: 'all', label: '全部' }, ...present.map((t) => ({ key: t, label: t }))]
-})
+// v1.19.3：固定七类页签（对齐设计稿：全部/文档/表格/演示文稿/图片/网页/数据）
+// 类型由后端 _artifact_type 依据来源推断（URL→网页、扩展名映射）
+const TYPE_ORDER = ['文档', '表格', '演示文稿', '图片', '网页', '数据']
+const typeTabs = [
+  { key: 'all', label: '全部' },
+  ...TYPE_ORDER.map((t) => ({ key: t, label: t })),
+]
 
 const filtered = computed(() =>
   items.value.filter((a) => (type.value === 'all' || a.type === type.value) && (!kw.value || a.name.includes(kw.value))),

@@ -238,6 +238,9 @@ function toggleKbFilter(id: number) {
 }
 
 async function loadKbs() {
+  // v1.19.3：知识库注册表是管理员接口——员工不再发起调用（此前每次进页
+  // 都弹一次「权限不足」，而 KB 筛选行本就 v-if="kbs.length" 对员工隐藏）
+  if (!auth.isAdmin) { kbs.value = []; return }
   try {
     const { data } = await api.get('/kbs')
     kbs.value = data

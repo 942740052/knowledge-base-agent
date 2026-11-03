@@ -1716,3 +1716,45 @@ v1.9.5 收口后用户要求「先不提交，继续测试其他功能」。回�
 
 - **本项目对 WeKnora 的免外部依赖复刻全部收官**（v1.10–v1.18.3 十一批）。剩余：外部依赖项（数据源/IM/沙箱/OIDC/多租户）与可选增强（suggest 持久化 / 引用 PDF 高亮 / RAG 管线进度细化 / Langfuse）。
 - 建议：① 推送 Gitee（14 tag + 11 backup 分支待推）；② 论文素材整理（测试用例说明书执行记录已 27 章）。
+
+---
+
+## 38. v1.19.5 接手章节：用量细分口径 + 连接测试判定修复（2026-11-03）
+
+### 38.1 版本背景（先读这段再动手）
+
+- master 上一提交为 **v1.18.4**；工作区已累积 **v1.19.0–v1.19.4** 未提交改动（3D Trae 办公室 / 时效检索与 MCP 计算器 / MCP 服务独立连接 / 思考过程与用户权限 / 自定义技能注册），README 仅写到 v1.19.0，设计/测试文档停在 v1.13。本轮**不重做**上述功能，只修两个实证缺陷，并把这些未提交改动与本轮修复合并为 **v1.19.5** 一次发布提交（与 v1.9.7 的交织发布策略同口径）。
+- 默认模型保持 **id=4 `deepseek-chat`**；**id=6 `moonshotai/kimi-k3.1-pro`** 保留为可选配置项，未改动库内配置。
+
+### 38.2 缺陷与签名级修复
+
+| 缺陷 | 根因 | 修复 |
+|---|---|---|
+| `message_usage` 细分列恒 NULL | `src/db.py::save_message_usage` 只读 `prompt_tokens/completion_tokens`；LangChain 流式 `usage_metadata` 上报 `input_tokens/output_tokens` | 入口同义键归一：prompt←`prompt_tokens`\|`input_tokens`，completion←`completion_tokens`\|`output_tokens`，total←`total_tokens`\|`total`（缺失且细分齐全按和补齐）；NULL 语义不变，历史不回溯 |
+| 连接测试假通过 | `src/api/model_configs.py::test_connection` 硬编码 `max_tokens=32` 且不校验 `reply` | 预算改 `cfg.model_test_max_tokens`（默认 512，`MODEL_TEST_MAX_TOKENS` 可覆盖，配置层 + 入口双夹紧 ≥512）；`_result()` 统一校验 `reply.strip()==""` → **502**（含 `finish_reason`/`max_tokens`）；响应新增 `finish_reason`/`max_tokens`；`/v1` 补全分支同校验 |
+
+### 38.3 验证与测试
+
+- 新增 `tests/test_weknora_v1195.py`：usage 双键名 / total 补齐 / 空正文失败 / 推理模型足额预算 / 小预算夹紧，**6/6 PASS**。
+- 全量 **pytest 238/238 PASS**（在项目根目录运行；在 `d:\学习` 根运行会让 MCP 子进程用例因 cwd 找不到 `mcp_demo_server.py` 假失败）。
+- 真实链路（后端**无 `--reload`** 启动，:8000）：`GET /api/health` 200；`config_id=6` 512 预算下 200 `ok=true`、正文「连接成功」（旧实现同配置为 200 + 空正文 + `finish_reason=length`）；`config_id=4` 对照 200 `ok=true` 正文非空。临时探针管理员已删除。
+
+### 38.4 文档落点
+
+- README 版本头 + 演进履历追加 v1.19.0–v1.19.5；
+- TodoList 最后更新与当前状态追加；
+- LLD 参数表新增 `model_test_max_tokens` + 新增 §5「用量口径与连接测试判定（v1.19.5 修订）」；
+- API 文档补 `/api/model-configs/test` 行（此前 v1.8.1 只实现未登记）；
+- 数据库文档 `message_usage` 行补键名归一语义；
+- 测试计划 §6 + 测试用例 §28 新增回归记录。
+
+### 38.5 Git 落点
+
+- v1.19.5：master 提交 + `backup/v1.18.4` 快照（提交前 HEAD）+ tag **v1.19.5**；随 master 一并推送 Gitee。说明：v1.19.0–v1.19.4 此前只在工作区、未形成提交，因此无法以 v1.19.4 为基点建快照分支；本轮按「上一已提交版本」口径取 v1.18.4，并把 v1.19.0–v1.19.5 合并为一次发布提交（与 v1.9.7 交织发布策略同口径）。
+
+### 38.6 遗留与下一步
+
+- **历史 `message_usage` NULL 不回溯**：旧记录未留存上游原始 usage，无法可靠回填；如需历史分析，只能标注「字段缺失」。
+- **文档积压**：v1.14–v1.19.4 的功能章节（详细设计/测试用例）尚未补齐，本轮只补 v1.19.5 相关章节；后续需按版本补写，避免论文引用断层。
+- **前端无需改动**：连接测试失败沿用现有 502 错误提示；如需展示 `finish_reason`，可在模型管理页做后续增强。
+- 外部依赖项与 v1.18.3 遗留不变（数据源/IM/沙箱/OIDC/多租户、suggest 持久化、引用 PDF 高亮、RAG 管线进度、Langfuse）。

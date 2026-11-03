@@ -1172,3 +1172,36 @@
 - **引用制而非复制**：智能体 mcp_servers 存 `{service_id}` 引用注册表——集成中心「停用」即对所有智能体生效（WeKnora 同思路：mcp_services 全局表 + agents 关联）；旧内联配置原样兼容（v1.8.2 用户配置零迁移）。
 - **Pydantic 字段陷阱**：`McpServerBody` 未声明 `service_id` 时 Pydantic **静默丢弃**该键（默认忽略额外字段）——新线格式字段必须显式进 Body 模型；v1.8.2 roundtrip 测试同步适配。
 - **真实测试而非 mock 展示**：连接测试/连通性测试都发真实网络/子进程调用并把结果落库（last_status/checked_at）——「测试」按钮的结果是观测数据不是装饰。
+
+---
+
+## 28 v1.19.5 验证记录：用量细分口径 + 连接测试判定（2026-11-03）
+
+### 28.1 回归用例（`tests/test_weknora_v1195.py` 新文件，6 条）
+
+| 用例 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|
+| `TestUsageDetail.test_langchain_usage_metadata_persists_input_output` | 单测 | PASS | LangChain `usage_metadata`（`input_tokens=120/output_tokens=36/total=156`）落库后三列 = 120/36/156，细分列不再 NULL |
+| `TestUsageDetail.test_openai_legacy_keys_still_supported` | 单测 | PASS | OpenAI 原生 `prompt/completion/total` 旧键名兼容，三列 = 64/18/82 |
+| `TestUsageDetail.test_total_backfilled_when_absent` | 单测 | PASS | 仅上报 input/output 时 total 按和补齐 = 120 |
+| `TestConnectionJudge.test_empty_reply_is_failure` | API 集成 | PASS | 上游 content="" + `finish_reason=length` → **HTTP 502**，detail 含「空正文」与 `finish_reason`；请求实发 `max_tokens=512` |
+| `TestConnectionJudge.test_reasoning_model_with_enough_budget_passes` | API 集成 | PASS | 配置 1024 → 实发 1024；非空正文 → 200 `ok=true`，回显 `finish_reason` / `max_tokens` |
+| `TestConnectionJudge.test_budget_below_floor_is_clamped` | API 集成 | PASS | 配置写 32 → 实发自动夹紧 512，防止小预算回潮 |
+| **全量回归** | pytest | PASS | **238/238** 全绿（232 基线 + 6 新增，离线可跑） |
+
+### 28.2 真实链路复测（后端无 `--reload` 启动）
+
+| 用例 | 结果 |
+|---|---|
+| `GET /api/health` | 200，服务无 reload 启动正常 |
+| `config_id=6`（`moonshotai/kimi-k3.1-pro`）连接测试 | 512 预算下 200 `ok=true`、正文「连接成功」——旧实现同配置 32 预算时为 200 + 空正文 |
+| `config_id=4`（默认 `deepseek-chat`）对照 | 200 `ok=true`、正文非空，默认模型配置未改动 |
+| 临时探针账号 | 用后即删，未污染业务数据 |
+
+### 28.3 关键设计决策留痕
+
+- **在落库入口做键名归一**：`save_message_usage` 是全项目唯一用量写入口，在此兼容 `input/output` 与 `prompt/completion` 两套键名，避免每个调用方各写一份映射；查询侧 NULL 语义保持不变。
+- **不回溯历史数据**：旧记录上游原始 usage 未留存，无法可靠回填；本次只保证新写入正确，历史 NULL 如实保留。
+- **空正文 ≠ 连接成功**：HTTP 200 只说明网关可达，不代表模型产出内容；推理模型的 reasoning token 会挤占预算，必须检查 `content` 与 `finish_reason`，空正文统一 502。
+- **校验放在异常归口之外**：若在 `try` 内抛 `HTTPException` 会被通用 `except` 二次包装，因此正文校验由 `_result()` 在所有调用路径统一执行。
+- **预算双保险**：配置层（`load_config`）与端点入口（`max(512, ...)`）各夹紧一次，避免配置文件/环境变量写入小值后再次复发。

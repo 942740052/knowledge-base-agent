@@ -207,20 +207,32 @@
           </template>
 
           <div v-if="streaming" class="msg-ai">
-            <div class="ma-steps">
-              <template v-for="(s, si) in STAGE_STEPS" :key="s.key">
-                <span
-                  v-if="si" class="mst-line"
-                  :class="{ on: stageState(STAGE_STEPS[si - 1].key) === 'done' }"
-                ></span>
-                <span class="mst-step" :class="'is-' + stageState(s.key)">
-                  <span class="mst-ic">
-                    <AppIcon v-if="stageState(s.key) === 'done'" name="check" :size="10" />
-                    <span v-else class="mst-dot"></span>
+            <!-- v1.19.4 思考过程面板：竖排步骤 + 真实中间结果（改写词/命中片段），
+                 首 token 到达后收起为一行摘要，随后回答流式打印 -->
+            <div class="think" :class="{ 'is-done': !!streamHtml }">
+              <div class="think-head">
+                <AppIcon name="sparkles" :size="13" class="think-ic" :class="{ spin: !streamHtml }" />
+                <span class="think-label">{{ streamHtml ? '思考完成' : '正在思考' }}</span>
+              </div>
+              <div v-if="!streamHtml" class="think-steps">
+                <div
+                  v-for="s in STAGE_STEPS" :key="s.key"
+                  class="think-step" :class="'is-' + stageState(s.key)"
+                >
+                  <span class="think-mark">
+                    <AppIcon v-if="stageState(s.key) === 'done'" name="check" :size="11" />
+                    <span v-else class="think-dot"></span>
                   </span>
-                  <span class="mst-t">{{ s.label }}</span>
+                  <span class="think-t">{{ s.label }}</span>
+                  <span v-if="stageDetails[s.key]" class="think-d">{{ stageDetails[s.key] }}</span>
+                </div>
+              </div>
+              <div v-else class="think-sum">
+                <span v-for="s in STAGE_STEPS" :key="s.key" class="think-sum-i">
+                  <AppIcon name="check" :size="10" />
+                  {{ s.label }}<template v-if="stageDetails[s.key]"> · {{ stageDetails[s.key] }}</template>
                 </span>
-              </template>
+              </div>
             </div>
             <div v-if="streamHtml" class="ma-ans" v-html="streamHtml"></div>
             <div v-else class="ma-skeleton">
@@ -538,6 +550,26 @@ const messages = ref<Msg[]>([])
 const threadId = ref('')
 const suggestChips = ref<string[]>([])  // v1.12 追问推荐（仅最后一轮展示）
 const input = ref('')
+// v1.19.3：会话独立草稿——每个会话未发送的输入各自保存，切换互不串台；
+// sessionStorage 兜底（组件重挂载/刷新后仍在），发送成功即清除对应草稿
+const DRAFTS_KEY = 'zhiku_drafts'
+const drafts: Record<string, string> = (() => {
+  try { return JSON.parse(sessionStorage.getItem(DRAFTS_KEY) || '{}') } catch { return {} }
+})()
+let draftThread = '' // 草稿当前归属的会话（'' = 新会话）
+function persistDrafts() {
+  try { sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts)) } catch { /* 存储满则放弃 */ }
+}
+function stashDraft() {
+  const key = draftThread || '__new__'
+  if (input.value.trim()) drafts[key] = input.value
+  else delete drafts[key]
+  persistDrafts()
+}
+function restoreDraft(tid: string) {
+  draftThread = tid
+  input.value = drafts[tid || '__new__'] || ''
+}
 const streaming = ref(false)
 const streamHtml = ref('')
 const flowEl = ref<HTMLElement | null>(null)
@@ -557,6 +589,7 @@ const STAGE_STEPS = computed(() => {
   ]
 })
 const stages = ref<Record<string, string>>({})
+const stageDetails = ref<Record<string, string>>({})  // v1.19.4 思考过程：各阶段真实中间结果
 
 function stageState(key: string): 'wait' | 'run' | 'done' {
   const s = stages.value[key]
@@ -1024,6 +1057,7 @@ function streamQuestion(q: string) {
   streaming.value = true
   streamHtml.value = ''
   stages.value = { rewrite: 'running' }
+  stageDetails.value = {}
   suggestChips.value = []  // v1.12：新一轮开始清空上一轮追问推荐
   if (!threadId.value) threadId.value = crypto.randomUUID()
   let full = ''
@@ -1058,8 +1092,10 @@ function streamQuestion(q: string) {
       // 通知应用壳侧栏刷新会话列表
       window.dispatchEvent(new Event('zhiku:sessions-updated'))
     },
-    (stage, status) => {
+    (stage, status, detail) => {
       stages.value = { ...stages.value, [stage]: status }
+      // v1.19.4：思考过程面板——阶段事件携带的真实中间结果（改写词/命中片段）
+      if (detail) stageDetails.value = { ...stageDetails.value, [stage]: detail }
       // v1.18.1：工具分支收尾（classify 预发了 generate running，tools_node
       // 以 tools done 收尾——同步闭合 generate，指示条第三步切「调用工具」）
       if (stage === 'tools') stages.value = { ...stages.value, generate: 'done' }
@@ -1076,6 +1112,7 @@ function streamQuestion(q: string) {
       streaming.value = false
       streamHtml.value = ''
       stages.value = {}
+      stageDetails.value = {}
       ElMessage.error(msg || '对话请求失败')
     },
     // v1.10.0：首轮回答后后端自动生成会话标题（event: meta）——
@@ -1095,6 +1132,9 @@ async function send() {
   if (!q || streaming.value) return
   messages.value.push({ role: 'user', content: q })
   input.value = ''
+  // v1.19.3：发送成功即清除该会话的草稿
+  delete drafts[draftThread || '__new__']
+  persistDrafts()
   streamQuestion(q)
 }
 
@@ -1299,12 +1339,14 @@ onMounted(async () => {
   if (pending) {
     localStorage.removeItem('zhiku_thread')
     threadId.value = pending
+    restoreDraft(pending)
     await loadHistory(pending)
   }
   // 续聊入口 2：侧栏会话点击 → /?thread=<id>
   const tid = route.query.thread as string | undefined
   if (tid && tid !== threadId.value) {
     threadId.value = tid
+    restoreDraft(tid)
     await loadHistory(tid)
   }
   // 智能体入口（v1.8 StageB）：/?agent=<id 或 legacy key> → 选中智能体 + 预填开场白
@@ -1333,14 +1375,21 @@ onMounted(async () => {
   }
 })
 
-// 侧栏切换会话：/ 的 thread query 变化时重载
+// 侧栏切换会话：/ 的 thread query 变化时重载（v1.19.3：草稿按会话独立存取）
 watch(
   () => route.query.thread,
   async (tid) => {
     if (route.name !== 'chat') return
+    stashDraft() // 切走前保存当前会话的草稿
     if (tid && typeof tid === 'string' && tid !== threadId.value) {
       threadId.value = tid
+      restoreDraft(tid)
       await loadHistory(tid)
+    } else if (!tid && threadId.value) {
+      // 新建会话：消息区与 thread 归零，草稿独立于所有历史会话
+      threadId.value = ''
+      messages.value = []
+      restoreDraft('')
     }
   },
 )
@@ -1364,17 +1413,17 @@ watch(
   padding: 32px 24px;
   overflow-y: auto;
 }
-.pgt-welcome { width: 720px; max-width: 100%; display: flex; flex-direction: column; align-items: center; }
+.pgt-welcome { width: 780px; max-width: 100%; display: flex; flex-direction: column; align-items: center; }
 .pw-badge {
-  width: 44px; height: 44px;
+  width: 40px; height: 40px;
   border-radius: var(--zhiku-radius-md);
   background: var(--zhiku-brand-wash);
   color: var(--zhiku-brand-mid);
   display: flex; align-items: center; justify-content: center;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
-.pw-title { margin: 0 0 10px; font-size: 30px; line-height: 1.25; font-weight: 700; letter-spacing: .01em; text-align: center; }
-.pw-sub { margin: 0 0 28px; font-size: 14px; color: var(--zhiku-muted-foreground); text-align: center; }
+.pw-title { margin: 0 0 8px; font-size: 26px; line-height: 1.25; font-weight: 700; letter-spacing: .01em; text-align: center; }
+.pw-sub { margin: 0 0 18px; font-size: 14px; color: var(--zhiku-muted-foreground); text-align: center; }
 .pw-cite {
   font-family: var(--zhiku-font-mono); font-size: 11px;
   color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash);
@@ -1444,7 +1493,7 @@ watch(
 }
 .pw-send:disabled, .pgt-send:disabled { opacity: .45; cursor: not-allowed; }
 .pw-send.is-stop, .pgt-send.is-stop { background: var(--zhiku-state-error); }
-.pw-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+.pw-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
 .pw-chip {
   border: 1px solid var(--zhiku-border); background: var(--zhiku-card);
   border-radius: 999px; padding: 7px 14px;
@@ -1458,9 +1507,9 @@ watch(
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 28px 24px 12px;
+  padding: 22px 24px 12px;
 }
-.pgt-flow { width: 860px; max-width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.pgt-flow { width: 780px; max-width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
 
 .msg-user {
   align-self: flex-end;
@@ -1483,13 +1532,18 @@ watch(
 .ma-ans { font-size: 14px; line-height: 1.7; color: var(--zhiku-ink); }
 .ma-ans :deep(p) { margin: 0 0 10px; }
 .ma-ans :deep(p:last-child) { margin-bottom: 0; }
-.ma-cite :deep(a) {
+/* v1.19.3 修复：引用角标经 v-html 渲染、无 scoped 属性，
+   原 `.ma-cite :deep(a)` 永远匹配不到 → 退回浏览器默认蓝。
+   锚定到带 scoped 属性的 .ma-ans 上才能命中 v-html 内的 sup.ma-cite */
+.ma-ans :deep(sup.ma-cite a) {
   font-family: var(--zhiku-font-mono); font-size: 10px;
   color: var(--zhiku-brand-mid); text-decoration: none;
   background: var(--zhiku-brand-wash);
-  border-radius: 4px; padding: 0 4px; margin: 0 1px;
+  border-radius: 4px; padding: 1px 4px; margin: 0 1px;
+  vertical-align: super; line-height: 1;
+  transition: background-color .15s ease, color .15s ease;
 }
-.ma-cite :deep(a:hover) { background: var(--zhiku-brand-mid); color: #fff; }
+.ma-ans :deep(sup.ma-cite a:hover) { background: var(--zhiku-brand-mid); color: #fff; }
 
 /* 引用来源聚合卡（v1.5.2 口径保留） */
 .ma-refs {
@@ -1616,7 +1670,7 @@ watch(
   display: flex; flex-direction: column; align-items: center; gap: 6px;
 }
 .pgt-input-card {
-  width: 860px; max-width: 100%;
+  width: 780px; max-width: 100%;
   background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border);
   border-radius: var(--zhiku-radius-lg);
@@ -1626,6 +1680,21 @@ watch(
   transition: box-shadow .15s ease;
 }
 .pgt-input-card:focus-within { box-shadow: var(--zhiku-shadow-2); }
+/* v1.19.3：追问推荐 chips——此前无任何样式（挤成一坨），补齐胶囊形态与呼吸感 */
+.ma-suggest {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px dashed var(--zhiku-border);
+}
+.ma-suggest-ic { color: var(--zhiku-ink-3); flex-shrink: 0; }
+.ma-suggest-chip {
+  border: 1px solid var(--zhiku-border); background: var(--zhiku-card);
+  border-radius: 999px; padding: 5px 12px;
+  font-family: inherit; font-size: 12.5px; line-height: 1.4;
+  color: var(--zhiku-ink-2); cursor: pointer; text-align: left;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.ma-suggest-chip:hover { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); border-color: transparent; }
 .pgt-field {
   width: 100%;
   border: none; outline: none; resize: none;
@@ -1647,22 +1716,43 @@ watch(
 .pgt-hint { font-size: 11px; color: var(--zhiku-ink-3); }
 
 /* ============ v1.7：RAG 管线步骤条 / 重新生成 / 切片浮层 / 问题大纲 ============ */
-.ma-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mst-step { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--zhiku-ink-3); }
-.mst-ic {
-  width: 16px; height: 16px; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--zhiku-border); background: var(--zhiku-surface-2);
+/* v1.19.4 思考过程面板（对齐主流 AI 工具：先可见的思考，再流式回答） */
+.think {
+  background: var(--zhiku-surface-2);
+  border: 1px solid var(--zhiku-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.think-head {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 500; color: var(--zhiku-ink-2);
+}
+.think-ic { color: var(--zhiku-brand-mid); }
+.think-ic.spin { animation: thinkSpin 1.4s linear infinite; }
+@keyframes thinkSpin { to { transform: rotate(360deg); } }
+.think-steps { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.think-step { display: flex; align-items: baseline; gap: 7px; font-size: 12.5px; color: var(--zhiku-ink-3); }
+.think-mark {
+  width: 15px; height: 15px; flex-shrink: 0; align-self: center;
+  border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--zhiku-border); background: var(--zhiku-card);
   color: var(--zhiku-primary-foreground);
 }
-.mst-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--zhiku-ink-3); }
-.mst-step.is-run { color: var(--zhiku-brand-mid); font-weight: 500; }
-.mst-step.is-run .mst-ic { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
-.mst-step.is-run .mst-dot { background: var(--zhiku-brand-mid); animation: mstPulse 1.1s ease-in-out infinite; }
-.mst-step.is-done { color: var(--zhiku-ink-2); }
-.mst-step.is-done .mst-ic { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-mid); color: var(--zhiku-primary-foreground); }
-.mst-line { width: 18px; height: 1px; background: var(--zhiku-border); }
-.mst-line.on { background: var(--zhiku-brand-mid); }
+.think-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--zhiku-ink-3); }
+.think-step.is-run { color: var(--zhiku-ink); }
+.think-step.is-run .think-mark { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-wash); }
+.think-step.is-run .think-dot { background: var(--zhiku-brand-mid); animation: mstPulse 1.1s ease-in-out infinite; }
+.think-step.is-done { color: var(--zhiku-ink-2); }
+.think-step.is-done .think-mark { border-color: var(--zhiku-brand-mid); background: var(--zhiku-brand-mid); }
+.think-d {
+  font-family: var(--zhiku-font-mono); font-size: 11px;
+  color: var(--zhiku-ink-3); word-break: break-all;
+}
+.think.is-done { background: transparent; border-color: transparent; padding: 2px 0; }
+.think.is-done .think-head { display: none; }
+.think-sum { display: flex; flex-wrap: wrap; gap: 5px 12px; font-size: 11px; color: var(--zhiku-ink-3); }
+.think-sum-i { display: inline-flex; align-items: center; gap: 4px; }
+.think-sum-i :deep(svg) { color: var(--zhiku-brand-mid); }
 @keyframes mstPulse { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.25); } }
 
 .ma-actions { display: flex; justify-content: flex-end; }
@@ -1908,20 +1998,23 @@ watch(
   padding: 2px 9px;
 }
 
-/* 回答来源标识（v1.9.1）：库内 / 联网 / 通用知识三态一眼可辨 */
+/* 回答来源标识（v1.9.1）：库内 / 联网 / 通用知识三态一眼可辨。
+   v1.19.3 修复：flex 列容器默认 stretch 把胶囊拉满整行 → align-self 收拢；
+   并给三态补淡底色（此前只有文字/描边变色，灰底灰边显得像未完成样式） */
 .ma-source {
   display: inline-flex; align-items: center; gap: 4px;
+  align-self: flex-start;
   margin-top: 8px; margin-right: 6px;
   font-size: 11px; line-height: 1;
   color: var(--zhiku-ink-2);
   background: var(--zhiku-surface-2);
   border: 1px solid var(--zhiku-border);
   border-radius: 999px;
-  padding: 3px 9px;
+  padding: 4px 10px;
 }
-.ma-source.is-kb { color: var(--zhiku-brand-mid); border-color: color-mix(in srgb, var(--zhiku-brand-mid) 30%, transparent); }
-.ma-source.is-web { color: #2563EB; border-color: color-mix(in srgb, #2563EB 28%, transparent); }
-.ma-source.is-fallback { color: #B45309; border-color: color-mix(in srgb, #B45309 28%, transparent); }
+.ma-source.is-kb { color: var(--zhiku-brand-mid); border-color: color-mix(in srgb, var(--zhiku-brand-mid) 30%, transparent); background: var(--zhiku-brand-wash); }
+.ma-source.is-web { color: #2563EB; border-color: color-mix(in srgb, #2563EB 28%, transparent); background: color-mix(in srgb, #2563EB 7%, transparent); }
+.ma-source.is-fallback { color: #B45309; border-color: color-mix(in srgb, #B45309 28%, transparent); background: color-mix(in srgb, #B45309 8%, transparent); }
 .ma-source.is-refuse { color: var(--zhiku-ink-2); }
 
 .pgt-outline {

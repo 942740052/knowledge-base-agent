@@ -73,6 +73,8 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
         re.IGNORECASE,
     ),
     "get_notice": re.compile(r"(公告|通知)"),
+    # v1.19.1：外接计算器（mcp_calc_server.py，SSE 远程服务）——四则运算诉求
+    "calc": re.compile(r"(计算|算一下|帮我算)"),
     # v1.8.2 网络搜索：显式搜索诉求（资讯/新闻/最新），与知识库检索区分
     "web_search": re.compile(r"(搜索|搜一下|搜搜|联网|网上|新闻|最新|实时资讯)"),
 }
@@ -385,6 +387,40 @@ def _resolve_search_provider() -> tuple[str, str] | None:
     return fallback
 
 
+# v1.19.0：时效类问法识别——命中即对 Tavily 启用 news 主题 + 时间窗
+_RECENCY_QUERY_RE = re.compile(
+    r"(今天|今日|最新|最近|现在|实时|比分|战报|赛果|结果|新闻|资讯|直播|赛事)"
+)
+
+
+# v1.19.1：时效召回强化：
+# - 凌晨结束的赛事，中文战报稿滞后几小时才上索引，宏观问法（如「今天赛事结果」）
+#   召回的多为前瞻/抽签/旧文。对无结果锚词的问法补「赛果 比分 战报」锚记，
+#   让新闻排序倾向已完赛报道而非赛程预测；
+# - 前瞻稿（「开赛/赛程公布/前瞻预测」）SEO 权重高，占满 news 贴空，用
+#   exclude_terms 将其从结果集里排除；
+# - 对 LLM 注入时间戳说明：同一窗口内同时存在「已完赛战报」与「赛事官网 0:0
+#   未开赛壳页」两类快照，此前「未开赛」误判的根源即把壳页当成了现实结果。
+def _expand_recency_query(query: str) -> str:
+    if re.search(r"(赛果|比分|战报|结果)", query):
+        return query
+    return query + " 赛果 比分 战报"
+
+
+def _inject_recency_hint(lines: list[str]) -> list[str]:
+    hint = (
+        "【时效说明】以下是近 2 天的新闻与战报结果。注意：由搜索引擎索引进度,"
+        "本列表可能覆盖多个日历日的比赛结果——请优先汇报索引中最新的那一天的"
+        "完赛结果并注明日期（例如「瑞士轮第三日赛果」「10月26日比赛结果」）；"
+        "单独一个日历日不在本索引列表中的结果不要报。遇到「赛事官网」「赛程表」"
+        "类的「0:0」快照，那只是未开赛时的站位快照，不代表最终现实结果。"
+    )
+    return [hint] + lines
+
+
+
+
+
 @tool
 def web_search(query: str) -> str:
     """联网搜索最新信息（网络搜索工具，密钥来自集成中心默认提供商或 TAVILY_API_KEY）。"""
@@ -401,10 +437,26 @@ def web_search(query: str) -> str:
     # v1.9.3：basic/5 召回的是赛程前瞻稿，answer 里只有对阵没有结果（实测
     # 「四队全败」的比分完全不在结果集内）；advanced/8 能召回战报稿，且
     # Tavily 自生成的 answer 会给出完整赛果（AL lost to KC、BLG to MKOI…）。
-    payload = _json.dumps({
-        "api_key": key, "query": query, "max_results": 8,
+    # v1.19.0：时效类问法启用 news 主题 + 近 2 天窗口——赛事官网是 JS 渲染站，
+    # 爬虫只能拿到「0:0 未开赛」赛程壳快照，前瞻稿 SEO 权重又高，不加时间窗时
+    # 凌晨刚发布的战报会被挤出结果集（实测 S16 瑞士轮 10/27 凌晨赛果召回修复）。
+    recency = bool(_RECENCY_QUERY_RE.search(query))
+    if recency:
+        query = _expand_recency_query(query)
+    body: dict = {
+        "api_key": key, "query": query,
+        # v1.19.0：时效问法提到 12 条——瑞士轮多场同日凌晨结束，8 条会被
+        # 前瞻/抽签稿占满，单场 BO1 战报（如 CFO 0-1 T1）挤不进结果集
+        "max_results": 12 if recency else 8,
         "search_depth": "advanced", "include_answer": True,
-    }).encode("utf-8")
+    }
+    if recency:
+        body["topic"] = "news"
+        body["days"] = 2
+        # v1.19.1：前瞻/赛程/抽签稿 SEO 权重高且从未包含完赛结果，
+        # 直接按终端词过滤，为战报腾位；不动稳定召回路径
+        body["exclude_terms"] = ["前瞻", "预测", "对阵公布", "抽签结果", "赛程公布"]
+    payload = _json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/search", data=payload,
         headers={"Content-Type": "application/json"},
@@ -416,6 +468,8 @@ def web_search(query: str) -> str:
         logger.warning("网络搜索失败（降级提示）：%s", e)
         return f"网络搜索请求失败：{e}"
     lines: list[str] = []
+    if recency:
+        lines = _inject_recency_hint(lines)
     if data.get("answer"):
         # 摘要已整合多来源、信息密度最高（含逐场结果），单独标注让模型优先采用
         lines.append(f"【联网搜索摘要（多来源整合）】{data['answer']}")
@@ -693,13 +747,28 @@ def load_mcp_servers(servers: list[dict]) -> list[BaseTool]:
         return []
 
     async def _load() -> list:
-        client = MultiServerMCPClient(conns)
-        return await client.get_tools()
+        # v1.19.2 修复（FR-026 真实现）：原实现整批一次连接，单个服务不可达
+        # 会令 get_tools() 整体抛异常 → 全部 MCP 工具降级为空集，健康服务被
+        # 无辜牵连。改为逐服务独立连接：失败的服务跳过并 WARN 留痕，其余
+        # 服务与本地工具照常装载（多一次建连开销，换取故障隔离）。
+        tools: list = []
+        failed: list[str] = []
+        for name, conn in conns.items():
+            try:
+                client = MultiServerMCPClient({name: conn})
+                tools.extend(await client.get_tools())
+            except Exception as e:  # noqa: BLE001 —— 单服务故障跳过，不中断其余
+                failed.append(name)
+                logger.warning("MCP 服务「%s」连接失败，已跳过：%s", name, e)
+        if failed:
+            logger.warning("MCP 部分服务不可达已隔离：%s（其余 %d 个工具正常装载）",
+                           failed, len(tools))
+        return tools
 
     try:
         tools = asyncio.run(_load())
         logger.info("MCP 服务工具装载：%d 个（%s）", len(tools), list(conns))
         return tools
-    except Exception as e:  # noqa: BLE001 —— 整体失败降级空集
-        logger.warning("MCP 服务连接失败（降级：空工具集）：%s", e)
+    except Exception as e:  # noqa: BLE001 —— 兜底：装载器自身异常才降级空集
+        logger.warning("MCP 服务装载异常（降级：空工具集）：%s", e)
         return []

@@ -186,6 +186,7 @@ class State(TypedDict):
     degraded: bool                                   # 检索降级标记（FR-026）
     strict_refuse: bool                              # 严格库模式拒答（v1.8.3，专用文案）
     mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
+    web_sources: list                                # 联网检索来源 [{source:url, section:title}]（v1.19.4，产物归档用）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
 
 
@@ -325,7 +326,7 @@ def build_graph(config: Config, user: dict | None = None,
     agent = agent or {}
     has_agent = bool(agent)
     agent_prompt = (agent.get("prompt") or "").strip() or None
-    skill_prompt = build_skill_prompt(agent.get("skills"))
+    skill_prompt = build_skill_prompt(agent.get("skills"), db_path=config.db_path_abs)
     if skill_prompt:
         agent_prompt = "\n".join(p for p in (agent_prompt, skill_prompt) if p)
     mode = (agent.get("mode") or "fast") if has_agent else "reasoning"
@@ -497,6 +498,26 @@ def build_graph(config: Config, user: dict | None = None,
                 threshold = config.rerank_refuse_threshold
             else:
                 threshold = config.effective_refuse_threshold
+            # v1.19.4 严谨性修复：多轮改写可能被历史语境带偏（话题切换时把
+            # 新问题改写进旧话题——实测「知识库的切分策略」在电竞会话里被
+            # 改写后检索未命中而转了全网）。改写检索未命中 ≠ 用户原话未命中：
+            # 未达阈值且改写词 ≠ 原话时，用原话再检索一次，两轮取优；
+            # 命中路径零额外开销（仅在未命中分支多一次检索）。
+            if (should_refuse(max_score, threshold) or not scored) and query != question:
+                try:
+                    scored2, metric2 = hybrid_retrieve(
+                        question, collection, config, *hybrid_ctx, visible=visible,
+                        collections=collections if len(collections) > 1 else None,
+                    )
+                    max2 = max((s for _, s in scored2), default=0.0)
+                    thr2 = (config.rerank_refuse_threshold if metric2 == "rerank"
+                            else config.effective_refuse_threshold)
+                    if not should_refuse(max2, thr2) and max2 > max_score:
+                        logger.info("意图路由 → 知识库（改写检索未命中 %.4f，原话复检命中 %.4f）",
+                                    max_score, max2)
+                        scored, metric, max_score, threshold = scored2, metric2, max2, thr2
+                except Exception as e:  # noqa: BLE001 —— 复检失败沿用改写检索判定
+                    logger.warning("原话复检失败（沿用改写检索判定）：%s", e)
             if should_refuse(max_score, threshold):
                 # 附件在场（v1.8 StageD）：检索未命中/低分仍走 kb——附件
                 # 内容已编入编号资料，以附件作答而非兜底闲聊/拒答。
@@ -709,6 +730,11 @@ def build_graph(config: Config, user: dict | None = None,
                       "离线模式不发起真实网络请求。")
         else:
             result = invoke_tool(web_search, {"query": query})
+        # v1.19.4：从检索结果解析结构化来源（标题 + URL），供审计落库 →
+        # 产物聚合（网页类）。web_search 输出格式："N. 标题（URL）\n   内容"
+        web_sources: list[dict] = []
+        for m in re.finditer(r"^\s*\d+\.\s*(.+?)（(https?://[^）]+)）", result, re.M):
+            web_sources.append({"source": m.group(2).strip(), "section": m.group(1).strip()[:80]})
         messages = [SystemMessage(content=_sys(_WEB_SYSTEM))]
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
@@ -718,8 +744,9 @@ def build_graph(config: Config, user: dict | None = None,
             messages = messages + list(history)
         messages.append(HumanMessage(content=state["question"]))
         answer = stream_answer_safe(chat_model, messages)
-        logger.info("全网搜索完成（%d 字检索结果）", len(result))
+        logger.info("全网搜索完成（%d 字检索结果，%d 个来源）", len(result), len(web_sources))
         return {"answer": answer,
+                "web_sources": web_sources,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=answer)]}
 
@@ -787,7 +814,9 @@ def build_graph(config: Config, user: dict | None = None,
                 # 降级）+ fallback（低分兜底）——兜底回答不经知识库，审计
                 # 与幻觉实验（FR-041）均按「未命中」归档
                 refused=state["route"] in ("refuse", "fallback"),
-                citations=cite_sources(state) if state["route"] == "kb" else None,
+                # v1.19.4：联网检索来源也落引用（URL → 产物聚合「网页」类）
+                citations=(cite_sources(state) if state["route"] == "kb"
+                           else (state.get("web_sources") or None)),
             )
         except Exception as e:  # noqa: BLE001 —— 落库失败不影响主流程
             logger.warning("审计落库失败（降级跳过）：%s", e)

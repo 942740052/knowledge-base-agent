@@ -15,10 +15,24 @@
         "htmlSrc": "pages/page-login.html",
         "interactions": []
       }
+    },
+    {
+      "id": "image-1",
+      "title": "image",
+      "type": "image",
+      "version": 1,
+      "createdAt": 1792842594062,
+      "canvasData": {
+        "x": 432,
+        "y": 936
+      },
+      "devMetadata": {
+        "imageSrc": "assets/image.png"
+      }
     }
   ],
   "config": {
-    "autoLayout": true,
+    "autoLayout": false,
     "deviceType": "desktop",
     "projectName": "登录页美化",
     "visualEditorEnabled": false

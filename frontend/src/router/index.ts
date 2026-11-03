@@ -11,7 +11,7 @@ const router = createRouter({
         { path: '', name: 'chat', component: () => import('../views/ChatView.vue') },
         { path: 'agents', name: 'agents', component: () => import('../views/AgentsView.vue') },
         { path: 'artifacts', name: 'artifacts', component: () => import('../views/ArtifactsView.vue') },
-        { path: 'toolbox', name: 'toolbox', component: () => import('../views/ToolboxView.vue') },
+        { path: 'toolbox', name: 'toolbox', component: () => import('../views/ToolboxView.vue'), meta: { admin: true } },
         { path: 'sessions', name: 'sessions', component: () => import('../views/SessionsView.vue') },
         {
           path: 'kb-overview',
@@ -22,6 +22,11 @@ const router = createRouter({
           path: 'knowledge-search',
           name: 'knowledge-search',
           component: () => import('../views/KnowledgeSearchView.vue'),
+        },
+        {
+          path: 'office',
+          name: 'trae-office',
+          component: () => import('../views/TraeOfficeView.vue'),
         },
         {
           path: 'profile',

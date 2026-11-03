@@ -137,6 +137,8 @@ const current = ref<WikiPage | null>(null)
 const graphNodes = ref<Array<{ id: number; title: string; status: string }>>([])
 const graphEdges = ref<any[]>([])
 let pollTimer: number | null = null
+// 生成状态迁移探测：generating → ready 时通知 Trae 办公室（巡检宝联动真实生成事件）
+const wikiWasGenerating = new Set<number>()
 
 const STATUS_LABELS: Record<string, string> = {
   generating: '生成中',
@@ -198,6 +200,14 @@ async function load(keepCurrent = true) {
     api.get('/wiki/graph'),
   ])
   pages.value = list
+  for (const p of list) {
+    if (p.status === 'ready' && wikiWasGenerating.has(p.id)) {
+      wikiWasGenerating.delete(p.id)
+      window.dispatchEvent(new CustomEvent('zhiku:wiki-generated', { detail: { title: p.title } }))
+    } else if (p.status === 'generating') {
+      wikiWasGenerating.add(p.id)
+    }
+  }
   graphNodes.value = g.nodes
   graphEdges.value = g.edges
   if (keepCurrent && currentId.value != null) {

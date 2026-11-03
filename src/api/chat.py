@@ -100,7 +100,26 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
                     if not step:
                         continue
                     done_stage, next_stage = step
-                    yield ("stage", done_stage, "done")
+                    # v1.19.4：阶段事件携带真实中间结果（前端「思考过程」面板展示）
+                    detail = ""
+                    node_out = payload[node] or {}
+                    if done_stage == "rewrite":
+                        rq = node_out.get("rewritten_question")
+                        if rq and rq != graph_input.get("question"):
+                            detail = f"检索词改写：{str(rq)[:60]}"
+                    elif done_stage == "retrieve":
+                        ctx = node_out.get("context") or []
+                        if ctx:
+                            names: list[str] = []
+                            for it in ctx:
+                                doc = it[0] if isinstance(it, (tuple, list)) else it
+                                src = str((getattr(doc, "metadata", None) or {}).get("source") or "")
+                                names.append(src.replace("\\", "/").rsplit("/", 1)[-1])
+                            uniq = "、".join(dict.fromkeys(names))
+                            detail = f"命中 {len(ctx)} 个片段 · {uniq[:44]}{'…' if len(uniq) > 44 else ''}"
+                        else:
+                            detail = "知识库未命中片段"
+                    yield ("stage", done_stage, "done", detail)
                     if next_stage:
                         yield ("stage", next_stage, "running")
             else:
@@ -496,8 +515,11 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         # 阶段进度 + 流式增量
         for item in gen:
             if item[0] == "stage":
+                data = {"stage": item[1], "status": item[2]}
+                if len(item) > 3 and item[3]:
+                    data["detail"] = item[3]
                 yield (f"event: stage\ndata: "
-                       f"{json.dumps({'stage': item[1], 'status': item[2]}, ensure_ascii=False)}\n\n")
+                       f"{json.dumps(data, ensure_ascii=False)}\n\n")
             else:
                 yield f"event: token\ndata: {json.dumps({'delta': item[1]}, ensure_ascii=False)}\n\n"
         # 终态（route / answer / score / citations）

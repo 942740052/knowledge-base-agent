@@ -183,13 +183,13 @@ def _validate_config(cfg, data: dict, current: dict | None = None) -> None:
     mid = data.get("model_config_id")
     if mid is not None and get_model_config(cfg.db_path_abs, mid) is None:
         raise HTTPException(400, "模型配置不存在")
-    from agent.skills import SKILLS
+    from agent.skills import list_all_skills
     from agent.tools import TOOL_REGISTRY
 
     bad_tools = [t for t in (data.get("tools") or []) if t not in TOOL_REGISTRY]
     if bad_tools:
         raise HTTPException(400, f"未知工具：{'、'.join(bad_tools)}")
-    known_skills = {s["id"] for s in SKILLS}
+    known_skills = {s["id"] for s in list_all_skills(cfg.db_path_abs)}
     bad_skills = [s for s in (data.get("skills") or []) if s not in known_skills]
     if bad_skills:
         raise HTTPException(400, f"未知技能：{'、'.join(bad_skills)}")
@@ -214,9 +214,10 @@ def _validate_config(cfg, data: dict, current: dict | None = None) -> None:
 @router.get("/catalog")
 def catalog(user: dict = Depends(get_current_user)):
     """能力目录（v1.8.2）：前端配置面板的数据源，与后端注册表同源。"""
-    from agent.skills import SKILLS
+    from agent.skills import list_all_skills
     from agent.tools import TOOL_CATALOG
 
+    cfg = get_cfg()
     return {
         "modes": [
             {"id": "fast", "name": "快速问答", "desc": "单轮直答，秒级返回"},
@@ -231,7 +232,7 @@ def catalog(user: dict = Depends(get_current_user)):
              "desc": "先查知识库，未命中时自动转全网搜索"},
         ],
         "tools": TOOL_CATALOG,
-        "skills": SKILLS,
+        "skills": list_all_skills(cfg.db_path_abs),
         "mcp_transports": ["stdio", "sse", "streamable_http"],
     }
 

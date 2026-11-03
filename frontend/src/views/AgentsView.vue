@@ -437,6 +437,7 @@ import AppIcon from '../components/AppIcon.vue'
 const router = useRouter()
 
 interface McpRow {
+  service_id?: number  // v1.13 集成中心注册表引用（回填与保存都依赖它，丢失即清空绑定）
   name: string
   transport: string
   command: string
@@ -572,6 +573,7 @@ function defaults() {
 
 function toMcpRows(list: McpRow[]): McpRow[] {
   return (list || []).map((s) => ({
+    service_id: s.service_id,  // v1.19.1 修复：回填必须保留注册表引用 id，否则打开编辑再保存会清空 MCP 绑定
     name: s.name || '', transport: s.transport || 'stdio',
     command: s.command || '', args: [...(s.args || [])],
     argsText: (s.args || []).join(' '), url: s.url || '',

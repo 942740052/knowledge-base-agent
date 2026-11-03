@@ -97,7 +97,7 @@ export function chatStream(
   threadId: string,
   onDelta: (delta: string) => void,
   onFinal: (final: FinalEvent) => void,
-  onStage?: (stage: string, status: string) => void,
+  onStage?: (stage: string, status: string, detail?: string) => void,
   extras?: ChatExtras,
   onError?: (message: string) => void,
   onMeta?: (data: { session_title?: string }) => void,
@@ -149,7 +149,7 @@ export function chatStream(
             const data = JSON.parse(dataLine.slice(6))
             const event = eventLine ? eventLine.slice(7) : 'message'
             if (event === 'token') onDelta(data.delta)
-            else if (event === 'stage') onStage?.(data.stage, data.status)
+            else if (event === 'stage') onStage?.(data.stage, data.status, data.detail)
             else if (event === 'final') onFinal(data)
             else if (event === 'meta') onMeta?.(data)
             else if (event === 'suggest') onSuggest?.(data)

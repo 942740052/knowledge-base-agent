@@ -4,8 +4,15 @@
 检索链路，只把约定好的行为规范追加进 system 提示词——配置后真实生效
 （agent/graph.py 组装提示词时调用 build_skill_prompt）。
 
-新增技能只需在 SKILLS 追加一项：id 为智能体 skills 字段的存储值。
+注册口径（v1.19.4）：内置技能留在 SKILLS（代码种子，随版本演进）；
+管理员自定义技能存 db skill 表（工具箱 → 技能管理 增删）。注册目录 =
+list_all_skills(db_path)（自定义在前、内置在后），agents 配置校验 /
+catalog / build_skill_prompt 统一走该入口。
 """
+
+from utils.logger import get_logger
+
+logger = get_logger("agent.skills")
 
 SKILLS: list[dict] = [
     {
@@ -46,8 +53,26 @@ SKILLS: list[dict] = [
 ]
 
 
-def build_skill_prompt(ids: list[str] | None) -> str | None:
+def list_all_skills(db_path: str | None = None) -> list[dict]:
+    """技能注册目录（v1.19.4）：内置（SKILLS）+ 自定义（db skill 表）合并。
+
+    db_path 缺省时仅返回内置（单测/无 DB 场景向后兼容）。
+    自定义技能带 builtin=False，管理界面据此区分可删/不可删。
+    """
+    out = [dict(s, builtin=True) for s in SKILLS]
+    if db_path:
+        try:
+            from db import list_custom_skills
+            # db 列名为 skill_id → 统一映射为 id（与内置条目同构）
+            out = [dict(r, id=r["skill_id"], builtin=False)
+                   for r in list_custom_skills(db_path)] + out
+        except Exception as e:  # noqa: BLE001 —— DB 不可达时回退内置目录
+            logger.warning("自定义技能读取失败，仅返回内置技能：%s", e)
+    return out
+
+
+def build_skill_prompt(ids: list[str] | None, db_path: str | None = None) -> str | None:
     """技能 id 列表 → 合并提示词段落；空/未知 id 返回 None（不注入）。"""
-    by_id = {s["id"]: s for s in SKILLS}
-    parts = [by_id[i]["prompt"] for i in (ids or []) if i in by_id]
+    by_id = {s["id"]: s["prompt"] for s in list_all_skills(db_path)}
+    parts = [by_id[i] for i in (ids or []) if i in by_id]
     return "\n".join(parts) or None

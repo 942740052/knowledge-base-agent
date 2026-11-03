@@ -2279,5 +2279,31 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 | `rerank_refuse_threshold` | 0.50 | 0.10 ~ 0.60 | rerank 分数口径拒答阈值（v0.4.0 评测定稿：正向题分数带 [0.9995, 0.9999]、拒答题 [0.0005, 0.0009]，分隔带中点 0.50。Cross-Encoder 分隔带宽度近 1.0，对比纯向量口径的 0.014，域外底噪问题根治） | FR-017/018 |
 | `tools_enabled` | `true` | true / false | 工具调用总开关（v0.4.5）：false 时 classify_node 不进工具分支，问题走闲聊/知识库/拒答链路 | FR-024 |
 | `mcp_command` | `""`（不启用） | stdio 命令串 | MCP Server 启动命令（shlex 切分，v0.4.5）；示例 `python mcp_demo_server.py`；空 = 仅本地演示工具。连接失败自动降级空工具集（FR-026） | FR-025 |
+| `model_test_max_tokens` | 512 | ≥512（`MODEL_TEST_MAX_TOKENS` 可覆盖） | 模型连接测试 token 预算（v1.19.5）：旧实现硬编码 32，推理型模型 reasoning token 耗尽后正文为空；配置值不足 512 时自动夹紧 | FR-034 |
 
 > 离线自检模式（FR-038）下，`embed_model` 项替换为内置哈希向量器（1024 维，与 bge-m3 同维度），其余参数不变，保证评测口径一致。实现补充（v0.3.0）：哈希向量与 bge-m3 向量空间不兼容，离线模式自动切换独立的向量库目录（`chroma_db_offline/`）、检查点库（`app_offline.db`）与专用拒答阈值（0.10），与真实库互不污染。
+
+---
+
+## 5 用量口径与模型连接测试判定（v1.19.5 修订）
+
+### 5.1 用量细分键名归一
+
+- **问题**：`save_message_usage()` 只读 `prompt_tokens` / `completion_tokens`，而 LangChain 流式 `usage_metadata` 上报的是 `input_tokens` / `output_tokens`，导致 `message_usage` 表仅 `total_tokens` 有值，细分列恒 NULL（历史 DeepSeek 记录同样受影响）。
+- **设计**：入口按**同义键名归一**后落库，不在调用方分支处理：
+  - prompt ← `prompt_tokens` | `input_tokens`
+  - completion ← `completion_tokens` | `output_tokens`
+  - total ← `total_tokens` | `total`；缺失但双向细分均上报时按和补齐
+  - 键缺失或值为 `None` 仍写 NULL（上游未上报 ≠ 0，聚合 `with_tokens` 口径不变）
+- **不改历史数据**：旧记录原始上游上报值未留存，无法可靠回填；仅保证新写入正确，查询侧兼容 NULL。
+- **涉及文件**：`src/db.py::save_message_usage`（唯一落库入口，所有路由共用）。
+
+### 5.2 连接测试「假通过」治理
+
+- **问题**：`POST /api/model-configs/test` 硬编码 `max_tokens=32, temperature=0`，且不校验 `reply` 直接返回 `ok: true`。推理型模型（如 `moonshotai/kimi-k3.1-pro`）先消耗 reasoning token，预算耗尽时 HTTP 200、`content=""`、`finish_reason=length`，被误报为连接成功。
+- **token 预算**：改为 `cfg.model_test_max_tokens`（默认 512），支持 `MODEL_TEST_MAX_TOKENS` 环境变量 / 配置文件覆盖；入口再夹紧 `max(512, value)`，防止小值回潮。
+- **判定规则**：调用结束后**先校验正文**，`reply.strip()==""` 一律 `HTTP 502`（无论 HTTP 是否 200），错误文案携带 `finish_reason` 与 `max_tokens`；非空才返回 `ok: true`。
+- **校验位置**：正文校验放在 `try/except` 之外调用，避免 `HTTPException` 被网关异常归口二次包装；`/v1` 自动补全分支同样走同一校验函数。
+- **响应新增字段**：`finish_reason`、`max_tokens`（便于前端/排查区分「连不上」与「连上但无正文」）。
+- **涉及文件**：`src/config.py`（参数 + 夹紧）、`src/api/model_configs.py::test_connection`。
+- **回归用例**：`tests/test_weknora_v1195.py`（空正文失败 / 推理模型足额预算通过 / 小预算夹紧 / usage 双键名落库）。

@@ -69,6 +69,9 @@ class Config:
     chat_model: str = "deepseek-chat"
     chat_temperature: float = 0.1     # 低温度保答案忠实检索内容
     embed_model: str = "BAAI/bge-m3"  # 硅基流动端点，1024 维
+    # 连接测试 token 预算（v1.19.5）：推理型模型会先耗 reasoning token，
+    # 旧值 32 会让正文为空；下限 512，可用 MODEL_TEST_MAX_TOKENS 覆盖
+    model_test_max_tokens: int = 512
 
     # --- 向量库（FR-005） ---
     collection_name: str = "kb_collection"
@@ -149,6 +152,19 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
     for key, value in overrides.items():
         if hasattr(cfg, key) and key not in ("deepseek_api_key", "siliconflow_api_key"):
             setattr(cfg, key, value)
+
+    # 连接测试 token 预算（v1.19.5）：环境变量 / 配置文件均可覆盖，
+    # 但统一夹紧到 ≥512，避免再次出现「推理模型预算耗尽 → 空正文」
+    raw_test_tokens = os.environ.get("MODEL_TEST_MAX_TOKENS", "").strip()
+    if raw_test_tokens:
+        try:
+            cfg.model_test_max_tokens = int(raw_test_tokens)
+        except ValueError:
+            pass  # 非法值回落配置文件/默认 512
+    try:
+        cfg.model_test_max_tokens = max(512, int(cfg.model_test_max_tokens))
+    except (TypeError, ValueError):
+        cfg.model_test_max_tokens = 512
 
     # 离线自检（FR-038）空间隔离：假 embedding 的向量空间与真 bge-m3
     # 不兼容，混用同一库会导致检索分数失真。离线模式自动切换到独立的

@@ -176,18 +176,21 @@ function onDragStart(e: MouseEvent) {
   document.addEventListener('mouseup', onUp)
 }
 
-// 主导航 6 项（v1.7 新增 Wiki）
+// 主导航 7 项（v1.19.0 新增 Trae办公室——项目内 3D 知识库模拟页）
+// v1.19.3：工具箱移出主导航——它是 MCP/技能注册运维台，员工无使用场景，
+// 留在员工导航只会产生 403 噪音；管理区导航已承接
 const mainNav = [
   { name: 'chat', to: { name: 'chat' }, icon: 'message-square-plus', label: '新对话' },
   { name: 'kb-overview', to: '/kb-overview', icon: 'library', label: '知识库' },
   { name: 'knowledge-search', to: '/knowledge-search', icon: 'search', label: '知识搜索' },
   { name: 'wiki', to: '/wiki', icon: 'book-open', label: 'Wiki' },
   { name: 'agents', to: '/agents', icon: 'bot', label: '智能体' },
+  { name: 'trae-office', to: '/office', icon: 'bot', label: 'Trae办公室' },
   { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
-  { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
 ]
-// 管理区 6 项（仅 admin 可见；v1.7 新增任务中心）
+// 管理区 9 项（仅 admin 可见；v1.7 新增任务中心；v1.19.3 工具箱并入）
 const adminNav = [
+  { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
   { name: 'admin-dashboard', to: '/admin/dashboard', icon: 'layout-dashboard', label: '管理总览' },
   { name: 'admin-docs', to: '/admin/docs', icon: 'file-text', label: '文档管理' },
   { name: 'admin-tasks', to: '/admin/tasks', icon: 'clock', label: '任务中心' },

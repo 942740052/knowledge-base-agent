@@ -224,6 +224,8 @@ async function onUpload(e: Event) {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
     ElMessage.success(`已入库：${data.chunks} 块${data.visible ? '，员工可直接引用' : '，仅管理员可见'}`)
+    // 通知 Trae 办公室：文档宝联动真实入库事件
+    window.dispatchEvent(new CustomEvent('zhiku:doc-ingested', { detail: { name: f.name, chunks: data.chunks } }))
     load()
   } catch {
     /* 拦截器已提示 */

@@ -632,15 +632,26 @@ def save_message_usage(
     usage: dict | None,
     duration_ms: int,
 ) -> None:
-    """一轮问答一条用量记录（v1.10.0）。
+    """一轮问答一条用量记录（v1.10.0，v1.19.5 修复口径）。
 
-    usage：{prompt_tokens, completion_tokens, total_tokens}，键缺失或值为
-    None 时对应列存 NULL（上游未上报 ≠ 0，聚合口径 with_tokens 区分）。
+    usage 兼容两种上游键名：LangChain `usage_metadata`
+    （`input_tokens` / `output_tokens` / `total_tokens`）与 OpenAI 原生
+    （`prompt_tokens` / `completion_tokens` / `total_tokens`）。v1.10–v1.19.4
+    只读 prompt/completion，导致 LangChain 流式场景细分列恒为 NULL。
+    任一键缺失或值为 None 时对应列存 NULL（上游未上报 ≠ 0，聚合口径
+    with_tokens 区分）；total 缺失但 input/output 均上报时按和补齐。
     """
-    def _int(key: str) -> int | None:
-        if not usage or usage.get(key) is None:
-            return None
-        return int(usage[key])
+    def _int(*keys: str) -> int | None:
+        for key in keys:
+            if usage and usage.get(key) is not None:
+                return int(usage[key])
+        return None
+
+    prompt = _int("prompt_tokens", "input_tokens")
+    completion = _int("completion_tokens", "output_tokens")
+    total = _int("total_tokens", "total")
+    if total is None and prompt is not None and completion is not None:
+        total = prompt + completion
 
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -654,8 +665,7 @@ def save_message_usage(
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     session_id, user_id, route, model_name,
-                    _int("prompt_tokens"), _int("completion_tokens"),
-                    _int("total_tokens"), int(duration_ms), now,
+                    prompt, completion, total, int(duration_ms), now,
                 ),
             )
     finally:
@@ -861,7 +871,7 @@ def set_qa_feedback(
 _ARTIFACT_TYPE_BY_EXT = {
     ".md": "文档", ".txt": "文档", ".doc": "文档", ".docx": "文档", ".pdf": "文档",
     ".xls": "表格", ".xlsx": "表格",
-    ".csv": "数据",
+    ".csv": "数据", ".json": "数据", ".jsonl": "数据", ".xml": "数据", ".yaml": "数据", ".yml": "数据",
     ".ppt": "演示文稿", ".pptx": "演示文稿",
     ".png": "图片", ".jpg": "图片", ".jpeg": "图片", ".gif": "图片", ".svg": "图片", ".webp": "图片",
     ".html": "网页", ".htm": "网页",
@@ -869,8 +879,11 @@ _ARTIFACT_TYPE_BY_EXT = {
 
 
 def _artifact_type(source: str) -> str:
-    """按文件扩展名推断产物类型（无法识别时归为「文档」）。"""
-    ext = source.rsplit(".", 1)[-1].lower() if "." in source else ""
+    """按来源推断产物类型：URL → 网页（联网检索引用）；扩展名映射；兜底「文档」。"""
+    s = (source or "").strip()
+    if s.startswith("http://") or s.startswith("https://"):
+        return "网页"
+    ext = s.rsplit(".", 1)[-1].lower() if "." in s else ""
     return _ARTIFACT_TYPE_BY_EXT.get(f".{ext}", "文档")
 
 
@@ -930,6 +943,12 @@ def list_artifacts(db_path: str, user_id: int | None = None) -> list[dict]:
         result = []
         for src in order:
             a = agg[src]
+            # v1.19.4：网页类产物（URL 来源）的可读名称用页面标题——
+            # URL 尾段（watch?v=… / 哈希文件名）不可读，标题存在 section 集合里
+            if a["type"] == "网页":
+                title = next((t for t in sorted(a["sections"]) if t), "")
+                if title:
+                    a["name"] = title[:60]
             a["sections"] = len(a["sections"])
             result.append(a)
         # 最近引用的排前
@@ -980,6 +999,127 @@ def list_users(db_path: str) -> list[dict]:
             "SELECT id, username, role, created_at FROM user ORDER BY id"
         ).fetchall()
         return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_user_by_id(db_path: str, user_id: int) -> dict | None:
+    """按 id 取用户（v1.19.4 用户与权限管理用）。"""
+    conn = get_conn(db_path)
+    try:
+        r = conn.execute(
+            "SELECT id, username, role, created_at FROM user WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        return dict(r) if r else None
+    finally:
+        conn.close()
+
+
+def update_user_role(db_path: str, user_id: int, role: str) -> dict | None:
+    """角色变更（v1.19.4）：员工↔管理员升降级。目标不存在返回 None。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE user SET role = ? WHERE id = ?", (role, user_id)
+            )
+            if cur.rowcount == 0:
+                return None
+        return get_user_by_id(db_path, user_id)
+    finally:
+        conn.close()
+
+
+def update_user_password(db_path: str, user_id: int, password_hash: str) -> bool:
+    """密码重置（v1.19.4）：管理员在用户与权限页重置任意账号密码。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE user SET password_hash = ? WHERE id = ?",
+                (password_hash, user_id),
+            )
+            return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# ===== v1.19.4 自定义技能（skill 表）：内置技能仍在 agent/skills.py 代码注册，
+# 自定义技能入库存放，注册表 = 内置 + 自定义合并（list_custom_skills）=====
+def _ensure_skill_table(conn) -> None:
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS skill (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            skill_id TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL,
+            desc TEXT NOT NULL DEFAULT '',
+            prompt TEXT NOT NULL,
+            created_at TEXT NOT NULL)"""
+    )
+
+
+def list_custom_skills(db_path: str) -> list[dict]:
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            _ensure_skill_table(conn)
+        rows = conn.execute(
+            "SELECT skill_id, name, desc, prompt FROM skill ORDER BY id"
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def create_custom_skill(db_path: str, skill_id: str, name: str,
+                        desc: str, prompt: str) -> dict:
+    """新增自定义技能（skill_id UNIQUE 冲突抛 sqlite3.IntegrityError）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            _ensure_skill_table(conn)
+            conn.execute(
+                "INSERT INTO skill (skill_id, name, desc, prompt, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (skill_id, name, desc, prompt, now),
+            )
+        return {"skill_id": skill_id, "name": name, "desc": desc, "prompt": prompt}
+    finally:
+        conn.close()
+
+
+def delete_custom_skill(db_path: str, skill_id: str) -> bool:
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            _ensure_skill_table(conn)
+            cur = conn.execute("DELETE FROM skill WHERE skill_id = ?", (skill_id,))
+            return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def update_custom_skill(db_path: str, skill_id: str, new_skill_id: str,
+                        name: str, desc: str, prompt: str) -> dict | None:
+    """更新自定义技能（含 skill_id 改名；目标不存在返回 None）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            _ensure_skill_table(conn)
+            cur = conn.execute(
+                "UPDATE skill SET skill_id = ?, name = ?, desc = ?, prompt = ? "
+                "WHERE skill_id = ?",
+                (new_skill_id, name, desc, prompt, skill_id),
+            )
+            if cur.rowcount == 0:
+                return None
+        row = conn.execute(
+            "SELECT skill_id, name, desc, prompt FROM skill WHERE skill_id = ?",
+            (new_skill_id,),
+        ).fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()
 
