@@ -774,3 +774,60 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | **⑤** | **历史遗留的 `<script>` 需逐处核实——它们可能一直失效** | 约束 ① 不是 v0.8.0 才有的现象：**v0.6.0 / v0.7.0 期间写的 `<script>` 同样不可信**。**v0.8.0 浏览器实测发现 3 处全是死代码**（`window.__zhiku_cite` / `__zhiku_shortcuts` 均为 `undefined`）：① `pages/chat.py` `_shortcuts()`（Ctrl+N / Ctrl+F 快捷键）② `pages/chat.py` `_cite_jump()`（「查看原文」跳转）③ `shell.open_layout` 的侧边栏 `data-collapsed`（折叠）——**用户以为能用，实际点了没反应，且不报错**。**修法**：能用**原生 widget / 原生 `<a>`** 就用（「查看原文」改真实 `<a href="?src=...">`、侧栏折叠改**服务端输出 `<style>`**）；**不能用的明确标注暂缓，不装成可用功能**（快捷键改空实现 + 标注，待 v1.1 SPA 改造）。**v0.8.0 已加三条回归防护**：`tests/test_web_v080.py::test_no_script_tags`（登录页）/ `::test_chat_has_no_dead_scripts`（问答页）/ `::test_shell_has_no_dead_scripts`（`shell.py` 源码） |
 
 > **v0.8.0 收口状态**：三处历史遗留 `<script>` **已全部处置完毕**——「查看原文」✅ 改原生 `<a>`；侧栏折叠 ✅ 改服务端 `<style>`；快捷键 ⏸️ 明确暂缓（空实现 + 标注，待 v1.1 前端 SPA 提供）。**当前 `src/web/` 下不再有真实 `<script>` 标签**（由上述三条回归用例守护）。
+
+---
+
+## 10 REST 接口补充：v1.14–v1.19.4（追溯补齐，2026-11-03）
+
+> 事实来源：`src/api/*.py` 的路由定义与请求模型、`tests/test_weknora_v116~v118c.py`、Git 提交标题。
+> v1.14.0/v1.15.0/v1.18.2/v1.18.4/v1.19.0–v1.19.3 为前端 UI、检索参数与连接策略改动，**未新增 HTTP 端点**，不列入下表。
+> 全表端点默认前缀为空（由 `src/api/app.py` 统一挂载 `/api` 前缀）。
+
+### 10.1 v1.16.0 知识库语义搜索
+
+| 方法 | 路径 | 权限 | 请求要点 | 响应要点 |
+|---|---|---|---|---|
+| POST | `/api/knowledge/search` | 登录 | `query` 非空；`top_k` 1–20（默认 10）；`kb_id` 可选（缺省=全部启用库） | `{query, count, results[{source,name,chunk_index,section,content,similarity}]}`，按相似度降序；按 `visible_sources` 做角色可见性过滤 |
+| GET | `/api/knowledge/hint` | 登录 | 无 | 文档计数（admin 全量口径，employee 仅可见文档），空库前端引导使用 |
+
+**实现要点**：逐库取 collection 后调用 `vector_search_multi` 跨库归并；单库不可达仅 WARN 跳过，不拖垮整次搜索。
+
+### 10.2 v1.17.0 多知识库注册表
+
+| 方法 | 路径 | 权限 | 请求要点 | 响应要点 |
+|---|---|---|---|---|
+| GET | `/api/kbs` | 管理员 | `enabled=1` 可选，仅返回启用库 | 知识库列表（含 `kb_type`、`collection_name`、分块参数、`enabled`） |
+| POST | `/api/kbs` | 管理员 | `name`、`description`、`kb_type`（`document`/`faq`）、`collection_name`、`chunk_size` 100–4000、`chunk_overlap` 0–1000、`enabled` | 新建行 |
+| PATCH | `/api/kbs/{kb_id}` | 管理员 | 同上（全量更新语义） | 更新后的行 |
+| DELETE | `/api/kbs/{kb_id}` | 管理员 | 无 | `{"deleted": true}`；库内仍有文档时 400 拒删 |
+
+**校验口径**：名称非空；类型白名单；`chunk_overlap < chunk_size`；`collection_name` 需字母开头、仅字母/数字/`_`/`-`、2–61 位、全局唯一。
+
+### 10.3 v1.18.0–v1.18.3 对话与会话
+
+| 版本 | 方法 | 路径 | 权限 | 请求/响应要点 |
+|---|---|---|---|---|
+| v1.18.0 | POST | `/api/chat`（SSE） | 登录 | 请求体新增 `kb_ids` 多选；FAQ 库参与检索时按 `kb_type` 走 FAQ 优先策略（直答阈值 0.9、分数加权 1.2） |
+| v1.18.1 | POST | `/api/sessions/{session_id}/feedback` | 登录（归属校验） | `{question, value}`，`value ∈ {1,-1,0}`；按（会话, 问题原文）定位回答记录；无记录 404 |
+| v1.18.3 | PATCH | `/api/sessions/{session_id}/title` | 登录（归属校验） | `{title}`；空标题 400 |
+| v1.18.3 | POST | `/api/sessions/{session_id}/pin` | 登录（归属校验） | `pinned=true/false`；以标题前缀标记实现，不新增列 |
+| v1.18.3 | DELETE | `/api/sessions/{session_id}` | 登录（归属校验） | 删除会话及其问答记录；不存在/越权统一 404 |
+
+**统一归属闸**：非管理员访问他人 `session_id` 一律 404（不泄露存在性），v1.9.7 的口径在 v1.18.3 的改名/置顶/删除/反馈四处复用。
+
+### 10.4 v1.19.0–v1.19.4 新增与扩展
+
+| 版本 | 方法 | 路径 | 权限 | 请求/响应要点 |
+|---|---|---|---|---|
+| v1.19.4 | GET | `/api/skills` | 登录 | 技能目录（内置 + 自定义），`builtin` 标记区分 |
+| v1.19.4 | POST | `/api/skills` | 管理员 | `{skill_id, name, desc, prompt}`；`skill_id` 2–32 位小写字母/数字/下划线且字母开头；与内置技能重名 400 |
+| v1.19.4 | PATCH | `/api/skills/{skill_id}` | 管理员 | 同上；内置技能不可改（404/400） |
+| v1.19.4 | DELETE | `/api/skills/{skill_id}` | 管理员 | 仅可删自定义技能 |
+| v1.19.4 | POST | `/api/admin/users` | 管理员 | `{username, password, role}`；密码需字母+数字；角色 `admin`/`employee` |
+| v1.19.4 | PATCH | `/api/admin/users/{user_id}` | 管理员 | `{role}`；不能改自己（防自锁）；不能降级最后一名管理员 |
+| v1.19.4 | POST | `/api/admin/users/{user_id}/reset-password` | 管理员 | 任意账号（含自己）重置密码，规则同注册 |
+| v1.19.4 | POST | `/api/chat`（SSE 扩展） | 登录 | 阶段事件新增第 4 字段 `detail`：`rewrite` 完成给「检索词改写：…」、`retrieve` 完成给「命中 N 个片段 · 文件名…」；事件形状 `("stage", stage, "done", detail)` 向后兼容 |
+
+**v1.19.0 时效检索**：`web_search` 内部策略调整（`topic=news`、`days=2`、`max_results=12`），对外接口形状不变。
+**v1.19.1–v1.19.2**：MCP 计算器以独立 SSE 服务（`http://127.0.0.1:8327/sse`）接入；MCP 工具装载改为逐服务独立连接，均不新增 HTTP 端点。
+**待确认**：v1.19.0–v1.19.4 无独立提交，上表版本号以代码注释为准；`/api/skills` 的 PATCH 对内建技能的拒绝状态码（400 或 404）未在文档中固化，以实际返回为准。

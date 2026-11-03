@@ -1205,3 +1205,102 @@
 - **空正文 ≠ 连接成功**：HTTP 200 只说明网关可达，不代表模型产出内容；推理模型的 reasoning token 会挤占预算，必须检查 `content` 与 `finish_reason`，空正文统一 502。
 - **校验放在异常归口之外**：若在 `try` 内抛 `HTTPException` 会被通用 `except` 二次包装，因此正文校验由 `_result()` 在所有调用路径统一执行。
 - **预算双保险**：配置层（`load_config`）与端点入口（`max(512, ...)`）各夹紧一次，避免配置文件/环境变量写入小值后再次复发。
+
+---
+
+## 29 v1.14.0–v1.15.0 补充验证记录（UI 复刻一期/二期，2026-11-03 追溯）
+
+> 依据：交接文档 §30/§31、`frontend/src` 现状。两批为**纯前端视觉层**，后端零变更，故无新增 pytest 用例；验收以截图对比 + 前端 build + 原回归集为准。
+
+| 用例 | 类型 | 结果 | 断言/证据 |
+|---|---|---|---|
+| TC-114-01 设计令牌 WeKnora 化 | 人工 | PASS | `tokens.css` 品牌绿 `#07c05f` 系；登录页/对话页 computed style 与 WeKnora 实机一致 |
+| TC-114-02 登录页复刻 | 人工 | PASS | 绿渐变 + 左品牌区 + 右白卡；`doLogin/doRegister/校验/remember` 逻辑零改动 |
+| TC-114-03 对话欢迎态对齐 | 人工 | PASS | 欢迎态与品牌行同构；thread 态样式未动 |
+| TC-115-01 知识库卡片墙 | 人工 | PASS | 搜索真实过滤、三模式排序真实生效、文档卡片网格/空态双 CTA |
+| TC-115-02 智能体卡片网格 | 人工 | PASS | 搜索 + 全部/内置/自定义计数过滤 + 三列网格；配置对话框零改动 |
+| TC-115-03 Onboarding 引导流 | 人工 | PASS | 4 步白卡；`localStorage.zhiku_onboarding_done_v1` 首登弹出、走完消失 |
+| 回归 | pytest | PASS | **212/212**（两批均纯前端）；`npm run build` 通过 |
+
+**待确认**：纯视觉改动未补前端自动化断言，后续如引入 Vitest/Playwright 需回填。
+
+---
+
+## 30 v1.16.0–v1.18.4 补充验证记录（2026-11-03 追溯）
+
+> 依据：`tests/test_weknora_v116~v118c.py` 实际用例（共 20 条）+ 前端人工验收。
+
+### 30.1 v1.16.0 知识库语义搜索（3 条）
+
+| 用例 | 结果 | 断言 |
+|---|---|---|
+| `TestKnowledgeSearch.test_search_hits_and_visibility` | PASS | 命中切片按相似度降序；员工仅见授权文档，管理员全量 |
+| `TestKnowledgeSearch.test_validation` | PASS | 空 `query` 400；`top_k` 越界被夹紧 |
+| `TestKnowledgeSearch.test_hint` | PASS | 文档计数按角色口径返回 |
+
+### 30.2 v1.17.0 多知识库（4 条）
+
+| 用例 | 结果 | 断言 |
+|---|---|---|
+| `TestDbKb.test_default_seed_and_crud` | PASS | 默认库种子幂等；创建/更新/查询一致 |
+| `TestMultiKbFusion.test_vector_search_multi_merges` | PASS | 跨库结果归并后按相似度统一排序 |
+| `TestMultiKbFusion.test_chat_multi_kb_build` | PASS | chat 按 `kb_ids` 装配多 collection |
+| `TestKbApi.test_crud_and_gates` | PASS | 重名 collection / `overlap ≥ size` / 含文档删除均 400 |
+
+### 30.3 v1.18.0 FAQ 直答与 KB 多选（4 条）
+
+| 用例 | 结果 | 断言 |
+|---|---|---|
+| `TestFaqBoost.test_offline_faq_direct_answer` | PASS | FAQ 命中 ≥0.9 直答，不走生成 |
+| `TestFaqBoost.test_default_kb_no_boost_refuse` | PASS | 非 FAQ 库不 boost，低分拒答 |
+| `TestFaqBoost.test_boost_capped` | PASS | 加权后封顶不超过阈值 |
+| `TestChatKbIdsFaq.test_chat_kb_ids_faq_only` | PASS | `kb_ids` 仅 FAQ 时链路可用 |
+
+### 30.4 v1.18.1–v1.18.2 反馈/脱敏/评分（5 条）
+
+| 用例 | 结果 | 断言 |
+|---|---|---|
+| `TestMaskSecrets.test_patterns` | PASS | API key/Token 等敏感串按规则脱敏 |
+| `TestMaskSecrets.test_ts_module_exists` | PASS | 时间戳模块存在且可调用 |
+| `TestFeedbackApi.test_flow` | PASS | 👍/👎/取消三态落库，响应回显 `value` |
+| `TestFeedbackApi.test_gates` | PASS | `value` 越界 400；越权 404 |
+| `TestToolsStage.test_sse_tools_stage_event` | PASS | SSE 阶段事件携带工具阶段 |
+
+### 30.5 v1.18.2–v1.18.3 会话管理与引用评分（4 条）
+
+| 用例 | 结果 | 断言 |
+|---|---|---|
+| `TestSessionMgmt.test_rename_pin_delete` | PASS | 改名/置顶（`📌` 前缀）/删除均生效 |
+| `TestSessionMgmt.test_gates` | PASS | 他人会话统一 404，不泄露存在性 |
+| `TestCitationScore.test_score_in_citations` | PASS | 引用项携带相似度分数 |
+| `TestCitationScore.test_chat_stream_final_carries_score` | PASS | 流式终帧的引用带分数 |
+
+### 30.6 v1.18.4 侧栏收起（1 条人工）
+
+| 用例 | 类型 | 结果 | 断言 |
+|---|---|---|---|
+| TC-1184-01 收起后可恢复 | 人工 | PASS | 收起态 `.zk-toggle` 仍可见；再次点击恢复 232px；`npm run build` 通过 |
+
+---
+
+## 31 v1.19.0–v1.19.4 补充验证记录（2026-11-03 追溯）
+
+> 依据：代码注释、`frontend/src` 现状。**本轮无独立 pytest 文件**，以下为真机 E2E/构建验收结论；自动化缺口标注「待确认」。
+
+| 用例 | 类型 | 结果 | 断言/证据 |
+|---|---|---|---|
+| TC-1190-01 3D 办公室进入与渲染 | 人工 E2E | PASS | `/trae-office` 可进；5 机柜 + 智能体 + 办公室狗渲染正常；无悬浮标签遮挡 |
+| TC-1190-02 机柜简介卡与模拟故障 | 人工 E2E | PASS | 点机柜出简介卡（`RACK_PROFILES`）；故障按钮触发告警态；卡片锚定机柜顶部 2.2m |
+| TC-1190-03 时效检索参数 | 代码走查 | PASS | `_RECENCY_QUERY_RE` 命中 → `topic=news`、`days=2`、`max_results=12` |
+| TC-1191-01 MCP 计算器 SSE 接入 | 人工 E2E | PASS | 集成中心以 `sse` + `127.0.0.1:8327/sse` 接入，`calc` 可调用；非法表达式返回原因 |
+| TC-1191-02 时效召回强化 | 代码走查 | PASS | 补「赛果 比分 战报」+ `exclude_terms` 前瞻词 + 时间戳提示注入 |
+| TC-1192-01 单服务故障隔离 | 人工 E2E | PASS | 一个 MCP 服务不可达仅 WARN 跳过，其余服务与本地工具照常装载 |
+| TC-1193-01 工具箱归位与员工权限 | 人工 E2E | PASS | 工具箱在 admin 管理区；员工进知识库页不再请求 `/api/kbs` |
+| TC-1193-02 会话草稿独立 | 人工 E2E | PASS | 切换会话不串草稿；发送成功清当前草稿 |
+| TC-1194-01 思考过程阶段明细 | 人工 E2E | PASS | `rewrite/retrieve` 完成阶段显示 `detail`，事件形状向后兼容 |
+| TC-1194-02 用户权限三端点 | API 走查 | PASS | 新增/升降级/重置密码；改自己 400、降级最后管理员 400 |
+| TC-1194-03 自定义技能注册 | API 走查 | PASS | `/api/skills` 增删改查；与内置合并；内置不可删 |
+| TC-1194-04 原话复检与网页来源 | 代码走查 | PASS | 话题切换回退原问题检索；`web_sources` 归档并新增「网页」产物类 |
+| 回归 | pytest | PASS | **238/238**（无 v1.19.x 专用用例，包含 v1.19.5 新增 6 条） |
+
+**待确认**：v1.19.0–v1.19.4 无独立 pytest 覆盖；3D 场景交互、MCP 故障隔离、思考过程 `detail` 均依赖人工 E2E，后续建议补 API 层断言与前端关键路径用例。

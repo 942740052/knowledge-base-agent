@@ -173,6 +173,23 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 | `sort_order` | INTEGER DEFAULT 0 | 列表排序 |
 | `seed_version` | INTEGER DEFAULT 0 | 内置种子版本（升级补齐新默认配置用） |
 
+### 3.5 v1.14–v1.19.4 增量表与列（追溯补齐，2026-11-03）
+
+> 事实来源：`src/db.py` 建表/迁移语句与 `tests/test_weknora_v117.py` / `v118b.py`。v1.14.0–v1.16.0 无库表变更（纯前端/检索接口）；v1.18.2/v1.18.4/v1.19.0–v1.19.3 无库表变更。
+
+| 表/列 | 版本 | 关键字段 | 说明 |
+|---|---|---|---|
+| `knowledge_base` | v1.17.0 | `id, name, description, kb_type ∈ document/faq, collection_name(UNIQUE), chunk_size(600), chunk_overlap(100), enabled(1), creator_id→user(id), created_at` | 多知识库注册表；每库独立 Chroma collection；默认库种子 id=1；`collection_name` 建后不可改（向量库路径绑定） |
+| `doc_meta.kb_id` | v1.17.0 | INTEGER DEFAULT 1 | 文档归属知识库；存量数据零迁移（默认落 id=1）；幂等 `ALTER ADD COLUMN` |
+| `qa_record.feedback` | v1.18.1 | INTEGER，`1` 有用 / `-1` 无效 / `NULL` 未评 | 回答反馈；`0` 表示取消，落库时归 NULL；按（`session_id`, `question`）定位 |
+| `skill` | v1.19.4 | `id, skill_id(UNIQUE), name, desc, prompt, created_at` | 自定义技能注册表；`skill_id` 2–32 位小写字母/数字/下划线；与内置 `SKILLS` 合并成技能目录，内置不可删改 |
+
+**无新列的版本**：v1.18.3 会话改名/置顶/删除复用 `session` 表——置顶仍写 `title` 的 `📌` 前缀（`PIN_PREFIX`，v0.6.0 口径），删除同时清理该会话 `qa_record`；v1.19.5 的 `message_usage` 口径修复已并入 §3.4 该行，不新增列。
+
+**索引与幂等**：新表均 `CREATE TABLE IF NOT EXISTS`，`init_db` 内执行；`knowledge_base` 依赖 `collection_name UNIQUE`，`skill` 依赖 `skill_id UNIQUE`。旧库升级无需手工迁移，仅 v1.17.0 的 `doc_meta.kb_id` 通过 `_ensure_columns` 补列。
+
+**待确认**：v1.19.0–v1.19.4 合并提交、无独立迁移记录；上表版本号以代码注释为准。
+
 ---
 
 ## 4 DDL 参考（建表语句）
