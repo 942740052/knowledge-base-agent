@@ -1357,3 +1357,29 @@
 **执行**：单文件 **18 passed**；全量 `pytest tests -q` → **269 passed**（新增 18，既有 251 零回归）。
 
 **未覆盖（P2，下一轮）**：v1.14/v1.15 设计令牌与页面、v1.18.4 渲染效果、v1.19.0 3D 办公室、v1.19.3 工具箱/会话草稿/产物页签，需浏览器 E2E；改写提示词的模型实际遵从度保留人工/在线抽检。
+
+## 34 P2 浏览器 E2E 验证记录（v1.19.9，2026-11-03）
+
+> 文件：`tests/e2e/test_frontend_p2.py`（13 条，真实 Chromium）。运行入口 `tests/e2e/run_e2e.ps1`；未设置 `E2E_BASE_URL` 时整体跳过。环境见测试计划 §10.1（后端 :8000 在线、前端 Vite :5173）。
+
+| 用例 | 对应测试 | 前置 | 操作 | 断言点 | 结果 | 证据 |
+|---|---|---|---|---|---|---|
+| TC-P2-E2E-01 登录页与令牌 | `test_login_page_render_and_mode_switch` | 未登录 | 打开 `/login`，切注册再切回 | 品牌区/4 徽章/4 轮播卡；`--zhiku-primary=#07c05f` 等令牌；按钮背景 `rgb(7,192,95)`、卡片圆角 16px；两表单互切 | PASS | `test_login_page_render_and_mode_switch.png` |
+| TC-P2-E2E-02 登录与欢迎态 | `test_admin_login_and_welcome_state` | 管理员 | 表单登录 | 侧栏/品牌；`.pgt-welcome-zone`；推荐问题≥1；placeholder 含「向知识库提问」；`@` 按钮 | PASS | `test_admin_login_and_welcome_state.png` |
+| TC-P2-E2E-03 知识库页 | `test_kb_overview_render` | 管理员，在线库 2 KB | 进入 `/kb-overview` | 标题/搜索/排序；KB 卡≥1；文档卡≥1；主 CTA「上传…」 | PASS | `test_kb_overview_render.png` |
+| TC-P2-E2E-04 智能体页过滤 | `test_agents_page_render_and_filter` | 管理员，6 个智能体 | 进入 `/agents`，点「内置」再回「全部」 | 3 个过滤按钮；内置过滤后全部带 `.agv-builtin`；数量复原 | PASS | `test_agents_page_render_and_filter.png` |
+| TC-P2-E2E-05 Onboarding | `test_onboarding_flow_and_persistence` | 管理员，无完成标记 | 首登→下一步→跳过→刷新 | `role=dialog`；1/4→2/4；跳过后 localStorage=1；刷新不再出现 | PASS | `test_onboarding_flow_and_persistence.png` |
+| TC-P2-E2E-06 侧栏点击收起 | `test_sidebar_collapse_by_toggle` | 管理员，260px | 点 `.zk-toggle` 两次 | 收起 72px、`is-collapsed`；标签/用户列隐藏；toggle 保留、其余图标隐藏；恢复 260px | PASS | `test_sidebar_collapse_by_toggle.png` |
+| TC-P2-E2E-07 侧栏拖拽 | `test_sidebar_drag_collapse_then_drag_expand` | 管理员，260px | 手柄左拖 -80px，再右拖 +60px | 收起 72px、`zhiku_sidebar_w=200`；右拖恢复 260px、类移除 | PASS | `test_sidebar_drag_collapse_then_drag_expand.png` |
+| TC-P2-E2E-08 办公室路由/HUD | `test_office_route_render_and_hud` | 管理员 | 进入 `/office`，点 HUD 首个角色 | canvas + WebGL；标题/`v6`/`is-live`；HUD 3 卡、小队≥5、视角 3 个；角色卡含简介且无机柜故障键 | PASS | `test_office_route_render_and_hud.png` |
+| TC-P2-E2E-09 机柜简介卡 | `test_office_rack_profile_card_by_canvas_click` | 管理员，场景就绪 | 用 `__traeOffice` 投影 Rack 坐标后真实点击 canvas；再点「模拟故障」 | 命中机柜名、`.bp-intro` 非空、`.bp-chip`≥1、`.bp-fault` 存在；HUD 出现「模块告警」 | PASS | `test_office_rack_profile_card_by_canvas_click.png` |
+| TC-P2-E2E-10 工具箱归位/页签 | `test_toolbox_admin_placement_and_tabs` | 管理员 | 看导航，进入 `/toolbox`，切「技能管理」 | 主导航无工具箱、管理区有；2 页签；`is-on` 与卡片内容随切换更新 | PASS | `test_toolbox_admin_placement_and_tabs.png` |
+| TC-P2-E2E-11 员工端重定向 | `test_employee_toolbox_redirect_and_no_kbs_request` | 员工 | 进入 `/toolbox` 并监听网络 1.5s | 落回 `/`、无 `.tbv-root`、管理区导航不存在；`/api/kbs` 请求为 0；问答欢迎区正常 | PASS | `test_employee_toolbox_redirect_and_no_kbs_request.png` |
+| TC-P2-E2E-12 会话草稿 | `test_chat_session_draft_persisted_and_restored` | 管理员，有历史会话 | 输入草稿→切会话→点「新对话」 | `sessionStorage.zhiku_drafts.__new__` 等于草稿；welcome 输入框恢复草稿 | PASS | `test_chat_session_draft_persisted_and_restored.png` |
+| TC-P2-E2E-13 产物页签 | `test_artifacts_tabs_and_empty_or_cards` | 管理员，30 条产物 | 进入 `/artifacts`，切「图片」再回「全部」 | 7 页签；`is-on` 正确；图片卡徽标全为「图片」或空态；全部数量复原 | PASS | `test_artifacts_tabs_and_empty_or_cards.png` |
+
+**执行**：`tests/e2e/run_e2e.ps1` → **13 passed / 37.44s**；全量 `pytest tests -q` → **269 passed, 13 skipped**（未设置 `E2E_BASE_URL` 时 E2E 整体跳过）。
+
+**证据**：`tests/e2e/artifacts/` 下每例 `<测试名>.png` 与 `.log`，失败自动加 `FAIL__` 前缀；汇总 `junit.xml`。
+
+**仍需人工**：<960px 窄视口视觉走查、轮播动画观感、3D 光影材质观感、真实模型答复质量（E2E 不验证语义）。

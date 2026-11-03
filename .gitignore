@@ -43,6 +43,8 @@ desktop.ini
 .pytest_cache/
 .coverage
 htmlcov/
+# 浏览器 E2E 证据产物（截图 / 控制台日志 / junit.xml，本地生成，跑 tests/e2e/run_e2e.ps1 可重建）
+tests/e2e/artifacts/
 # 测试用临时种子文档（tests/test_web_admin_v060.py 生成，不入库）
 data/_test_seed_*.md
 

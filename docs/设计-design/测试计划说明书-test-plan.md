@@ -160,3 +160,54 @@
 
 - 单文件：`pytest tests/test_weknora_v119x_p1.py -q` → **18 passed**。
 - 全量：`pytest tests -q` → **269 passed**（既有 251 零回归 + 新增 18）。
+
+## 10 浏览器 E2E 补齐：P2 四组（v1.19.9，2026-11-03）
+
+- **目标**：把 §8.1 / §9.2 保留的 P2 四组，用真实浏览器跑通并固化为可重复脚本；不使用 jsdom/静态断言替代。
+- **方案**：Playwright（Python venv 已装 1.64.0，Chromium headless）+ pytest；新增 `tests/e2e/`，以 `E2E_BASE_URL` 作为开关，未设置时整目录跳过（不拖慢常规 `pytest tests`）。
+- **入口**：`tests/e2e/run_e2e.ps1`（默认 `E2E_BASE_URL=http://127.0.0.1:5173`）。
+
+### 10.1 环境口径
+
+| 项 | 实际值 |
+|---|---|
+| 后端 | FastAPI `127.0.0.1:8000`，在线库（`/api/health` → `offline:false`），**不带 `--reload`** |
+| 前端 | Vite 开发服务 `127.0.0.1:5173`，`vite.config.ts` 将 `/api` 代理到 8000 |
+| 入口 URL | `http://127.0.0.1:5173/login`（登录后进入 `/`） |
+| 浏览器 | Playwright Chromium headless，视口 1440×900，`locale=zh-CN` |
+| 账号 | `e2e_admin` / `e2e_emp`，密码 `e2e123456`（均已注册于在线 `app.db`） |
+
+### 10.2 用例与结果
+
+| # | 版本 | 用例 | 前置 | 关键断言 | 结果 |
+|---|---|---|---|---|---|
+| 1 | v1.14 | 登录页渲染 + 登录/注册切换 + 设计令牌 | 未登录 | `.lg-root/.lg-brand` 可见；4 个特性徽章 + 4 张轮播卡；`--zhiku-primary=#07c05f`、`--zhiku-radius-lg=14px`、`--sidebar-w=260px`；提交按钮实际 `rgb(7,192,95)`、卡片圆角 16px；`.lgf-outline` 双向往返 | PASS |
+| 2 | v1.14/v1.15 | 管理员登录 + 欢迎态 | 管理员 | 侧栏与品牌名；欢迎区 `.pw-title/.pw-sub`；推荐问题 `.pw-chip`≥1；输入框 placeholder 含「向知识库提问」；`@` 按钮在 | PASS |
+| 3 | v1.15 | 知识库页真实渲染 | 管理员 | `.kb-title` 含「知识库」；搜索框/排序可见；`.kb-kb-card`≥1（在线库 2 个 KB）；文档卡≥1；主 CTA 为「上传…」 | PASS |
+| 4 | v1.15 | 智能体页渲染 + 过滤 | 管理员 | 6 张 `.agv-card-wrap`；3 个过滤按钮；「内置」过滤后全部带 `.agv-builtin`；回「全部」数量复原 | PASS |
+| 5 | v1.15 | Onboarding 流程与持久化 | 管理员且无完成标记 | 弹层 `role=dialog`；步骤 1/4→2/4 标题切换；跳过写 `zhiku_onboarding_done_v1=1`；刷新后不再出现 | PASS |
+| 6 | v1.18.4 | 侧栏点击收起/展开 | 管理员，260px | 收起后 `.zk-sidebar.is-collapsed`、宽度 72px；导航文案/用户列隐藏；toggle 仍在，其余顶部图标隐藏；再点恢复 260px | PASS |
+| 7 | v1.18.4 | 侧栏拖拽收起 + 右拖展开 | 管理员，260px | 手柄左内侧拖 -80px → 收起 72px 且 `zhiku_sidebar_w=200`；收起态右拖 +60px → 恢复 260px | PASS |
+| 8 | v1.19.0 | `/office` 路由 + WebGL + HUD | 管理员 | `.office-stage canvas` 存在且取到 WebGL 上下文；标题/`v6`/`is-live`；HUD 3 卡；小队 `.hud-bot`≥5；视角按钮 3 个；HUD 角色入口真实点击弹卡 | PASS |
+| 9 | v1.19.0 | 3D 机柜简介卡（canvas 实点） | 管理员，场景就绪 | 用既有 `window.__traeOffice` 将 `Rack_0x` 投影到屏幕坐标后真实 `mouse.click`；命中后 `.bp-title` 为机柜名、`.bp-intro` 非空、`.bp-chip`≥1、`.bp-fault` 存在；点「模拟故障」后 `.hud-ev` 出现「模块告警」 | PASS |
+| 10 | v1.19.3 | 工具箱归位 + 两页签 | 管理员 | 主导航无「工具箱」、管理区导航有；`/toolbox` 两页签；默认 MCP 服务、切「技能管理」后 `is-on` 与卡片内容更新 | PASS |
+| 11 | v1.19.3 | 员工端 `/toolbox` 重定向 + 不请求 `/api/kbs` | 员工 | 管理区导航不存在；访问 `/toolbox` 落到 `/` 且无 `.tbv-root`；全程网络监听 `/api/kbs` 为空 | PASS |
+| 12 | v1.19.3 | 会话草稿写入与恢复 | 管理员，有历史会话 | 输入后切会话 → `sessionStorage.zhiku_drafts.__new__` 等于草稿；点「新对话」→ welcome 输入框恢复该草稿 | PASS |
+| 13 | v1.19.3 | 产物页签过滤 | 管理员，在线库 30 条产物 | 7 个页签；「图片」页签 `is-on`，卡片徽标全为「图片」或显示空态；回「全部」数量复原 | PASS |
+
+### 10.3 证据与可重复性
+
+- 证据目录：`tests/e2e/artifacts/`，每个用例一份全页截图 `<用例名>.png` + 控制台日志 `<用例名>.log`；失败用例自动前缀 `FAIL__`；汇总 `junit.xml`。
+- 重复执行：`.\tests\e2e\run_e2e.ps1`；单条：`pytest tests/e2e/test_frontend_p2.py::test_xxx -v`（需先设置 `E2E_BASE_URL`）。
+- 常规全量：未设置 `E2E_BASE_URL` 时 13 条整体 `skipped`，不影响离线回归。
+
+### 10.4 降级与仍需人工
+
+- 本轮四组 **均可自动化，无降级**。
+- 仍需人工：真实移动端/平板窄视口（<960px）视觉走查；登录页轮播动画的观感与节奏；3D 场景光影/材质观感；真实模型答复质量（E2E 只验证渲染与交互，不验证语义正确性）。
+- 数据前置敏感：知识库页断言依赖在线库至少 1 个 KB、产物页依赖 ≥10 条产物、草稿用例依赖至少 1 个历史会话；换库后需先造数，否则对应用例应视为「前置不满足」而非功能失败。
+
+### 10.5 执行记录
+
+- 浏览器 E2E：**13 passed / 37.44s**（Chromium headless）。
+- 全量离线回归：`pytest tests -q` → **269 passed, 13 skipped**（skip 即 E2E 未启用）。
