@@ -1304,3 +1304,27 @@
 | 回归 | pytest | PASS | **238/238**（无 v1.19.x 专用用例，包含 v1.19.5 新增 6 条） |
 
 **待确认**：v1.19.0–v1.19.4 无独立 pytest 覆盖；3D 场景交互、MCP 故障隔离、思考过程 `detail` 均依赖人工 E2E，后续建议补 API 层断言与前端关键路径用例。
+
+## 32 v1.19.x P0 自动化补齐验证记录（v1.19.7，2026-11-03）
+
+> 文件：`tests/test_weknora_v119x_p0.py`（13 条，全离线）。只覆盖越权/权限/数据一致性与安全边界，不修改业务逻辑。
+
+| 用例 | 对应测试 | 类型 | 结果 | 断言要点 |
+|---|---|---|---|---|
+| TC-119X-01 员工不可新增账号 | `TestAdminCreateUser::test_employee_cannot_create_user` | 接口 | PASS | 员工 POST `/api/admin/users` → 403 |
+| TC-119X-02 账号创建角色/校验 | `TestAdminCreateUser::test_create_roles_and_validation` | 接口 | PASS | employee/admin 均可建；弱密码 400；重名 400；非法角色 400；空用户名 400 |
+| TC-119X-03 员工不可改角色 | `TestAdminRoleChange::test_employee_cannot_change_role` | 接口 | PASS | 员工 PATCH 他人角色 → 403 |
+| TC-119X-04 改角色护栏与即时生效 | `TestAdminRoleChange::test_guards_and_immediate_effect` | 接口 | PASS | 改自己 400；非法角色 400；不存在 404；升 admin 重登放行、降 employee 重登 403 |
+| TC-119X-05 员工不可重置密码 | `TestAdminResetPassword::test_employee_cannot_reset` | 接口 | PASS | 员工 POST `reset-password` → 403 |
+| TC-119X-06 重置密码护栏与凭据一致性 | `TestAdminResetPassword::test_reset_guards_and_login_effect` | 接口 | PASS | 弱密码 400；不存在 404；`cli_user` 400；重置后旧密码 401、新密码 200 |
+| TC-119X-07 技能读写权限 | `TestSkillsRegistry::test_read_all_write_admin_only` | 接口 | PASS | 未登录 401；员工可读内置技能（`builtin=true`）；员工增改删 → 403 |
+| TC-119X-08 技能校验与内置保护 | `TestSkillsRegistry::test_validation_and_builtin_protection` | 接口 | PASS | ID 格式 400；名称/提示词空 400；与内置重名 400；PATCH 内置 404；DELETE 内置 400 |
+| TC-119X-09 自定义技能 CRUD 与唯一性 | `TestSkillsRegistry::test_custom_crud_and_uniqueness` | 接口 | PASS | 创建 200；重复 400；改名后旧 ID 消失；删除后 404 |
+| TC-119X-10 自定义技能真实消费 | `TestSkillsRegistry::test_custom_skill_consumed_by_agents` | 接口+单测 | PASS | catalog 含新技能；POST agent 接受；`build_skill_prompt` 返回原文；未知技能仍 400 |
+| TC-119X-11 计算器四则运算放行 | `TestMcpCalcWhitelist::test_arithmetic_allowed` | 单测 | PASS | `2+3*4=14`、`(1+3)*2=8`、`7/2=3.5` |
+| TC-119X-12 计算器非算术拒绝 | `TestMcpCalcWhitelist::test_non_arithmetic_blocked` | 单测 | PASS | `__import__`/字母/分号/引号/列表一律「仅支持」，不进 `eval` |
+| TC-119X-13 计算器异常降级 | `TestMcpCalcWhitelist::test_bad_expression_returns_reason_not_crash` | 单测 | PASS | `1/0`、`1+` 返回「表达式错误」而非抛异常 |
+
+**执行**：2026-11-03 全量 `pytest tests -q` → **251/251 PASS**（新增 13 条全绿，既有 238 条无回归）。
+
+**未覆盖（P1/P2，详见测试计划 §8.2）**：v1.14/v1.15/v1.18.4/v1.19.3 前端展示与交互、v1.19.0 3D 场景、v1.19.0/1 时效检索参数、v1.19.2 MCP 故障隔离、v1.19.4 SSE `detail` 与 `web_sources`、改写提示词语义；「降级最后一名管理员」被自锁护栏先行拦截，接口层不可达。
