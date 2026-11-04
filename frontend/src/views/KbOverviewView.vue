@@ -53,7 +53,15 @@
     </section>
 
     <!-- ===== 文档卡片网格（WeKnora KB 卡风格） ===== -->
-    <div class="kb-grid">
+    <!-- v1.20.3（V-02）：请求未返回时用加载态，先渲染骨架而非「暂无文档 / 0 篇」 -->
+    <div v-if="loading" class="kb-loading" aria-label="正在加载知识库文档" aria-busy="true">
+      <article v-for="n in 3" :key="n" class="kb-skel-card">
+        <div class="kb-skel-line is-wide"></div>
+        <div class="kb-skel-line"></div>
+        <div class="kb-skel-line is-short"></div>
+      </article>
+    </div>
+    <div v-else class="kb-grid">
       <article v-for="d in filtered" :key="d.source" class="kb-card" @click="goDetail()">
         <div class="kb-card-top">
           <span class="kb-card-ic"><AppIcon :name="fileIcon(d.source)" :size="18" /></span>
@@ -69,7 +77,7 @@
       </article>
     </div>
     <!-- WeKnora 式空态 -->
-    <div v-if="!filtered.length" class="kb-empty">
+    <div v-if="!loading && !filtered.length" class="kb-empty">
       <div class="kb-empty-ic"><AppIcon name="library" :size="30" /></div>
       <div class="kb-empty-title">{{ search ? '没有匹配的文档' : '暂无文档' }}</div>
       <div class="kb-empty-desc">{{ search ? '换个关键词试试' : (isAdmin ? '点击右上角「上传文档」添加第一个文档' : '管理员上传文档后将在此显示') }}</div>
@@ -81,17 +89,17 @@
     <!-- ===== 数据带（保留信息价值，视觉随令牌） ===== -->
     <section class="kb-stats" aria-label="知识库规模">
       <div class="kb-stat">
-        <div class="kb-stat-num">{{ statDocs }}<span class="kb-stat-unit">篇</span></div>
+        <div class="kb-stat-num">{{ loading ? '—' : statDocs }}<span v-if="!loading" class="kb-stat-unit">篇</span></div>
         <div class="kb-stat-label">文档</div>
       </div>
       <div class="kb-stat-sep" role="presentation"></div>
       <div class="kb-stat">
-        <div class="kb-stat-num">{{ statChunks }}<span class="kb-stat-unit">块</span></div>
+        <div class="kb-stat-num">{{ loading ? '—' : statChunks }}<span v-if="!loading" class="kb-stat-unit">块</span></div>
         <div class="kb-stat-label">切块</div>
       </div>
       <div class="kb-stat-sep" role="presentation"></div>
       <div class="kb-stat">
-        <div class="kb-stat-num">{{ statSections }}<span class="kb-stat-unit">节</span></div>
+        <div class="kb-stat-num">{{ loading ? '—' : statSections }}<span v-if="!loading" class="kb-stat-unit">节</span></div>
         <div class="kb-stat-label">内容节</div>
       </div>
     </section>
@@ -206,6 +214,8 @@ const isAdmin = auth.isAdmin
 interface DocRow { source: string; chunks: number; sections: string[]; pct: number }
 
 const docs = ref<DocRow[]>([])
+// v1.20.3（V-02）：区分「请求未返回」与「确实为空」，杜绝首帧 0 条闪烁
+const loading = ref(true)
 // v1.17 多知识库
 const kbs = ref<any[]>([])
 const kbFilter = ref<number | null>(null)
@@ -336,6 +346,7 @@ const statChunks = computed(() => docs.value.reduce((a, d) => a + d.chunks, 0))
 const statSections = computed(() => docs.value.reduce((a, d) => a + (d.sections?.length || 0), 0))
 
 async function loadDocs() {
+  loading.value = true
   try {
     const { data } = await api.get('/docs', kbFilter.value ? { params: { kb_id: kbFilter.value } } : {})
     const max = Math.max(1, ...data.map((d: any) => d.chunks || 0))
@@ -347,6 +358,8 @@ async function loadDocs() {
     }))
   } catch {
     docs.value = []
+  } finally {
+    loading.value = false
   }
 }
 
@@ -483,6 +496,32 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 14px;
+}
+/* v1.20.3（V-02）：首帧加载骨架（数据返回前不渲染空态与 0 值统计） */
+.kb-loading {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+.kb-skel-card {
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 10px;
+  cursor: default; pointer-events: none;
+}
+.kb-skel-line {
+  height: 10px; border-radius: 6px;
+  background: linear-gradient(90deg, var(--zhiku-border) 25%, var(--zhiku-card) 50%, var(--zhiku-border) 75%);
+  background-size: 200% 100%;
+  animation: kb-skel 1.2s ease-in-out infinite;
+}
+.kb-skel-line.is-wide { width: 62%; height: 14px; }
+.kb-skel-line.is-short { width: 38%; }
+@keyframes kb-skel {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 .kb-card {
   background: var(--zhiku-card);

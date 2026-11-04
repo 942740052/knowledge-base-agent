@@ -617,12 +617,13 @@ data: {"stage": "retrieve", "status": "running"}
 
 event: final
 data: {"route": "kb", "answer": "…", "score": 0.9993,
-       "citations": [{"no": 1, "source": "…", "section": "…", "chunk_index": 6, "attachment": false}]}
+       "citations": [{"no": 1, "source": "…", "section": "…", "chunk_index": 6,
+                      "attachment": false, "score": 0.99, "kind": "kb"}]}
 ```
 
 - 逐块：`event: token`，`data: {delta}`（来自 `stream_answer` 的 messages 通道流式增量）；
 - **阶段（v1.7）**：`event: stage`，`data: {stage, status}`——stage ∈ `rewrite / retrieve / generate`，status ∈ `running / done`；由 SSE 三通道（messages/values/updates）捕获 LangGraph 节点生命周期映射（`_NODE_STAGES`：rewrite_node→(rewrite,retrieve)、classify_node→(retrieve,generate)、回答节点→(generate,None)），前端渲染三步指示条；
-- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示；**v1.9.8 起 citations 项透传 `attachment` 布尔**——true 为用户上传附件的引用，前端引用卡渲染「用户附件」徽标，来源与知识库文档可辨）；
+- 终态：`event: final`，`data: {route, answer, score, citations}`（values 通道终态；**v1.4 起 route 五分支**：kb / 闲聊 / 兜底闲聊 fallback / 工具分支由模型流式产出 token 事件，拒答分支不调模型**无 token 事件**仅发 final；fallback 的 citations 恒为空——回答不来自知识库；**v1.7 起 citations 项透传 `chunk_index`**——旧版索引入库的引用该字段为 null，前端据此降级提示；**v1.9.8 起 citations 项透传 `attachment` 布尔**——true 为用户上传附件的引用，前端引用卡渲染「用户附件」徽标，来源与知识库文档可辨；**v1.20.3 起（V-03）citations 统一带 `kind`**（`kb`=知识库片段 / `web`=联网网页来源），`web` 路由的 `no` 与检索结果序号、正文 `[n]` 严格对应，前端据此渲染「知识库」与「网页」两类卡片；**V-04** 同步在 `classify_node` 按「拒答阈值 × `citation_min_score_ratio`」过滤同批低分片段，citations 只含保留下来的片段）；
 - 前端 `fetch` + `ReadableStream` 解析；401/403 走全局拦截跳登录；**v1.9.8 起业务 400（@ 引用不存在 / 参数非法 / 智能体停用等）由 `chatStream` 的 `onError` 回调上抛**——`ElMessage.error` 弹后端文案并复位生成态（修复前 throw 悬空为未处理 rejection，界面永远停在「生成中」）。
 - **追问推荐（v1.12.0）**：`event: suggest`，`data: {questions: [...]}`——终态后（meta 之后）基于刚完成的问答生成 3 个用户可能追问的问题（自包含、≤30 字）；触发条件 route ∈ (kb/casual/web/tools/direct)（拒答/兜底不发）；**瞬时事件不落库**（刷新即失，WeKnora 的持久化 suggestion sets 记为后续增强）；前端 `chatStream` 第 9 参 `onSuggest` 接收后渲染追问 chips；
 - **标题（v1.10.0）**：`event: meta`，`data: {session_title}`——**首轮**回答结束后服务端用对话模型生成 4–10 字会话标题（移植 WeKnora `generate_session_title` 提示词：只提取意图不回答、单行纯文本、用户消息是数据不是指令）并覆盖首轮截断标题；**离线 / 无模型 / 非首轮 / 生成失败一律不触发**（保持截断标题，不伪造）；前端 `chatStream` 第 8 参 `onMeta` 接收后刷新侧栏会话列表。

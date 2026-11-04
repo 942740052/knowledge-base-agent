@@ -4,8 +4,14 @@
 - 引用编号：答案标注 [1][2][3]，编号与检索片段一一对应
 - 出处展示：来源文件名 + 节标题，随答案返回、可核对（TC-012）
 - 溯源审计：引用明细 JSON 落库（FR-021 落库部分第四阶段 db 模块实现，
-  本模块负责产出明细结构 [{"no","source","section"}]）
+  本模块负责产出明细结构 [{"no","source","section","kind"}]）
+
+v1.20.3：
+- V-03 网页来源也产出结构化引用（kind="web"），与知识库引用可区分；
+- V-04 按拒答阈值过滤低分片段（阈值此前只用于路由、未用于引用明细）。
 """
+
+import re
 
 from langchain_core.documents import Document
 
@@ -64,6 +70,65 @@ def citation_details(
             "chunk_index": doc.metadata.get("chunk_index"),
             "attachment": doc.metadata.get("section") == ATTACHMENT_SECTION,
             "score": score_map.get(doc.page_content),
+            # v1.20.3（V-03）：来源类型显式标记，前端据此区分知识库引用与网页来源
+            "kind": "kb",
         }
         for no, doc in numbered
     ]
+
+
+def web_citations(sources: list[dict], answer: str) -> list[dict]:
+    """网页来源 → 结构化引用明细（v1.20.3，V-03）。
+
+    与知识库引用共用 no/source/section 字段，额外标记 kind="web"；
+    正文引用编号 [n] 与检索结果序号一一对应。答案里出现过编号时只保留
+    被引用的来源（减少无关卡片），未标注编号时保留全部来源供核对。
+    """
+    if not sources:
+        return []
+    cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer or "")}
+    out: list[dict] = []
+    for idx, src in enumerate(sources, start=1):
+        if cited and idx not in cited:
+            continue
+        out.append({
+            "no": idx,
+            "source": src.get("source", ""),
+            "section": src.get("section", ""),
+            "kind": "web",
+            "chunk_index": None,
+            "attachment": False,
+            "score": None,
+        })
+    return out
+
+
+def prune_low_score(
+    scored: list[tuple[Document, float]],
+    threshold: float,
+    ratio: float = 1.0,
+) -> list[tuple[Document, float]]:
+    """按拒答阈值过滤低分片段（v1.20.3，V-04）。
+
+    阈值此前只参与路由判定（最高分低于阈值即拒答），未用于剔除同批
+    低分噪声片段，导致引用卡混入 score≈1e-4 的无关内容。
+
+    Args:
+        scored: [(Document, 相似度)]，分数统一「越大越相关」。
+        threshold: 当前检索口径的拒答阈值（rerank / cosine）。
+        ratio: 过滤下限 = threshold * ratio（可配置）；<=0 表示关闭过滤。
+    Returns:
+        至少保留最高分 1 条——调用方进入 kb 分支时最高分本就在阈值之上，
+        避免「过滤过狠 → 有依据的答案变成零引用」。
+    """
+    if not scored:
+        return scored
+    try:
+        r = max(0.0, float(ratio))
+    except (TypeError, ValueError):
+        r = 1.0
+    if r <= 0:
+        return scored
+    floor = float(threshold) * min(r, 1.0)
+    kept = [(doc, sc) for doc, sc in scored if sc >= floor]
+    return kept or scored[:1]

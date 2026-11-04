@@ -16,6 +16,9 @@ export interface Citation {
   attachment?: boolean
   /** 相似度（v1.18.3）：片段卡徽章；旧调用缺省无 */
   score?: number | null
+  /** 来源类型（v1.20.3，V-03）：kb=知识库片段 / web=联网网页来源；
+      历史旧数据无此字段，按知识库渲染 */
+  kind?: 'kb' | 'web'
 }
 
 export interface ChunkInfo {

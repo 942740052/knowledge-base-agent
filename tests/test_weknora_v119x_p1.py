@@ -414,7 +414,16 @@ class TestWebSourcesStructure:
             {"source": "https://news.example/b", "section": "赛程公布"},
         ]
         history = get_history(cfg2.db_path_abs, "p1-web")
-        assert history and history[0]["citations"] == state["web_sources"]
+        assert history
+        # v1.20.3（V-03）：联网引用升级为结构化明细（kind 区分来源类型，
+        # no 与正文 [n] / 检索结果序号一致），不再直接落 web_sources 原结构
+        cites = history[0]["citations"]
+        assert cites == [
+            {"no": 1, "source": "https://news.example/a", "section": "瑞士轮第三日赛果",
+             "kind": "web", "chunk_index": None, "attachment": False, "score": None},
+            {"no": 2, "source": "https://news.example/b", "section": "赛程公布",
+             "kind": "web", "chunk_index": None, "attachment": False, "score": None},
+        ]
 
 
 class TestRewritePromptTopicSwitch:

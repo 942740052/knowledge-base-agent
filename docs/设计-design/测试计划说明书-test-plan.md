@@ -205,7 +205,12 @@
 ### 10.4 降级与仍需人工
 
 - 本轮四组 **均可自动化，无降级**。
-- 仍需人工：真实移动端/平板窄视口（<960px）视觉走查（v1.20.1 已补自动化用例，见 §12；仅剩设备级观感）；登录页轮播动画的观感与节奏；3D 场景光影/材质观感；真实模型答复质量（E2E 只验证渲染与交互，不验证语义正确性）。
+- **状态更新（v1.20.2 人工走查代验，2026-11-05）**：原「仍需人工」四项均已完成机器代验，结论与证据见 `docs/审查-review/v1.20.2-manual-audit/走查报告-manual-audit-v1.20.2.md`（80 张截图同目录）。
+  - 窄视口视觉走查（<960px，768×1024 / 900×768 / 900×889 / 1440×900）：**已代验**——4 视口 × 5 页无横向滚动、无硬裁切、无导航重叠、输入区未遮挡；仅剩真机触屏手感 → **待人工**。
+  - 登录页轮播观感与节奏：**已代验**——4 卡 / 4s 每卡 / 约 1s 交叉淡入 / 16s 循环，无跳变闪白；节奏好坏 → **待人工**。
+  - 3D 场景光影/材质观感：**已代验**——HUD 与画布零重叠、机柜卡字段齐全、静态未见穿模或明显接缝；**真机 GPU 光影与流畅度待人工**（本机 headless 为 SwiftShader 软件渲染，21.5 FPS 不可外推）。
+  - 真实模型答复质量：**已代验（抽检 5 条）**——`kb` 2 条正确且 `[1]` 与原文吻合，`web` 2 条与公开资料一致但 `citations=[]` 无引用卡，1 条归属类问题（「我们公司 2026 Q4 营收目标」）未拒答且主体错配；抽检不等于评测集，整体语义质量 → **待人工抽检**。
+- 快捷键与拖拽上传补充口径：`Ctrl+K` 生效；`Ctrl+N` / `Ctrl+F` / 拖拽上传**实测未生效**，与 `docs/计划-plan/TodoList.md` 的「暂缓 / 仅样式」一致，属已知未实现，不作为本轮缺陷。
 - 数据前置敏感：知识库页断言依赖在线库至少 1 个 KB、产物页依赖 ≥10 条产物、草稿用例依赖至少 1 个历史会话；换库后需先造数，否则对应用例应视为「前置不满足」而非功能失败。
 
 ### 10.5 执行记录
@@ -306,3 +311,46 @@
 - 全量回归：`pytest tests -q` → **278 passed, 16 skipped, 2 warnings（232.41s）**（v1.20.1 基线 274 passed / 16 skipped）。
 - 真实库 dry-run：`python src/main.py cleanup-sessions` → **0 条待处理**（未加 `--apply`）。
 - 前端：本轮不涉及，未执行 `npm run build`。
+
+## 13 回归补充：v1.20.3 人工走查四条修复（2026-11-05）
+
+- **范围**：V-01 主语错配（内部组织问题拒答）/ V-03 联网引用卡 / V-04 引用噪声阈值 / V-02 首帧空态与导航高亮。V-05、V-06、V-07 按约定不动。
+- **策略**：判定逻辑走离线单测（不调模型）；引用链路走真实后端复测（D2/D3/D4/D5，新 thread_id）；前端行为走既有浏览器 E2E + 一次真实 UI 观察。
+
+### 13.1 新增用例（`tests/test_v1203_audit_fixes.py`，14 条）
+
+| 组 | 用例 | 关键断言 |
+|---|---|---|
+| V-01 | `test_internal_org_question_positive` | 「我们公司 2026 Q4 营收目标」「我司…」「本部门…」「我们 … 营收目标」命中 |
+| V-01 | `test_internal_org_question_public_knowledge_not_misfired` | 「大模型幻觉成因」「LangGraph 存储」「大模型内部注意力机制」「Transformer 内部结构」不命中 |
+| V-03 | `test_web_citations_numbering_and_kind` | 正文 [1][3] → citations 只含 no=1/3，`kind="web"`，`chunk_index=None` |
+| V-03 | `test_web_citations_without_markers_keeps_all` | 正文无编号时保留全部来源（不产生零引用） |
+| V-03 | `test_web_citations_empty_sources` / `test_kb_citation_details_have_kind` | 空来源返回 []；知识库条 `kind="kb"` |
+| V-04 | `test_prune_low_score_filters_noise` | 0.99 保留，0.01 / 1e-4 过滤 |
+| V-04 | `test_prune_low_score_ratio_zero_disables_filter` | `ratio=0` 关闭过滤，全量保留 |
+| V-04 | `test_prune_low_score_never_returns_empty` | 阈值高于最高分时仍保留最高分 1 条（防止「有依据却零引用」） |
+| V-04 | `test_prune_low_score_keeps_relative_boundary` | `ratio=0.5` 保留 ≥0.25 的两条 |
+| 分流 | `test_export_citations_web_route` / `kb_route` / `refuse_route_empty` | web/kb/refuse 三路由引用出口一致 |
+
+### 13.2 既有用例调整
+
+- `tests/test_weknora_v119x_p1.py` 联网引用落库断言：由「`citations == web_sources` 原结构」改为结构化明细（`no`/`source`/`section`/`kind="web"` 等），与 V-03 新口径对齐。
+
+### 13.3 真实链路复测（修复后，2026-11-05）
+
+| 用例 | 修复前 | 修复后 | 结论 |
+|---|---|---|---|
+| D5 我们公司 2026 Q4 营收目标 | `web` 14.62s / 未拒答 / 主体错配 | **`refuse` 3.92s / 零 token / 明确拒答** | ✅ V-01 |
+| D2 差旅报销审批流程 | `kb` 引用 4 条（3 条 score≈1e-4 噪声） | **`kb` 引用 1 条（faq.md，score≈0.96）** | ✅ V-04 |
+| D3 LangGraph checkpointer 存储 | `web` 10.51s / `citations=[]` | **`web` 12.16s / 3 条 `kind=web`** | ✅ V-03 |
+| D4 2026 世界杯冠军 | `web` 12.02s / `citations=[]` | **`web` 12.59s / 4 条 `kind=web`，正文 [1][3][4][5] 对上** | ✅ V-03 |
+| D1 大模型幻觉成因（对照） | `kb` 4.83/6.87s | `kb` 4.84/6.84s，引用一致 | ✅ 未误伤 |
+
+- 前端真实 UI 观察：D4 同题在页面发起，引用卡出现 4 个「网页」徽标，展开后标题与 URL 可核对（`https://zh.wikipedia.org/…`），截图 `docs/审查-review/v1.20.2-manual-audit/after-v1203-web-citation.png`。
+- 已知未处理：D3 检索结果中有一条 `fao.org` 的 404 页面被模型引用（搜索源质量问题，非引用结构问题），本轮不扩大改动，记录待后续评估。
+
+### 13.4 执行记录
+
+- `pytest tests -q` → **291 passed, 16 skipped**（203.54s；skip 为未启用 E2E）。
+- `npm run build` → **通过**（vue-tsc + vite，901ms）。
+- `tests/e2e/run_e2e.ps1` → **16 passed / 29.39s**（含 `test_kb_overview_render`；骨架卡使用独立类名，避免被「数据已到」等待误判）。

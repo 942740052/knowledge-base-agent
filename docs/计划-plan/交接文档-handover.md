@@ -2121,3 +2121,82 @@ UI 实机走查确认的 11 条，严格按清单修复，未扩大改动；纯�
 
 - 版本：**v1.20.2**（乱码会话清洗脚本化 + 三条口径留痕）。
 - master 提交 + `backup/v1.20.1` 快照（提交前 HEAD）+ tag **v1.20.2**，随 master 推送 Gitee。
+
+## 46. 人工走查「机器代验」（v1.20.2 审查轮，2026-11-05）
+
+### 46.1 背景与边界
+
+用户在 v1.20.2 审查轮排定顺序：**先人工走查，再做功能活（FR-013 / FR-039）**。本轮只做走查，功能活未动。
+
+- **只观测**：不改产品代码、不改提示词、不改配置；发现真缺陷只记录 + 给最小修复建议（未落地）。
+- **不污染在线库**：抽检问答会留痕（5 条一次性会话），未上传文件、未批量建会话。
+- **不推 Git**：本轮为审查，文档改动等用户确认报告后再决定是否提交。
+
+### 46.2 环境与执行方式
+
+| 项 | 实际值 |
+|---|---|
+| 后端 | FastAPI `127.0.0.1:8000`，**不带 `--reload`** |
+| 前端 | Vite `127.0.0.1:5173`（`/api` 代理 8000） |
+| 账号 | `e2e_admin` |
+| 工具 | Playwright Python 1.64.0 + Chromium headless；指标用 `requestAnimationFrame` / DOM 几何量采集 |
+| 截图 | **80 张**，落 `docs/审查-review/v1.20.2-manual-audit/`（命名 `A1-1440x900-新对话.png`） |
+| 中间脚本 | `d:\学习\_tmp_audit\`（一次性，未纳入仓库） |
+
+### 46.3 代验结论（详见走查报告）
+
+- **阻断 0**；**影响使用 3**：V-01 归属类问题（「我们公司 2026 Q4 营收目标」）未拒答且主体错配（把博通指引当本公司目标，同段自相矛盾）／V-02 切页首帧渲染「暂无文档 0 篇 0 块 0 节」假空态（≤50ms 被真实数据替换）+ 导航高亮滞后 1 帧／V-03 `web` 路由 `final.citations=[]`，正文 `[n]` 无引用卡可核对。
+- **观感 3**：V-04 引用卡混入 `score≈0.0001` 无关片段（D2 4 条中 3 条噪声）／V-05 侧栏收起首帧标签瞬隐、图标先跳到居中再随面板左移（约 100–150ms 完成，轻微顿挫）／V-06 3D 默认构图主体偏下、顶部留白大、最右侧桌体贴画布右缘。
+- **待确认 1**：V-07 智能体页自定义智能体标题色比内置浅。
+- **已知未实现**：`Ctrl+K` 生效；`Ctrl+N` / `Ctrl+F` / 拖拽上传实测未生效（`frontend/src` 全库无 drop 监听、仅 `Ctrl+K`），与 TodoList「暂缓 / 仅样式」一致，不计为本轮缺陷。
+- **量化证据**：4 视口 × 5 页 `scrollWidth == clientWidth`、`clipped=0`、`navOverlaps=[]`、输入区 `bottomGap` 302–430px；页面切换 FPS 60.2–60.8、登录页 60.3；3D 空闲 21.5 / 问答后 20.9（**SwiftShader 软件渲染，不可外推真机**）；轮播 4 卡 / 4s / ~1s 交叉淡入 / 16s 循环。
+
+### 46.4 证据路径
+
+- 报告：`docs/审查-review/v1.20.2-manual-audit/走查报告-manual-audit-v1.20.2.md`
+- 截图：同目录 80 张（A 组 20 / B 组 49 / C 组 7 / E 组 4）
+- 测试计划同步：§10.4 状态由「仍需人工」改为「已代验 / 待人工」，并补快捷键与拖拽口径。
+
+### 46.5 局限（不得当作验收结论）
+
+截图只证明某一时刻的静态像素；帧率只代表本机 headless 环境；抽检 5 条不足以外推整体答复质量；触屏手势、真实网络时延、<768px 手机竖屏、长时间浸泡均**未覆盖**。因此**不得转写为「视觉已验收通过」**。
+
+### 46.6 后续
+
+- 等用户勾选 §7 清单（走查报告）后，再决定：① 是否本轮修 V-01/V-02/V-03；② 是否进入下一轮功能活（FR-013 追问澄清 / FR-039 评测集管理界面）。
+- 本轮**未跑 Git 推送**，文档改动待确认后再提交。
+
+## 47. 人工走查四条修复（v1.20.3，2026-11-05）
+
+### 47.1 范围
+
+用户确认只修 **V-01 / V-02 / V-03 / V-04**；**V-05（侧栏收起顿挫）/ V-06（3D 构图）/ V-07（标题颜色待判断）不动**；FR-013 / FR-039 继续留后。
+
+### 47.2 根因与改动
+
+| 项 | 根因 | 改动（文件 + 关键逻辑） |
+|---|---|---|
+| **V-01** 主体错配 | classify 只看分数；hybrid 无命中即转 web，外部公司数据被当成本组织内部事实，且同段自相矛盾 | `guard/refuse.py`：新增 `is_internal_org_question()`（强组织指代 / 组织+内部 / 第一人称+内部业务词三选一；单独「内部」「大模型内部机理」不命中）+ `INTERNAL_ORG_MESSAGE`；`agent/graph.py`：低分分支在附件/mentions 之后、strict_kb 之前判内部组织问题 → `route=refuse, internal_refuse=True`；`refuse_node` 走专属文案。**选择明确拒答，不做「标注外部来源」兜底** |
+| **V-03** 联网无引用卡 | `api/chat.py` 仅 `route=="kb"` 调 `cite_sources`，web 恒 `[]`；`web_sources` 也未随 final 下发 | `guard/citation.py`：`citation_details` 加 `kind="kb"`；新增 `web_citations(sources, answer)`——解析正文 `[n]`，只导出被引用来源，`no` 从 1 重排，`kind="web"`、`chunk_index=None`、`score=None`；`graph.export_citations(state)` 统一 kb/web 出口，`audit_node` 与 `api/chat.py` 共用；前端 `ChatView.vue` 按 `kind` 分组（`kb:` / `web:` 前缀）、网页显示域名与「网页」徽标、展开见 URL 并可 `window.open` |
+| **V-04** 引用噪声 | 阈值只参与**路由判定**（`max_score`），未对同批 `top_n` 片段做过滤 | `config.py` 新增 `citation_min_score_ratio`（默认 1.0，`≤0` 关闭）；`citation.prune_low_score(scored, threshold, ratio)` 按 `threshold×ratio` 逐条卡下限并**保底最高分 1 条**；`graph.py` 正常 kb 与 FAQ 直答分支均应用（@mention 分支保持不过滤） |
+| **V-02** 首帧假空态 | 列表初值 `[]` 直接渲染空态与 0 统计；导航选中态 150ms 渐变 | `KbOverviewView.vue`：`loading` 请求状态（进入 true / `finally` false）、骨架 `.kb-skel-card`（**独立类名**，避免 E2E 把骨架当数据）、统计显示「—」；`MainLayout.vue`：`.zk-nav[data-active="true"] { transition: none; }` |
+
+### 47.3 真实链路复测（新 thread_id `manual-audit-fix-20261105-*`）
+
+| 用例 | 修复前 | 修复后 |
+|---|---|---|
+| D5「我们公司 2026 Q4 营收目标」 | `web`，把博通指引当归本公司，未拒答，14.62s | **`refuse`**，明确「知识库无相关内容，无法回答内部数据」，**3.92s / 0 token** |
+| D2「差旅报销标准」 | `kb`，citations 4 条（3 条 `score≈0.0001` 噪声） | **`kb`，citations 1 条（faq.md，score≈0.96）** |
+| D3（联网题） | `web`，citations `[]` | **`web`，citations 3 条（`kind=web`，编号对齐）** |
+| D4（联网题） | `web`，citations `[]` | **`web`，citations 4 条（正文 `[1][3][4][5]` 一一对应）** |
+| D1（公共知识对照） | `kb`，4.84s | `kb`，6.84s，未误拒 |
+
+UI 实测：登录 → 提问 D4 → 展开引用汇总，**4 个「网页」徽标**，`data-href` = `https://zh.wikipedia.org/zh-hans/2026年國際足協世界盃`，可展开并打开原链接。截图 `docs/审查-review/v1.20.2-manual-audit/after-v1203-web-citation.png`。
+
+### 47.4 验证与文档落点
+
+- `pytest tests -q` → **291 passed / 16 skipped**（203.54s）；新增 `tests/test_v1203_audit_fixes.py` 14 条（V-01 正/负例、V-03 三类路由导出、V-04 过滤/关闭/保底/边界、`export_citations`）。
+- `npm run build` → **通过**（vue-tsc + vite，901ms）；E2E → **16 passed / 29.39s**。
+- 文档：LLD §6.10 / 接口设计 citations（`kind` + web 字段）/ 测试计划 §13 / 走查报告 §7 checkbox / README / TodoList（本节产品口径：内部组织问题无依据一律拒答，不联网兜底；引用过滤下限 = 拒答阈值 × ratio；web 引用与知识库引用以 `kind` 区分）。
+- 经验仓库：新增「阈值判定与片段过滤是两件事（引用噪声与联网引用分流）」，索引 77 篇 / 总计 118。
+- 未处理（记录不扩大改动）：D3 检索结果含 `fao.org` 404 页面被模型引用，属搜索源质量问题，非引用结构问题。

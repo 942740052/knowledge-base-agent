@@ -117,34 +117,42 @@
                 </button>
                 <template v-if="openRefs.has(i)">
                   <div class="mar-proc">
-                    找到 {{ m.citations.length }} 个匹配片段，来自 {{ groupCites(m.citations).length }} 个文档
+                    找到 {{ m.citations.length }} 条引用，来自 {{ groupCites(m.citations).length }} 个来源
                   </div>
                   <div class="mar-head">参考来源</div>
-                  <div v-for="g in groupCites(m.citations)" :key="g.file" class="ma-ref">
+                  <div v-for="g in groupCites(m.citations)" :key="g.key" class="ma-ref">
                     <button
                       type="button" class="mar-doc-row"
-                      @click="toggleRefDoc(i, g.file)"
+                      @click="toggleRefDoc(i, g.key)"
                     >
-                      <span class="mar-doc-ic"><AppIcon name="file-text" :size="13" /></span>
+                      <span class="mar-doc-ic">
+                        <AppIcon :name="g.kind === 'web' ? 'globe' : 'file-text'" :size="13" />
+                      </span>
                       <span class="mar-file">{{ g.file }}</span>
+                      <span v-if="g.kind === 'web'" class="mar-kind">网页</span>
                       <span v-if="g.attachment" class="mar-att">用户附件</span>
-                      <span class="mar-count">{{ g.items.length }} 个片段</span>
+                      <span class="mar-count">{{ g.items.length }} 条</span>
                       <AppIcon
                         name="chevron-down" :size="13" class="mar-sum-arrow"
-                        :class="{ 'is-open': openRefDocs.has(`${i}:${g.file}`) }"
+                        :class="{ 'is-open': openRefDocs.has(`${i}:${g.key}`) }"
                       />
                     </button>
-                    <div v-if="openRefDocs.has(`${i}:${g.file}`)" class="mar-chunks">
+                    <div v-if="openRefDocs.has(`${i}:${g.key}`)" class="mar-chunks">
                       <div v-for="c in g.items" :key="c.no" class="mar-chunk">
                         <div
                           :id="`ref-${c.no}`" class="mar-sec"
-                          :data-no="c.no" :title="c.section"
+                          :class="{ 'is-web': g.kind === 'web' }"
+                          :data-no="c.no" :data-href="c.href" :title="g.kind === 'web' ? c.href : c.section"
                           @click="openChunkByRef($event.currentTarget as HTMLElement)"
-                        ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section || '未命名节' }}</span><span
+                        ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section || (g.kind === 'web' ? c.href : '未命名节') }}</span><span
                           v-if="c.score != null" class="mar-score"
                           :class="c.score >= 0.8 ? 'is-high' : c.score >= 0.5 ? 'is-mid' : 'is-low'"
-                        >{{ (c.score * 100).toFixed(1) }}%</span></div>
-                        <template v-if="chunkTexts[`${i}:${c.no}`]?.text">
+                        >{{ (c.score * 100).toFixed(1) }}%</span><span
+                          v-if="g.kind === 'web'" class="mar-ext">打开</span></div>
+                        <template v-if="g.kind === 'web'">
+                          <p class="mar-chunk-text mar-web-url">{{ c.href }}</p>
+                        </template>
+                        <template v-else-if="chunkTexts[`${i}:${c.no}`]?.text">
                           <p class="mar-chunk-text" :class="{ 'is-folded': !openChunkText.has(`${i}:${c.no}`) }">
                             {{ chunkTexts[`${i}:${c.no}`]?.text }}
                           </p>
@@ -991,21 +999,35 @@ function citeify(text: string): string {
 
 // 来源卡聚合：同一文件多片段合并为一张卡，仅显示文件名（完整路径冗长且重复暴露盘符）
 // v1.9.8：透传附件标记——组内任一引用来自用户附件即整卡渲染「用户附件」徽标
-function groupCites(citations: Array<{ no: number; source: string; section: string; attachment?: boolean; score?: number | null }>) {
+// v1.20.3（V-03）：按 kind 拆分知识库/网页来源，key 带类型前缀避免同名混组；
+// 网页以域名展示（标题在展开项的 section 中）
+function groupCites(citations: Citation[]) {
   const order: string[] = []
-  const map = new Map<string, { file: string; attachment: boolean; items: Array<{ no: number; section: string; score?: number | null }> }>()
+  const map = new Map<string, {
+    key: string
+    file: string
+    kind: 'kb' | 'web'
+    attachment: boolean
+    items: Array<{ no: number; section: string; score?: number | null; href?: string }>
+  }>()
   for (const c of citations) {
-    const file = c.source.replace(/^.*[\\/]/, '')
-    let g = map.get(file)
+    const kind: 'kb' | 'web' = c.kind === 'web' ? 'web' : 'kb'
+    const key = `${kind}:${c.source}`
+    let file = c.source.replace(/^.*[\\/]/, '')
+    if (kind === 'web') {
+      try { file = new URL(c.source).hostname || file } catch { /* 非法 URL 用原串 */ }
+    }
+    let g = map.get(key)
     if (!g) {
-      g = { file, attachment: false, items: [] }
-      map.set(file, g)
-      order.push(file)
+      g = { key, file, kind, attachment: false, items: [] }
+      map.set(key, g)
+      order.push(key)
     }
     if (c.attachment) g.attachment = true
-    g.items.push({ no: c.no, section: c.section, score: c.score })
+    g.items.push({ no: c.no, section: c.section, score: c.score,
+                   href: kind === 'web' ? c.source : undefined })
   }
-  return order.map((f) => map.get(f)!)
+  return order.map((k) => map.get(k)!)
 }
 
 function esc(s: string): string {
@@ -1037,7 +1059,9 @@ async function loadHistory(id: string) {
     merged.push({
       role: 'assistant', content: h.answer,
       html: renderAnswer(h.answer), citations: h.citations || [],
-      route: h.refused ? 'refuse' : 'kb',
+      // v1.20.3（V-03）：历史记录未存 route，按引用类型反推网页来源
+      route: h.refused ? 'refuse'
+        : (h.citations || []).some((c: Citation) => c.kind === 'web') ? 'web' : 'kb',
       question: h.question,  // v1.18.1：反馈定位
       feedback: h.feedback,  // v1.18.1：历史回填反馈态
     })
@@ -1156,8 +1180,8 @@ function toggleRefs(mi: number) {
   openRefs.value = next
 }
 
-function toggleRefDoc(mi: number, file: string) {
-  const key = `${mi}:${file}`
+function toggleRefDoc(mi: number, groupKey: string) {
+  const key = `${mi}:${groupKey}`
   const next = new Set(openRefDocs.value)
   if (next.has(key)) next.delete(key)
   else next.add(key)
@@ -1172,6 +1196,7 @@ function toggleChunkText(key: string) {
 }
 
 async function fetchChunkText(mi: number, c: Citation) {
+  if (c.kind === 'web') return  // v1.20.3：网页来源无切片，直接看链接
   const key = `${mi}:${c.no}`
   if (chunkTexts.value[key]) return  // 已加载（含错误态）
   if (c.chunk_index == null) {
@@ -1248,11 +1273,22 @@ function onFlowClick(e: MouseEvent) {
 }
 
 function openChunkByRef(el: HTMLElement) {
+  // v1.20.3（V-03）：网页来源卡片直接打开原链接（无切片可预览）
+  const href = el.dataset.href
+  if (href) {
+    window.open(href, '_blank', 'noopener')
+    return
+  }
   const isCite = el.classList.contains('ma-cite')
   const no = Number(isCite ? el.dataset.ref : el.dataset.no)
   const mi = Number(el.closest<HTMLElement>('.msg-ai')?.dataset.mi)
   const c = messages.value[mi]?.citations?.find((x) => x.no === no)
-  if (c) openChunk(c, el)
+  if (!c) return
+  if (c.kind === 'web') {
+    window.open(c.source, '_blank', 'noopener')
+    return
+  }
+  openChunk(c, el)
 }
 
 function openChunk(c: Citation, anchor: HTMLElement) {
@@ -1596,6 +1632,23 @@ watch(
   font-size: 10px; font-weight: 600;
   color: var(--info); background: rgba(2, 132, 199, 0.09);
   border-radius: 999px; padding: 1px 7px;
+}
+/* v1.20.3（V-03）：网页来源徽标 —— 与知识库引用在卡片上一眼可分 */
+.mar-kind {
+  flex-shrink: 0;
+  font-size: 10px; font-weight: 600;
+  color: #b45309; background: rgba(217, 119, 6, 0.12);
+  border-radius: 999px; padding: 1px 7px;
+}
+.mar-sec.is-web { cursor: pointer; border-color: rgba(217, 119, 6, 0.35); }
+.mar-sec.is-web:hover { border-color: #d97706; background: rgba(217, 119, 6, 0.06); }
+.mar-ext {
+  font-family: var(--zhiku-font-mono); font-size: 9px; color: #b45309;
+  flex-shrink: 0;
+}
+.mar-web-url {
+  font-family: var(--zhiku-font-mono); font-size: 10.5px;
+  color: var(--zhiku-ink-3); word-break: break-all;
 }
 .mar-secs { display: flex; flex-wrap: wrap; gap: 6px; }
 .mar-sec {

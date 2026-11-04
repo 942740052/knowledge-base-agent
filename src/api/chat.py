@@ -28,7 +28,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user
-from agent.graph import build_graph, cite_sources
+from agent.graph import build_graph, export_citations
 from utils.logger import get_logger
 
 logger = get_logger("api.chat")
@@ -525,7 +525,9 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         # 终态（route / answer / score / citations）
         context = final.get("context") or []
         score = max((s for _, s in context), default=None) if context else None
-        citations = cite_sources(final) if final.get("route") == "kb" else []
+        # v1.20.3（V-03）：联网路由同样产出结构化引用（kind="web"），
+        # 编号与正文 [n] / 搜索结果序号一一对应
+        citations = export_citations(final)
         final_event = {
             "route": final.get("route", ""),
             "answer": final.get("answer", ""),

@@ -63,11 +63,14 @@ from db import (
     save_qa_record,
 )
 from document.indexer import get_collection
-from guard.citation import citation_details, extract_source, number_docs
+from guard.citation import (citation_details, extract_source, number_docs,
+                            prune_low_score, web_citations)
 from guard.refuse import (
+    INTERNAL_ORG_MESSAGE,
     REFUSAL_MESSAGE,
     STRICT_KB_MESSAGE,
     UNAVAILABLE_MESSAGE,
+    is_internal_org_question,
     should_refuse,
 )
 from qa.generator import stream_answer_safe
@@ -185,6 +188,7 @@ class State(TypedDict):
     answer: str                                      # 当前轮回答
     degraded: bool                                   # 检索降级标记（FR-026）
     strict_refuse: bool                              # 严格库模式拒答（v1.8.3，专用文案）
+    internal_refuse: bool                            # 内部组织问题无依据拒答（v1.20.3，V-01）
     mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
     web_sources: list                                # 联网检索来源 [{source:url, section:title}]（v1.19.4，产物归档用）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
@@ -500,7 +504,9 @@ def build_graph(config: Config, user: dict | None = None,
             if top_is_faq_direct:
                 logger.info("FAQ 直答（加权分 %.4f ≥ %.2f）→ kb",
                             scored[0][1], config.faq_direct_answer_threshold)
-                return {"route": "kb", "context": scored}
+                return {"route": "kb", "context": prune_low_score(
+                    scored, config.faq_direct_answer_threshold,
+                    config.citation_min_score_ratio)}
             if metric == "rerank":
                 threshold = config.rerank_refuse_threshold
             else:
@@ -544,6 +550,15 @@ def build_graph(config: Config, user: dict | None = None,
                     logger.info("意图路由 → 知识库（@ 限定在场，低分 %.4f 信任用户意图）",
                                 max_score)
                     return {"route": "kb", "context": scored}
+                # v1.20.3（V-01）：第一人称组织问题（我们公司/本公司/我司/
+                # 本部门…）且知识库无依据时，不得把外部公开信息当作本组织
+                # 内部事实（全网搜索会把别家公司数据答成「我们公司目标」）。
+                # 选择「明确拒答」落地：先不联网，说明内部资料缺失边界。
+                if is_internal_org_question(question):
+                    logger.info("意图路由 → 拒答（内部组织问题，知识库未命中 %.4f）",
+                                max_score)
+                    return {"route": "refuse", "context": [],
+                            "internal_refuse": True}
                 # 严格库模式（v1.8.3）：未达阈值即拒答，不做通用知识兜底、
                 # 也不转全网搜索——这是该智能体与「深度推理」最直观的差异
                 if strict_kb:
@@ -566,7 +581,15 @@ def build_graph(config: Config, user: dict | None = None,
                             metric, max_score, threshold)
                 return {"route": "fallback", "context": scored}
             logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
-            return {"route": "kb", "context": scored}
+            # v1.20.3（V-04）：剔除低于阈值比例下限的同批噪声片段，
+            # 避免引用卡混入 score≈1e-4 的无关内容（至少保留最高分 1 条）
+            kept = prune_low_score(scored, threshold,
+                                   config.citation_min_score_ratio)
+            if len(kept) < len(scored):
+                logger.info("引用过滤：%d → %d 个片段（下限=阈值 %.2f × 比例 %.2f）",
+                            len(scored), len(kept), threshold,
+                            config.citation_min_score_ratio)
+            return {"route": "kb", "context": kept}
         except Exception as e:  # noqa: BLE001 —— 分类失败默认走知识库链路（§4.2）
             logger.warning("意图分类失败，默认走知识库链路（宁检索勿闲聊）：%s", e)
             return {"route": "kb", "context": []}
@@ -777,6 +800,8 @@ def build_graph(config: Config, user: dict | None = None,
         存在性）；降级 → 暂不可用；严格库模式（v1.8.3）→ 说明设计边界。"""
         if state.get("degraded"):
             msg = UNAVAILABLE_MESSAGE
+        elif state.get("internal_refuse"):
+            msg = INTERNAL_ORG_MESSAGE
         elif state.get("strict_refuse"):
             msg = STRICT_KB_MESSAGE
         else:
@@ -822,8 +847,9 @@ def build_graph(config: Config, user: dict | None = None,
                 # 与幻觉实验（FR-041）均按「未命中」归档
                 refused=state["route"] in ("refuse", "fallback"),
                 # v1.19.4：联网检索来源也落引用（URL → 产物聚合「网页」类）
-                citations=(cite_sources(state) if state["route"] == "kb"
-                           else (state.get("web_sources") or None)),
+                # v1.20.3（V-03）：统一经 export_citations 产出结构化引用
+                # （知识库/网页均带 kind 与 no，历史回放可区分来源类型）
+                citations=export_citations(state) or None,
             )
         except Exception as e:  # noqa: BLE001 —— 落库失败不影响主流程
             logger.warning("审计落库失败（降级跳过）：%s", e)
@@ -893,7 +919,25 @@ def cite_sources(state: State) -> list[dict]:
 
     v1.18.3：透传 context 原始 (doc, score) 供 citation_details 带
     相似度（前端片段卡徽章）。
+    v1.20.3（V-04）：context 已在 classify_node 按阈值比例过滤，
+    编号与提示词 format_docs 严格对应。
     """
     scored = list(state.get("context", []))
     docs = [doc for doc, _ in scored]
     return citation_details(number_docs(docs), scored=scored)
+
+
+def export_citations(state: State) -> list[dict]:
+    """按路由产出结构化引用明细（v1.20.3，V-03）。
+
+    kb → 知识库片段（kind="kb"）；web → 网页来源（kind="web"，编号与
+    检索结果序号一致）；其余路由无引用。接口层与审计落库共用本函数，
+    保证「正文 [n] ↔ citations 索引 ↔ 历史回放」三处口径一致。
+    """
+    route = state.get("route")
+    if route == "kb":
+        return cite_sources(state)
+    if route == "web":
+        return web_citations(state.get("web_sources") or [],
+                             state.get("answer") or "")
+    return []

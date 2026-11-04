@@ -411,6 +411,8 @@ function onDocClick(e: MouseEvent) {
   text-decoration: none;
   transition: background-color .15s ease, color .15s ease;
 }
+/* v1.20.3（V-02）：选中态与路由同帧到位，不做 150ms 渐变（会被看成高亮滞后） */
+.zk-nav[data-active="true"] { transition: none; }
 .zk-nav-ic { color: var(--zhiku-ink-3); transition: color .15s ease; }
 .zk-nav-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zk-nav:hover { background: var(--zhiku-surface-2); color: var(--zhiku-ink); }

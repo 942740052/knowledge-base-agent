@@ -84,6 +84,8 @@
 |---|---|---|
 | `should_refuse` | `(max_score, threshold) -> bool` | 最高分 < 阈值则拒答 |
 | `UNAVAILABLE_MESSAGE` | 常量（v0.4.5 新增，FR-026） | 「知识库暂不可用，请稍后再试」——检索失败降级专用文案，**区别于** `REFUSAL_MESSAGE`（知识库未覆盖）：前者是服务侧异常，后者是内容侧未收录，语义与用户引导不同（接口设计说明书 §4.2） |
+| `is_internal_org_question`（v1.20.3 新增） | `(question) -> bool` | 第一人称组织指代识别（V-01）：强指代「我司/本公司/我们公司/本部门…」直接命中；「我们/咱们 + 内部业务词（营收/预算/绩效/流程…）」命中；「公司/部门/单位 + 内部」命中。**单独「内部」不命中**，避免「大模型内部机理」等公共知识被误拒 |
+| `INTERNAL_ORG_MESSAGE` | 常量（v1.20.3 新增） | 「知识库中没有与『我们公司/本组织』相关的内部资料，无法据此回答内部数据……」——内部问题无依据的专用拒答文案 |
 
 #### citation.py
 
@@ -91,6 +93,9 @@
 |---|---|---|
 | `number_docs` | `(docs) -> list[tuple[int, Document]]` | 给片段编 [1][2][3]，编号与 metadata 映射 |
 | `extract_source` | `(doc) -> str` | 提取 metadata.source / 节标题 |
+| `citation_details`（v1.20.3 扩展） | `(numbered, score_map) -> list[dict]` | 每条引用带 `kind="kb"`，与网页来源可区分（V-03） |
+| `web_citations`（v1.20.3 新增） | `(sources, answer) -> list[dict]` | 网页来源 → `{no, source, section, kind:"web", chunk_index:null, attachment:false, score:null}`；答案标注 `[n]` 时只保留被引用的来源（V-03） |
+| `prune_low_score`（v1.20.3 新增） | `(scored, threshold, ratio=1.0) -> scored` | 过滤下限 = `threshold × ratio`；ratio≤0 关闭；至少保留最高分 1 条（V-04） |
 
 ### 1.5 agent 模块
 
@@ -2402,3 +2407,36 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 - **依赖约束**：`requirements.txt` 23 项改为 `>=实测版本,<上界`；上界取下一个大版本，快速迭代包（`langchain-community` / `langchain-mcp-adapters` / `pytest` 等）取下一小版本，保留补丁级安全更新空间。
 - **`uploads/` 结论**：全仓库与文档零引用；文档上传落 `data_dir`、对话附件用临时目录，故不新建 `uploads/`，对应待办作废。
 - **数据处置**：3 条 `????` 会话均属 `boss`、各 1 条问答记录；因原问题本身即乱码无法按首条提问还原，采用「可读描述性标题」保留记录，`UPDATE ... WHERE id=? AND title=?` 精确命中，仅动 3 条。
+
+### 6.10 v1.20.3 人工走查四条修复（2026-11-05）
+
+来源：v1.20.2 人工走查报告 §7 的 V-01 / V-02 / V-03 / V-04。本轮只修四条；V-05（侧栏收起顿挫）、V-06（3D 构图）、V-07（标题颜色）按约定不动，FR-013 / FR-039 留待后续。
+
+**V-01 主体错配（正确性，最高优先）**
+
+- 根因：`classify_node` 只看检索分数。知识库无命中时 hybrid 直接转 `web_node`，联网把别家公司的公开数据答成「我们公司」的内部事实；模型还在同段声明「资料未明确公司名称」，自相矛盾且不拒答。
+- 方案（选择「明确拒答」）：新增 `guard/refuse.py::is_internal_org_question`；在 `classify_node` 的「低于阈值」分支里，附件/`@` 指定文档之后、严格库/联网兜底之前，命中内部组织指代即 `route=refuse` 且 `internal_refuse=True`，`refuse_node` 输出 `INTERNAL_ORG_MESSAGE`。**不联网兜底**，避免外部信息被归因给用户方。
+- 保留链路：知识库有依据照常 `kb`；纯公共知识（D1 大模型幻觉、D3 LangGraph 存储）不含组织指代，不误拒；默认 hybrid「先知识库、无匹配再联网」逻辑未改；赛事「照抄检索结果、不按赛制推算」未触碰。
+- 误判防线：单独「内部」不计入内部问题（「大模型内部注意力机制」不命中）。
+
+**V-03 联网引用卡**
+
+- 根因：`api/chat.py` 仅 `route=="kb"` 时调 `cite_sources`，`web` 恒返回 `[]`；`web_sources` 只进了审计落库，未随 `final` 下发，前端没有引用可渲染。
+- 方案：新增 `graph.export_citations(state)` 统一出口——`kb` → `cite_sources`（每条加 `kind="kb"`）；`web` → `guard/citation.py::web_citations`（`kind="web"`，`no` 与检索结果序号/正文 `[n]` 一一对应，答案标注编号时只保留被引用来源）；接口层与 `audit_node` 共用，历史回放与实时口径一致。
+- 前端：`Citation.kind` 区分两类来源；引用卡按 `kind+source` 分组，网页组显示域名与「网页」徽标，展开后显示标题与 URL，点击在新标签打开原链接（不再请求知识库切片接口）。
+
+**V-04 引用噪声**
+
+- 根因：阈值只参与「最高分是否达线」的路由判定，未用于剔除同批低分片段；rerank `top_n=4` 无论分数高低全量进入 prompt 与 citations，D2 因此出现 3 条 `score≈1e-4` 的无关片段。
+- 方案：新增 `config.citation_min_score_ratio`（默认 1.0，`≤0` 关闭过滤）；`prune_low_score(scored, threshold, ratio)` 过滤下限 = 当前口径拒答阈值 × 比例，过滤后**至少保留最高分 1 条**（进入 kb 分支时最高分本就在阈值上，不会把有依据的答案变成零引用）。FAQ 直答分支同样应用。`@` 显式指定文档分支保持不过滤（用户意图优先）。
+
+**V-02 首帧空态闪烁**
+
+- 根因：`KbOverviewView` 的 `docs` 初值 `[]`，请求未返回时模板直接渲染「暂无文档」与「0 篇 0 块 0 节」；返回后替换，形成 ≤50ms 假空态。导航高亮 150ms 背景渐变也让选中态看起来慢一帧。
+- 方案：新增 `loading` 请求态（进入 `loadDocs` 置 true、`finally` 置 false）；加载中渲染骨架卡与「—」统计，空态仅在 `!loading && !filtered.length` 时出现；骨架卡使用独立类名 `.kb-skel-card`（不复用 `.kb-card`，避免 E2E 的「数据已到」等待被骨架误判）。导航 `.zk-nav[data-active="true"] { transition: none; }`，选中态与路由同帧到位。
+
+**验证**
+
+- 新增单测 `tests/test_v1203_audit_fixes.py`（14 条）：V-01 正/负例、V-03 编号与 kind、V-04 比例/关闭/保底、`export_citations` 路由分流。
+- 真实链路复测（新 thread_id）：D5 `refuse` 3.92s；D2 引用 4→1；D3 `web` 0→3 条；D4 `web` 0→4 条；D1 仍 `kb`（4.83/6.87s 口径不变）。
+- 全量 pytest / `npm run build` / E2E 数字见测试计划说明书 §10.5。

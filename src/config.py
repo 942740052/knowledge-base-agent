@@ -60,6 +60,9 @@ class Config:
     rrf_k: int = 60                   # RRF 融合常数（业界标准值）
     rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 重排模型（硅基流动 /v1/rerank）
     rerank_refuse_threshold: float = 0.50  # rerank 分数口径拒答阈值（v0.4.0 评测分隔带中点定稿：正向最低 0.9995 / 域外最高 0.0009）
+    # v1.20.3（V-04）：引用过滤下限 = 当前口径拒答阈值 × 该比例；<=0 关闭过滤。
+    # 默认 1.0 复用既有校准阈值，不引入新的魔法数字；过滤后至少保留最高分 1 条。
+    citation_min_score_ratio: float = 1.0
 
     # --- 工具调用与 MCP（FR-024 / FR-025，v0.4.5，LLD §2.8） ---
     tools_enabled: bool = True        # 工具调用总开关：false 时不进工具分支，问题走闲聊/知识库/拒答链路
