@@ -1,41 +1,45 @@
 # 企业知识库 Agent 依赖清单
 # 安装：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+#
+# v1.20.1：由「只写下界」改为「下界 + 上界」约束——下界取当前 .venv 实测版本，
+# 上界取下一个大版本（或快变包的下一小版本），避免漂移到破坏性升级；
+# 有意不使用全 `==`，以保留补丁级安全更新空间。校验口径见交接文档 §44。
 
 # --- 编排框架 ---
-langchain
-langchain-core
-langchain-community          # TextLoader / PyPDFLoader / Docx2txtLoader 所在包
-langchain-openai             # ChatOpenAI + OpenAIEmbeddings（DeepSeek / 硅基流动，OpenAI 兼容）
-langchain-chroma
-langgraph
-langchain-mcp-adapters
+langchain>=1.4.6,<2.0.0
+langchain-core>=1.6.12,<2.0.0
+langchain-community>=0.4.2,<0.5.0        # TextLoader / PyPDFLoader / Docx2txtLoader 所在包
+langchain-openai>=1.7.2,<2.0.0           # ChatOpenAI + OpenAIEmbeddings（DeepSeek / 硅基流动，OpenAI 兼容）
+langchain-chroma>=1.1.0,<2.0.0
+langgraph>=1.2.16,<2.0.0
+langchain-mcp-adapters>=0.3.2,<0.4.0
 
 # --- 向量库与文档解析 ---
-chromadb
-pypdf                        # PyPDFLoader 依赖
-docx2txt                     # Docx2txtLoader 依赖（注意：不是 python-docx）
+chromadb>=1.5.9,<2.0.0
+pypdf>=6.21.1,<7.0.0                      # PyPDFLoader 依赖
+docx2txt>=0.9,<1.0                       # Docx2txtLoader 依赖（注意：不是 python-docx）
 
 # --- 混合检索与重排（FR-016/017，v0.4.0）---
-rank-bm25                    # BM25Retriever 依赖（BM25 关键词通道）
-jieba                        # BM25 中文分词预处理
-requests                     # 硅基流动 /v1/rerank HTTP 调用（Cross-Encoder 重排）
+rank-bm25>=0.2.2,<0.3.0                  # BM25Retriever 依赖（BM25 关键词通道）
+jieba>=0.42.1,<0.43.0                    # BM25 中文分词预处理
+requests>=2.34.2,<3.0.0                  # 硅基流动 /v1/rerank HTTP 调用（Cross-Encoder 重排）
 
 # --- MCP ---
-mcp
+mcp>=1.30.0,<2.0.0
 
 # --- 配置 ---
-python-dotenv                # .env 加载 API 密钥（FR-034）
+python-dotenv>=1.2.4,<2.0.0              # .env 加载 API 密钥（FR-034）
 
 # --- 持久化（SQLite：用户/会话/审计/检查点，见数据库设计说明书 §3）---
-langgraph-checkpoint-sqlite  # SqliteSaver：LangGraph 会话记忆持久化（FR-023）
-bcrypt                       # 用户密码哈希（FR-027）
-pyjwt                        # Web 登录态 JWT 令牌（签发/校验，FR-027 Web 化）
+langgraph-checkpoint-sqlite>=3.1.2,<4.0.0  # SqliteSaver：LangGraph 会话记忆持久化（FR-023）
+bcrypt>=5.0.0,<6.0.0                     # 用户密码哈希（FR-027）
+pyjwt>=2.15.1,<3.0.0                     # Web 登录态 JWT 令牌（签发/校验，FR-027 Web 化）
 
 # --- 后端网关（v1.1 演进，前后端分离；v1.2 起 Streamlit 表示层已移除）---
-fastapi
-uvicorn
-python-multipart               # FastAPI 文件上传（/api/docs）
-httpx                          # 测试：FastAPI TestClient + API 离线用例
+fastapi>=0.159.1,<0.160.0
+uvicorn>=0.54.0,<0.55.0
+python-multipart>=0.0.32,<0.1.0         # FastAPI 文件上传（/api/docs）
+httpx>=0.28.1,<0.29.0                    # 测试：FastAPI TestClient + API 离线用例
 
 # --- 测试（测试计划说明书指定 pytest）---
-pytest
+pytest>=9.1.1,<10.0.0

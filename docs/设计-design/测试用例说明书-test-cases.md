@@ -1407,3 +1407,25 @@
 **执行**：`npm run build` PASS；`tests/e2e/run_e2e.ps1` → **14 passed**；`pytest tests -q` → **269 passed, 14 skipped**。
 
 **证据**：`tests/e2e/artifacts/`（含新增用例截图与日志）。
+
+## 36 收尾项验证记录（v1.20.1，2026-11-04）
+
+> 范围：5 条不需产品决策的收尾——3 条乱码会话归置 / `list_docs` 列举工具 / `requirements.txt` 锁版本 / `uploads/` 目录结论 / `<960px` 窄视口响应式。
+
+| 用例 | 改动 | 验证方式 | 结果 |
+|---|---|---|---|
+| TC-1201-01 乱码会话归置 | `app.db`：3 条标题 `????` 会话按 id + 旧标题精确改标题「乱码输入测试（编码残留，原问题不可还原）」 | 逐条查询 owner / 消息数后条件 UPDATE；更新后 `SELECT count(*) WHERE title LIKE '%?%'` = 0 | PASS（3 updated，仅动这 3 条） |
+| TC-1201-02 文档清单工具 | `agent/tools.py`：新增 `list_docs` / `format_doc_list` / `build_list_docs_tool`；意图正则 + 规则选择 + 注册表/目录同源 | `test_is_tool_intent`（3 条新增正例）/ `test_select_tool_by_rule_list_docs` / `test_format_doc_list_permission_and_scope` | PASS |
+| TC-1201-03 工具权限与库范围 | `agent/graph.py`：请求内把注册表实例替换为 `build_list_docs_tool(kb_rows, visible)` 受限实例；空授权不回退全量 | 单测 `visible=["a.md"]` / `kb_id=2` / `visible=[]` 三口径；代码走查替换点 | PASS |
+| TC-1201-04 种子迁移 | `db.py`：`seed_version` 6→7，仅「知识库问答」追加 `list_docs`，其它智能体只推进版本 | `test_seed_v7_appends_list_docs` + 实跑 `seed_builtin_agents(app.db)` 四智能体版本均为 7 | PASS |
+| TC-1201-05 依赖上下界 | `requirements.txt`：23 项 `>=x,<y`（下界取 `.venv` 实测版本） | `packaging` 23/23 满足；`pip install --dry-run --no-deps -r requirements.txt` exit 0 | PASS |
+| TC-1201-06 `uploads/` 结论 | 全仓库（含 `docs/`、排除 `node_modules`）检索 `uploads` / `UPLOAD_DIR` / 上传目录均 0 命中；上传落 `data_dir`、附件用临时目录 | 检索记录 + 代码走查；不新建目录 | PASS（待办作废） |
+| TC-1201-07 窄视口侧栏 | `MainLayout.vue`：`isNarrow` + resize 监听 + `collapsed \|\| isNarrow`；窄视口隐藏 `.zk-toggle` / `.zk-drag-bar`，通知面板锚点 82px | E2E TC-1201-08/09 | PASS |
+| TC-1201-08 窄视口 889 | `test_narrow_viewport_sidebar_and_pages[889]` | 900×889：72px / 文字隐藏 / 图标不越界 / 三页无横向溢出与卡片重叠 | PASS |
+| TC-1201-09 窄视口 768 | `test_narrow_viewport_sidebar_and_pages[768]` | 900×768：同上 + 导航区滚动后点击产物仍可达 | PASS |
+
+**断言调整**：`test_seed_v6_backfills_query_db_tool` / `test_seed_v3_jump_backfills_tools` 的 `seed_version` 6→7（行为变更）；`test_weknora_v119x_p1.py::test_collapsed_class_binding_and_72px_width` 类绑定改为 `collapsed || isNarrow` 并补窄视口断言。
+
+**执行**：`npm run build` PASS；`tests/e2e/run_e2e.ps1` → **16 passed（30.87s）**；`pytest tests -q` → **274 passed, 16 skipped, 2 warnings（214.30s）**。
+
+**证据**：`tests/e2e/artifacts/test_narrow_viewport_sidebar_and_pages_*.png|log`。

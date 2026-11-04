@@ -66,8 +66,15 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
         r"(markdown|md|docx|pdf|txt|word).*(分块|切片))",
         re.IGNORECASE,
     ),
-    # v1.9.5 Text2SQL：数据库 / SQL / 表清单类诉求。用「表里 / 表内 / 张表 /
-    # 数据表」等限定词，避免把「整理成表格」误判为数据库查询
+    # v1.20.1 文档清单（列举型）：与上面的统计型严格分工——统计看「数量 /
+    # 多少 / 几篇」，清单看「哪些 / 列出 / 清单」；推荐问题「知识库都收录了
+    # 哪些文档？」由此命中，不再落兜底
+    "list_docs": re.compile(
+        r"(收录(了|的)?(哪些|什么)|有哪些(文档|资料|文件)|"
+        r"有(什么|哪些)(文档|资料|文件)|文档清单|文档列表|"
+        r"列出?(一下|所有|全部)?(知识库|库)?(里|中)?(的)?(文档|资料|文件)|"
+        r"(文档|资料|文件).*(清单|列表))",
+    ),
     "query_db": re.compile(
         r"(数据库|\bSQL\b|数据表|表里|表内|张表|多少行|行数|记录数|条记录|几张表)",
         re.IGNORECASE,
@@ -204,6 +211,110 @@ def get_doc_stats(group_by: str = "all") -> str:
     if len(lines) == 1:
         lines.append("（group_by 仅支持 all / folder / type / status）")
     return "\n".join(lines)
+
+
+# ---------------- v1.20.1：知识库文档清单（列举型诉求） ----------------
+
+def format_doc_list(rows: list[dict], visible: list[str] | None = None,
+                    kb_id: int | None = None, limit: int = 50) -> str:
+    """渲染文档清单（纯函数，便于用例）：先权限过滤，再按库分组。
+
+    rows: [{kb_id, kb_name, source, chunks}]；visible=None 表示全可见（admin），
+    否则仅保留 source 在授权集合内的文档（employee 口径）。
+    """
+    if kb_id:
+        rows = [r for r in rows if int(r["kb_id"]) == int(kb_id)]
+    if visible is not None:
+        allowed = set(visible)
+        rows = [r for r in rows if r["source"] in allowed]
+    if not rows:
+        return ("当前账号暂无可见文档；如需授权请联系管理员。"
+                if visible is not None else "知识库暂无文档，请先入库。")
+    groups: dict[tuple[int, str], list[dict]] = {}
+    for r in rows:
+        groups.setdefault((int(r["kb_id"]), r["kb_name"]), []).append(r)
+    lines = [f"知识库收录文档：共 {len(rows)} 篇。"]
+    shown = 0
+    for (_, name), items in sorted(groups.items(), key=lambda x: x[0][0]):
+        items.sort(key=lambda r: r["source"])
+        lines.append(f"【{name}】{len(items)} 篇")
+        for r in items:
+            if shown >= limit:
+                lines.append(f"…（其余 {len(rows) - limit} 篇已省略）")
+                break
+            lines.append(f"- {r['source']}（{r['chunks']} 分块）")
+            shown += 1
+    return "\n".join(lines)
+
+
+def _kb_list_rows(kb_rows: list[dict] | None = None) -> list[dict]:
+    """逐库读取向量库来源清单（v1.20.1）。
+
+    kb_rows=None → 读取全部已启用知识库（无注册表时回退默认 collection）；
+    显式传 [] → 表示本次请求范围为空，返回空清单（不越权回退全量）。
+    """
+    from config import get_embedder, load_config
+    from db import list_kbs
+    from document.indexer import list_sources
+
+    cfg = load_config()
+    if kb_rows is None:
+        kb_rows = list_kbs(cfg.db_path_abs, enabled_only=True)
+        if not kb_rows:
+            kb_rows = [{"id": 0, "name": "默认知识库",
+                        "collection_name": cfg.collection_name}]
+    if not kb_rows:
+        return []
+    embedder = get_embedder(cfg)
+    out = []
+    for kb in kb_rows:
+        try:
+            sources = list_sources(kb["collection_name"], cfg.persist_dir_abs,
+                                   embedder)
+        except Exception as e:  # noqa: BLE001 —— 单库异常不影响其余库
+            logger.warning("文档清单读取失败（%s）：%s", kb.get("name"), e)
+            continue
+        for r in sources:
+            out.append({
+                "kb_id": int(kb.get("id") or 0),
+                "kb_name": kb.get("name") or "默认知识库",
+                "source": r["source"],
+                "chunks": int(r.get("chunks") or 0),
+            })
+    return out
+
+
+@tool
+def list_docs(kb_id: int = 0) -> str:
+    """列出知识库收录的文档清单（按知识库分组，含分块数）。
+
+    Args:
+        kb_id: 可选知识库 id；0（默认）表示全部已启用知识库
+    """
+    try:
+        rows = _kb_list_rows()
+    except Exception as e:  # noqa: BLE001 —— 向量库不可用降级提示
+        logger.warning("文档清单失败（降级提示）：%s", e)
+        return f"文档清单读取失败：{e}"
+    return format_doc_list(rows, None, kb_id or None)
+
+
+def build_list_docs_tool(kb_rows: list[dict] | None,
+                         visible: list[str] | None) -> BaseTool:
+    """按请求上下文生成受限的文档清单工具（v1.20.1，graph 装载时替换注册表版本）。"""
+    from langchain_core.tools import StructuredTool
+
+    rows = _kb_list_rows(kb_rows)
+
+    def _run(kb_id: int = 0) -> str:
+        return format_doc_list(rows, visible, kb_id or None)
+
+    return StructuredTool.from_function(
+        func=_run,
+        name="list_docs",
+        description=("列出知识库收录的文档清单（按知识库分组，含分块数）；"
+                     "kb_id 可选，0 表示全部已启用知识库。"),
+    )
 
 
 # ---------------- v1.9.5 Text2SQL：只读 SQL 查询 ----------------
@@ -493,6 +604,7 @@ TOOL_REGISTRY: dict[str, BaseTool] = {
     "get_weather": get_weather,
     "query_employee": query_employee,
     "get_doc_stats": get_doc_stats,
+    "list_docs": list_docs,
     "query_db": query_db,
     "web_search": web_search,
 }
@@ -503,6 +615,8 @@ TOOL_CATALOG = [
     {"id": "query_employee", "name": "员工查询", "desc": "按姓名查部门、职务、分机"},
     {"id": "get_doc_stats", "name": "文档统计",
      "desc": "统计知识库文档数量与分块数（按文件夹 / 类型 / 索引状态）"},
+    {"id": "list_docs", "name": "文档清单",
+     "desc": "列出知识库收录的文档（按库分组，含分块数；受权限与库范围过滤）"},
     {"id": "query_db", "name": "数据库查询",
      "desc": "执行只读 SQL（SELECT-only + 表白名单 + 自动 LIMIT 100）"},
     {"id": "web_search", "name": "网络搜索", "desc": "联网检索最新资讯（需 TAVILY_API_KEY）"},
@@ -554,6 +668,9 @@ def select_tool_by_rule(question: str, tools: list[BaseTool]) -> tuple:
             if name in question:
                 return by_name["query_employee"], {"name": name}
         return by_name["query_employee"], {"name": ""}
+    # 文档清单（v1.20.1）：无参，kb_id 默认 0（全部已启用库）
+    if by_name.get("list_docs") and _TOOL_PATTERNS["list_docs"].search(question):
+        return by_name["list_docs"], {"kb_id": 0}
     # 文档统计（v1.9.4）：无参，group_by 用默认 all
     if by_name.get("get_doc_stats") and _TOOL_PATTERNS["get_doc_stats"].search(question):
         return by_name["get_doc_stats"], {"group_by": "all"}

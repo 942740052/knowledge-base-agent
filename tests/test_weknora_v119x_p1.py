@@ -93,12 +93,19 @@ class TestSidebarCollapsedSource:
             encoding="utf-8")
 
     def test_collapsed_class_binding_and_72px_width(self, source):
-        # 模板按 collapsed 切换 is-collapsed；收起态与窄视口（<959.98px）均为 72px
+        # v1.20.1：收起态 = 手动 collapsed 或窄视口 isNarrow；两者均走 72px 图标栏
         assert "class=\"zk-sidebar\"" in source
-        assert ":class=\"{ 'is-collapsed': collapsed, 'is-dragging': dragging }\"" in source
+        assert (":class=\"{ 'is-collapsed': collapsed || isNarrow, "
+                "'is-dragging': dragging }\"") in source
         assert ".zk-sidebar.is-collapsed { width: 72px; }" in source
         assert "@media (max-width: 959.98px)" in source
         assert ".zk-sidebar { width: 72px; }" in source
+        # 窄视口监听与按钮/拖拽手柄隐藏（宽度不可交互时不给误导入口）
+        assert "const isNarrow = ref(false)" in source
+        assert "isNarrow.value = window.innerWidth < 960" in source
+        assert "window.addEventListener('resize', syncNarrow)" in source
+        assert "window.removeEventListener('resize', syncNarrow)" in source
+        assert '<div v-if="!isNarrow" class="zk-drag-bar"' in source
 
     def test_toggle_is_the_only_top_icon_left_visible(self, source):
         # 收起态只隐藏「非 toggle」的图标按钮，toggle 自身必须保留（否则无法展开）

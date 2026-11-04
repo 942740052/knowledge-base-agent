@@ -84,7 +84,9 @@ def test_get_local_tools_registry():
     ("按文件类型分别统计一下", True),
     ("那 markdown 文件一共有多少个分块", True),
     ("用 SQL 查一下 qa_record 表有多少条记录", True),
-    ("知识库都收录了哪些文档？", False),
+    ("知识库都收录了哪些文档？", True),
+    ("列一下知识库里的文档", True),
+    ("知识库里有哪些资料", True),
     ("把简历结构整理成表格", False),
     ("系统的拒答阈值是多少？", False),
     ("什么是大模型幻觉？", False),
@@ -110,6 +112,35 @@ def test_select_tool_by_rule_doc_stats():
     tools = get_tools_by_ids(["get_doc_stats"])
     fn, kwargs = select_tool_by_rule("统计一下知识库里各类文档的数量", tools)
     assert fn.name == "get_doc_stats" and kwargs == {"group_by": "all"}
+
+
+def test_select_tool_by_rule_list_docs():
+    """v1.20.1：文档清单意图命中（推荐问题「知识库都收录了哪些文档？」）。"""
+    tools = get_tools_by_ids(["list_docs"])
+    fn, kwargs = select_tool_by_rule("知识库都收录了哪些文档？", tools)
+    assert fn.name == "list_docs" and kwargs == {"kb_id": 0}
+
+
+def test_format_doc_list_permission_and_scope():
+    """v1.20.1：清单先权限过滤、再按 kb 范围过滤；空授权不泄露存在性。"""
+    from agent.tools import format_doc_list
+
+    rows = [
+        {"kb_id": 1, "kb_name": "公共库", "source": "a.md", "chunks": 12},
+        {"kb_id": 1, "kb_name": "公共库", "source": "b.md", "chunks": 8},
+        {"kb_id": 2, "kb_name": "财务库", "source": "c.md", "chunks": 5},
+    ]
+    text = format_doc_list(rows)
+    assert "共 3 篇" in text and "公共库" in text and "财务库" in text
+    # employee 口径：仅可见 a.md
+    emp = format_doc_list(rows, visible=["a.md"])
+    assert "共 1 篇" in emp and "b.md" not in emp and "c.md" not in emp
+    # 库范围：仅 kb_id=2
+    scoped = format_doc_list(rows, kb_id=2)
+    assert "c.md" in scoped and "a.md" not in scoped
+    # 无可见文档：通用提示，不列具体文档（不泄露存在性）
+    none = format_doc_list(rows, visible=[])
+    assert "暂无可见文档" in none and "a.md" not in none
 
 
 def test_doc_stats_reads_vector_sources(tmp_path, monkeypatch):
@@ -174,7 +205,7 @@ def test_tool_catalog_matches_registry():
 
 
 def test_seed_v6_backfills_query_db_tool(tmp_path):
-    """v1.9.5：老库（seed_version=4）升到 6 时补入 get_doc_stats + query_db。"""
+    """v1.9.5：老库（seed_version=4）升到 7 时补入 get_doc_stats + query_db。"""
     import json as _json
 
     from db import get_conn, init_db, seed_builtin_agents
@@ -197,9 +228,48 @@ def test_seed_v6_backfills_query_db_tool(tmp_path):
         "SELECT tools, seed_version FROM agent WHERE name = '数据分析师'"
     ).fetchone()
     conn.close()
-    assert row["seed_version"] == 6
+    assert row["seed_version"] == 7
     tools = _json.loads(row["tools"])
     assert "get_doc_stats" in tools and "query_db" in tools
+
+
+def test_seed_v7_appends_list_docs(tmp_path):
+    """v1.20.1：seed_version=6 升 7 时仅给知识库问答追加 list_docs，不覆盖自选工具。"""
+    import json as _json
+
+    from db import get_conn, init_db, seed_builtin_agents
+
+    db = str(tmp_path / "seed7.db")
+    init_db(db)
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    with conn:
+        conn.execute(
+            "UPDATE agent SET seed_version = 6, tools = ? "
+            "WHERE name = '知识库问答'",
+            (_json.dumps(["get_current_time"]),),
+        )
+        conn.execute(
+            "UPDATE agent SET seed_version = 6, tools = ? "
+            "WHERE name = '数据分析师'",
+            (_json.dumps(["query_db"]),),
+        )
+    conn.close()
+
+    seed_builtin_agents(db)
+    conn = get_conn(db)
+    kb_agent = conn.execute(
+        "SELECT tools, seed_version FROM agent WHERE name = '知识库问答'"
+    ).fetchone()
+    analyst = conn.execute(
+        "SELECT tools FROM agent WHERE name = '数据分析师'"
+    ).fetchone()
+    conn.close()
+    assert kb_agent["seed_version"] == 7
+    kb_tools = _json.loads(kb_agent["tools"])
+    assert "list_docs" in kb_tools and "get_current_time" in kb_tools
+    # 其它智能体不追加（保留用户自选）
+    assert "list_docs" not in _json.loads(analyst["tools"])
 
 
 def test_seed_v3_jump_backfills_tools(tmp_path):
@@ -226,7 +296,7 @@ def test_seed_v3_jump_backfills_tools(tmp_path):
         "SELECT tools, seed_version FROM agent WHERE name = '数据分析师'"
     ).fetchone()
     conn.close()
-    assert row["seed_version"] == 6
+    assert row["seed_version"] == 7
     assert "query_db" in _json.loads(row["tools"])
 
 

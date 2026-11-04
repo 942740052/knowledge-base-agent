@@ -205,7 +205,7 @@
 ### 10.4 降级与仍需人工
 
 - 本轮四组 **均可自动化，无降级**。
-- 仍需人工：真实移动端/平板窄视口（<960px）视觉走查；登录页轮播动画的观感与节奏；3D 场景光影/材质观感；真实模型答复质量（E2E 只验证渲染与交互，不验证语义正确性）。
+- 仍需人工：真实移动端/平板窄视口（<960px）视觉走查（v1.20.1 已补自动化用例，见 §12；仅剩设备级观感）；登录页轮播动画的观感与节奏；3D 场景光影/材质观感；真实模型答复质量（E2E 只验证渲染与交互，不验证语义正确性）。
 - 数据前置敏感：知识库页断言依赖在线库至少 1 个 KB、产物页依赖 ≥10 条产物、草稿用例依赖至少 1 个历史会话；换库后需先造数，否则对应用例应视为「前置不满足」而非功能失败。
 
 ### 10.5 执行记录
@@ -234,3 +234,37 @@
 - 浏览器 E2E：**14 passed**（新增 1 条，Chromium headless，1440×900 基线视口 + 三档高度切换）。
 - 全量离线回归：`pytest tests -q` → **269 passed, 14 skipped**（新增 E2E 用例在未设置 `E2E_BASE_URL` 时同样跳过）。
 - 仍需人工：三档高度的**视觉**观感（滚动条可见性、导航区截断提示）、1920 产物列宽的实际观感（已按 5 列验算，仍需真机宽屏确认）。
+
+## 12 回归补充：v1.20.1 收尾项（2026-11-04）
+
+- **范围**：3 条乱码会话归置（数据处置，不涉功能）/ `list_docs` 列举工具（新增工具 + 意图规则 + 权限与库范围 + 种子迁移）/ `requirements.txt` 上下界锁定 / `uploads/` 目录结论 / `<960px` 窄视口响应式。
+- **策略**：工具与种子走离线 pytest（真实调用 `format_doc_list` 与 `select_tool_by_rule`，不 mock 业务分支）；窄视口走既有浏览器 E2E 体系（同夹具、同 `E2E_BASE_URL` 门控）。
+- **通过标准**：`npm run build` 通过；浏览器 E2E 16 条 PASS；`pytest tests -q` 274 passed（E2E 未启用时 skipped）。
+
+### 12.1 窄视口用例（`tests/e2e/test_frontend_responsive.py`）
+
+| # | 用例 | 关键断言 | 结果 |
+|---|---|---|---|
+| 15 | `test_narrow_viewport_sidebar_and_pages[889]` | 900×889：侧栏 72px 且撑满视口；`.zk-nav-label` / 品牌名 / 会话区隐藏，`.zk-toggle` 与 `.zk-drag-bar` 不渲染；导航区无横向溢出、每个图标不越出侧栏；点图标可达 `/kb-overview`、`/artifacts`、`/agents` | PASS |
+| 16 | `test_narrow_viewport_sidebar_and_pages[768]` | 900×768：同上 + 768 高度下导航区可滚动且点击第 7 项（产物）仍可命中；三页无横向溢出、卡片两两不重叠 | PASS |
+
+- 页面断言口径：文档级 `scrollWidth - clientWidth <= 1px`、`.zk-page-main` 同级、页面根同级；卡片重叠用 `getBoundingClientRect` 两两相交检测（1px 容差）。
+- 前置依赖：知识库 ≥1 库与 ≥1 文档卡、产物 ≥1 卡、智能体 ≥1 卡（沿用 v1.19.9 §10.4 的造数前提）。
+
+### 12.2 离线用例（pytest）
+
+| 用例 | 断言 |
+|---|---|
+| `test_is_tool_intent`（参数化追加） | 「知识库都收录了哪些文档？」「列一下知识库里的文档」「知识库里有哪些资料」→ `True`；「把简历结构整理成表格」等仍 `False` |
+| `test_select_tool_by_rule_list_docs` | 规则路径命中 `list_docs`，`kwargs == {"kb_id": 0}` |
+| `test_format_doc_list_permission_and_scope` | 全量 3 篇分组；`visible=["a.md"]` 仅 1 篇且不出现未授权文档；`kb_id=2` 仅 c.md；`visible=[]` 返回「暂无可见文档」且不列具体文档（不泄露存在性） |
+| `test_seed_v7_appends_list_docs` | `seed_version=6 → 7` 仅给「知识库问答」追加 `list_docs` 且保留自选；其它智能体不追加 |
+| `test_seed_v6_backfills_query_db_tool` / `test_seed_v3_jump_backfills_tools` | 断言版本 7（行为变更，非回归） |
+| `test_weknora_v119x_p1.py::test_collapsed_class_binding_and_72px_width` | 类绑定改为 `collapsed || isNarrow`；新增 `isNarrow` / resize 监听 / 拖拽手柄 `v-if` 断言 |
+
+### 12.3 执行记录
+
+- 基线（改动前）：`pytest tests -q` → **269 passed / 14 skipped / 2 warnings（224.57s）**。
+- 完成后：`npm run build` 通过；浏览器 E2E **16 passed（30.87s）**；`pytest tests -q` → **274 passed / 16 skipped / 2 warnings（214.30s）**。
+- 依赖校验：`requirements.txt` 23 项对本地 `.venv` 实测版本 **23/23 满足**；`pip install --dry-run --no-deps -r requirements.txt` 全部 `Requirement already satisfied`（exit 0），未改动现有环境。
+- 仍需人工：真实平板/手机设备上的触摸滚动与字号观感；窄视口下长文档标题的视觉换行效果。

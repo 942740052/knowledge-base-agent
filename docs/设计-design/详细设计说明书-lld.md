@@ -121,9 +121,12 @@
 | `query_employee` | `@tool (name: str) -> str` | 本地演示工具：查询演示员工花名册（姓名 → 部门/职务/分机）；未命中返回花名册名单引导 |
 | `get_doc_stats` | `@tool (group_by: str = "all") -> str` | **真实取数工具（v1.9.4；v1.9.6 改口径）**：以**向量库 `list_sources` 为主表**统计文档数与分块数，`doc_meta` 仅补索引状态与文件夹归属（CLI 入库 / v1.7 前老文档不写 `doc_meta`，只读元数据表会漏计）；按 `folder` / `type` / `status` 三口径分组；`group_by=all` 全出；库/表缺失或读失败降级为可读文本提示（不抛异常）。**v1.9.5 起每个分组同时输出「篇数 / 分块数」** |
 | `query_db` | `@tool (sql: str) -> str` | **只读 SQL 工具（v1.9.5，Text2SQL）**：四层安全闸（只读连接 `mode=ro` / 仅单条 SELECT·WITH / 表白名单 / 敏感列脱敏），无 LIMIT 自动补 `LIMIT 100`，最多展示 100 行；校验失败与执行错误均降级为可读文本 + 可查表清单（不抛异常） |
+| `list_docs` | `@tool (kb_id: int = 0) -> str` | **文档清单工具（v1.20.1）**：按知识库分组列出收录文档与分块数；`kb_id=0` 为全部可用库。注册表版本无权限视野，**实际对话由 `build_list_docs_tool(kb_rows, visible)` 按请求替换为受限实例**（先 `visible` 权限过滤、再 `kb_rows` 库范围过滤；显式空库不下沉全量） |
+| `format_doc_list` | `(rows, visible=None, kb_id=None, limit=50) -> str` | 纯函数渲染清单：先库范围、再权限过滤后分组；空结果分角色文案（employee「暂无可见文档，如需授权请联系管理员。」/ admin「知识库暂无文档，请先入库。」），不泄露未授权文档存在性 |
+| `build_list_docs_tool` | `(kb_rows, visible) -> BaseTool` | 以 `StructuredTool.from_function` 构造本次请求的受限 `list_docs`（name 固定 `list_docs`），graph 在构造 `tool_set` 后按名替换注册表实例 |
 | `get_local_tools` | `() -> list[BaseTool]` | 返回三个本地演示工具（时间 / 天气 / 员工；在线绑定与离线规则选择共用）；文档统计、只读 SQL 与联网搜索按智能体勾选从 `TOOL_REGISTRY` / Tavily 另行装载 |
-| `is_tool_intent` | `(question: str, tools=None) -> bool` | 工具意图规则判定（时间/天气/员工/文档统计/数据库查询/公告/网络搜索关键词）；`tools` 给定时**按该智能体实际装载的工具过滤**，避免未装载工具也触发 tools 路由；classify_node 在闲聊规则之前调用 |
-| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；文档统计：`group_by=all`；时间：无参）；`query_db` 无离线规则（SQL 需模型生成，离线不猜表），无命中返回 `(None, {})` |
+| `is_tool_intent` | `(question: str, tools=None) -> bool` | 工具意图规则判定（时间/天气/员工/文档统计/文档清单/数据库查询/公告/网络搜索关键词）；`tools` 给定时**按该智能体实际装载的工具过滤**，避免未装载工具也触发 tools 路由；classify_node 在闲聊规则之前调用 |
+| `select_tool_by_rule` | `(question, tools) -> (BaseTool \| None, dict)` | **离线/降级工具选择（FR-026）**：正则抽取参数（城市：内置白名单匹配；员工姓名：花名册名单匹配；文档统计：`group_by=all`；文档清单：`kb_id=0`；时间：无参）；`query_db` 无离线规则（SQL 需模型生成，离线不猜表），无命中返回 `(None, {})` |
 | `bind_tools` | `(model, tools) -> (model, bound: bool)` | 绑定工具到模型；模型不支持（无 `bind_tools` 或调用抛错）→ WARN 留痕 + 返回 `(原模型, False)`（FR-026 降级，tools_node 转 `select_tool_by_rule`） |
 | `run_tool_calls` | `(tool_calls, tools) -> list[ToolMessage]` | 执行 `AIMessage.tool_calls`：按名查找工具 → invoke → 结果回填 ToolMessage；**单次执行异常捕获后以错误文本回填**（FR-026：工具失败不崩溃，模型可据此自然语言告知用户） |
 | `load_mcp_tools` | `(command: list[str]) -> list[BaseTool]` | FR-025：stdio 启动 MCP Server（`MultiServerMCPClient`）拉取工具并转 LangChain 工具；启动失败/超时/无工具 → WARN 留痕 + `[]`（FR-026 降级，主流程不受影响） |
@@ -2389,3 +2392,13 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 - **假指标删除（对应 P1-3）**：数据带「100% 引用可溯源」为硬编码常量，无统计来源；直接删除该卡与其分隔符，保留文档/切块/内容节三项真实统计。
 - **其余层级纠正**：产物时间改 `MM-DD HH:mm`（本地时区，兼容 `YYYY-MM-DD HH:mm:ss` 与 ISO）；产物网格下限 250→268px（1440 保持 4 列、1920 由 6 列降为 5 列）；技能卡状态徽标 `flex-shrink:0`；知识库页签补「分块/重叠」标签；上传文档改为就地弹框（`el-upload` + `POST /api/docs`，可选目标库），不再跳 `/admin/docs`；智能体卡片白底边界收敛到 `.agv-card-wrap`，操作按钮落入卡片底部操作区；「新建知识库」降为次按钮（`.kb-cta.is-ghost`）；3D 办公室故障演练按钮降为灰描边次按钮并改名「模拟故障」。
 - **约束**：仅前端 5 个 Vue 文件 + 1 条 E2E；不改后端接口、不动设计令牌（主色 `#07c05f`、圆角 14/16px、白底卡片保持不变）。
+
+### 6.9 v1.20.1 收尾项（2026-11-04）
+
+- **推荐问题补真实工具（方案 ①）**：推荐问题「知识库都收录了哪些文档？」属于**列举型**，`get_doc_stats` 只能给汇总口径，答不出具体清单——按「推荐问题必须有真实实现工具」硬约束，新增 `list_docs` 而非换问题。链路：`_TOOL_PATTERNS["list_docs"]`（收录哪些 / 有哪些文档 / 文档清单 / 列出文档…）→ `select_tool_by_rule` 返回 `(list_docs, {"kb_id": 0})` → `TOOL_REGISTRY` + `TOOL_CATALOG` 同源 → 内置「知识库问答」勾选该工具。
+- **权限与库范围**：`list_docs` 需要当前请求的 `visible`（employee 授权集合；admin 为 None=全可见）与 `kb_rows`（启用且被 `kb_ids` 收窄的库表）。`graph.py` 在 `tool_set` 构造完成后按名替换为 `build_list_docs_tool(kb_rows, visible)`；`_kb_list_rows` 仅在 `kb_rows is None` 时读全量，显式 `[]` 返回空，避免过滤后为空反而回退全量造成越权。
+- **种子迁移（6 → 7）**：仅给「知识库问答」在既有 tools 上追加 `list_docs`（已存在则只推进版本）；其它智能体仅 `seed_version=7`，保留用户自选。INSERT 与各历史分支同步写 7，形成四级迁移链（<3 / <4 / <5 / <6）。
+- **窄视口侧栏**：CSS 在 `max-width:959.98px` 已强制 72px，但组件 `collapsed` 状态未同步，文字仍在 72px 内渲染被裁切。新增 `isNarrow`（resize 监听，阈值 960）+ `:class="{ 'is-collapsed': collapsed || isNarrow }"`；窄视口隐藏 `.zk-toggle` / `.zk-drag-bar`（宽度不可交互时不提供误导入口），通知面板锚点改 `82px`。宽视口仍保留用户手动收起/展开。
+- **依赖约束**：`requirements.txt` 23 项改为 `>=实测版本,<上界`；上界取下一个大版本，快速迭代包（`langchain-community` / `langchain-mcp-adapters` / `pytest` 等）取下一小版本，保留补丁级安全更新空间。
+- **`uploads/` 结论**：全仓库与文档零引用；文档上传落 `data_dir`、对话附件用临时目录，故不新建 `uploads/`，对应待办作废。
+- **数据处置**：3 条 `????` 会话均属 `boss`、各 1 条问答记录；因原问题本身即乱码无法按首条提问还原，采用「可读描述性标题」保留记录，`UPDATE ... WHERE id=? AND title=?` 精确命中，仅动 3 条。

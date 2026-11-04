@@ -417,6 +417,13 @@ def build_graph(config: Config, user: dict | None = None,
                 import shlex
                 tool_set = tool_set + load_mcp_tools(shlex.split(config.mcp_command))
 
+        # v1.20.1：list_docs 需要权限与库范围——把注册表版本替换为按本次请求
+        # （visible + 当前可用知识库）构造的受限实例，工具本身不再有全量视野
+        if tool_set and any(t.name == "list_docs" for t in tool_set):
+            from agent.tools import build_list_docs_tool
+            scoped = build_list_docs_tool(kb_rows, visible)
+            tool_set = [scoped if t.name == "list_docs" else t for t in tool_set]
+
     # ---------------- 节点 ----------------
 
     def rewrite_node(state: State) -> dict:

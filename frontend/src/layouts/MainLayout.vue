@@ -4,7 +4,7 @@
     <!-- v1.15 新手引导（首登显示） -->
     <OnboardingGuide />
     <aside
-      class="zk-sidebar" :class="{ 'is-collapsed': collapsed, 'is-dragging': dragging }"
+      class="zk-sidebar" :class="{ 'is-collapsed': collapsed || isNarrow, 'is-dragging': dragging }"
       :style="sidebarW ? { '--zhiku-shell-sidebar': sidebarW + 'px' } : undefined"
     >
       <!-- 品牌行 -->
@@ -20,6 +20,7 @@
             <AppIcon name="search" :size="16" />
           </button>
           <button
+            v-if="!isNarrow"
             type="button" class="zk-icon-btn zk-toggle"
             :title="collapsed ? '展开侧栏' : '收起侧栏'" @click="collapsed = !collapsed"
           >
@@ -96,7 +97,7 @@
       </el-dropdown>
 
       <!-- 右缘拖拽手柄（v1.8 收口）：左右拖动调宽，拖窄过阈值自动收起 -->
-      <div class="zk-drag-bar" title="拖动调整侧栏宽度" @mousedown.prevent="onDragStart"></div>
+      <div v-if="!isNarrow" class="zk-drag-bar" title="拖动调整侧栏宽度" @mousedown.prevent="onDragStart"></div>
     </aside>
     <!-- v1.12 通知下拉面板（fixed，锚定侧栏右缘） -->
     <div v-if="notifOpen" class="zk-notif-panel" @click.stop>
@@ -146,6 +147,12 @@ const user = auth.user
 const isAdmin = auth.isAdmin
 
 const collapsed = ref(false)
+// v1.20.1：窄视口（<960px）与 CSS 媒体查询同口径——强制进入图标栏收起态，
+// 避免 72px 宽度下文字仍渲染被裁切；宽视口仍由用户手动收起/展开
+const isNarrow = ref(false)
+function syncNarrow() {
+  isNarrow.value = window.innerWidth < 960
+}
 const sessions = ref<any[]>([])
 const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
 
@@ -288,6 +295,8 @@ function onSessionsUpdated() {
 }
 
 onMounted(() => {
+  syncNarrow()
+  window.addEventListener('resize', syncNarrow)
   loadSessions()
   loadNotif()
   window.addEventListener('zhiku:sessions-updated', onSessionsUpdated)
@@ -295,6 +304,7 @@ onMounted(() => {
   document.addEventListener('click', onDocClick)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncNarrow)
   window.removeEventListener('zhiku:sessions-updated', onSessionsUpdated)
   if (notifTimer) window.clearInterval(notifTimer)
   document.removeEventListener('click', onDocClick)
@@ -499,6 +509,8 @@ function onDocClick(e: MouseEvent) {
 /* 手动收起（panel-left 按钮）与窄视口：72px 图标栏 */
 @media (max-width: 959.98px) {
   .zk-sidebar { width: 72px; }
+  /* v1.20.1：通知面板锚点随图标栏收窄 */
+  .zk-notif-panel { left: 82px; }
 }
 .zk-sidebar.is-collapsed { width: 72px; }
 .zk-sidebar.is-collapsed .zk-brand-name,
