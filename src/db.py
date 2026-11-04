@@ -14,6 +14,7 @@
 """
 
 import json
+import re
 import sqlite3
 import uuid
 from datetime import datetime, timedelta
@@ -24,6 +25,9 @@ DEFAULT_USER_ID = 1
 SESSION_TITLE_LEN = 20  # 会话标题截断长度（取首轮问题前 N 字）
 # 置顶标记（v0.6.0）：存 title 前缀，避免改表结构
 PIN_PREFIX = "📌"
+# v1.20.2 乱码会话标题清洗：仅命中「整体由问号/空白构成」的标题
+GARBLED_TITLE_FIX = "乱码输入测试（编码残留，原问题不可还原）"
+_Q_MARK_TITLE = re.compile(r"^[\s?？]+$")
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS user (
@@ -517,6 +521,82 @@ def strip_pin(title: str) -> str:
     """剥离标题的置顶标记（展示用）。"""
     raw = title or ""
     return raw[1:].lstrip() if raw.startswith(PIN_PREFIX) else raw
+
+
+def _is_qmark_placeholder(title: str | None) -> bool:
+    """标题是否「问号占位」（v1.20.2）：整体只由半角/全角问号与空白构成。
+
+    保守匹配——「这是什么？？？」这类正常问句不命中，避免全表模糊替换。
+    带置顶前缀（📌????）的标题不命中，需人工确认后再处置。
+    """
+    return bool(title) and bool(_Q_MARK_TITLE.fullmatch(title))
+
+
+def scan_garbled_sessions(db_path: str) -> list[dict]:
+    """扫描问号占位标题的会话（v1.20.2，只读）。
+
+    SQL 先粗筛含问号的标题（收窄范围），再用 `_is_qmark_placeholder`
+    精确判定；附带归属用户名与问答条数（LEFT JOIN，零消息也会列出）。
+    """
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT s.id, s.title, s.user_id, u.username,
+                      COUNT(q.id) AS messages
+               FROM session s
+               LEFT JOIN qa_record q ON q.session_id = s.id
+               LEFT JOIN user u ON u.id = s.user_id
+               WHERE s.title IS NOT NULL
+                 AND (s.title LIKE '%?%' OR s.title LIKE '%？%')
+               GROUP BY s.id
+               ORDER BY s.updated_at DESC""",
+        ).fetchall()
+        return [dict(r) for r in rows if _is_qmark_placeholder(r["title"])]
+    finally:
+        conn.close()
+
+
+def cleanup_garbled_sessions(db_path: str, apply: bool = False) -> dict:
+    """清洗问号占位标题（v1.20.2）：默认 dry-run，`apply=True` 才写库。
+
+    处置口径：
+    - 有问答记录 → 标题改为 GARBLED_TITLE_FIX（说明原问题不可还原）；
+    - 无问答记录的空壳 → 仅标记 manual（只列出，提示人工确认，不自动删）。
+    写库按 id + 旧标题双条件精确更新（同一会话重复执行幂等，第二次 0 条）。
+
+    Returns:
+        {"db", "apply", "candidates": [...], "updated": 实际更新行数}
+    """
+    rows = scan_garbled_sessions(db_path)
+    items = []
+    for r in rows:
+        has_msg = int(r["messages"] or 0) > 0
+        items.append({
+            "id": r["id"],
+            "owner": r["username"] or f"user#{r['user_id']}",
+            "user_id": r["user_id"],
+            "old_title": r["title"],
+            "messages": int(r["messages"] or 0),
+            "action": "rename" if has_msg else "manual",
+            "new_title": GARBLED_TITLE_FIX if has_msg else None,
+        })
+
+    updated = 0
+    if apply:
+        conn = get_conn(db_path)
+        try:
+            with conn:
+                for it in items:
+                    if it["action"] != "rename":
+                        continue
+                    cur = conn.execute(
+                        "UPDATE session SET title = ? WHERE id = ? AND title = ?",
+                        (it["new_title"], it["id"], it["old_title"]),
+                    )
+                    updated += cur.rowcount
+        finally:
+            conn.close()
+    return {"db": db_path, "apply": apply, "candidates": items, "updated": updated}
 
 
 def save_qa_record(

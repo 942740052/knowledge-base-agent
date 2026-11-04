@@ -268,3 +268,41 @@
 - 完成后：`npm run build` 通过；浏览器 E2E **16 passed（30.87s）**；`pytest tests -q` → **274 passed / 16 skipped / 2 warnings（214.30s）**。
 - 依赖校验：`requirements.txt` 23 项对本地 `.venv` 实测版本 **23/23 满足**；`pip install --dry-run --no-deps -r requirements.txt` 全部 `Requirement already satisfied`（exit 0），未改动现有环境。
 - 仍需人工：真实平板/手机设备上的触摸滚动与字号观感；窄视口下长文档标题的视觉换行效果。
+
+## 13 回归补充：v1.20.2 乱码会话清洗脚本化 + 三条口径留痕（2026-11-04）
+
+- **范围**：把 v1.20.1 的一次性 `????` 标题处置固化为可重复 CLI（`cleanup-sessions`），并留痕三条已拍板口径；不改前端、不改检索/工具行为。
+- **策略**：核心逻辑走 `db.py` 纯函数 + 临时库 pytest（不 mock 业务分支）；真实库只跑 **dry-run**（不执行 `--apply`），验证 v1.20.1 改过的 3 条已不再命中。
+- **通过标准**：新增 4 条用例 PASS；真实库 dry-run 报 0 条候选；`pytest tests -q` 全量绿；本轮不涉前端，**不跑** `npm run build`。
+
+### 13.1 离线用例（`tests/test_session_cleanup.py`）
+
+| # | 用例 | 关键断言 | 结果 |
+|---|---|---|---|
+| 17 | `test_dry_run_reports_without_writing` | 默认 `apply=False`；候选含 id / owner=`cli_user` / 旧标题 `????` / 消息数 1 / `action=rename` / 拟改标题；库内标题保持 `????`；`updated=0` | PASS |
+| 18 | `test_apply_renames_and_is_idempotent` | 全角 `？？？？` 命中；`apply=True` 后标题为 `GARBLED_TITLE_FIX`、`updated=1`；第二次执行候选 `[]` 且 `updated=0` | PASS |
+| 19 | `test_empty_session_listed_but_not_deleted` | 无 `qa_record` 的空壳：`action=manual`、`new_title=None`、`updated=0`；会话仍在（count=1）且标题未变 | PASS |
+| 20 | `test_non_target_titles_untouched` | 「这是什么？？？」/「知识库问答」/`NULL`/`📌????` 均不进候选；`apply` 后四个标题逐字不变 | PASS |
+
+### 13.2 真实库 dry-run
+
+| 项 | 结果 |
+|---|---|
+| 命令 | `python src/main.py cleanup-sessions`（**未加 `--apply`**） |
+| 输出 | `[cleanup-sessions] 库：...\app.db \| 模式：dry-run（只打印，不写库）` → `[cleanup-sessions] 未发现问号占位标题的会话（0 条待处理）` |
+| 判定 | PASS——v1.20.1 已把 3 条 `????` 改为可读标题，脚本按预期报 0 条；库未被写入 |
+
+### 13.3 三条已定口径（留痕，不再复议）
+
+| # | 口径 | 验证口径 |
+|---|---|---|
+| 1 | `list_docs` 每库 50 篇上限保持，超出显示「还有 N 篇未列出」，不做分页/搜索 | 代码走查 `format_doc_list` 截断文案；未新增分页/搜索参数 |
+| 2 | 窄视口阈值保持 960px，1024px 平板横屏不收侧栏 | `MainLayout.vue` 媒体查询 `max-width: 959.98px` 与 `isNarrow` 阈值 `innerWidth < 960` 未改 |
+| 3 | `uploads/` 不建，保持零引用 | 全仓 `uploads` / `UPLOAD_DIR` 仍 0 命中；未新建目录 |
+
+### 13.4 执行记录
+
+- 新增用例：`pytest tests/test_session_cleanup.py -q` → **4 passed**。
+- 全量回归：`pytest tests -q` → **278 passed, 16 skipped, 2 warnings（232.41s）**（v1.20.1 基线 274 passed / 16 skipped）。
+- 真实库 dry-run：`python src/main.py cleanup-sessions` → **0 条待处理**（未加 `--apply`）。
+- 前端：本轮不涉及，未执行 `npm run build`。

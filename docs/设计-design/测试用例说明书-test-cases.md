@@ -1429,3 +1429,19 @@
 **执行**：`npm run build` PASS；`tests/e2e/run_e2e.ps1` → **16 passed（30.87s）**；`pytest tests -q` → **274 passed, 16 skipped, 2 warnings（214.30s）**。
 
 **证据**：`tests/e2e/artifacts/test_narrow_viewport_sidebar_and_pages_*.png|log`。
+
+## 37 清洗脚本验证记录（v1.20.2，2026-11-04）
+
+> 范围：`????` 会话标题清洗固化为 `python src/main.py cleanup-sessions [--apply]`；三条已拍板口径留痕。不涉前端。
+
+| 用例 | 改动 / 输入 | 验证方式 | 结果 |
+|---|---|---|---|
+| TC-1202-01 dry-run 不写库 | `db.cleanup_garbled_sessions(db, apply=False)`，库内 1 条 `????` + 1 条 `qa_record` | `test_dry_run_reports_without_writing`：候选字段完整（id / owner / 旧标题 / 消息数 / 拟改标题），`updated=0`，读回标题仍 `????` | PASS |
+| TC-1202-02 apply 生效 + 幂等 | 全角 `？？？？` 会话，连续两次 `apply=True` | `test_apply_renames_and_is_idempotent`：首次 `updated=1` 且标题为「乱码输入测试（编码残留，原问题不可还原）」；二次候选 `[]`、`updated=0` | PASS |
+| TC-1202-03 空壳不删 | 仅 `create_session`、无 `qa_record` 的 `????` 会话 | `test_empty_session_listed_but_not_deleted`：`action=manual`、`new_title=None`、`updated=0`、`session` 计数仍 1、标题未变 | PASS |
+| TC-1202-04 非目标标题不受影响 | 「这是什么？？？」/「知识库问答」/`NULL`/`📌????` 四类 | `test_non_target_titles_untouched`：`scan` 返回空；`apply` 后逐条比对标题原样 | PASS |
+| TC-1202-05 保守匹配规则 | `_is_qmark_placeholder` + SQL 粗筛 | 全角 `？？？？` 命中；含正常文字的标题即使带问号也不命中；置顶前缀不命中 | PASS |
+| TC-1202-06 真实库 dry-run | `python src/main.py cleanup-sessions`（**不加 `--apply`**） | 输出「未发现问号占位标题的会话（0 条待处理）」；v1.20.1 已改的 3 条不再命中；库未写入 | PASS |
+| TC-1202-07 口径留痕 | README / TodoList / 交接 §44.6 与 §45 / 测试计划 §13 | 三处均写明「`list_docs` 50 篇上限保持」「窄视口 960px 保持」「`uploads/` 不建」且标注不再复议 | PASS |
+
+**证据**：`pytest tests/test_session_cleanup.py -q` 与真实库 dry-run stdout（见交接 §45.5）。

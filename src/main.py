@@ -1,4 +1,4 @@
-"""程序入口（CLI 六模式，LLD §1.12）。
+"""程序入口（CLI 七模式，LLD §1.12）。
 
 模式：
 - build：文档加载 → 切分 → 向量化 → 入库（离线索引，FR-001~005）
@@ -7,6 +7,7 @@
 - experiment：幻觉治理对比实验（FR-041：无 RAG 裸调 vs RAG + 拒答闸 + 引用约束）
 - sessions：会话历史查询（FR-033 会话列表 / FR-014 单会话明细，消费 FR-021 审计落库）
 - user：用户与权限管理（FR-027 注册 / FR-028 角色 / FR-029 文档可见性授权）
+- cleanup-sessions：问号占位（乱码）会话标题清洗（v1.20.2，默认 dry-run）
 
 用法（项目 venv 解释器运行）：
 - python src/main.py build [--rebuild] [--offline] [--user 用户名]
@@ -17,6 +18,7 @@
 - python src/main.py user --register 用户名 [--role 角色]（getpass 两次输入确认）
 - python src/main.py user --list-users
 - python src/main.py user --grant 来源 --role employee（授权可见）/ --revoke 来源 --role（收回）
+- python src/main.py cleanup-sessions [--apply]（默认 dry-run 只打印候选，--apply 才写库）
 
 --offline（FR-038）：假 embedding + 假模型跑通全链路，不依赖外部 API（TC-016）；
 experiment 依赖真实 LLM（组 A 裸调 + LLM 裁判），不支持 --offline。
@@ -307,6 +309,42 @@ def cmd_user(cfg, args) -> None:
           " | --grant 来源 --role 角色 | --revoke 来源 --role 角色")
 
 
+def cmd_cleanup_sessions(cfg, args) -> None:
+    """cleanup-sessions 模式：问号占位（乱码）会话标题清洗（v1.20.2）。
+
+    默认 dry-run：只打印候选（id / owner / 旧标题 / 消息数 / 拟改标题），
+    不动库；加 --apply 才写。无消息的空壳只列出并提示人工确认，不自动删。
+    """
+    from db import cleanup_garbled_sessions, init_db
+
+    init_db(cfg.db_path_abs)  # 幂等建表兜底（库文件不存在时也不报错）
+    res = cleanup_garbled_sessions(cfg.db_path_abs, apply=args.apply)
+    items = res["candidates"]
+    mode = "apply（已写库）" if args.apply else "dry-run（只打印，不写库）"
+    print(f"[cleanup-sessions] 库：{res['db']} | 模式：{mode}")
+    if not items:
+        print("[cleanup-sessions] 未发现问号占位标题的会话（0 条待处理）")
+        return
+
+    print(f"[cleanup-sessions] 待处理 {len(items)} 个会话：")
+    for it in items:
+        if it["action"] == "rename":
+            print(f"  - {it['id']} | owner={it['owner']} | 消息 {it['messages']} 条"
+                  f" | 旧标题「{it['old_title']}」 | 拟改标题「{it['new_title']}」")
+        else:
+            print(f"  - {it['id']} | owner={it['owner']} | 消息 0 条"
+                  f" | 旧标题「{it['old_title']}」 | 空壳：需人工确认，不自动删除")
+
+    if args.apply:
+        print(f"[cleanup-sessions] 已更新 {res['updated']} 个会话标题（按 id 精确更新）")
+        manual = [it["id"] for it in items if it["action"] == "manual"]
+        if manual:
+            print(f"[cleanup-sessions] 未处理 {len(manual)} 个空壳会话（需人工确认）："
+                  + "、".join(manual))
+    else:
+        print("[cleanup-sessions] dry-run 结束：未写库（确认无误后加 --apply 执行）")
+
+
 def cmd_eval(cfg, dataset_path: str) -> None:
     """eval 模式：评测集跑分（FR-038 自检 / FR-040 报告，TC-016）。"""
     from document.indexer import get_collection
@@ -342,9 +380,10 @@ def cmd_experiment(cfg, dataset_path: str) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 六模式）")
+    parser = argparse.ArgumentParser(description="企业知识库 Agent（CLI 七模式）")
     parser.add_argument("mode",
-                        choices=["build", "chat", "sessions", "eval", "experiment", "user"],
+                        choices=["build", "chat", "sessions", "eval", "experiment",
+                                 "user", "cleanup-sessions"],
                         help="运行模式")
     parser.add_argument("--offline", action="store_true",
                         help="离线自检模式（FR-038）：假 embedding，无外部 API")
@@ -379,6 +418,8 @@ def main() -> None:
                         help="user 模式：收回某来源对 --role 角色的可见性（FR-029）")
     parser.add_argument("--role", default="employee", choices=["admin", "employee"],
                         help="user 模式：目标角色（--register / --grant / --revoke 用）")
+    parser.add_argument("--apply", action="store_true",
+                        help="cleanup-sessions 模式：实际写库（缺省为 dry-run，只打印候选）")
     args = parser.parse_args()
 
     cfg = load_config(path=args.config, offline=args.offline)
@@ -391,8 +432,8 @@ def main() -> None:
 
     # 启动前检查（FR-026 降级链路第 8 项，LLD §1.12）：在线模式密钥缺失 →
     # 引导离线自检，避免链路跑到外部调用中途才失败（接口设计说明书 §4.2）。
-    # user 模式纯 db 操作，不依赖 API 密钥，跳过检查。
-    if (args.mode != "user" and not cfg.offline
+    # user / cleanup-sessions 模式纯 db 操作，不依赖 API 密钥，跳过检查。
+    if (args.mode not in ("user", "cleanup-sessions") and not cfg.offline
             and (not cfg.deepseek_api_key or not cfg.siliconflow_api_key)):
         missing = [k for k, v in (("DEEPSEEK_API_KEY", cfg.deepseek_api_key),
                                   ("SILICONFLOW_API_KEY", cfg.siliconflow_api_key)) if not v]
@@ -413,6 +454,8 @@ def main() -> None:
         cmd_sessions(cfg, args, user)
     elif args.mode == "user":
         cmd_user(cfg, args)
+    elif args.mode == "cleanup-sessions":
+        cmd_cleanup_sessions(cfg, args)
     elif args.mode == "experiment":
         dataset = args.dataset or str(Path(cfg.data_dir_abs) / "hallucination_dataset.json")
         cmd_experiment(cfg, dataset)
