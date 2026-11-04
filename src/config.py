@@ -64,6 +64,20 @@ class Config:
     # 默认 1.0 复用既有校准阈值，不引入新的魔法数字；过滤后至少保留最高分 1 条。
     citation_min_score_ratio: float = 1.0
 
+    # --- 联网来源洁净（v1.20.4，D3 错误页取证） ---
+    # 默认开启静态过滤（错误页标题/正文特征 + 域名黑名单），在提示词组装前
+    # 剔除不可用来源，保证正文 [n]、web_sources 与引用卡编号连续一致。
+    web_source_filter_enabled: bool = True
+    web_source_blocked_domains: str = ""   # 逗号分隔；example.com 同时匹配其子域
+    # 在线状态校验默认关闭：Tavily 不返回 HTTP 状态码；实测对有效来源做 HEAD
+    # 会出现 403（Yahoo 反爬）与超时（维基），而本轮的 fao.org 错误页本身是
+    # HTTP 200 软 404——开了既救不了它又可能误杀。需要时显式开启，异常一律放行。
+    web_url_check_enabled: bool = False
+    web_url_check_timeout: float = 2.0
+    web_url_check_workers: int = 6
+    # 判定为死链的状态码（仅在线校验开启时生效；可配置，不写死）
+    web_dead_status_codes: str = "404,410,500,502,503,504"
+
     # --- 工具调用与 MCP（FR-024 / FR-025，v0.4.5，LLD §2.8） ---
     tools_enabled: bool = True        # 工具调用总开关：false 时不进工具分支，问题走闲聊/知识库/拒答链路
     mcp_command: str = ""             # MCP Server stdio 启动命令（shlex 切分，如 "python mcp_demo_server.py"）；空 = 仅本地演示工具
@@ -168,6 +182,16 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
         cfg.model_test_max_tokens = max(512, int(cfg.model_test_max_tokens))
     except (TypeError, ValueError):
         cfg.model_test_max_tokens = 512
+
+    # 联网来源洁净（v1.20.4）：域名黑名单与在线状态校验支持环境变量覆盖
+    raw_blocked = os.environ.get("WEB_SOURCE_BLOCKED_DOMAINS", "").strip()
+    if raw_blocked:
+        cfg.web_source_blocked_domains = raw_blocked
+    raw_check = os.environ.get("WEB_URL_CHECK_ENABLED", "").strip().lower()
+    if raw_check in ("1", "true", "yes", "on"):
+        cfg.web_url_check_enabled = True
+    elif raw_check in ("0", "false", "no", "off"):
+        cfg.web_url_check_enabled = False
 
     # 离线自检（FR-038）空间隔离：假 embedding 的向量空间与真 bge-m3
     # 不兼容，混用同一库会导致检索分数失真。离线模式自动切换到独立的

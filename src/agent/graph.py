@@ -73,6 +73,7 @@ from guard.refuse import (
     is_internal_org_question,
     should_refuse,
 )
+from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from qa.generator import stream_answer_safe
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.rewrite import rewrite_query
@@ -760,6 +761,13 @@ def build_graph(config: Config, user: dict | None = None,
                       "离线模式不发起真实网络请求。")
         else:
             result = invoke_tool(web_search, {"query": query})
+        # v1.20.4：全部候选被过滤 → 不给结论，避免生成「有引用但点开是死链」
+        if not config.offline and result.strip() == WEB_NO_SOURCE_MESSAGE:
+            logger.info("联网来源全部被过滤（无可用来源），降级为无来源说明")
+            return {"answer": WEB_NO_SOURCE_ANSWER,
+                    "web_sources": [],
+                    "messages": [HumanMessage(content=state["question"]),
+                                 AIMessage(content=WEB_NO_SOURCE_ANSWER)]}
         # v1.19.4：从检索结果解析结构化来源（标题 + URL），供审计落库 →
         # 产物聚合（网页类）。web_search 输出格式："N. 标题（URL）\n   内容"
         web_sources: list[dict] = []

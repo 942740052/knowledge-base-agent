@@ -1445,3 +1445,54 @@
 | TC-1202-07 口径留痕 | README / TodoList / 交接 §44.6 与 §45 / 测试计划 §13 | 三处均写明「`list_docs` 50 篇上限保持」「窄视口 960px 保持」「`uploads/` 不建」且标注不再复议 | PASS |
 
 **证据**：`pytest tests/test_session_cleanup.py -q` 与真实库 dry-run stdout（见交接 §45.5）。
+
+---
+
+## 38 检索脏源过滤验证记录（v1.20.4，2026-11-05）
+
+> 范围：联网检索的失效页/错误页不得成为引用（D-01）。不涉 V-01 拒答口径、`citation_min_score_ratio=1.0`、FR-013 / FR-039、V-05 / V-06 / V-07。
+
+### 38.1 事实核对
+
+| 用例 | 输入 / 方式 | 结果 |
+|---|---|---|
+| TC-1204-01 Tavily 是否自带 404 | 直连 `POST {base}/search`（D3 同题），打印原始 `results` 字段 | 首条 `url=https://www.fao.org/faostat/en`、`title="404 Error Page"`、`score=0.98557`、content 为 404 正文；**无 HTTP 状态字段** → 404 随结果一起返回 |
+| TC-1204-02 引用链路是否校验 | 静态阅读 `web_search` / `web_node` / `web_citations` | 零校验：原样拼提示词、原样写 `web_sources`、只按正文 `[n]` 重排 |
+| TC-1204-03 该 URL 真实状态 | HEAD/GET 跟随重定向 | **200**（302 → `/faostat/en/`）→ 软 404，状态码防线无效 |
+
+### 38.2 自动化用例（`tests/test_web_source_filter.py`，18 条全 PASS）
+
+| 用例 | 覆盖点 | 结果 |
+|---|---|---|
+| TC-1204-04 错误页标题识别 | 「404 Error Page」/`Page Not Found`/「页面不存在」 | PASS |
+| TC-1204-05 教程标题不误杀 | 「如何修复 404」「404 状态码详解」「Page Not Found 排查指南」 | PASS |
+| TC-1204-06 正文兜底 | 标题正常、正文前 200 字含「404 Not Found」 | PASS |
+| TC-1204-07 正常标题不误判 | 「Section 404 of the Clean Water Act」等含数字的正常标题 | PASS |
+| TC-1204-08 域名黑名单精确/子域 | `fao.org`、`www.fao.org`、`a.b.fao.org` 命中 | PASS |
+| TC-1204-09 子串不误伤 | `evil-fao.org` / `fao.org.example.com` 不命中 | PASS |
+| TC-1204-10 4xx/5xx 剔除 | 404、503 状态在死码集合内 → 剔除 | PASS |
+| TC-1204-11 403 / 网络异常放行 | 403、None → 保留（反爬/超时不判死） | PASS |
+| TC-1204-12 死码集合可配 | `dead_status_codes="410"` 时 404 放行、410 剔除 | PASS |
+| TC-1204-13 状态校验可关 | `check_urls=False` → 不过滤、无网络请求 | PASS |
+| TC-1204-14 组合过滤 | fao 剔除 + 正常保留 + 重复 URL 去重 | PASS |
+| TC-1204-15 全过滤哨兵 | 候选全为错误页 → `web_search` 返回 `WEB_NO_SOURCE_MESSAGE` | PASS |
+| TC-1204-16 过滤后重编号 | 保留项提示词编号从 1 连续 | PASS |
+| TC-1204-17 env 黑名单 | `WEB_SOURCE_BLOCKED_DOMAINS` 生效 | PASS |
+| TC-1204-18 空结果不误报 | Tavily 返回空列表 → 不触发「全被过滤」哨兵 | PASS |
+| TC-1204-19 图节点降级 | 全过滤 → `WEB_NO_SOURCE_ANSWER`、`web_sources=[]`、`citations=[]`、不再调模型 | PASS |
+
+### 38.3 真实链路复测（新 thread_id `dirty-source-fix-20261105-*`）
+
+| 用例 | 过滤前 | 过滤后 | 结果 |
+|---|---|---|---|
+| TC-1204-20 D3 去除死链 | 候选 8 / 引用 3（含 fao 404） | 候选 8 → 保留 7（`error_page`）/ 引用 2；2/2 URL 实测 200 | PASS |
+| TC-1204-21 D4 不误杀 | 候选 8 / 引用 4 | 候选 8 → 保留 8 / 引用 5 | PASS |
+| TC-1204-22 D1 / D2 知识库引用不受影响 | `kb` / 1 条 | `kb` / 1 条 | PASS |
+| TC-1204-23 D5 仍拒答 | `refuse` / 0 条 | `refuse` / 0 条 | PASS |
+
+URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终状态码与 `<title>`。D4 维基/RFI/VOA 本机超时（WinError 10060）、百科 403（反爬），按口径放行并如实记录。
+
+### 38.4 执行记录
+
+- `pytest tests -q` → **309 passed, 16 skipped**（210.00s）。
+- `tests/e2e/run_e2e.ps1` → **16 passed / 29.98s**（本轮未改前端；`npm run build` 沿用 v1.20.3 通过）。

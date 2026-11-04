@@ -347,10 +347,53 @@
 | D1 大模型幻觉成因（对照） | `kb` 4.83/6.87s | `kb` 4.84/6.84s，引用一致 | ✅ 未误伤 |
 
 - 前端真实 UI 观察：D4 同题在页面发起，引用卡出现 4 个「网页」徽标，展开后标题与 URL 可核对（`https://zh.wikipedia.org/…`），截图 `docs/审查-review/v1.20.2-manual-audit/after-v1203-web-citation.png`。
-- 已知未处理：D3 检索结果中有一条 `fao.org` 的 404 页面被模型引用（搜索源质量问题，非引用结构问题），本轮不扩大改动，记录待后续评估。
+- 已知未处理：D3 检索结果中有一条 `fao.org` 的 404 页面被模型引用（搜索源质量问题，非引用结构问题），本轮不扩大改动，记录待后续评估。**（已在 §14 v1.20.4 处理）**
 
 ### 13.4 执行记录
 
 - `pytest tests -q` → **291 passed, 16 skipped**（203.54s；skip 为未启用 E2E）。
 - `npm run build` → **通过**（vue-tsc + vite，901ms）。
 - `tests/e2e/run_e2e.ps1` → **16 passed / 29.39s**（含 `test_kb_overview_render`；骨架卡使用独立类名，避免被「数据已到」等待误判）。
+
+---
+
+## 14 回归补充：v1.20.4 检索脏源过滤（2026-11-05）
+
+> 范围：联网检索结果里的失效页/错误页不得成为引用（D-01，`fao.org/faostat/en` 404 版面）。不涉 V-01 拒答口径、`citation_min_score_ratio=1.0`、FR-013 / FR-039、V-05 / V-06 / V-07。
+
+### 14.1 事实核对（先取证再改）
+
+| 检查 | 方式 | 结果 |
+|---|---|---|
+| Tavily 是否自带 404 | 直连 `POST {base}/search`，打印 D3 同题原始返回的 `title/score/url/content` | 首条 `url=https://www.fao.org/faostat/en`、`title="404 Error Page"`、`score=0.98557`、content 为 404 正文；**响应无 HTTP 状态字段** |
+| 是否我们没校验就写入 | 读 `tools.py::web_search` / `graph.web_node` / `guard.citation::web_citations` | 三处均原样透传，引用只按正文 `[n]` 重排，**零可用性校验** |
+| 该 URL 真实状态 | HEAD/GET（跟随重定向） | **200**（302 → `/faostat/en/` 渲染 404）——软 404，状态码防线无效 |
+
+### 14.2 自动化用例（`tests/test_web_source_filter.py`，18 条）
+
+| 组 | 覆盖点 | 条数 |
+|---|---|---|
+| 错误页特征 | D3 真实标题「404 Error Page」、`Page Not Found` / 中文「页面不存在」等、教程类标题（「如何修复 404」「404 状态码详解」）不误杀、标题不命中时正文前 200 字兜底 | 6 |
+| 域名黑名单 | 精确命中、子域命中、逗号分隔多域名、`evil-fao.org` 不因含 `fao.org` 被误伤 | 4 |
+| HTTP 状态 | 404/503 剔除；403 放行；None（网络异常）放行；死码集合可配；关闭校验后全保留 | 4 |
+| 组合 | fao 被剔 + 正常来源保留 + 重复 URL 去重 | 2 |
+| 工具集成 | 全过滤返回哨兵；过滤后从 1 重编号；env 黑名单生效；空结果不误报为过滤 | 1 类（4 断言） |
+| 图节点降级 | 全过滤 → `WEB_NO_SOURCE_ANSWER`、`web_sources=[]`、`citations=[]` | 1 |
+
+### 14.3 真实链路复测（新 thread_id `dirty-source-fix-20261105-*`）
+
+| 用例 | 过滤前 | 过滤后 | 结论 |
+|---|---|---|---|
+| D3 LangGraph checkpointer | 候选 8 / 引用 3（含 1 条 fao 404） | **候选 8 → 保留 7（剔除 `error_page`）/ 引用 2**，2/2 URL 实测 200 | ✅ D-01 |
+| D4 2026 世界杯冠军 | 候选 8 / 引用 4 | **候选 8 → 保留 8 / 引用 5** | ✅ 未误杀 |
+| D1 大模型幻觉（对照） | `kb` / 1 条 | `kb` / 1 条 | ✅ 不受影响 |
+| D2 差旅报销（对照） | `kb` / 1 条 | `kb` / 1 条 | ✅ 不受影响 |
+| D5 公司营收目标（对照） | `refuse` / 0 条 | `refuse` / 0 条 | ✅ 仍拒答 |
+
+URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET，跟随 302/301），记录最终状态码与 `<title>`。D4 中维基 / RFI / VOA 在本机超时（WinError 10060，网络不可达）、百科 403（反爬）——按口径放行，如实记录，不当作死链。
+
+### 14.4 执行记录
+
+- `pytest tests -q` → **309 passed, 16 skipped**（210.00s；skip 为未启用 E2E）。
+- 本轮未改前端；`npm run build` 沿用 v1.20.3 **通过**。
+- `tests/e2e/run_e2e.ps1` → **16 passed / 29.98s**（后端已换新代码，前端用例全绿，说明过滤未影响既有交互链路）。

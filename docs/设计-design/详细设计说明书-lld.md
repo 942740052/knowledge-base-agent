@@ -97,6 +97,17 @@
 | `web_citations`（v1.20.3 新增） | `(sources, answer) -> list[dict]` | 网页来源 → `{no, source, section, kind:"web", chunk_index:null, attachment:false, score:null}`；答案标注 `[n]` 时只保留被引用的来源（V-03） |
 | `prune_low_score`（v1.20.3 新增） | `(scored, threshold, ratio=1.0) -> scored` | 过滤下限 = `threshold × ratio`；ratio≤0 关闭；至少保留最高分 1 条（V-04） |
 
+#### web_sources.py（v1.20.4 新增，D-01 检索脏源）
+
+| 函数 / 常量 | 签名 | 逻辑 |
+|---|---|---|
+| `filter_web_results` | `(results, *, blocked_domains="", check_urls=False, timeout=2.0, workers=6, dead_status_codes="404,410,500,502,503,504", status_lookup=None) -> (kept, rejected)` | 静态过滤（默认开）：URL 非法 / 域名黑名单 / 错误页特征 / 重复 URL；可选在线校验（默认关）：并发 HEAD（405/501 回退 GET），状态码命中死码集合才剔除，403 与网络异常一律放行。返回 `(保留列表, [(url, 原因)])` |
+| `looks_like_error_page` | `(title, content="") -> bool` | 错误页特征识别：标题命中「404/410 Error、Page Not Found、页面不存在…」且不含教程类词（教程/原理/如何处理/how to…）；正文前 200 字命中「404 Not Found / 页面不存在」时兜底 |
+| `is_blocked_domain` | `(url, blocked_domains) -> bool` | 逗号分隔域名表，`host == d` 或 `host.endswith("." + d)`（`evil-fao.org` 不会因含 `fao.org` 被误伤） |
+| `check_url_status` | `(url, timeout=2.0) -> int \| None` | HEAD 探测，405/501 回退 GET；任何异常返回 None（= 不作判定，放行） |
+| `WEB_NO_SOURCE_MESSAGE` | 工具侧哨兵常量 | `web_search` 全被过滤时返回它，供 `web_node` 判定 |
+| `WEB_NO_SOURCE_ANSWER` | 用户侧文案常量 | 全被过滤时的降级答复：说明候选均为失效页/错误页、不给出结论、建议换问法或重试 |
+
 ### 1.5 agent 模块
 
 #### graph.py
@@ -2440,3 +2451,47 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 - 新增单测 `tests/test_v1203_audit_fixes.py`（14 条）：V-01 正/负例、V-03 编号与 kind、V-04 比例/关闭/保底、`export_citations` 路由分流。
 - 真实链路复测（新 thread_id）：D5 `refuse` 3.92s；D2 引用 4→1；D3 `web` 0→3 条；D4 `web` 0→4 条；D1 仍 `kb`（4.83/6.87s 口径不变）。
 - 全量 pytest / `npm run build` / E2E 数字见测试计划说明书 §10.5。
+
+### 6.11 v1.20.4 检索脏源过滤（D-01，2026-11-05）
+
+来源：v1.20.3 复测 D3 的联网引用卡里混入 `https://www.fao.org/faostat/en`，点开是 404。本轮只处理「失效页/错误页不得成为引用」，不动 V-01 拒答口径、`citation_min_score_ratio=1.0`、FR-013 / FR-039、V-05 / V-06 / V-07。
+
+**取证（真实返回体，非推测）**
+
+- Tavily `POST /search` 返回的该条：`title="404 Error Page"`、`score=0.98557`（该批最高分）、`content` 为 404 页面正文、`url=https://www.fao.org/faostat/en`。**响应里没有 HTTP 状态字段**，Tavily 自己把抓取失败的页面当成正常结果返回。
+- 我方 `web_search` 原样把 `results` 拼进提示词并编号；`graph.web_node` 又把同一份列表写入 `web_sources`；`guard/citation.py::web_citations` 只按正文 `[n]` 重排、**从不校验 URL 是否可访问**。三处均无任何可用性校验，死链直通引用卡。
+- 对该 URL 实测 HEAD/GET 均为 **200**（服务端 302 到 `/faostat/en/` 后渲染 404 文案）——**软 404**。结论：仅靠 HTTP 状态码无法识别本案，在线校验不能作为主防线。
+
+**过滤口径（前置在提示词组包之前）**
+
+1. 静态过滤（默认开，`web_source_filter_enabled=true`）：非法 URL / 域名黑名单 / 错误页特征 / 重复 URL。错误页特征先看标题（`404 Error Page`、`Page Not Found`、`页面不存在` 等），**标题含教程类词（教程/原理/如何处理/how to/guide…）时不判死**——避免误杀「如何修复 404」这类正常资料；标题不命中时再看正文前 200 字。
+2. 域名黑名单（`web_source_blocked_domains`，逗号分隔，默认空）：`host == d` 或 `host.endswith("." + d)`，`evil-fao.org` 不会因包含 `fao.org` 被误伤。不写死魔数。
+3. 在线状态校验（`web_url_check_enabled`，**默认关**）：并发 HEAD（405/501 回退 GET），只有状态码落在 `web_dead_status_codes`（默认 `404,410,500,502,503,504`）才剔除；**403（反爬）与超时/网络异常一律放行**。默认关的原因有二：本案是软 404，200 拦不住；把 403/超时当死链会误杀维基、百科等正常站点。可在 `config.json` 或 `WEB_URL_CHECK_ENABLED=1` 打开。
+4. 过滤发生在 `web_search` 组装提示词之前，保留结果**从 1 重新编号**，因此正文 `[n]` ↔ 提示词序号 ↔ `web_sources` ↔ 引用卡编号始终一致。
+5. **全部被过滤时的决策**：`web_search` 返回哨兵 `WEB_NO_SOURCE_MESSAGE` → `web_node` 不调模型，直接产出 `WEB_NO_SOURCE_ANSWER` 且 `web_sources=[]` → `citations=[]`。即**「明确说明无来源、不给结论」，不保留死链当保底**。理由：死链引用比无引用更伤可信度，且保留就等于把本轮缺陷原样放回；用户要的「保底」是答案质量兜底，不是引用数量的兜底。
+
+**配置项（`src/config.py`，JSON 配置优先，密钥类走环境变量）**
+
+| 字段 | 默认 | 环境变量 |
+|---|---|---|
+| `web_source_filter_enabled` | `true` | — |
+| `web_source_blocked_domains` | `""` | `WEB_SOURCE_BLOCKED_DOMAINS` |
+| `web_url_check_enabled` | `false` | `WEB_URL_CHECK_ENABLED`（1/true/yes/on） |
+| `web_url_check_timeout` | `2.0` | — |
+| `web_url_check_workers` | `6` | — |
+| `web_dead_status_codes` | `404,410,500,502,503,504` | — |
+
+**真实链路复测（新 thread_id `dirty-source-fix-20261105-*`）**
+
+| 题 | 过滤前候选 → 保留 | 引用数（前 → 后） | 引用 URL 实测 |
+|---|---|---|---|
+| D3 LangGraph checkpointer | 8 → 7（剔除 `fao.org/faostat/en`，原因 `error_page`） | 3 → 2 | 2/2 HTTP 200（`docs.langchain.com/.../persistence`、`reference.langchain.com/.../checkpoints`） |
+| D4 2026 世界杯冠军 | 8 → 8（无剔除） | 4 → 5 | 5 条中 2 条 200（sputniknews.cn、baike 403 反爬）；维基/rfi/voa 在本机网络超时 |
+
+- D1 / D2 仍 `kb`、各 1 条引用，不受影响；D5 仍 `refuse`、0 引用。
+- D4 的维基/RFI/VOA 超时属**本机网络不可达**（WinError 10060），非页面缺失：Tavily 服务端能抓到正文即为旁证；403 是百度百科反爬。按口径这两类都不剔除，如实记录。
+
+**验证**
+
+- 新增单测 `tests/test_web_source_filter.py`（18 条）：错误页特征（含 D3 真实标题「404 Error Page」与教程标题不误杀）、域名黑名单（精确/子域/多域名/子串不误伤）、状态码过滤（404/503 剔除、403/None 放行、死码可配、关闭后全保留）、组合（fao 剔除 + 正常保留 + 去重）、工具集成（哨兵、重编号、env 黑名单、空结果不误报）、图节点降级（全过滤 → `WEB_NO_SOURCE_ANSWER` + 零引用）。
+- 本轮未改前端，`npm run build` 与 E2E 沿用 v1.20.3 结果（见测试计划说明书 §10.5）；全量 pytest 数字见 §10.6。

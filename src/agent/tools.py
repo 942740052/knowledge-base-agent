@@ -578,13 +578,40 @@ def web_search(query: str) -> str:
     except Exception as e:  # noqa: BLE001 —— 网络故障降级为文本提示
         logger.warning("网络搜索失败（降级提示）：%s", e)
         return f"网络搜索请求失败：{e}"
+    # v1.20.4：提示词组装前剔除错误页/黑名单/死链，保证结果编号连续，
+    # 正文 [n] ↔ web_sources ↔ 引用卡不错位（取证与口径见 guard/web_sources.py）
+    from config import load_config
+    from guard.web_sources import WEB_NO_SOURCE_MESSAGE, filter_web_results
+
+    cfg = load_config(offline=False)
+    raw_results = list(data.get("results") or [])
+    if cfg.web_source_filter_enabled and raw_results:
+        kept, rejected = filter_web_results(
+            raw_results,
+            blocked_domains=cfg.web_source_blocked_domains,
+            check_urls=cfg.web_url_check_enabled,
+            timeout=cfg.web_url_check_timeout,
+            workers=cfg.web_url_check_workers,
+            dead_status_codes=cfg.web_dead_status_codes,
+        )
+        if rejected:
+            logger.info(
+                "联网来源过滤：保留 %d / 剔除 %d（%s）",
+                len(kept), len(rejected),
+                "; ".join(f"{u or '<空>'}={why}" for u, why in rejected[:6]),
+            )
+        raw_results = kept
+    if raw_results == [] and (data.get("results") or []):
+        # 全部候选都被判为失效/错误页：显式降级，不把死链写进引用
+        return WEB_NO_SOURCE_MESSAGE
+
     lines: list[str] = []
     if recency:
         lines = _inject_recency_hint(lines)
     if data.get("answer"):
         # 摘要已整合多来源、信息密度最高（含逐场结果），单独标注让模型优先采用
         lines.append(f"【联网搜索摘要（多来源整合）】{data['answer']}")
-    for i, r in enumerate(data.get("results") or [], 1):
+    for i, r in enumerate(raw_results, 1):
         lines.append(
             f"{i}. {r.get('title', '')}（{r.get('url', '')}）\n"
             f"   {(r.get('content') or '')[:1000]}"
