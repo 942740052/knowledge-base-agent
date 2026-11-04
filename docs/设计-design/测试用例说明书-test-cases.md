@@ -1495,4 +1495,4 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 ### 38.4 执行记录
 
 - `pytest tests -q` → **309 passed, 16 skipped**（210.00s）。
-- `tests/e2e/run_e2e.ps1` → **16 passed / 29.98s**（本轮未改前端；`npm run build` 沿用 v1.20.3 通过）。
+- `tests/e2e/run_e2e.ps1` → **16 passed / 29.79s**（本轮未改前端；`npm run build` 沿用 v1.20.3 通过）。

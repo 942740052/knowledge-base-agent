@@ -396,4 +396,4 @@ URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET�
 
 - `pytest tests -q` → **309 passed, 16 skipped**（210.00s；skip 为未启用 E2E）。
 - 本轮未改前端；`npm run build` 沿用 v1.20.3 **通过**。
-- `tests/e2e/run_e2e.ps1` → **16 passed / 29.98s**（后端已换新代码，前端用例全绿，说明过滤未影响既有交互链路）。
+- `tests/e2e/run_e2e.ps1` → **16 passed / 29.79s**（后端已换新代码，前端用例全绿，说明过滤未影响既有交互链路）。
