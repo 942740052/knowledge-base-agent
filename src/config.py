@@ -74,6 +74,12 @@ class Config:
     clarify_slot_whitelist: str = "标准,额度,上限,目标,比例,期限"  # 缺参数白名单（逗号分隔）
     clarify_llm_polish: bool = False        # 反问话术 LLM 润色（默认关：纯模板，零延迟零 token）
 
+    # --- 评测集管理（v1.22.0，FR-039） ---
+    eval_set_max_items: int = 200           # 单个评测集条目上限
+    eval_set_name_max_len: int = 64         # 评测集名称长度上限（1–64）
+    eval_question_max_len: int = 500        # 单题问题长度上限
+    eval_import_max_bytes: int = 1048576    # 导入评测集文件大小上限（1 MiB）
+
     # --- 联网来源洁净（v1.20.4，D3 错误页取证） ---
     # 默认开启静态过滤（错误页标题/正文特征 + 域名黑名单），在提示词组装前
     # 剔除不可用来源，保证正文 [n]、web_sources 与引用卡编号连续一致。

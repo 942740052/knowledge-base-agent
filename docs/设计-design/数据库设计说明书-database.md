@@ -66,6 +66,7 @@ chroma_db/
 | `model_config` | 第三方 OpenAI 兼容模型配置（v1.8 StageA） | FR-034 |
 | `agent` | 自定义智能体（v1.8.3 扩至 19 个扩展列 / 20 项配置） | FR-030 |
 | `message_usage` | 每轮问答用量（route/模型/token/耗时，v1.10.0） | v1.10 复刻 WeKnora 三期 |
+| `eval_set` | 评测集（条目整体存 `items_json`，名称唯一，v1.22.0） | FR-039 |
 
 ### 3.2 表结构
 
@@ -232,6 +233,16 @@ CREATE INDEX IF NOT EXISTS idx_qa_session ON qa_record(session_id);
 CREATE INDEX IF NOT EXISTS idx_vis_source ON doc_visibility(source);
 -- (source, role) 唯一索引（v0.4.6）：授权幂等依赖唯一约束（INSERT OR IGNORE）
 CREATE UNIQUE INDEX IF NOT EXISTS idx_vis_source_role ON doc_visibility(source, role);
+
+-- v1.22.0 评测集管理（FR-039）：条目整体 JSON 存取，name 全局唯一
+CREATE TABLE IF NOT EXISTS eval_set (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    description TEXT    NOT NULL DEFAULT '',
+    items_json  TEXT    NOT NULL DEFAULT '[]',
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL
+);
 ```
 
 > `checkpoints` 相关表由 SqliteSaver 首次运行时自动创建，不手写 DDL。

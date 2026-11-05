@@ -443,3 +443,32 @@ URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET�
 - `tests/e2e/run_e2e.ps1`：**16 passed**；
 - 真实链路：演示库冲突问句 `route=clarify`（0 片段、单条反问、0.9s）；D1/D2 `kb`、D5 `refuse`、赛事比分 `web`、@mention 与附件正常 `kb`；判定器异常 → `kb` + 附注；
 - API 级：`final` 中 `route=clarify`、`score=null`、`citations=[]`；`message_usage.route=clarify` 且 token 为空；`qa_record.refused=0`。
+
+## 16 v1.22.0 评测集管理（FR-039）测试
+
+### 16.1 测试范围
+
+| 层 | 用例文件 | 覆盖 |
+|---|---|---|
+| 单元（db） | `tests/test_eval_sets.py::TestDbEvalSet` | 建表幂等、默认集播种只一次（10 题）、CRUD |
+| 接口 | `tests/test_eval_sets.py::TestEvalSetApiAuth` / `TestEvalSetApiCrud` | 401 / 403 / 404、CRUD 正常路径、7 类非法入参 400、重名 400 |
+| 接口（导入导出） | `tests/test_eval_sets.py::TestEvalSetImportExport` | `data/eval_dataset.json` 导入 10 题、导出可被 `eval.dataset.load_dataset` 读取、超限拦截、坏 JSON 400 |
+| 接口（评测） | `tests/test_eval_sets.py::TestEvalSetRun` | 离线夹具默认 10 题端到端（`total=10`、`details` 长度 10、字段齐全）、未知 kb 404 |
+| CLI 兼容 | 手工/接口导出文件 | `load_dataset` 读取导出文件 10 条 |
+| E2E | `tests/e2e/test_frontend_eval_sets.py` | 管理端新建→卡片出现→删除；员工端 `/toolbox` 被重定向且无评测集页签 |
+
+### 16.2 实测结果（2026-11-06，已验证）
+
+| 项 | 实际结果 |
+|---|---|
+| `pytest tests -q` | **344 passed, 16 skipped, 2 warnings in 193.19s**（v1.21.0 基线 324 passed，新增 20 条） |
+| `npm run build` | 退出码 0（构建成功） |
+| `tests/e2e/run_e2e.ps1 -q` | **18 passed**（v1.21.0 基线 16，新增 2 条） |
+| CLI `eval --offline --dataset data/eval_dataset.json` | 10/10 PASS（正向命中率 100%、拒答正确率 100%） |
+| 触发评测端到端 | 离线夹具默认集：`total=10`、`details` 长度 10 |
+
+### 16.3 回归边界
+
+- `eval.dataset.load_dataset` / `save_dataset` 签名与 JSON 格式未改，CLI `eval --dataset` 行为不变；
+- 未触碰 V-01 拒答口径、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤、v1.21.0 clarify 路由；
+- 新增 `eval_set` 表为 `CREATE TABLE IF NOT EXISTS`，老库启动即自动补表并播种默认集，不影响既有表。

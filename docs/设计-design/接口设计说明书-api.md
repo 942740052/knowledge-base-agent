@@ -833,3 +833,24 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 **v1.19.0 时效检索**：`web_search` 内部策略调整（`topic=news`、`days=2`、`max_results=12`），对外接口形状不变。
 **v1.19.1–v1.19.2**：MCP 计算器以独立 SSE 服务（`http://127.0.0.1:8327/sse`）接入；MCP 工具装载改为逐服务独立连接，均不新增 HTTP 端点。
 **待确认**：v1.19.0–v1.19.4 无独立提交，上表版本号以代码注释为准；`/api/skills` 的 PATCH 对内建技能的拒绝状态码（400 或 404）未在文档中固化，以实际返回为准。
+
+### 10.5 v1.22.0 评测集管理（FR-039）
+
+全部接口要求管理员令牌（`require_admin`）：未登录 **401**、员工 **403**。
+
+| 版本 | 方法 | 路径 | 说明 |
+|---|---|---|---|
+| v1.22.0 | GET | `/api/eval-sets` | 列表；返回 `{items: [{id, name, description, item_count, updated_at}]}`（不含条目明细） |
+| v1.22.0 | POST | `/api/eval-sets` | 新建；body `{name, description, items[]}`，返回详情 |
+| v1.22.0 | GET | `/api/eval-sets/{id}` | 详情；在元信息上追加 `items[]` 与 `created_at`；不存在 404 |
+| v1.22.0 | PATCH | `/api/eval-sets/{id}` | 编辑；`name` / `description` 可选，`items` 传入即整体替换；不存在 404 |
+| v1.22.0 | DELETE | `/api/eval-sets/{id}` | 删除；不存在 404 |
+| v1.22.0 | POST | `/api/eval-sets/import` | multipart：`file`（JSON 数组）+ 可选 `name` / `description`；超 `eval_import_max_bytes` 或非合法 JSON → 400 |
+| v1.22.0 | GET | `/api/eval-sets/{id}/export` | 下载 JSON 数组（字段 `question` / `expected_section` / `expect_refusal`），可直接供 CLI `eval --dataset` |
+| v1.22.0 | POST | `/api/eval-sets/{id}/run` | 触发评测；body 可选 `{kb_id}`（缺省默认库，库不存在 404）；返回 `{hit_rate, refusal_accuracy, total, details[]}` |
+
+**条目结构**：`{question: string, expected_section: string, expect_refusal: boolean}`。
+
+**校验口径（400）**：名称为空 / > `eval_set_name_max_len`（默认 64）/ 与本集以外的评测集重名；`description` > 200；条目数 > `eval_set_max_items`（默认 200）；`question` 为空或 > `eval_question_max_len`（默认 500）；正向题（`expect_refusal=false`）`expected_section` 为空或 > 100；拒答题（`expect_refusal=true`）的 `expected_section` 非空。
+
+**评测明细 `details[]`**：`{question, expect_refusal, expected_section, metric, max_score, refused, passed}`，由 `eval.metrics.run_eval` 产出，结果不落库。

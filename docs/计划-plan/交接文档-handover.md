@@ -2317,3 +2317,44 @@ UI 实测：登录 → 提问 D4 → 展开引用汇总，**4 个「网页」徽
 - 缺参数白名单刻意极窄，覆盖面有限，扩充需按真实问题样本评估误触发；
 - @mention 验证时发现「source 大小写不一致会导致 `$in` 过滤为空」——这是调用方传参问题（Windows 路径大小写敏感于 Chroma 字符串比较），非本轮改动引入；`_build_bm25` 在空语料时会打印降级 WARN，属既有 FR-026 降级路径，未改。
 
+## 50 v1.22.0 FR-039 评测集管理界面化（2026-11-06）
+
+### 50.1 变更清单
+
+| 文件 | 变更 |
+|---|---|
+| `src/db.py` | `_DDL` 增 `eval_set` 表；`init_db` 空表时调 `_seed_default_eval_set`；新增 `list_eval_sets` / `get_eval_set` / `create_eval_set` / `update_eval_set` / `delete_eval_set` |
+| `src/config.py` | `eval_set_max_items=200` / `eval_set_name_max_len=64` / `eval_question_max_len=500` / `eval_import_max_bytes=1048576` |
+| `src/api/eval_sets.py`（新增） | 8 个 `/api/eval-sets` 接口，全部 `require_admin`；触发评测复用 `eval.metrics.run_eval` |
+| `src/api/app.py` | 挂载 `eval_sets.router`（`prefix="/api/eval-sets"`，`tags=["eval"]`） |
+| `frontend/src/views/ToolboxView.vue` | 第三页签「评测集」：列表 / 新建 / 编辑条目 / 删除 / 导入 / 导出 / 触发评测与逐题明细 |
+| `tests/test_eval_sets.py`（新增） | 20 条：db 播种与 CRUD、401/403/404、CRUD、7 类 400、重名、导入导出互通、超限、坏 JSON、评测端到端、未知 kb |
+| `tests/e2e/test_frontend_eval_sets.py`（新增） | 2 条：管理员新建→删除；员工 `/toolbox` 重定向且无页签 |
+| `tests/e2e/test_frontend_p2.py` | 工具箱页签断言 2 → 3，并补「评测集」切换断言 |
+
+### 50.2 数据与接口口径
+
+- `eval_set`：`id` / `name` UNIQUE / `description` / `items_json` / `created_at` / `updated_at`；条目整体 JSON 存取，元素结构 = `data/eval_dataset.json`。
+- 播种：仅当表为空且 `data/eval_dataset.json` 可解析时插入「默认评测集（可编辑）」10 题；文件缺失/解析失败跳过；删除后不自动重建。
+- 8 接口：`GET/POST /api/eval-sets`、`GET/PATCH/DELETE /api/eval-sets/{id}`、`POST /api/eval-sets/import`、`GET /api/eval-sets/{id}/export`、`POST /api/eval-sets/{id}/run`。
+- `run`：`kb_id` 可选（缺省 `cfg.collection_name`；不存在 404）；返回 `{hit_rate, refusal_accuracy, total, details[]}`，**不落库**。
+- 校验：名称 1–64 且唯一、描述 ≤200、正向题必须有 `expected_section`（≤100）、拒答题该字段必须为空、条目/问题长度/导入体积上限走 `Config`。
+
+### 50.3 前端
+
+- 路由不变（`/toolbox`，`meta.admin`）；第三页签「评测集」员工端不可见，直连被守卫重定向 `/`。
+- 视觉沿用主色 `#07c05f`、圆角 14/16px、白卡底与既有 `--zhiku-*` 令牌，无新增装饰语言。
+
+### 50.4 验证结果（已验证）
+
+- `pytest tests -q`：**344 passed, 16 skipped, 2 warnings in 193.19s**（新增 20 条）；
+- `npm run build`：退出码 0；
+- `tests/e2e/run_e2e.ps1 -q`：**18 passed**（新增 2 条）；
+- CLI `eval --offline --dataset data/eval_dataset.json`：10/10 PASS；
+- 触发评测（离线夹具默认集）：`total=10`、`details` 长度 10。
+
+### 50.5 未动 / 风险
+
+- 未动：V-01 拒答口径、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤、v1.21.0 clarify 路由；`eval.dataset.load_dataset/save_dataset` 未改。
+- 风险：`PATCH` 传空 `items` 数组视为「不改条目」（避免误清空）；如需支持清空到 0 题需另定口径。评测为同步执行，大库/多题会占用请求线程，后续如需可改异步任务。
+

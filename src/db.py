@@ -286,6 +286,16 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
     creator_id      INTEGER REFERENCES user(id),
     created_at      TEXT    NOT NULL
 );
+-- ===== v1.22.0 评测集管理（FR-039）=====
+-- 条目整体存 items_json（与 data/eval_dataset.json 元素结构一致），名称全局唯一
+CREATE TABLE IF NOT EXISTS eval_set (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    description TEXT    NOT NULL DEFAULT '',
+    items_json  TEXT    NOT NULL DEFAULT '[]',
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL
+);
 """
 
 
@@ -383,8 +393,40 @@ def init_db(db_path: str) -> None:
                     ("默认知识库", "存量文档所在库（自动创建）",
                      "kb_collection", now),
                 )
+            # v1.22.0：评测集表为空时播种默认评测集（文件缺失/解析失败则跳过）
+            if conn.execute("SELECT COUNT(*) FROM eval_set").fetchone()[0] == 0:
+                _seed_default_eval_set(conn, now)
     finally:
         conn.close()
+
+
+# 默认评测集文件（相对项目根）：data/eval_dataset.json
+DEFAULT_EVAL_DATASET = "data/eval_dataset.json"
+DEFAULT_EVAL_SET_NAME = "默认评测集（可编辑）"
+
+
+def _seed_default_eval_set(conn: sqlite3.Connection, now: str) -> int | None:
+    """把 data/eval_dataset.json 播种为默认评测集（FR-039，幂等）。
+
+    仅在 eval_set 表为空时由 init_db 调用；文件缺失或解析失败返回 None，
+    不阻断启动。播种结果可被管理员编辑/删除，删除后不会自动重建。
+    """
+    source = Path(__file__).resolve().parent.parent / DEFAULT_EVAL_DATASET
+    if not source.exists():
+        return None
+    try:
+        rows = json.loads(source.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(rows, list):
+        return None
+    cur = conn.execute(
+        "INSERT INTO eval_set (name, description, items_json, created_at, updated_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (DEFAULT_EVAL_SET_NAME, "随项目内置的默认评测集（10 题），可编辑或删除",
+         json.dumps(rows, ensure_ascii=False), now, now),
+    )
+    return cur.lastrowid
 
 
 def create_session(
@@ -3022,6 +3064,121 @@ def set_doc_kb(db_path: str, source: str, kb_id: int) -> bool:
             cur = conn.execute(
                 "UPDATE doc_meta SET kb_id = ? WHERE source = ?", (kb_id, source)
             )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+# =====================================================================
+# v1.22.0 评测集管理（FR-039）：条目整体以 JSON 数组存 items_json
+# =====================================================================
+
+def _eval_set_meta(row: sqlite3.Row) -> dict:
+    """列表行：不含条目明细，只给条目数。"""
+    try:
+        item_count = len(json.loads(row["items_json"] or "[]"))
+    except ValueError:
+        item_count = 0
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "description": row["description"],
+        "item_count": item_count,
+        "updated_at": row["updated_at"],
+    }
+
+
+def _eval_set_detail(row: sqlite3.Row) -> dict:
+    """详情行：追加 items 与 created_at。"""
+    try:
+        items = json.loads(row["items_json"] or "[]")
+    except ValueError:
+        items = []
+    return {**_eval_set_meta(row), "items": items, "created_at": row["created_at"]}
+
+
+def list_eval_sets(db_path: str) -> list[dict]:
+    """评测集列表（名称升序），只返回元信息。"""
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            "SELECT * FROM eval_set ORDER BY name ASC"
+        ).fetchall()
+        return [_eval_set_meta(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def get_eval_set(db_path: str, eval_set_id: int) -> dict | None:
+    """评测集详情（含条目）；不存在返回 None。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT * FROM eval_set WHERE id = ?", (eval_set_id,)
+        ).fetchone()
+        return _eval_set_detail(row) if row else None
+    finally:
+        conn.close()
+
+
+def create_eval_set(db_path: str, name: str, description: str,
+                    items: list[dict]) -> dict:
+    """新建评测集（唯一性冲突抛 sqlite3.IntegrityError，由 API 转 400）。"""
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "INSERT INTO eval_set (name, description, items_json, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (name, description, json.dumps(items, ensure_ascii=False), now, now),
+            )
+            row = conn.execute(
+                "SELECT * FROM eval_set WHERE id = ?", (cur.lastrowid,)
+            ).fetchone()
+        return _eval_set_detail(row)
+    finally:
+        conn.close()
+
+
+def update_eval_set(db_path: str, eval_set_id: int, name: str | None = None,
+                    description: str | None = None,
+                    items: list[dict] | None = None) -> dict | None:
+    """部分更新；传入 items 即整体替换。不存在返回 None。"""
+    sets: dict = {}
+    if name is not None:
+        sets["name"] = name
+    if description is not None:
+        sets["description"] = description
+    if items is not None:
+        sets["items_json"] = json.dumps(items, ensure_ascii=False)
+    if not sets:
+        return get_eval_set(db_path, eval_set_id)
+    sets["updated_at"] = datetime.now().isoformat(timespec="seconds")
+    clause = ", ".join(f"{k} = ?" for k in sets)
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                f"UPDATE eval_set SET {clause} WHERE id = ?",
+                (*sets.values(), eval_set_id),
+            )
+        if cur.rowcount == 0:
+            return None
+        row = conn.execute(
+            "SELECT * FROM eval_set WHERE id = ?", (eval_set_id,)
+        ).fetchone()
+        return _eval_set_detail(row) if row else None
+    finally:
+        conn.close()
+
+
+def delete_eval_set(db_path: str, eval_set_id: int) -> bool:
+    """删除评测集，返回是否命中。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute("DELETE FROM eval_set WHERE id = ?", (eval_set_id,))
         return cur.rowcount > 0
     finally:
         conn.close()

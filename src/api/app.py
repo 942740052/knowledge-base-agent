@@ -85,6 +85,7 @@ def create_app() -> FastAPI:
         automations,
         chat,
         docs,
+        eval_sets,
         favorites,
         kb as kb_registry,
         knowledge,
@@ -128,6 +129,8 @@ def create_app() -> FastAPI:
     app.include_router(knowledge.router, prefix="/api/knowledge", tags=["knowledge"])
     # v1.17.0：多知识库注册中心
     app.include_router(kb_registry.router, prefix="/api/kbs", tags=["knowledge"])
+    # v1.22.0：评测集管理（FR-039 界面化）
+    app.include_router(eval_sets.router, prefix="/api/eval-sets", tags=["eval"])
 
     @app.get("/api/health")
     def health():

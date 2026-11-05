@@ -409,7 +409,7 @@ def test_office_rack_profile_card_by_canvas_click(page):
 
 
 def test_toolbox_admin_placement_and_tabs(page):
-    """前置：管理员；断言工具箱只在管理区导航、页面两页签真实切换。"""
+    """前置：管理员；断言工具箱只在管理区导航、页面三页签真实切换（v1.22.0 增「评测集」）。"""
     login(page, "admin")
     labels_main = page.locator(".zk-navgroup:not(.zk-navgroup-admin) .zk-nav-label").all_inner_texts()
     labels_admin = page.locator(".zk-navgroup-admin .zk-nav-label").all_inner_texts()
@@ -418,7 +418,7 @@ def test_toolbox_admin_placement_and_tabs(page):
 
     page.goto("/toolbox")
     page.wait_for_selector(".tbv-root")
-    assert page.locator(".tbv-tab").count() == 2
+    assert page.locator(".tbv-tab").count() == 3
     assert page.locator(".tbv-tab").first.inner_text().strip() == "MCP 服务"
     assert page.locator(".tbv-tab.is-on").inner_text().strip() == "MCP 服务"
     _wait_data(page, ".tbv-card", 1)
@@ -428,6 +428,11 @@ def test_toolbox_admin_placement_and_tabs(page):
     assert page.locator(".tbv-tab.is-on").inner_text().strip() == "技能管理"
     _wait_data(page, ".tbv-card", 1)
     assert "技能注册表" in page.locator(".tbv-name").first.inner_text()
+
+    page.locator(".tbv-tab", has_text="评测集").click()
+    page.wait_for_timeout(300)
+    assert page.locator(".tbv-tab.is-on").inner_text().strip() == "评测集"
+    page.wait_for_selector("text=新建评测集")
 
 
 def test_employee_toolbox_redirect_and_no_kbs_request(page):

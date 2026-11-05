@@ -2519,3 +2519,72 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 
 - 新增单测 `tests/test_web_source_filter.py`（18 条）：错误页特征（含 D3 真实标题「404 Error Page」与教程标题不误杀）、域名黑名单（精确/子域/多域名/子串不误伤）、状态码过滤（404/503 剔除、403/None 放行、死码可配、关闭后全保留）、组合（fao 剔除 + 正常保留 + 去重）、工具集成（哨兵、重编号、env 黑名单、空结果不误报）、图节点降级（全过滤 → `WEB_NO_SOURCE_ANSWER` + 零引用）。
 - 本轮未改前端，`npm run build` 与 E2E 沿用 v1.20.3 结果（见测试计划说明书 §10.5）；全量 pytest 数字见 §10.6。
+
+### 6.12 v1.22.0 FR-039 评测集管理界面化（2026-11-06）
+
+**目标**：在既有「评测集 JSON 文件 + `eval` CLI」之上补管理端界面化能力，CLI 与文件格式零改动。评分逻辑复用 `eval.metrics.run_eval`，不另写一套。
+
+#### 6.12.1 数据表（`db.py`）
+
+```sql
+CREATE TABLE IF NOT EXISTS eval_set (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    description TEXT    NOT NULL DEFAULT '',
+    items_json  TEXT    NOT NULL DEFAULT '[]',
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL
+);
+```
+
+- 条目整体以 JSON 数组存 `items_json`，与 `data/eval_dataset.json` 元素结构一致（`question` / `expected_section` / `expect_refusal`）。
+- `init_db` 建表幂等；**表为空时**把 `data/eval_dataset.json` 播种为「默认评测集（可编辑）」，文件缺失或解析失败则跳过播种（不阻断启动）。
+- 播种只在表为空时执行，删除该集后不会自动重建（避免管理员删除动作被回滚）。
+
+#### 6.12.2 db 层函数
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `list_eval_sets` | `(db_path) -> list[dict]` | 列表元信息：`id/name/description/item_count/updated_at`（不返回条目明细） |
+| `get_eval_set` | `(db_path, eval_set_id) -> dict \| None` | 详情：额外返回 `items`（`items_json` 解析后的数组）与 `created_at` |
+| `create_eval_set` | `(db_path, name, description, items) -> dict` | 新建；`name` 唯一冲突交由上层转 400 |
+| `update_eval_set` | `(db_path, eval_set_id, name=None, description=None, items=None) -> dict \| None` | 部分更新，`items` 传入即整体替换；刷新 `updated_at` |
+| `delete_eval_set` | `(db_path, eval_set_id) -> bool` | 删除，返回是否命中 |
+| `seed_default_eval_set` | `(db_path, source_path) -> int \| None` | 表为空时播种默认评测集，返回新 id；表非空 / 文件不可用返回 `None` |
+
+#### 6.12.3 API 路由（`src/api/eval_sets.py`，全部 `require_admin`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/eval-sets` | 列表（元信息） |
+| GET | `/api/eval-sets/{id}` | 详情（含条目） |
+| POST | `/api/eval-sets` | 新建（`name` / `description` / `items`） |
+| PATCH | `/api/eval-sets/{id}` | 编辑（字段可选，`items` 整体替换） |
+| DELETE | `/api/eval-sets/{id}` | 删除 |
+| POST | `/api/eval-sets/import` | 导入 JSON 数组；`name` 必填用于命名新集 |
+| GET | `/api/eval-sets/{id}/export` | 导出 JSON 数组（`question` / `expected_section` / `expect_refusal`） |
+| POST | `/api/eval-sets/{id}/run` | 触发评测（可选 `kb_id`） |
+
+**校验**：`name` 去空白后 1–64 字符且唯一；`description` ≤200；条目数 ≤ `eval_set_max_items`；`question` 非空且 ≤ `eval_question_max_len`；正向题必须有非空 `expected_section`（≤100），拒答题该字段必须为空。导入体大小 > `eval_import_max_bytes` → 400。
+
+**触发评测**：`kb_id` 缺省用 `cfg.collection_name`；指定时经 `db.get_kb` 取 `collection_name`，不存在 → 404。`get_collection` 后调用 `run_eval(items, collection, cfg)`，返回 `{hit_rate, refusal_accuracy, total, details}`，结果不落库。
+
+#### 6.12.4 配置项（`Config`）
+
+| 字段 | 默认 |
+|---|---|
+| `eval_set_max_items` | `200` |
+| `eval_set_name_max_len` | `64` |
+| `eval_question_max_len` | `500` |
+| `eval_import_max_bytes` | `1048576` |
+
+#### 6.12.5 前端
+
+- 入口：管理端「工具箱」第三页签「评测集」（`ToolboxView.vue`），路由仍为 `/toolbox`（`meta.admin`），员工侧导航不渲染、直连被守卫拦截。
+- 交互：列表卡片 / 新建或编辑弹层（名称、描述、条目增删改）/ 删除二次确认 / 导入文件 / 导出下载 / 触发评测并展示命中率、拒答正确率与逐题明细表 / 可选目标知识库。
+- 视觉：主色 `#07c05f`、圆角 14/16px、白卡底，复用既有 `--zhiku-*` 令牌，不引入新装饰语言。
+
+#### 6.12.6 验证
+
+- 新增 `tests/test_eval_sets.py`：CRUD 正常路径、重名/空名/超长/条目非法 400、员工 403、未登录 401、不存在 404、导入导出与 `data/eval_dataset.json` 互通、超大导入被拦截、离线夹具触发评测 `total=10` / `details` 长度 10、CLI `load_dataset` 兼容。
+- 全量 pytest + `npm run build` + E2E 数字见测试计划说明书 §16。

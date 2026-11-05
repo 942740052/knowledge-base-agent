@@ -141,6 +141,39 @@
 | FR-041 | 幻觉治理验证 | 中 |
 | FR-042 | 参数调优 | 中 |
 
+#### 3.8.1 FR-039 评测集管理（v1.22.0 细化）
+
+**目的**：把原本只存在于「评测集文件 + `eval` CLI」的评测集能力提升为可界面化管理的功能，管理员无需登录服务器改文件即可维护评测题、导入既有评测集、触发评测并查看命中率。
+
+**管理对象**
+
+| 对象 | 字段 | 约束 |
+|---|---|---|
+| 评测集 `EvalSet` | `id` / `name` / `description` / `items[]` / `created_at` / `updated_at` | `name` 必填、1–64 字符、全局唯一；`description` ≤200 字符 |
+| 条目 `EvalItem` | `question` / `expected_section` / `expect_refusal` | `question` 必填、≤500 字符；正向题（`expect_refusal=false`）必须提供 `expected_section`（≤100 字符）；拒答题（`expect_refusal=true`）的 `expected_section` 必须为空 |
+
+**操作**
+
+1. 列表 / 详情 / 新建 / 编辑 / 删除评测集（编辑为条目整体替换）。
+2. 导入既有 JSON 评测集文件（`data/eval_dataset.json` 同格式）、导出为同格式。
+3. 触发评测：可选指定目标知识库，缺省用默认库；复用既有 `eval.metrics.run_eval` 评分逻辑，返回命中率、拒答正确率、总题数与逐题明细。
+4. 评测结果只返回当次，不留存历史（不建评测运行记录）。
+
+**约束**
+
+- 全部接口管理端专属：员工 403、未登录 401、非法入参 400、不存在 404。
+- 评测集名称唯一；重名 / 空名 / 超长 / 正向题缺 `expected_section` / 拒答题带 `expected_section` 一律拒绝。
+- 导入文件大小上限可配置（默认 1 MiB），超限拒绝。
+- `eval.dataset.load_dataset/save_dataset` 签名与 JSON 格式保持兼容，CLI `eval --dataset` 行为零回归。
+- 不改动既有拒答口径（V-01）、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤、v1.21.0 clarify 路由行为。
+
+**验收标准**
+
+- 管理端可完成评测集 CRUD + 导入导出 + 触发评测；员工端不渲染入口且直连 403。
+- 导入 `data/eval_dataset.json` 得 10 条；导出文件可被 CLI `eval --dataset` 直接跑通。
+- 触发评测返回 `total=10`、`details` 长度 10 且字段齐全。
+- 单元/接口用例覆盖正常路径与 400/403/401/404。
+
 ---
 
 ## 4 非功能需求

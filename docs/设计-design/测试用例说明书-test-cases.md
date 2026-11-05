@@ -1531,3 +1531,26 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-013-17 开关关闭 | `clarify_enabled=false` → 行为回退 | 通过（`test_switch_off_restores_previous_behavior`） |
 
 > 执行汇总（2026-11-06）：`pytest tests -q` = **324 passed, 16 skipped**；`npm run build` 成功；E2E 全量 **16 passed**。
+
+## 40 FR-039 评测集管理界面化（v1.22.0）
+
+| 用例 | 前置 / 输入 | 覆盖点 | 预期 | 结果 |
+|---|---|---|---|---|
+| TC-039-01 默认集播种 | 空库初始化两次 | 幂等 | `eval_set` 仅 1 行「默认评测集（可编辑）」，10 题 | 通过（`test_seed_default_idempotent`） |
+| TC-039-02 db CRUD | 新建 → 详情 → 改名/换题 → 删除 | 数据层读写 | 每步返回一致，删除后查不到 | 通过（`test_crud`） |
+| TC-039-03 未登录 | 无令牌 GET | 401 | 401 | 通过（`test_requires_auth`） |
+| TC-039-04 员工越权 | employee 令牌 GET | 403 | 403 | 通过（`test_employee_forbidden`） |
+| TC-039-05 不存在 | 6 个带 id 的接口传 999999 | 404 | 全部 404 | 通过（`test_not_found`） |
+| TC-039-06 正常 CRUD | 新建→列表→详情→编辑→删除 | 正常路径 | 各步 200 且数据一致 | 通过（`test_crud_flow`） |
+| TC-039-07 非法入参 | 空名 / 65 字名 / 正向缺节 / 拒答带节 / 空问题 / 501 字问题 / 201 字描述 | 400 | 全部 400 | 通过（`test_invalid_payload_400` 7 组） |
+| TC-039-08 重名 | 同名新建两次、改名为已存在名称 | 唯一约束 | 400 | 通过（`test_duplicate_name_400` / `test_patch_to_existing_name_400`） |
+| TC-039-09 导入导出互通 | 上传 `data/eval_dataset.json` | 格式兼容 | 导入 10 题；导出 10 条且字段恰为三键，`load_dataset` 可读 | 通过（`test_import_dataset_and_export_compatible`） |
+| TC-039-10 超大导入 | `eval_import_max_bytes=16` 上传更大文件 | 上限拦截 | 400 且提示「上限」 | 通过（`test_import_too_large_rejected`） |
+| TC-039-11 坏 JSON | 上传 `{not json` | 解析失败 | 400 | 通过（`test_import_bad_json_400`） |
+| TC-039-12 触发评测 | 离线夹具建库 + 默认 10 题 | 端到端 | `total=10`、`details` 长度 10、7 字段齐全、两率 ∈ [0,1] | 通过（`test_run_default_set_offline`） |
+| TC-039-13 未知知识库 | `kb_id=9999` | 404 | 404 | 通过（`test_run_unknown_kb_404`） |
+| TC-039-14 前端新建/删除 | 管理员进「工具箱 → 评测集」 | E2E | 新建后卡片显示「1 题」，删除后消失 | 通过（`test_admin_eval_set_crud`） |
+| TC-039-15 员工端入口 | employee 访问 `/toolbox` | E2E 权限 | 重定向 `/`，无评测集页签 | 通过（`test_employee_cannot_see_eval_tab`） |
+| TC-039-16 CLI 零回归 | `eval --offline --dataset data/eval_dataset.json` | 兼容 | 10/10 PASS | 通过（实测 100% / 100%） |
+
+> 执行汇总（2026-11-06）：`pytest` = **344 passed, 16 skipped**（新增 20 条）；`npm run build` 成功；E2E 全量 **18 passed**（新增 2 条）。
