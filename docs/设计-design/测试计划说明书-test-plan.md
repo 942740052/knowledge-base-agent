@@ -397,3 +397,49 @@ URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET�
 - `pytest tests -q` → **309 passed, 16 skipped**（210.00s；skip 为未启用 E2E）。
 - 本轮未改前端；`npm run build` 沿用 v1.20.3 **通过**。
 - `tests/e2e/run_e2e.ps1` → **16 passed / 29.79s**（后端已换新代码，前端用例全绿，说明过滤未影响既有交互链路）。
+
+---
+
+## 15 回归补充：v1.21.0 FR-013 追问澄清（方案 B，2026-11-06）
+
+> 范围：策略 ② 条件触发为主、异常/离线降级 ③ 非阻断附注。演示库为**构造样本·非真实业务数据**，默认库 28 片段与 FAQ 库 2 片段不动。
+> 不涉：V-01 拒答口径、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤与「过滤前重编号」。
+
+### 15.1 触发与豁免矩阵
+
+| 场景 | 期望 | 依据 |
+|---|---|---|
+| 多值冲突（同参数不同城市/职级/年度/口径，问句未给限定） | `route=clarify`，一条反问，零引用，不调模型 | FR-013 主路径 |
+| 极窄缺参数白名单（标准/额度/上限/目标/比例/期限）且无单一取值 | `route=clarify` | FR-013 辅路径 |
+| D1/D2 高分单一取值 | 正常 `kb`，不被反问 | 不该问不问 |
+| D5 内部组织问题无依据 | 仍 `refuse`（V-01 先于澄清） | 不破坏 V-01 |
+| `@mention` / 附件分支 | 显式豁免，正常作答 | 用户显式限定 |
+| 赛事比分 | 走 web 分支，不触发澄清、不推算 | 既有口径 |
+| 指令型提问（整理成表格/翻译/总结等） | 维持 fallback 原行为 | 防止把指令当缺参 |
+| 判定器异常 | 正常作答 + 末尾附注（不阻断） | 降级路径 |
+| 离线模式 | 正常作答 + 末尾附注，且附注仅在检出时出现 | 降级路径 |
+| `clarify_enabled=false` | 全部回到 v1.20.4 行为 | 可配置 |
+
+### 15.2 验证层级
+
+- 单测：内存级构造样本（片段文本 + 分数），覆盖判定器正反例、模板话术、附注开关；`tests/test_clarify.py` 共 15 条；
+- 真实链路：独立演示库（`kb_clarify_demo`）+ 默认库反例；
+- 全量：`pytest tests -q` + 前端有改动则 `npm run build` + `tests/e2e/run_e2e.ps1`。
+
+### 15.3 演示库位置与清理（构造样本）
+
+| 项 | 内容 |
+|---|---|
+| 样本文件 | `tests/fixtures/clarify/北京住宿标准-构造样本.md`、`上海住宿标准-构造样本.md`；正文首行均标注「【构造样本·非真实业务数据】」 |
+| 构建脚本 | `tests/fixtures/clarify/build_demo_kb.py`（`build()` / `cleanup()`）；离线模式拒绝构建 |
+| 注册表 | 库名「演示库-FR013澄清（构造样本）」，collection `kb_clarify_demo`，`enabled=1`，4 个片段 |
+| 清理 | `python tests/fixtures/clarify/build_demo_kb.py --cleanup`：删除 collection 与注册行；验证产生的 `memory` pending 行同步清理（本次已清 id 50–59） |
+| 默认库 | `kb_collection` 28 片段、`kb_FAQ_hezk` 2 片段，验证前后计数一致 |
+
+### 15.4 实测结果（2026-11-06）
+
+- `pytest tests -q`：**324 passed, 16 skipped**；
+- `npm run build`：成功；
+- `tests/e2e/run_e2e.ps1`：**16 passed**；
+- 真实链路：演示库冲突问句 `route=clarify`（0 片段、单条反问、0.9s）；D1/D2 `kb`、D5 `refuse`、赛事比分 `web`、@mention 与附件正常 `kb`；判定器异常 → `kb` + 附注；
+- API 级：`final` 中 `route=clarify`、`score=null`、`citations=[]`；`message_usage.route=clarify` 且 token 为空；`qa_record.refused=0`。

@@ -108,25 +108,42 @@
 | `WEB_NO_SOURCE_MESSAGE` | 工具侧哨兵常量 | `web_search` 全被过滤时返回它，供 `web_node` 判定 |
 | `WEB_NO_SOURCE_ANSWER` | 用户侧文案常量 | 全被过滤时的降级答复：说明候选均为失效页/错误页、不给出结论、建议换问法或重试 |
 
+#### clarify.py（v1.21.0 新增，FR-013 追问澄清）
+
+> 纯规则判定，不调用模型；判定所需阈值与词表全部走 `Config`，不写死魔数。
+
+| 函数 / 常量 | 签名 | 逻辑 |
+|---|---|---|
+| `CLARIFY_ROUTE` | 常量 `"clarify"` | 独立路由枚举（不复用 `refuse` 加标记位）；审计 route 字段、SSE `final.route`、前端渲染共用同一取值 |
+| `PARAM_SLOTS` | 常量 | 缺参数白名单（极窄）：标准 / 额度 / 上限 / 目标 / 比例 / 期限 |
+| `QUALIFIER_VALUES` | 常量 dict | 限定维度：城市 / 职级 / 年度 / 口径，各含取值词表（用于识别片段中的限定取值） |
+| `detect_clarify` | `(question, scored, threshold, *, min_score_ratio=0.9, min_chunks=2, tier_ratio=0.9, slot_whitelist=PARAM_SLOTS) -> dict \| None` | 主入口：先判多值冲突，再判缺参数白名单；命中返回 `{"kind": "conflict"\|"missing_param", "slot": "城市", "values": [...], "sources": [...]}`；不命中返回 `None`。函数本身不捕获异常，由 `_clarify_action` 统一降级为附注（不阻断作答） |
+| `detect_multi_value_conflict` | `(question, scored, threshold, *, min_score_ratio, min_chunks) -> dict \| None` | **多值冲突（主判据）**：问句未给出该限定维度取值 → 在 ≥`min_chunks` 个达标片段（分数 ≥ `threshold × min_score_ratio`）中抽取该维度取值；出现 ≥2 个不同取值即判冲突；片段必须含参数槽位词 |
+| `detect_missing_param` | `(question, scored, threshold, *, min_score_ratio, min_chunks, tier_ratio, slot_whitelist) -> dict \| None` | **缺参数白名单（兜底判据）**：问句命中 `slot_whitelist`、未给任何限定，且达标片段同档（次高分 ≥ 最高分 × `tier_ratio`）又没有具体取值 → 命中；否则不命中 |
+| `build_clarify_question` | `(detected) -> str` | 纯模板反问（零 token、零延迟）：列出现有候选取值 + 请用户选定；不发答案、不给结论 |
+| `build_clarify_note` / `append_clarify_note` | `(detected) -> str` / `(answer, detected) -> str` | 降级专用：答案末尾追加一句提示；`detected is None/空` 时原样返回（保证附注只在触发时出现） |
+| `polish_clarify_question` | `(chat_model, template) -> str` | 可选 LLM 润色（`clarify_llm_polish` 默认 false）；异常或空结果一律回落模板 |
+
 ### 1.5 agent 模块
 
 #### graph.py
 
 | 组件 | 逻辑 |
 |---|---|
-| `State`（TypedDict） | 字段：`question` / `route`（kb / casual / **fallback** / refuse / **tools**）/ `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题）/ `degraded`（v0.4.5 新增，FR-026：检索降级标记，True 时拒答分支用「暂不可用」文案） |
+| `State`（TypedDict） | 字段：`question` / `route`（kb / casual / **fallback** / refuse / **tools** / **clarify**（v1.21.0，FR-013））/ `clarify`（v1.21.0：追问判定结果，空 = 未触发；note/降级模式下供 kb_node、fallback_node 追加附注）/ `context` / `answer` / `rewritten_question`（FR-015 改写后检索问题）/ `degraded`（v0.4.5 新增，FR-026：检索降级标记，True 时拒答分支用「暂不可用」文案） |
 | `rewrite_node`（v0.4.4 新增，FR-015） | 调 `qa.rewrite.rewrite_query` 产出 `rewritten_question`；首轮/离线透传原问题 |
 | `classify_node` | 判定意图，优先级：**工具意图（FR-024，v0.4.5：`tools_enabled` 且 `is_tool_intent` 命中，规则先于闲聊——工具关键词比泛化的「你能帮我」闲聊匹配更具体；匹配 `rewritten_question`，多轮追问「那上海呢」经改写后可正确路由）→ 闲聊（匹配原始问题，v1.4 正则扩展：元能力问句「你能回答什么」等命中闲聊，避免被拒答闸误杀）→ 检索分数路由**；检索通道消费 `rewritten_question`；**低于阈值拆两种（v1.4）：检索恒空（权限不可见/空库）→ route=refuse（统一拒答，不泄露存在性，保住 FR-029 语义）；有结果但低分 → route=fallback（兜底闲聊：声明未命中 + 通用知识流式回答 + 标注不来自知识库，防幻觉与体验的折中）**；检索异常 → route=refuse + `degraded=True`（FR-026）；分类器整体异常 → 默认 route=kb（宁检索勿闲聊，接口设计说明书 §4.2），空 context 由 kb_node 兜底 |
+| `clarify_node`（v1.21.0 新增，FR-013） | 追问澄清分支：只发一条模板化反问（`build_clarify_question`），`answer`=反问文案、`context=[]`、**不调模型、不出答案、零引用**。触发点排在 V-01 `is_internal_org_question` **之后**、拒答/兜底分支之前；`@mention` 与附件分支（第 6/7 步）在前，且显式豁免不进入本分支。降级（判定器异常 / 离线 / `clarify_mode="note"`）→ 不进本节点：classify_node 在 State 写 `clarify`（不设 route），由 kb_node / fallback_node 在答案末尾追加附注；判定未命中时 `clarify` 为空，附注不出现 |
 | `kb_node` | 调 retrieval + guard + qa（内嵌 3.2 查询链路）；生成用原始 question；**空 context（分类降级进入）→ 返回「暂不可用」提示（FR-026）；生成经 `stream_answer_safe`，流式中断保留已生成部分 + 尾部中断标记（FR-026）** |
 | `casual_node` | 直接生成闲聊回答；生成经 `stream_answer_safe`（中断降级同 kb_node） |
 | `fallback_node`（v1.4 新增） | 兜底闲聊分支（仅「有检索结果但不达阈值」进入）：system 提示词约束三段式输出——①声明「知识库中暂无相关内容」②通用知识简要回答③标注「以上内容不来自企业知识库，仅供参考」；多轮历史注入（FR-012，`[system, ...history, human]` 同 kb_node 位置约定）；生成经 `stream_answer_safe`（流式，SSE 有 token 事件）；离线模式由 `OfflineChatModel` 闲聊模板兜底（FR-038 链路不断） |
 | `tools_node`（v0.4.5 新增，FR-024/025/026） | 工具调用分支：**在线且绑定成功** → `bind_tools` 单轮工具循环（模型决策 tool_calls → `run_tool_calls` 执行 → ToolMessage 回填 → 二次 invoke 终答，见 §2.8）；**离线或绑定失败** → `select_tool_by_rule` 规则选工具（FR-026/038 降级）；工具链路的多轮历史只追加「原问题 + 终答」两条消息，中间 tool_calls / ToolMessage 不入 State.messages（保持上下文干净）；节点整体异常 → WARN + 「暂不可用」提示，不崩溃 |
 | `refuse_node` | 返回拒答文案（v1.4 收窄：仅检索恒空/降级进入）：`degraded=True` → `UNAVAILABLE_MESSAGE`（知识库暂不可用）；否则 `REFUSAL_MESSAGE`（知识库未覆盖）——两类拒答语义分开（接口设计说明书 §4.2） |
 | `audit_node`（v0.4.4 新增，FR-021） | 各分支后的公共汇聚点：`create_session` 登记/upsert 会话（title 取首轮问题前 20 字）+ `save_qa_record` 落问答与引用明细；**`refused` 口径（v1.4）：`route in (refuse, fallback)`——知识库未覆盖（含低分兜底）统一按未命中归档，幻觉实验（FR-041）同口径**；**thread_id 从 LangGraph RunnableConfig（configurable）取，缺失时跳过落库**；db 异常降级记日志不影响回答输出 |
-| `route_decision` | 条件边：按 `route` 分流（kb / casual / fallback / refuse / **tools** 五分支） |
+| `route_decision` | 条件边：按 `route` 分流（kb / casual / fallback / refuse / **tools** / **clarify**（v1.21.0，FR-013）六分支） |
 | `build_graph` | 组装 StateGraph + checkpointer（**SqliteSaver**，SQLite 持久化会话记忆，重启不丢——见数据库设计说明书 §3.3）；构建时调 `db.init_db` 确保业务表存在；**v0.4.5：构建时装载工具集（本地演示工具 + `mcp_command` 非空时 `load_mcp_tools` 拉取 MCP 工具，FR-025）** |
 
-图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / fallback / refuse / tools} → audit_node → END`
+图结构：`START → rewrite_node → classify_node → route_decision → {kb / casual / fallback / refuse / tools / clarify} → audit_node → END`
 
 #### tools.py（v0.4.5 实现，FR-024/025/026）
 
@@ -2299,6 +2316,13 @@ src 框架现有 7 个模块与本文档 §1.1~§1.7 + §1.11/§1.12（config / 
 | `tools_enabled` | `true` | true / false | 工具调用总开关（v0.4.5）：false 时 classify_node 不进工具分支，问题走闲聊/知识库/拒答链路 | FR-024 |
 | `mcp_command` | `""`（不启用） | stdio 命令串 | MCP Server 启动命令（shlex 切分，v0.4.5）；示例 `python mcp_demo_server.py`；空 = 仅本地演示工具。连接失败自动降级空工具集（FR-026） | FR-025 |
 | `model_test_max_tokens` | 512 | ≥512（`MODEL_TEST_MAX_TOKENS` 可覆盖） | 模型连接测试 token 预算（v1.19.5）：旧实现硬编码 32，推理型模型 reasoning token 耗尽后正文为空；配置值不足 512 时自动夹紧 | FR-034 |
+| `clarify_enabled` | `true` | true / false | 追问澄清总开关（v1.21.0）：false 时 classify_node 不调用判定器，行为与 v1.20.4 完全一致 | FR-013 |
+| `clarify_mode` | `blocking` | `blocking` / `note` | 命中后的交互形态：blocking = 阻断当前轮只发一条模板反问；note = 正常作答并在末尾追加附注（离线模式强制 note） | FR-013 |
+| `clarify_min_score_ratio` | 0.9 | 0.8 ~ 1.0 | 参与澄清判定的片段分数下限 = 当前口径拒答阈值 × 该比例；低于此值视为未命中，不参与取值冲突比较 | FR-013 |
+| `clarify_min_chunks` | 2 | 2 ~ 4 | 触发多值冲突所需的最少达标片段数（含同档要求），防止单片段场景被误问 | FR-013 |
+| `clarify_tier_ratio` | 0.9 | 0.8 ~ 1.0 | 「同档」判定：次高分 ≥ 最高分 × 该比例才认为多个片段同样可信；用于缺参数判定 | FR-013 |
+| `clarify_slot_whitelist` | `标准,额度,上限,目标,比例,期限` | 逗号分隔，宁窄勿宽 | 缺参数触发词白名单：问句命中且检索无单一取值时才反问；新增词需先补反例用例 | FR-013 |
+| `clarify_llm_polish` | `false` | true / false | 反问话术是否用 LLM 润色（默认关：纯模板，零延迟零 token；开启后仍失败回落模板） | FR-013 |
 
 > 离线自检模式（FR-038）下，`embed_model` 项替换为内置哈希向量器（1024 维，与 bge-m3 同维度），其余参数不变，保证评测口径一致。实现补充（v0.3.0）：哈希向量与 bge-m3 向量空间不兼容，离线模式自动切换独立的向量库目录（`chroma_db_offline/`）、检查点库（`app_offline.db`）与专用拒答阈值（0.10），与真实库互不污染。
 

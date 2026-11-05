@@ -64,6 +64,16 @@ class Config:
     # 默认 1.0 复用既有校准阈值，不引入新的魔法数字；过滤后至少保留最高分 1 条。
     citation_min_score_ratio: float = 1.0
 
+    # --- 追问澄清（v1.21.0，FR-013 方案 B） ---
+    # 条件触发为主：多值冲突 / 极窄缺参数白名单命中才反问；宁窄勿宽。
+    clarify_enabled: bool = True
+    clarify_mode: str = "blocking"          # blocking = 阻断当前轮只发反问；note = 正常作答 + 末尾附注
+    clarify_min_score_ratio: float = 0.9    # 参与判定的片段下限 = 当前口径拒答阈值 × 该比例
+    clarify_min_chunks: int = 2             # 多值冲突所需最少达标片段数
+    clarify_tier_ratio: float = 0.9         # 同档判定：次高分 ≥ 最高分 × 该比例
+    clarify_slot_whitelist: str = "标准,额度,上限,目标,比例,期限"  # 缺参数白名单（逗号分隔）
+    clarify_llm_polish: bool = False        # 反问话术 LLM 润色（默认关：纯模板，零延迟零 token）
+
     # --- 联网来源洁净（v1.20.4，D3 错误页取证） ---
     # 默认开启静态过滤（错误页标题/正文特征 + 域名黑名单），在提示词组装前
     # 剔除不可用来源，保证正文 [n]、web_sources 与引用卡编号连续一致。

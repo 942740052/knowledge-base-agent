@@ -1496,3 +1496,38 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 - `pytest tests -q` → **309 passed, 16 skipped**（210.00s）。
 - `tests/e2e/run_e2e.ps1` → **16 passed / 29.79s**（本轮未改前端；`npm run build` 沿用 v1.20.3 通过）。
+
+---
+
+## 39 FR-013 追问澄清（v1.21.0，构造样本）
+
+> 演示数据为**构造样本·非真实业务数据**，仅用于验证「多值冲突」触发链路；默认库与 FAQ 库未改动。
+
+### 39.1 判定器单测（内存级构造样本）
+
+| 用例 | 覆盖点 | 结果 |
+|---|---|---|
+| TC-013-01 多城市住宿标准冲突 | 两个达标片段给出北京/上海不同取值，问句含「标准」未给城市 → 命中 conflict | 通过（`test_conflict_hits_when_question_lacks_city`） |
+| TC-013-02 问句已给城市 | 问句含「上海」→ 不触发 | 通过（`test_no_clarify_when_question_already_qualified`） |
+| TC-013-03 单一取值 | 两个片段同一取值 → 不触发 | 通过（`test_no_clarify_when_single_value`） |
+| TC-013-04 分数不同档 | 次高分 < 最高分 × `clarify_tier_ratio` → 缺参数不触发 | 通过（`test_no_clarify_when_scores_not_same_tier`） |
+| TC-013-05 白名单外 | 问句不含白名单词 → 不触发 | 通过（`test_no_clarify_without_whitelist_or_qualifier_cue`） |
+| TC-013-06 指令型提问 | 「把住宿标准整理成表格」→ 不触发 | 通过（`test_no_clarify_for_instruction_question`） |
+| TC-013-07 反问模板 | 只输出一条问句、无答案、无引用 | 通过（`test_clarify_question_is_single_question_without_answer`） |
+| TC-013-08 附注模板 | note 模式仅在 detect 返回非空时追加 | 通过（`test_note_only_when_triggered`） |
+| TC-013-09 判定器异常 | 调用方捕获后正常作答 + 附注 | 通过（`test_blocking_mode_degrades_to_note_on_detector_error`；真实链路 HIT-degraded → `kb` + 附注） |
+
+### 39.2 图路由与真实链路
+
+| 用例 | 覆盖点 | 结果 |
+|---|---|---|
+| TC-013-10 演示库正例 | 选中演示库 → `route=clarify`、一条反问、`citations=[]`、审计 route 正确 | 通过（真实链路 `route=clarify`、0 片段、0.9s；API 级 `final.route=clarify`、`score=null`、`citations=[]`、`message_usage.route=clarify` 且 token 为空、`qa_record.refused=0`） |
+| TC-013-11 D1/D2 反例 | 默认库高分单一取值 → 不被反问 | 通过（D1 `kb` 1 片段；D2 FAQ 直答 `kb`；均无 clarify） |
+| TC-013-12 D5 反例 | 内部组织问题 → 仍 `refuse` | 通过（D5 `refuse`，0 片段） |
+| TC-013-13 @mention 豁免 | 显式 @ 文档 → 正常 `kb` | 通过（`@北京住宿标准-构造样本` → `kb`，无 clarify） |
+| TC-013-14 附件豁免 | 上传附件提问 → 正常作答 | 通过（附件 → `kb` 3 片段，无 clarify） |
+| TC-013-15 赛事比分 | 走 `web`，不触发澄清 | 通过（`web`，无 clarify） |
+| TC-013-16 降级附注 | 离线/note 模式：正常答案 + 末尾附注；未触发时无附注 | 通过（离线图单测命中有附注、未命中/指令型无附注；真实链路判定器异常 → `kb` + 附注） |
+| TC-013-17 开关关闭 | `clarify_enabled=false` → 行为回退 | 通过（`test_switch_off_restores_previous_behavior`） |
+
+> 执行汇总（2026-11-06）：`pytest tests -q` = **324 passed, 16 skipped**；`npm run build` 成功；E2E 全量 **16 passed**。

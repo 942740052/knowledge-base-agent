@@ -6,7 +6,7 @@
 
 图结构：
 START → rewrite_node（FR-015 指代消解，首轮/离线透传）
-      → classify_node → route_decision → {kb / casual / fallback / refuse / tools}
+      → classify_node → route_decision → {kb / casual / fallback / refuse / tools / clarify}
       → audit_node（FR-014/021 会话登记 + 问答审计落库）→ END
 
 路由策略（FR-022，离线可测，无额外 LLM 开销）：
@@ -65,6 +65,10 @@ from db import (
 from document.indexer import get_collection
 from guard.citation import (citation_details, extract_source, number_docs,
                             prune_low_score, web_citations)
+from guard.clarify import (CLARIFY_ROUTE, append_clarify_note,
+                           build_clarify_question, detect_clarify,
+                           is_instruction_question, parse_slot_whitelist,
+                           polish_clarify_question)
 from guard.refuse import (
     INTERNAL_ORG_MESSAGE,
     REFUSAL_MESSAGE,
@@ -184,7 +188,8 @@ class State(TypedDict):
 
     question: str                                   # 当前轮问题（原始）
     rewritten_question: str                          # 改写后检索问题（FR-015；首轮/离线等于原问题）
-    route: str                                       # 意图路由：kb / casual / fallback / refuse / tools
+    route: str                                       # 意图路由：kb / casual / fallback / refuse / tools / clarify
+    clarify: dict                                    # 追问判定结果（FR-013；空 = 未触发；note 模式下用于追加附注）
     context: list                                    # 检索片段（带距离）
     answer: str                                      # 当前轮回答
     degraded: bool                                   # 检索降级标记（FR-026）
@@ -441,6 +446,47 @@ def build_graph(config: Config, user: dict | None = None,
         )
         return {"rewritten_question": rewritten}
 
+    clarify_slots = parse_slot_whitelist(config.clarify_slot_whitelist)
+
+    def _clarify_action(question: str, scored: list, threshold: float) -> dict | None:
+        """FR-013 追问判定（严格门禁）。
+
+        返回 classify 的附加字段：blocking 模式返回 route=clarify，
+        note / 离线模式只返回 clarify 判定结果（由回答节点追加附注）。
+        门禁优先级高于判定器：@mention、附件、严格库、内部组织问题、
+        指令型提问一律不介入。判定器异常降级为 degraded 附注，不阻断。
+        """
+        if not config.clarify_enabled or mentions or attachment_docs:
+            return None
+        if strict_kb or is_internal_org_question(question):
+            return None
+        if is_instruction_question(question):
+            return None
+        degraded = False
+        try:
+            detected = detect_clarify(
+                question, scored, threshold,
+                min_score_ratio=config.clarify_min_score_ratio,
+                min_chunks=config.clarify_min_chunks,
+                tier_ratio=config.clarify_tier_ratio,
+                slot_whitelist=clarify_slots,
+            )
+        except Exception as e:  # noqa: BLE001 —— 判定异常不得阻断作答（FR-013 降级）
+            logger.warning("追问判定异常，降级为正常作答 + 附注：%s", e)
+            detected = {"kind": "degraded", "slot": "", "matched_slot": "",
+                        "values": [], "sources": []}
+            degraded = True
+        if not detected:
+            return None
+        # 降级/附注模式一律不阻断：degraded 必须在任何 mode 下走附注分支
+        if degraded or config.offline or config.clarify_mode == "note":
+            logger.info("追问判定命中，降级为非阻断附注（mode=%s offline=%s）：%s",
+                        config.clarify_mode, config.offline, detected.get("kind"))
+            return {"clarify": detected}
+        logger.info("意图路由 → 追问澄清（%s / %s）", detected.get("kind"),
+                    detected.get("slot") or detected.get("matched_slot"))
+        return {"route": CLARIFY_ROUTE, "context": [], "clarify": detected}
+
     def classify_node(state: State) -> dict:
         """意图分类（FR-022/024）：工具意图 → 闲聊 → 检索分数路由。
 
@@ -578,9 +624,18 @@ def build_graph(config: Config, user: dict | None = None,
                     return {"route": "refuse", "context": scored}
                 # 有检索结果但不达阈值（v1.4）：不再冷拒答，走兜底闲聊——
                 # 声明未命中 + 通用知识回答 + 标注不来自知识库（防幻觉折中）
+                # v1.21.0（FR-013）：低分带内先做追问判定；插在 V-01 内部问题
+                # 拒答、严格库、mixed 转 web、检索恒空之后，既保证 D5 仍拒答，
+                # 也不抢占赛事比分的 web 分支。命中则阻断/附注。
+                clarify = _clarify_action(question, scored, threshold)
+                if clarify and clarify.get("route") == CLARIFY_ROUTE:
+                    return clarify
                 logger.info("意图路由 → 兜底闲聊（口径 %s，最高分 %.4f < 阈值 %.4f）",
                             metric, max_score, threshold)
-                return {"route": "fallback", "context": scored}
+                result = {"route": "fallback", "context": scored}
+                if clarify:
+                    result.update(clarify)
+                return result
             logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
             # v1.20.3（V-04）：剔除低于阈值比例下限的同批噪声片段，
             # 避免引用卡混入 score≈1e-4 的无关内容（至少保留最高分 1 条）
@@ -590,7 +645,16 @@ def build_graph(config: Config, user: dict | None = None,
                 logger.info("引用过滤：%d → %d 个片段（下限=阈值 %.2f × 比例 %.2f）",
                             len(scored), len(kept), threshold,
                             config.citation_min_score_ratio)
-            return {"route": "kb", "context": kept}
+            # v1.21.0（FR-013）：高置信路径只在「多值冲突」时介入；缺参数
+            # 需要低置信同档场景，不在此处判定。@mention/附件/内部问题/
+            # 指令型提问由 _clarify_action 统一豁免。
+            clarify = _clarify_action(question, scored, threshold)
+            if clarify and clarify.get("route") == CLARIFY_ROUTE:
+                return clarify
+            result = {"route": "kb", "context": kept}
+            if clarify:
+                result.update(clarify)
+            return result
         except Exception as e:  # noqa: BLE001 —— 分类失败默认走知识库链路（§4.2）
             logger.warning("意图分类失败，默认走知识库链路（宁检索勿闲聊）：%s", e)
             return {"route": "kb", "context": []}
@@ -633,6 +697,10 @@ def build_graph(config: Config, user: dict | None = None,
         if history:
             messages = [messages[0]] + list(history) + [messages[1]]
         answer = stream_answer_safe(chat_model, messages)
+        # v1.21.0（FR-013 降级）：判定器命中但处于 note/离线模式时，
+        # 正常答案末尾追加附注；未命中时 clarify 为空，answer 原样返回。
+        if state.get("clarify"):
+            answer = append_clarify_note(answer, state["clarify"])
         logger.info(
             "回答完成 | 引用出处：%s",
             "; ".join(extract_source(d) for _, d in number_docs(docs)),
@@ -689,6 +757,9 @@ def build_graph(config: Config, user: dict | None = None,
             messages = messages + list(history)
         messages.append(HumanMessage(content=state["question"]))
         answer = stream_answer_safe(chat_model, messages)
+        # v1.21.0（FR-013 降级）：note/离线模式命中澄清时追加末尾附注
+        if state.get("clarify"):
+            answer = append_clarify_note(answer, state["clarify"])
         logger.info("兜底闲聊完成（未命中 → 通用知识回答）")
         return {"answer": answer,
                 "messages": [HumanMessage(content=state["question"]),
@@ -818,15 +889,32 @@ def build_graph(config: Config, user: dict | None = None,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=msg)]}
 
-    def route_decision(state: State) -> str:
-        """条件边（FR-022/024）：按 route 分流到对应节点（七分支）。
+    def clarify_node(state: State) -> dict:
+        """追问澄清（v1.21.0，FR-013）：只发一条模板反问，不调模型。
 
-        v1.8.2 新增 web（全网搜索）/ direct（纯对话）两个智能体分支。
+        context 恒为空 → 引用明细为空；answer 由判定结果生成。可选 LLM
+        润色默认关闭（config.clarify_llm_polish），失败回落模板。
+        """
+        detected = state.get("clarify") or {}
+        question = build_clarify_question(detected)
+        if config.clarify_llm_polish and not config.offline:
+            question = polish_clarify_question(chat_model, question)
+        logger.info("追问澄清完成（不调模型、零引用）：%s", question)
+        return {"answer": question, "context": [],
+                "messages": [HumanMessage(content=state["question"]),
+                             AIMessage(content=question)]}
+
+    def route_decision(state: State) -> str:
+        """条件边（FR-022/024）：按 route 分流到对应节点（八分支）。
+
+        v1.8.2 新增 web（全网搜索）/ direct（纯对话）；
+        v1.21.0 新增 clarify（FR-013 追问澄清）。
         """
         return {"kb": "kb_node", "casual": "casual_node",
                 "fallback": "fallback_node",
                 "refuse": "refuse_node", "tools": "tools_node",
-                "web": "web_node", "direct": "direct_node"}[state["route"]]
+                "web": "web_node", "direct": "direct_node",
+                CLARIFY_ROUTE: "clarify_node"}[state["route"]]
 
     def audit_node(state: State, config: RunnableConfig) -> dict:
         """审计落库（FR-014/021）：三分支公共汇聚点，每轮问答一条记录。
@@ -904,6 +992,7 @@ def build_graph(config: Config, user: dict | None = None,
     graph.add_node("web_node", web_node)
     graph.add_node("direct_node", direct_node)
     graph.add_node("refuse_node", refuse_node)
+    graph.add_node("clarify_node", clarify_node)
     graph.add_node("audit_node", audit_node)
     graph.add_node("memory_node", memory_node)
     # v1.8.2 运行模式：fast（快速问答）跳过查询改写节点，秒级直答；
@@ -915,7 +1004,7 @@ def build_graph(config: Config, user: dict | None = None,
         graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
     for node in ("kb_node", "casual_node", "fallback_node", "tools_node",
-                 "web_node", "direct_node", "refuse_node"):
+                 "web_node", "direct_node", "refuse_node", "clarify_node"):
         graph.add_edge(node, "audit_node")
     graph.add_edge("audit_node", "memory_node")
     graph.add_edge("memory_node", END)

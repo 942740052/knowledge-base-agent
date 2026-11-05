@@ -49,6 +49,8 @@ _NODE_STAGES = {
     "web_node": ("generate", None),
     "direct_node": ("generate", None),
     "refuse_node": ("generate", None),
+    # v1.21.0（FR-013）：追问澄清即本轮生成结束（零 token、零引用）
+    "clarify_node": ("generate", None),
 }
 
 
@@ -563,7 +565,7 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         except Exception as e:  # noqa: BLE001
             logger.warning("会话标题自动生成失败（降级跳过）：%s", e)
         # ===== v1.12.0 追问推荐（对齐 WeKnora message_suggestion_sets）=====
-        # 拒答/兜底无追问价值；瞬时事件不落库（刷新即失）
+        # 拒答/兜底/追问澄清无追问价值（clarify 不在白名单）；瞬时事件不落库（刷新即失）
         try:
             route_now = final.get("route", "")
             if (not cfg.offline and chat_model is not None

@@ -448,6 +448,21 @@
 - [x] **E2E**——检索过程行 + 徽章（100.0%/52.4%/0.4%/0.1% 三档）+ 历史回填带分 ✅
 - [x] **文档联动**——README / 本页第三十一阶段 / LLD v1.18.3 小节（含 patch 脚本静默丢失坑）/ 交接文档 §37 / 功能清单变更记录
 
+## 第三十二阶段：FR-013 追问澄清（方案 B，v1.21.0，2026-11-06）✅ 已完成
+
+> 用户拍板方案 B：策略 ② 条件触发为主（多值冲突 + 极窄缺参数白名单），异常/离线降级到 ③ 非阻断附注。新增独立路由 `clarify`，不复用 `refuse`。
+
+- [x] **规格先行**——功能规格 FR-013 行（触发/豁免/交互/验收）、LLD `clarify.py` 签名表 + `clarify_node` + `State.route/clarify` + §4 配置项、接口设计 route 枚举与 final 字段、测试计划 §15、测试用例 §39；先改文档再改代码
+- [x] **判定器**——`src/guard/clarify.py`：`detect_clarify`（先冲突后缺参数）、`build_clarify_question`（纯模板单条反问）、`build_clarify_note` / `append_clarify_note`、`polish_clarify_question`（默认关）
+- [x] **路由接入**——`classify_node` 插入点在 V-01 `is_internal_org_question` **之后**；`@mention` / 附件显式豁免；指令型提问不反问；赛事比分仍走 `web`；`clarify_node` 不调模型、零引用
+- [x] **降级**——判定器异常 / 离线 / `clarify_mode="note"` → 正常作答 + 末尾附注；修复「异常时仍阻断」缺陷（degraded 强制走附注分支）
+- [x] **配置**——`clarify_enabled` / `clarify_mode` / `clarify_min_score_ratio` / `clarify_min_chunks` / `clarify_tier_ratio` / `clarify_slot_whitelist` / `clarify_llm_polish`，无魔数
+- [x] **前端**——`ChatView.vue` 新增 `clarify` 来源徽标「待补充信息 · 已暂停作答」
+- [x] **演示库（构造样本·非真实业务数据）**——`tests/fixtures/clarify/` 两份样本（首行标注）+ `build_demo_kb.py`（`build()` / `--cleanup`）；collection `kb_clarify_demo` 4 片段、注册表可启用；默认库 28 片段与 FAQ 2 片段未动
+- [x] **测试**——`tests/test_clarify.py` 15 条；真实链路：冲突问句 `clarify`（0 片段/单条反问/0.9s）、D1/D2 `kb`、D5 `refuse`、@mention/附件 `kb`、比分 `web`、异常降级 `kb` + 附注；API 级 `final.route=clarify`、`score=null`、`citations=[]`、`message_usage.route=clarify` 且 token 空、`qa_record.refused=0`
+- [x] **全量**——`pytest tests -q` **324 passed / 16 skipped**；`npm run build` 通过；E2E **16 passed**
+- [x] **清理**——验证产生的 `memory` pending 行（id 50–59）与 `fr013-*` 会话/审计行已清理
+
 ## 进度追踪
 
 | 里程碑 | 状态 | 完成时间 | 版本 |
@@ -489,6 +504,7 @@
 | **全量对齐·对话细节四件（REA 对照审计）** | ✅ | 10-26 | **v1.18.1** |
 | **全量对齐·引用 UI 复刻（REA 提取语义）** | ✅ | 10-26 | **v1.18.2** |
 | **会话管理收尾 + 引用细节两件** | ✅ | 10-26 | **v1.18.3** |
+| **FR-013 追问澄清（方案 B：条件触发 + 降级附注）** | ✅ | 11-06 | **v1.21.0** |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
 
 ---

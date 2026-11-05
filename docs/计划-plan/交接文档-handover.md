@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.20.2（2026-11-04）
+> 交接版本：v1.21.0（2026-11-06）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -12,9 +12,9 @@
 
 | 维度 | 状态 |
 |---|---|
-| 功能进度 | **42 项功能清单已实现 40 项**（16 项高优先级 MVP + Web 前端全部完成）；v1.8.x 另交付 4 项平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件），不占 FR 编号 |
-| 当前版本 | **v1.20.2（乱码会话清洗脚本化 + 三条口径留痕，见 §45）** ← v1.20.1（收尾项：3 条乱码会话归置 / `list_docs` 真实列举工具 / requirements 上下界 / uploads 结论 / <960px 窄视口，见 §44）← v1.20.0（管理端 UI 可用性修复，见 §43）← v1.19.9 P2 浏览器 E2E 补齐（见 §42）← v1.19.8 P1 单测（见 §41）← v1.19.7 P0 单测（见 §40）← v1.18.3（全量对齐 WeKnora·会话管理收尾 + 引用细节：重命名/置顶/删除 + 检索过程行/相似度徽章，见 §37） ← v1.18.2 引用 UI 复刻（见 §36）← v1.18.1 对话细节四件（见 §35）← v1.18.0 FAQ 直答 + KB 选择（见 §34）← v1.17.0 多知识库（见 §33）← v1.16.0 知识搜索（见 §32）← v1.15.0 UI 二期（见 §31）← v1.14.0 UI 一期（见 §30）← v1.13.0 集成中心一期（见 §29）← v1.12.0 复刻五期（平台能力与对话闭环，见 §28）← v1.11.0 复刻四期（检索与入库增强，见 §27）← v1.10.0 复刻三期（对话体验增强，见 §26）← v1.9.9 附件低分噪声丢弃 ← v1.9.8 无效 @ 显式 400 ← v1.9（知识库空间文档管理 + 问答检索参数面板）← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
-| 测试 | pytest **274/274 全绿**（含 v1.19.7 P0 13 条 + v1.19.8 P1 18 条 + v1.20.1 新增 4 条；未设 `E2E_BASE_URL` 时 E2E 目录 16 条 skip）（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器 E2E **16/16**（Chromium，覆盖全部模块；v1.20.0 侧栏三高度 + v1.20.1 窄视口 889/768） |
+| 功能进度 | **42 项功能清单已实现 41 项**（16 项高优先级 MVP + Web 前端全部完成）；v1.8.x 另交付 4 项平台能力（模型管理 / 自定义智能体 / @知识库 / 对话附件），不占 FR 编号 |
+| 当前版本 | **v1.21.0（FR-013 追问澄清·方案 B，见 §49）** ← v1.20.4（检索脏源过滤，见 §48）← v1.20.2（乱码会话清洗脚本化 + 三条口径留痕，见 §45） ← v1.20.1（收尾项：3 条乱码会话归置 / `list_docs` 真实列举工具 / requirements 上下界 / uploads 结论 / <960px 窄视口，见 §44）← v1.20.0（管理端 UI 可用性修复，见 §43）← v1.19.9 P2 浏览器 E2E 补齐（见 §42）← v1.19.8 P1 单测（见 §41）← v1.19.7 P0 单测（见 §40）← v1.18.3（全量对齐 WeKnora·会话管理收尾 + 引用细节：重命名/置顶/删除 + 检索过程行/相似度徽章，见 §37） ← v1.18.2 引用 UI 复刻（见 §36）← v1.18.1 对话细节四件（见 §35）← v1.18.0 FAQ 直答 + KB 选择（见 §34）← v1.17.0 多知识库（见 §33）← v1.16.0 知识搜索（见 §32）← v1.15.0 UI 二期（见 §31）← v1.14.0 UI 一期（见 §30）← v1.13.0 集成中心一期（见 §29）← v1.12.0 复刻五期（平台能力与对话闭环，见 §28）← v1.11.0 复刻四期（检索与入库增强，见 §27）← v1.10.0 复刻三期（对话体验增强，见 §26）← v1.9.9 附件低分噪声丢弃 ← v1.9.8 无效 @ 显式 400 ← v1.9（知识库空间文档管理 + 问答检索参数面板）← v1.8.5 模型配置字段校验 + 生效来源可观测 ← v1.8.4 智能体类型 × 联网联动校验 ← v1.8.3 智能体行为差异化 ← v1.8.2 智能体 19 项配置全量落地 ← v1.8.1 用户实测四项修复 ← v1.8 对齐 WeKnora 二期（模型管理 / 智能体 / @知识库 / 附件）；逐版本明细见 §16 / §17 |
+| 测试 | pytest **324 passed / 16 skipped**（v1.21.0 新增 `tests/test_clarify.py` 15 条；未设 `E2E_BASE_URL` 时 E2E 目录 16 条 skip）（全离线可跑，无网络无密钥可复现）+ `npm run build` 通过 + 浏览器 E2E **16/16**（Chromium，覆盖全部模块；v1.20.0 侧栏三高度 + v1.20.1 窄视口 889/768） |
 | 检索质量 | 评测 10/10 全 PASS；rerank 分数分隔带宽 0.9986（纯向量口径 72 倍），域外底噪根治 |
 | 幻觉治理 | 对比实验 8 题：裸调编造率 25% vs RAG+拒答闸 **0%** |
 | 认证权限 | bcrypt 注册登录（种子不可登录）+ RBAC 矩阵 + 文档可见性三通道过滤（FR-027/028/029）；**v0.6.0 修复注册页提权漏洞，v0.7.0 改版未回归（TC-070 守住）**；v1.8.2 起认证响应白名单脱敏（id / username / role / created_at），不再返回 `password_hash` |
@@ -30,14 +30,14 @@
 
 - **链路**：文档加载（md/txt/pdf/docx）→ 递归切分（中文分隔符 + 节标题块头）→ bge-m3 向量化 → Chroma 入库
 - **检索**：混合检索（BM25/jieba + 向量双通道 → RRF 融合）→ bge-reranker-v2-m3 Cross-Encoder 重排 → 双口径拒答阈值（rerank 0.50 / cosine 联动）
-- **编排**：LangGraph 状态图 `rewrite_node → classify_node → route_decision → {kb / casual / refuse / tools} → audit_node → END`；SqliteSaver 检查点持久化多轮记忆（thread_id 隔离会话）
+- **编排**：LangGraph 状态图 `rewrite_node → classify_node → route_decision → {kb / casual / fallback / refuse / tools / clarify} → audit_node → END`；SqliteSaver 检查点持久化多轮记忆（thread_id 隔离会话）
 - **工具**：本地演示工具（时间/天气/花名册，静态数据离线可测）+ MCP stdio 外部工具（mcp_demo_server.py，FastMCP 公告查询）；在线 bind_tools 单轮 ReAct，离线规则选工具降级
 - **降级**：8 处故障点全覆盖（见接口设计说明书 §4.2 与 LLD §2.8 降级链路全景表），全部 WARN 留痕不崩溃；两类拒答文案分离：`REFUSAL_MESSAGE`（未收录）vs `UNAVAILABLE_MESSAGE`（暂不可用）
 - **认证与权限（v0.4.6）**：bcrypt 哈希（密码单向加密）/ 种子 cli_user 占位哈希不可登录 / `has_permission` 动作矩阵（upload/delete/config 仅 admin）/ `--user` 登录态注入（会话归属 + 检索过滤）
 - **文档可见性（v0.4.6）**：`doc_visibility` (source, role) 唯一索引映射 + 检索三通道过滤（向量 filter / BM25 语料预过滤 / rerank 继承）；admin/免登录 → None（不过滤 = 全可见）；employee 空可见 → 检索恒空 → 统一拒答（不泄露未授权文档存在性）
 - **持久化**：SQLite（user 用户 / doc_visibility 授权映射 / session 会话登记 / qa_record 审计明细 / LangGraph checkpoints），CLI 免登录归属种子用户 `cli_user`
 
-## 3. 已实现功能（40 项，按版本）
+## 3. 已实现功能（41 项，按版本）
 
 | 版本 | 功能 |
 |---|---|
@@ -2256,3 +2256,64 @@ UI 实测：登录 → 提问 D4 → 展开引用汇总，**4 个「网页」徽
 - 错误页特征靠启发式：非英文/非中文的错误页（如纯图片 404、SPA 白屏 200）识别不到。
 - 在线校验默关闭，软 404 仍只能靠特征识别；开启后仍有 403/超时放行带来的误留。
 - 检索**相关性**不在本轮范围（D3/D4 同批仍有 Fed/存储芯片等无关条目）——那是检索排序问题，另开。
+
+---
+
+## 49. v1.21.0 FR-013 追问澄清（方案 B，2026-11-06）
+
+### 49.1 决策与口径（用户拍板，不再复议）
+
+1. **触发面**：多值冲突为主 + 极窄缺参数白名单（`标准/额度/上限/目标/比例/期限`），白名单宁窄勿宽；
+2. **命中即阻断当前轮**：只发一条模板反问，不发答案、零引用、不调模型、零 token；
+3. **话术纯模板**；LLM 润色是 config 项（`clarify_llm_polish`）默认关；
+4. **独立枚举 `route=clarify`**，不复用 `refuse` 挂标记位。
+
+### 49.2 实现落点
+
+| 文件 | 改动 |
+|---|---|
+| `src/guard/clarify.py`（新增） | `CLARIFY_ROUTE` / `PARAM_SLOTS` / `QUALIFIER_VALUES`；`detect_clarify`（先冲突后缺参）、`detect_multi_value_conflict`、`detect_missing_param`、`build_clarify_question`、`build_clarify_note` / `append_clarify_note`、`polish_clarify_question`、`is_instruction_question`、`parse_slot_whitelist` |
+| `src/config.py` | 7 个 `clarify_*` 配置项（见 LLD §4），无写死魔数 |
+| `src/agent/graph.py` | `State.route` / `State.clarify`；`classify_node` 内 `_clarify_action`；`clarify_node`（不调模型）；`route_decision` 六分支；kb/fallback 节点追加附注 |
+| `src/api/chat.py` | `clarify_node` 映射 SSE 阶段 `generate`；final 组装保持不变（context 空 → `citations=[]`、`score=null`） |
+| `frontend/src/views/ChatView.vue` | 新增 `clarify` 来源徽标「待补充信息 · 已暂停作答」 |
+| `tests/test_clarify.py`（新增） | 15 条：判定器正反例、模板、附注开关、离线/异常降级、开关关闭 |
+
+### 49.3 插入点与豁免（硬约束）
+
+- 插入点在 V-01 `is_internal_org_question` 判定**之后**——内部组织问题仍走原拒答口径；
+- `@mention` 与附件分支**显式豁免**（`mentions` / `attachment_docs` 非空直接返回 None）；
+- 指令型提问（整理成表格/汇总/翻译/润色等）不反问；
+- 赛事比分等实时信息经工具/联网分支，不触发澄清；
+- 未动：V-01 拒答文案、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤与「过滤前重编号」。
+
+### 49.4 降级路径（本轮修过的缺陷）
+
+- 离线 / `clarify_mode="note"`：正常作答 + 末尾附注；`detect` 未命中时 `clarify` 为空 → 附注不出现；
+- **判定器异常**：初版在 blocking 模式下仍会返回 `route=clarify`（自测发现）；已修为 `degraded=True` 强制走附注分支，不阻断作答；新增单测 `test_blocking_mode_degrades_to_note_on_detector_error` 守住；
+- 代价（如实记录）：判定器持续异常期间，每条有检索结果的回答都会带一条通用附注。
+
+### 49.5 演示库（构造样本·非真实业务数据，务必保留标注）
+
+| 项 | 内容 |
+|---|---|
+| 样本 | `tests/fixtures/clarify/北京住宿标准-构造样本.md`（650 元/晚）、`上海住宿标准-构造样本.md`（900 元/晚）；首行「【构造样本·非真实业务数据】」 |
+| 构建/清理 | `python tests/fixtures/clarify/build_demo_kb.py` / `... --cleanup`；离线模式拒绝构建 |
+| 注册表 | 「演示库-FR013澄清（构造样本）」，collection `kb_clarify_demo`，4 片段，`enabled=1`，E2E/前端可选中 |
+| 默认库 | `kb_collection` **28 片段**、`kb_FAQ_hezk` **2 片段**，验证前后计数一致 |
+| 验证残留清理 | 已删 `memory` id 50–59 与 `fr013-*` 会话/审计/检查点行；演示库保留以便复现 |
+
+### 49.6 验证结果（2026-11-06，已验证）
+
+- `pytest tests -q`：**324 passed, 16 skipped**；
+- `npm run build`：成功；
+- `tests/e2e/run_e2e.ps1`：**16 passed**；
+- 真实链路：演示库冲突问句 → `route=clarify`、0 片段、单条反问、0.9s；已限定城市 → `kb`；D1/D2 → `kb`；D5 → `refuse`；@mention/附件 → `kb`；比分 → `web`；判定器异常 → `kb` + 附注；
+- API 级：`final.route=clarify`、`score=null`、`citations=[]`；`message_usage.route=clarify` 且 token 为空；`qa_record.refused=0`。
+
+### 49.7 已知风险 / 遗留
+
+- 判定器为启发式（维度词表 + 分数同档 + 片段取值抽取），非同义改写/多语言场景可能漏判；漏判只损失「追问」体验，不会误答；
+- 缺参数白名单刻意极窄，覆盖面有限，扩充需按真实问题样本评估误触发；
+- @mention 验证时发现「source 大小写不一致会导致 `$in` 过滤为空」——这是调用方传参问题（Windows 路径大小写敏感于 Chroma 字符串比较），非本轮改动引入；`_build_bm25` 在空语料时会打印降级 WARN，属既有 FR-026 降级路径，未改。
+

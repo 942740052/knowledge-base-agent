@@ -613,6 +613,8 @@ const SOURCE_META: Record<string, { label: string; icon: string }> = {
   direct: { label: '通用对话', icon: 'message-square' },
   tools: { label: '工具调用', icon: 'wrench' },
   casual: { label: '闲聊', icon: 'message-square' },
+  // v1.21.0（FR-013）：追问澄清——本轮阻断作答，只发一条反问
+  clarify: { label: '待补充信息 · 已暂停作答', icon: 'message-square' },
 }
 function sourceMeta(route: string) {
   return SOURCE_META[route] || SOURCE_META.direct
@@ -2069,6 +2071,7 @@ watch(
 .ma-source.is-web { color: #2563EB; border-color: color-mix(in srgb, #2563EB 28%, transparent); background: color-mix(in srgb, #2563EB 7%, transparent); }
 .ma-source.is-fallback { color: #B45309; border-color: color-mix(in srgb, #B45309 28%, transparent); background: color-mix(in srgb, #B45309 8%, transparent); }
 .ma-source.is-refuse { color: var(--zhiku-ink-2); }
+.ma-source.is-clarify { color: var(--zhiku-brand-mid); border-color: color-mix(in srgb, var(--zhiku-brand-mid) 30%, transparent); background: var(--zhiku-brand-wash); }
 
 .pgt-outline {
   position: fixed; right: 20px; top: 50%; transform: translateY(-50%);
