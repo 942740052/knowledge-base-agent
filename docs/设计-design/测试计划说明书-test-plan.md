@@ -472,3 +472,38 @@ URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET�
 - `eval.dataset.load_dataset` / `save_dataset` 签名与 JSON 格式未改，CLI `eval --dataset` 行为不变；
 - 未触碰 V-01 拒答口径、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤、v1.21.0 clarify 路由；
 - 新增 `eval_set` 表为 `CREATE TABLE IF NOT EXISTS`，老库启动即自动补表并播种默认集，不影响既有表。
+
+## 17 v1.22.1 评测完整性指标与 V-01 补词（2026-11-06）
+
+### 17.1 测试范围
+
+| 层 | 用例文件 | 覆盖 |
+|---|---|---|
+| 单元（覆盖率） | `tests/test_eval_completeness.py` | 未登记返回 `None`；两块全中 = 1.0；缺块 = 0.5 且 `missing` 指名；Top-N 截断；`chunk_index` 缺失退化按 section；宏平均与空集合；登记表题面必须存在于 v2 题集 |
+| 单元（V-01 补词） | `tests/test_v1203_audit_fixes.py::test_internal_org_question_org_data_storage` | 正例 3（公司/企业/部门 + 内部记录 + 存放动作）；反例 6（只有组织 + 业务概念、无仓储动作） |
+| 数据驱动回归 | `tests/test_v1203_audit_fixes.py::test_eval_v2_positives_not_misfired_by_v01` | v2 题集全部 67 条正向题不得被 V-01 误判 |
+| 指标集成 | `eval.metrics.EvalReport.summary()` | 覆盖率为 0 题时不输出该指标；登记题输出 `必需块 found/required` |
+| 真实库实测 | 手工 `run_eval`（28 块真实库） | 必需块覆盖率 87.50%（4 题，单块题不计） |
+
+### 17.2 实测结果
+
+| 项 | 实际结果 |
+|---|---|
+| `pytest tests/test_eval_completeness.py tests/test_v1203_audit_fixes.py -q` | **22 passed** |
+| `pytest tests -q`（全量） | 见 §17.3（本轮全量回归回填） |
+| `npm run build` | 见 §17.3 |
+| `tests/e2e/run_e2e.ps1 -q` | 见 §17.3 |
+| 必需块覆盖率（真实库 28 块） | **87.50%**（42 = 2/2、61 = 1/2、67 = 3/3、68 = 2/2） |
+
+### 17.3 本轮全量回归
+
+- `pytest tests -q`：**353 passed, 18 skipped, 2 warnings in 176.02s**（较 v1.22.0 的 344 passed 增加 9 条；skip +2 为 E2E 目录在未设 `E2E_BASE_URL` 时的门控跳过）；
+- `npm run build`：退出码 0，`✓ built in 1.04s`（仅 chunk >500 kB 的既有告警）；
+- `tests/e2e/run_e2e.ps1 -q`：**18 passed in 38.93s**（前后端真实起服：`/api/health` → `{"status":"ok","offline":false}`，前端 5173 返回 200）。
+
+### 17.4 回归边界
+
+- `REQUIRED_BLOCKS` 只登记经语料取证的 4 题，未登记题一律 `coverage=None`，不参与分母；
+- V-01 仅新增 `_ORG_DATA_STORAGE` 一个窄口径分支，原有三分支与拒答文案未改；
+- 未改任何默认检索参数（`top_k=4` / `hybrid_candidate_k=16` / `rerank_refuse_threshold=0.50` / `refuse_threshold=0.39`）；
+- 短文本打分仅做诊断，未改代码，方案待用户拍板。

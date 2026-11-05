@@ -15,6 +15,7 @@
 
 from dataclasses import dataclass, field
 
+from eval.completeness import block_coverage, coverage_rate, required_blocks
 from eval.dataset import EvalItem
 from guard.refuse import should_refuse
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
@@ -28,13 +29,21 @@ class EvalReport:
     refusal_accuracy: float = 0.0         # 拒答题正确率
     total: int = 0                        # 总题数
     details: list = field(default_factory=list)  # 逐题明细
+    coverage: float = 0.0                 # 必需块覆盖率（v1.22.1，仅登记题）
+    coverage_items: int = 0               # 参与覆盖率统计的题数
 
     def summary(self) -> str:
-        return (
+        base = (
             f"评测报告：共 {self.total} 题 | "
             f"正向命中率 {self.hit_rate:.2%}（目标 ≥ 75%） | "
             f"拒答正确率 {self.refusal_accuracy:.2%}"
         )
+        if self.coverage_items:
+            base += (
+                f" | 必需块覆盖率 {self.coverage:.2%}"
+                f"（{self.coverage_items} 题，单块题不计）"
+            )
+        return base
 
 
 def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
@@ -66,6 +75,8 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
         "max_score": round(max_score, 4),     # 口径内最高分（越大越相关）
         "refused": refused,
         "passed": ok,
+        # v1.22.1：只有登记过的跨块题才有 coverage，单块题为 None
+        "coverage": block_coverage(scored, required_blocks(item.question)),
     }
 
 
@@ -93,11 +104,14 @@ def run_eval(items: list[EvalItem], collection, config) -> EvalReport:
     """
     hybrid_ctx = build_hybrid_ctx(collection, config)
     results = [_judge(item, collection, config, hybrid_ctx) for item in items]
+    cov, cov_items = coverage_rate(results)
     return EvalReport(
         hit_rate=hit_rate(items, results),
         refusal_accuracy=refusal_accuracy(items, results),
         total=len(items),
         details=results,
+        coverage=cov,
+        coverage_items=cov_items,
     )
 
 
@@ -108,7 +122,12 @@ def print_report(report: EvalReport) -> None:
     for d in report.details:
         tag = "拒答题" if d["expect_refusal"] else f"正向题（预期：{d['expected_section']}）"
         mark = "PASS" if d["passed"] else "FAIL"
+        cov = d.get("coverage") or {}
+        cov_note = (
+            f" | 必需块 {cov.get('found')}/{cov.get('required')}"
+            if cov.get("coverage") is not None else ""
+        )
         print(
             f"[{mark}] {tag} | 口径 {d['metric']} 最高分 {d['max_score']:.4f} | "
-            f"{'已拒答' if d['refused'] else '未拒答'} | {d['question']}"
+            f"{'已拒答' if d['refused'] else '未拒答'}{cov_note} | {d['question']}"
         )

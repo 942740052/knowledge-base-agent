@@ -52,6 +52,16 @@ _INTERNAL_SCOPE = re.compile(
 )
 # 组织 + 内部：如「公司内部数据」「部门内部流程」
 _ORG_INTERNAL = re.compile(r"(公司|企业|部门|单位|组织|集团|中心)内部")
+# v1.22.1（补 88 号规则缺口）：第三人称所属组织 + 内部记录 + 存放/调取动作。
+# 「公司的客户合同一般存放在哪里」既无第一人称、也无「内部」字样，旧规则漏判；
+# 但若只匹配「组织的 + 合同/客户」会把「公司的合同纠纷如何起诉」这类公共
+# 法律问题误判为内部提问。因此要求同时出现仓储/调取类动作，宁窄勿宽。
+_ORG_DATA_STORAGE = re.compile(
+    r"(公司|企业|部门|团队|单位|组织|集团|中心)的.{0,12}"
+    r"(客户|合同|供应商|员工|薪资|薪酬|工资|财报|营收|利润|预算|编制|"
+    r"报表|资料|数据|档案)"
+    r".{0,12}(存放|存档|归档|保管|调取|查阅|保存在|放在哪|存在哪)"
+)
 
 
 def is_internal_org_question(question: str) -> bool:
@@ -65,6 +75,7 @@ def is_internal_org_question(question: str) -> bool:
     return bool(
         _STRONG_ORG.search(q)
         or _ORG_INTERNAL.search(q)
+        or _ORG_DATA_STORAGE.search(q)
         or (_FIRST_PERSON.search(q) and _INTERNAL_SCOPE.search(q))
     )
 

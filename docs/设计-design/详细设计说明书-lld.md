@@ -2588,3 +2588,68 @@ CREATE TABLE IF NOT EXISTS eval_set (
 
 - 新增 `tests/test_eval_sets.py`：CRUD 正常路径、重名/空名/超长/条目非法 400、员工 403、未登录 401、不存在 404、导入导出与 `data/eval_dataset.json` 互通、超大导入被拦截、离线夹具触发评测 `total=10` / `details` 长度 10、CLI `load_dataset` 兼容。
 - 全量 pytest + `npm run build` + E2E 数字见测试计划说明书 §16。
+
+### 6.13 v1.22.1 必需块覆盖率与 V-01 补词（2026-11-06）
+
+**目标**：补上「答案完整性」这一评测盲区，并修补 V-01 对第三人称组织提问的漏判；不改任何检索默认参数。
+
+#### 6.13.1 新模块 `src/eval/completeness.py`
+
+```python
+REQUIRED_BLOCKS: dict[str, tuple[tuple[str, int], ...]] = {...}
+
+def required_blocks(question: str) -> tuple[tuple[str, int], ...] | None: ...
+def block_coverage(scored, required, top_n: int | None = None) -> dict: ...
+def coverage_rate(results: list[dict]) -> tuple[float, int]: ...
+```
+
+| 函数 | 返回 | 说明 |
+|---|---|---|
+| `required_blocks` | 元组 / `None` | 题面未登记返回 `None`（单块题不需要定义） |
+| `block_coverage` | `{required, found, coverage, missing}` | `coverage = found / required`；未登记时 `coverage=None`；`missing` 元素形如 `"section#chunk_index"` |
+| `coverage_rate` | `(宏平均, 登记题数)` | 只对 `coverage is not None` 的结果求平均；空集合返回 `(0.0, 0)` |
+
+**登记口径**：只登记经语料取证、确实需要多个块才能答全的题（当前 4 题：42 / 61 / 67 / 68）。单块题与跨节题未取证前**不登记**，避免把主观判断写成指标。
+
+**`chunk_index` 退化**：文档侧缺失 `chunk_index` 时不再要求索引精确匹配，只要 section 命中即计为找到（`sections_without_index` 集合），避免加载器版本差异导致覆盖率假性下跌。
+
+#### 6.13.2 `metrics.py` 集成
+
+- `EvalReport` 新增 `coverage: float` / `coverage_items: int`；
+- `_judge` 逐题写入 `coverage`（未登记题放 `None`）；
+- `summary()` 仅在 `coverage_items > 0` 时追加 `| 必需块覆盖率 x.xx%（N 题，单块题不计）`；
+- `print_report` 对登记题追加 `必需块 found/required`。
+
+#### 6.13.3 V-01 补第三人称组织规则（`src/guard/refuse.py`）
+
+```python
+_ORG_DATA_STORAGE = re.compile(
+    r"(公司|企业|部门|团队|单位|组织|集团|中心)的.{0,12}"
+    r"(客户|合同|供应商|员工|薪资|薪酬|工资|财报|营收|利润|预算|编制|"
+    r"报表|资料|数据|档案)"
+    r".{0,12}(存放|存档|归档|保管|调取|查阅|保存在|放在哪|存在哪)"
+)
+```
+
+- **必须同时满足**三段：组织 + 内部记录名词 + 仓储/调取动作；缺一段不命中；
+- 目的：补「公司的客户合同一般存放在哪里」这类**无第一人称、无「内部」字样**的漏判（88 号）；
+- **误伤验证**：更宽的两个候选分别误伤公共知识 3/20、2/20；本式 **正向 0/67、公共知识 0/20**；
+- 原有 `_STRONG_ORG` / `_ORG_INTERNAL` / `_FIRST_PERSON + _INTERNAL_SCOPE` 三支**未改**。
+
+#### 6.13.4 评测数据修正（`data/eval_dataset_v2.json`）
+
+- 66 号 `expected_section`：`Embedding 向量化` → `RAG 检索增强生成`（依据 `data/AI产品知识库.md` chunk 2 的标准流程原文）；
+- 61 / 81 **保持不变**：61 属跨节完整性缺口（ATS 块才是冲突规则所在），81 属知识库未收录「文档语言」的硬负例；
+- 标签修正后 66 号最高分仍为 0.4933–0.4950（< 0.50），**结果不变**。
+
+#### 6.13.5 短文本打分诊断（无代码改动）
+
+- 结论：rerank 分数与块长度的 Pearson r = **-0.117**，不存在「短文本系统性偏低」；
+- 28 号为块内多主题稀释（同批次：完整块 0.1756 → 短语+一句解释 0.8735）；
+- 47/62 为表格竖线碎片化（同批次：完整块 0.0132 → 改写陈述句 0.9112）；
+- 方案 A–E 仅记录于实验报告 §10.3，**未实施**，待用户拍板。
+
+#### 6.13.6 验证
+
+- 新增 `tests/test_eval_completeness.py`（7 条）与 `tests/test_v1203_audit_fixes.py` 中 2 条（V-01 新规则 + v2 正向题零误伤）；
+- 真实库实测覆盖率 87.50%（4 题）；全量数字见测试计划说明书 §17。

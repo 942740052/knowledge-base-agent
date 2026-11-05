@@ -1,0 +1,99 @@
+"""必需块覆盖率（v1.22.1，FR-040 指标补充）。
+
+现有命中率只判「expected_section 是否出现在 topK」，测不出跨节题的答案
+是否完整——例如 61 号题命中 ATS 节，但同样必需的「格式规范」块完全没
+进入检索结果，命中率仍记 PASS。本模块为**确实跨块**的题登记必需块，
+按 (section, chunk_index) 统计其进入 topN 的比例。
+
+口径：
+- 只有登记过的题参与统计，其余题不进入分母（单块题不应被算成 0）；
+- 必需块由语料取证得出（见 REQUIRED_BLOCKS 注释），不按指标结果反推；
+- 覆盖率 = 命中必需块数 / 必需块总数，逐题求值后取宏平均。
+"""
+
+# 必需块登记表：question -> ((section, chunk_index), ...)
+# 仅登记「答案原文确实分布在多个块」的题；未登记 = 单块题，不统计。
+REQUIRED_BLOCKS: dict[str, tuple[tuple[str, int], ...]] = {
+    # 七个部分被切分在两个块：chunk2 为 1-5 部分，chunk3 为 6-7 部分
+    # （data/简历写作规范-resume-writing-standard.md L22-55）。
+    "简历推荐的七个部分按什么顺序排列？": (
+        ("推荐结构（按顺序）", 2),
+        ("推荐结构（按顺序）", 3),
+    ),
+    # 冲突规则在 ATS 块（L99「避免表格、图表、页眉页脚…ATS 可能无法正确
+    # 解析」），而「排版」基准（字体/字号/边距/行距）只在格式规范块（L83-91）。
+    "简历排版和 ATS 兼容之间要注意哪些冲突？": (
+        ("2.3 ATS（ applicant tracking system ）优化", 7),
+        ("格式规范", 6),
+    ),
+    # 治理总述在大模型幻觉块（L7），两条防线各自在拒答机制块（L31）与
+    # 引用与溯源块（L27）。
+    "拒答机制和引用机制分别如何治理幻觉？": (
+        ("大模型幻觉", 1),
+        ("拒答机制", 7),
+        ("引用与溯源", 6),
+    ),
+    # 文件格式要求分别落在格式规范块的「文件格式 / 文件命名」行（L89-90）
+    # 与 ATS 块的检查清单「文件名为 PDF 格式」（L108）。
+    "简历的格式规范和 ATS 优化对文件格式的要求一致吗？": (
+        ("2.3 ATS（ applicant tracking system ）优化", 7),
+        ("格式规范", 6),
+    ),
+}
+
+
+def required_blocks(question: str) -> tuple[tuple[str, int], ...] | None:
+    """取该题的必需块定义；未登记返回 None（单块题不参与覆盖率）。"""
+    return REQUIRED_BLOCKS.get(question or "")
+
+
+def _doc_key(doc) -> tuple[str, object]:
+    meta = getattr(doc, "metadata", None) or {}
+    return str(meta.get("section") or ""), meta.get("chunk_index")
+
+
+def block_coverage(scored, required, top_n: int | None = None) -> dict:
+    """统计必需块进入 topN 的比例。
+
+    Args:
+        scored: [(Document, score)]，按相关性降序。
+        required: ((section, chunk_index), ...) 或 None。
+        top_n: 只统计前 N 条；None = 全部。
+    Returns:
+        {"required": n, "found": k, "coverage": k/n 或 None, "missing": [..]}
+        未登记（required 为空/None）时 coverage 为 None，由调用方排除出分母。
+    """
+    if not required:
+        return {"required": 0, "found": 0, "coverage": None, "missing": []}
+
+    band = list(scored or [])
+    if top_n is not None:
+        band = band[:top_n]
+    present = {_doc_key(doc) for doc, _ in band}
+    # chunk_index 可能因加载器不同而缺失：该 section 有索引缺失的块时，
+    # 退化为按 section 匹配（无法再区分同节内的具体块）。
+    sections_without_index = {key[0] for key in present if key[1] is None}
+
+    found = 0
+    missing: list[str] = []
+    for section, chunk_index in required:
+        if (section, chunk_index) in present or section in sections_without_index:
+            found += 1
+        else:
+            missing.append(f"{section}#{chunk_index}")
+    return {
+        "required": len(required),
+        "found": found,
+        "coverage": found / len(required),
+        "missing": missing,
+    }
+
+
+def coverage_rate(results: list[dict]) -> tuple[float, int]:
+    """全部已登记题的覆盖率宏平均；返回 (覆盖率, 参与题数)。"""
+    rows = [r["coverage"] for r in results
+            if isinstance(r.get("coverage"), dict)
+            and r["coverage"].get("coverage") is not None]
+    if not rows:
+        return 0.0, 0
+    return sum(r["coverage"] for r in rows) / len(rows), len(rows)

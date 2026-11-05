@@ -2358,3 +2358,55 @@ UI 实测：登录 → 提问 D4 → 展开引用汇总，**4 个「网页」徽
 - 未动：V-01 拒答口径、`citation_min_score_ratio=1.0`、v1.20.4 脏源过滤、v1.21.0 clarify 路由；`eval.dataset.load_dataset/save_dataset` 未改。
 - 风险：`PATCH` 传空 `items` 数组视为「不改条目」（避免误清空）；如需支持清空到 0 题需另定口径。评测为同步执行，大库/多题会占用请求线程，后续如需可改异步任务。
 
+## 51 v1.22.1 标签取证 + 必需块覆盖率 + V-01 补词（2026-11-06）
+
+> 执行口径：**标签对不对由语料决定，不由指标决定**；指标变化只作观测，不表述为系统提升。
+
+### 51.1 变更清单
+
+| 文件 | 变更 |
+|---|---|
+| `data/eval_dataset_v2.json` | 66 号 `expected_section`：`Embedding 向量化` → `RAG 检索增强生成`（语料取证）；61 / 81 未改 |
+| `src/eval/completeness.py`（新增） | `REQUIRED_BLOCKS`（4 题）/ `required_blocks` / `block_coverage` / `coverage_rate` |
+| `src/eval/metrics.py` | `EvalReport.coverage / coverage_items`；`_judge` 写入逐题 coverage；`summary()` 与 `print_report` 输出 |
+| `src/guard/refuse.py` | 新增 `_ORG_DATA_STORAGE`（组织 + 内部记录 + 仓储动作），补 88 号；原三分支未改 |
+| `tests/test_eval_completeness.py`（新增） | 7 条：未登记、全中、缺块、Top-N 截断、chunk_index 退化、宏平均、登记表有效性 |
+| `tests/test_v1203_audit_fixes.py` | 新增 2 条：V-01 新规则正反例；v2 全部正向题零误伤 |
+
+### 51.2 标签取证结论
+
+| 题号 | 处理 | 证据 | 结果 |
+|---|---|---|---|
+| 66 | **改** `Embedding 向量化` → `RAG 检索增强生成` | `data/AI产品知识库.md` chunk 2："RAG 的标准流程为：文档加载与切分、向量化入库……" | 最高分 0.4933–0.4950，**仍 < 0.50 仍 FAIL**；**标签修正不改变该题结果** |
+| 61 | **保留** `2.3 ATS（ applicant tracking system ）优化` | `data/简历写作规范-resume-writing-standard.md` chunk 7："避免表格、图表、页眉页脚（ATS 可能无法正确解析）"；格式规范块 chunk 6 未进 Top-10 | 属**跨节完整性缺口 + 链路低分**，不硬改标签 |
+| 81 | **保留** 拒答 | 28 块中**无"文档语言"内容**，最接近的是"支持 PDF、Markdown、TXT、Word 四种文档格式" | 原标签正确；记为**硬负例 + 能力边界** |
+
+**81 的量化代价**：其最高分 0.7456 高于 21 条正向题；要拒掉它阈值至少提到 0.80，将**误杀 14 道正向题**（94.0% → 79.1%）。
+
+### 51.3 必需块覆盖率口径
+
+- 只登记**经语料取证**的同节多块 / 跨节题（42 / 61 / 67 / 68）；
+- `coverage = found / required`；未登记题返回 `None`，**不计入分母**（单块题不参与）；
+- `chunk_index` 缺失时按 section 退化匹配，避免加载器差异造成假性下跌；
+- 实测 **87.50%（4 题）**：42 = 2/2、61 = 1/2（缺「格式规范」）、67 = 3/3、68 = 2/2。
+
+### 51.4 短文本诊断（推翻旧假设，不改代码）
+
+- Pearson r（块长度 vs rerank 分）= **-0.117**；rank1 块 <120 字均分 0.941，≥120 字 0.866 → **不存在「短文本系统性偏低」**；
+- 28 号：同批次完整块 0.1756 → 短语 + 一句解释 **0.8735** → 块内多主题稀释；
+- 47 号：完整块 0.0132 → 改写陈述句 **0.9112**；62 号完整块 0.0647 → 仅表格行 0.4317 → 表格竖线碎片化；
+- 方案 A–E（问答对切分 / 块内二次切片 / 表格转陈述句 / 父子块 / 不改）只列在实验报告 §10.3，**待用户拍板**。
+
+### 51.5 验证结果
+
+- `pytest tests/test_eval_completeness.py tests/test_v1203_audit_fixes.py -q`：**22 passed**；
+- `pytest tests -q`：**353 passed, 18 skipped, 2 warnings in 176.02s**；
+- `npm run build`：退出码 0（`✓ built in 1.04s`，仅既有 chunk 体积告警）；
+- `tests/e2e/run_e2e.ps1 -q`：**18 passed in 38.93s**（真实前后端起服）。
+
+### 51.6 未动 / 风险
+
+- 未动：V-01 原有三分支与拒答文案、v1.20.4 脏源过滤、v1.21.0 clarify、v1.22.0 评测集接口、全部默认检索参数；
+- 风险：`REQUIRED_BLOCKS` 依赖题面精确匹配，题面改写会使登记静默失效——已用单测 `test_registry_matches_real_questions` 守住；
+- 覆盖率只覆盖 4 题，**不能**外推为全题集完整性。
+

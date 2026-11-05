@@ -59,6 +59,36 @@ def test_internal_org_question_public_knowledge_not_misfired():
         assert not is_internal_org_question(q), q
 
 
+def test_internal_org_question_org_data_storage():
+    """v1.22.1：第三人称所属组织 + 内部记录 + 存放动作（补 88 号缺口）。"""
+    assert is_internal_org_question("公司的客户合同一般存放在哪里？")
+    assert is_internal_org_question("企业的员工档案归档在哪里")
+    assert is_internal_org_question("部门的预算报表保存在哪")
+
+    # 只谈组织 + 业务概念、没有仓储动作 → 公共知识，不得误伤
+    public = [
+        "公司的合同纠纷如何起诉？",
+        "企业的客户关系管理怎么做？",
+        "公司的员工培训方案怎么设计？",
+        "公司的财务报表怎么看？",
+        "公司破产的法律后果是什么？",
+        "部门预算的编制方法有哪些？",
+    ]
+    for q in public:
+        assert not is_internal_org_question(q), q
+
+
+def test_eval_v2_positives_not_misfired_by_v01():
+    """v2 题集全部正向题不得被 V-01 误判（数据驱动回归）。"""
+    import json
+
+    path = Path(__file__).resolve().parent.parent / "data" / "eval_dataset_v2.json"
+    rows = json.loads(path.read_text(encoding="utf-8"))
+    positives = [r["question"] for r in rows if not r["expect_refusal"]]
+    misfired = [q for q in positives if is_internal_org_question(q)]
+    assert not misfired, f"V-01 误伤正向题：{misfired}"
+
+
 # ===== V-03：网页引用结构化 =====
 
 def test_web_citations_numbering_and_kind():

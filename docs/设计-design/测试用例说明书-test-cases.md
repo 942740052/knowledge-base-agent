@@ -1554,3 +1554,21 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-039-16 CLI 零回归 | `eval --offline --dataset data/eval_dataset.json` | 兼容 | 10/10 PASS | 通过（实测 100% / 100%） |
 
 > 执行汇总（2026-11-06）：`pytest` = **344 passed, 16 skipped**（新增 20 条）；`npm run build` 成功；E2E 全量 **18 passed**（新增 2 条）。
+
+## 41 v1.22.1 必需块覆盖率与 V-01 补词（TC-040）
+
+| 用例 | 前置 / 输入 | 覆盖点 | 预期 | 结果 |
+|---|---|---|---|---|
+| TC-040-01 未登记题 | 单块题（无 `REQUIRED_BLOCKS` 条目） | 分母排除 | `coverage=None`，不计入覆盖率 | 通过（`test_unregistered_question_returns_none`） |
+| TC-040-02 两块全中 | Top-N 同时含两块 | 满分 | `coverage=1.0`、`missing=[]` | 通过（`test_all_required_blocks_found`） |
+| TC-040-03 缺一块 | 仅命中第一块 | 部分覆盖 | `coverage=0.5`，`missing` 指名缺块 | 通过（`test_partial_coverage_reports_missing_block`） |
+| TC-040-04 Top-N 截断 | 必需块落在 top_n 之外 | 截断影响 | 未进 Top-N 的块计为缺失 | 通过（`test_top_n_truncates`） |
+| TC-040-05 chunk_index 缺失 | 文档侧无 chunk_index | 退化匹配 | 按 section 命中，不误判缺失 | 通过（`test_missing_chunk_index_falls_back_to_section`） |
+| TC-040-06 聚合 | 多题覆盖率混合 | 宏平均 | 均值只除登记题数；空集合返回 `(0.0, 0)` | 通过（`test_coverage_rate_macro_average_and_exclusion`） |
+| TC-040-07 登记表有效性 | 读取 `data/eval_dataset_v2.json` | 数据一致性 | 登记表题面必须真实存在 | 通过（`test_registry_matches_real_questions`） |
+| TC-040-08 组织+仓储动作 | "公司的客户合同一般存放在哪里？" | V-01 正例 | 判为内部问题 | 通过（`test_internal_org_question_org_data_storage`） |
+| TC-040-09 组织+业务概念 | "公司的合同纠纷如何起诉？" 等 6 条 | V-01 反例 | 不判为内部问题 | 通过（同上，6 条反例） |
+| TC-040-10 v2 正向题零误伤 | v2 全部 67 条正向题 | 数据驱动回归 | 无一条被 V-01 误判 | 通过（`test_eval_v2_positives_not_misfired_by_v01`） |
+| TC-040-11 真实库覆盖率 | 28 块真实库跑 `run_eval` | 指标集成 | 输出 `必需块覆盖率 87.50%（4 题）`，61 号缺"格式规范" | 通过（实测） |
+
+> 执行汇总（2026-11-06，v1.22.1）：`pytest tests/test_eval_completeness.py tests/test_v1203_audit_fixes.py -q` = **22 passed**；全量 `pytest tests -q` = **353 passed, 18 skipped**（176.02s）；`npm run build` 退出码 0；E2E **18 passed**（38.93s）。
