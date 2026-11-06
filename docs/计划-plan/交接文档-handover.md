@@ -2998,3 +2998,80 @@ v1.25.0 留下的 10 条词表外近域题（H1–H10）**覆盖率 1.00、Top-1
 - 未归段仍占真实问答 30.2%、评测 2.7%（记忆抽取 / 审计 / 引用组装），本轮不细拆。
 - 容器内检索/重排比宿主慢（热态 retrieve 587ms / rerank 478ms），属 Docker Desktop 绑定挂载环境差异。
 - 优化清单（rerank 缓存、expand 换小模型、answerability 预热）**只列不做**，改它们会动行为指标。
+
+---
+
+## 60. v1.28.1 用户视角延迟口径 + 消灭 1412ms 观测盲区（2026-11-06）
+
+### 60.1 一句话结论
+
+那 1412ms **不在首 token 之前，而在最后一个 token 之后**：用户已看到完整答案，拖尾里 97.0% 是图内记忆抽取（p50 1077.5ms）。它曾表现为「答案已结束但流不收尾」，**体感轻微但真实**（final 晚 0.7–1.8s）；v1.28.1 后拖尾 p50 降到 35.4ms。
+
+### 60.2 为什么上一轮会误判
+
+`graph.stream(stream_mode="messages")` 会捕获图内**所有**模型调用。`memory_node` 的抽取模型输出被当作答案增量推给前端：
+- 答案尾部混入记忆提炼文本；
+- 「末 token」被推迟到抽取结束——客户端 `last_token` 与 `mem_end` 仅差约 8ms。
+
+于是 1412ms 看起来像「流式期间/未归段」，实为**流尾被伪装成流式**。
+
+### 60.3 代码改动
+
+| 文件 | 改动 |
+|---|---|
+| `src/api/chat.py` | 新增 `_ANSWER_NODES` 白名单过滤 messages 通道与 usage；`_stream_body` 增加 marks/phase 埋点；记忆抽取改到 `suggest` 之后执行；`defer_memory=True` |
+| `src/agent/graph.py` | 模块级 `extract_memory()`；`build_graph(defer_memory=False)`；`defer_memory=True` 时 `memory_node` 返回 `{}` 并挂载 `compiled.deferred_memory`；`audit_node` 增 `phase("audit")` |
+| `src/obs/timing.py` | `marks` / `phases` / `mark()` / `phase()`；`derived()` 输出 ttft/stream/tail/post_final/stream_total；`total_ms` 取 `graph_end` + `total_note`；`stats()` 增 `_user` / `_phases` |
+| `tests/test_v1280_timing.py` | 扩至 6 条（三段计算、缺省不补 0、stats 扩展、token 过滤） |
+
+### 60.4 口径定义（交接必读）
+
+```
+ttft_ms       请求 → 首 token            用户白屏等待
+stream_ms     首 token → 末 token        用户边看边出
+tail_ms       末 token → final           答案已完整，等「结束」
+post_final_ms final → SSE 结束           用量/标题/追问/记忆抽取
+stream_total  请求 → SSE 结束            完整连接时长
+total_ms      请求 → graph_end           含拖尾，与体感不等价（仅内部对照）
+```
+
+### 60.5 实测数据
+
+| 组 | tail p50 | tail p95 | TTFT p50 | stream p50 | post_final p50 |
+|---|---|---|---|---|---|
+| A（图内记忆） | 1111.3 | 1338.3 | 3259.2 | 853.4 | 2017.5 |
+| B2（final 后记忆） | **35.4** | **37.6** | 2795.6 | 755.9 | 2943.1 |
+
+拖尾下降 p50 **−1075.9ms（−96.8%）**、p95 −1300.7ms。TTFT/流式无系统性变化 → 砍掉的确实只是拖尾。
+
+拖尾拆解（A 组，n=5）：memory 1077.5ms（97.0%）、audit 29.0ms（2.6%）、citations 0.0ms、其余约 4.8ms（图收尾/检查点）。**注意**：citations 0.0ms 是因为 `export_citations` 是纯内存组装，不调模型。
+
+### 60.6 异步化边界
+
+| 项 | 能否异步 | 处理 |
+|---|---|---|
+| 引用组装 `export_citations` | **不能**（决定 `final.citations`） | 保持同步 |
+| 审计落库 `audit_node` | 能，但**不挪**（图内位置稳定，改动风险大于收益） | 保持图内 |
+| 记忆抽取 | 能（不写 State、不影响 final） | **已挪到 final/meta/suggest 之后** |
+| 用量落库 | 能 | 保持同步（14ms，挪动收益小） |
+| 标题 / 追问推荐 | 能 | 保持同步（各自已有 SSE 事件，前端可增量渲染） |
+
+### 60.7 一致性证据
+
+- 同轮 `final.citations` vs `qa_record.citations` 逐字节：A 9/10、B 9/10；唯一差异是 clarify 的 `[]` vs `NULL`（`export_citations` 空结果落库为 None），**两轮相同，属既有语义**。
+- 跨轮 route 10/10、refused 10/10、citations 结构 9/10；唯一差异是一道 **web** 题的实时搜索来源变化（外部不确定性）。
+- `memory_node` 在两种模式下均返回 `{}`，不写状态——`final` 不受影响的代码级依据。
+
+### 60.8 回归实测
+
+- 全量 pytest：**489 passed / 18 skipped / 2 warnings**（202.22s）
+- 前端 build：成功（`✓ built in 1.13s`）
+- E2E：**18 passed**（42.82s）
+- 行为指标：正向 67/67、原负向 22/22、H1–H10 9/10、留出集 13/15（全部持平）
+
+### 60.9 未做 / 观察项
+
+- **记忆落库条数**：B 组 kb 题 4/5 有条目，1 题（切分策略）为 0 条——本次模型返回「无」或超长丢弃，**未证实为缺陷**；同步路径此前曾写入该题。列为观察项，不改抽取逻辑。
+- TTFT 仍是最大体感项（p50 2.8s），但本轮不改检索/判定参数，故不动。
+- clarify 无 token，`ttft/stream/tail` 均为 `None`，这是预期（不补 0）。
+- 证据目录：`docs/审查-review/v1.28.1-user-timing/`。

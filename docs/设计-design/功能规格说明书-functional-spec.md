@@ -1268,4 +1268,34 @@ v1.25.0 留出的 H1–H10 共 10 条「词表外近域题」存在高危盲区�
 - 不改 `data/` 下任何源文件；
 - 不为「耗时好看」而修改任何行为分支。
 
+---
+
+## 16 v1.28.1 用户视角延迟口径（FR-053，2026-11-06）
+
+> 定位：**观测口径改造，不改算法**。检索/判定参数与判据一律不动，四条行为硬指标维持 v1.28.0 原值。
+
+### 16.1 需求
+
+v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中」「末 token 之后」混算，导致约 1412ms（30.2%）被误读为「未归段」，无法回答用户体感慢在哪。
+
+### 16.2 行为规格
+
+1. **三段口径**：每个 `/api/chat` 请求记录 `ttft_ms`（请求→首 token）、`stream_ms`（首 token→末 token）、`tail_ms`（末 token→`final`），另附 `post_final_ms`（`final`→SSE 结束）与 `stream_total_ms`（请求→SSE 结束）。
+2. **total_ms 保留但标注**：`total_ms` 仍是「请求→图执行结束」，记录中新增 `total_note="含图内拖尾（审计/记忆/引用组装），不含 final 之后的用量/标题/追问"`；该值**与用户体感不等价**，仅作内部对照。
+3. **mark / phase 落盘**：`logs/timing.jsonl` 每行新增 `marks`（关键时刻相对偏移）与 `phases`（流尾各阶段耗时：audit/memory/citations/usage/title/suggest）。
+4. **统计接口**：`GET /api/timings/stats` 的新增 `_user`（三段 p50/p95/max）与 `_phases`（各阶段 p50/p95/max）。
+5. **token 通道节点白名单**：只有 `kb/casual/fallback/tools/web/direct` 六类作答节点的模型增量可作为答案 token；其余节点（含记忆抽取）不得透出，也不得覆盖用量。
+6. **记忆抽取延后**：`defer_memory=True` 时抽取在 `final` / `meta` / `suggest` 全部发出后才执行，且不写图状态；`final` 的 `citations/route/answer` 与延前逐字节一致。
+7. **异步化边界**：引用组装影响 `final` 内容，**必须同步**；用量落库、标题、追问推荐、记忆抽取**可异步**，不得因异步改变审计字段语义。
+8. `timing_enabled=false` 时全部为空操作，行为零差异。
+
+### 16.3 验收
+
+- 1412ms 位置有明确答案（末 token 之后，不影响用户看到完整答案），附时间戳序列。
+- TTFT / 流式 / 拖尾三段各自 p50/p95/max 实测。
+- 1412ms 逐项拆解（memory / audit / citations / 其他）与可异步性判定。
+- 异步化前后：拖尾 p50 1111.3ms → 35.4ms（−96.8%），`final` 逐字节一致。
+- 行为硬指标：正向 67/67、原负向 22/22、H1–H10 9/10、留出集 13/15，全部维持原值。
+- 证据见 `docs/审查-review/v1.28.1-user-timing/report.md`。
+
 

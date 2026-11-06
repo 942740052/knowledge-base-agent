@@ -3284,3 +3284,92 @@ def validate_config(cfg, require_keys=True) -> None:
 - 密钥：`.env` → `env_file` + `environment` 运行时注入；`.dockerignore` 排除 `.env`；镜像层不含密钥。
 - healthcheck：`python -c "urllib.request.urlopen('http://127.0.0.1:8000/api/health')"`（不依赖 curl）。
 - CI：pytest 在空密钥下走离线路径；前端 `npm ci --registry=<mirror>` + `npm run build`。
+
+---
+
+## 8 v1.28.1 用户视角延迟口径设计（FR-053，2026-11-06）
+
+**背景**：v1.28.0 的 `total_ms` 是「请求开始 → 图执行结束」的一个数，把「首 token 之前」「流式进行中」「末 token 之后」三段混在一起；实测把其中约 1412ms 误读为「未归段」，无法回答「用户体感到底慢在哪」。本章定义**用户视角三段口径**，并说明流尾各阶段的可异步性。
+
+### 8.1 三段时间轴定义（`src/obs/timing.py`）
+
+```
+t0 ────────────── first_token ──────── last_token ──────── final ──────── end
+   │<── ttft_ms ──>│<── stream_ms ───>│<── tail_ms ───>│<─ post_final_ms ─>│
+   │                                                                       │
+   └──────────────────── stream_total_ms（用户感知总时长）─────────────────┘
+                                             │
+                                    graph_end（= total_ms，含图内拖尾）
+```
+
+| 字段 | 起止 | 用户是否已看到内容 | 口径说明 |
+|---|---|---|---|
+| `ttft_ms` | 请求开始 → 首个 token | 否（白屏等待） | 含改写/检索/可答性判定/首块生成 |
+| `stream_ms` | 首 token → 末 token | 是（边看边出） | 纯生成期 |
+| `tail_ms` | 末 token → `final` 事件 | **是（答案已完整）** | 图内审计 + 引用组装 + 图收尾/检查点 |
+| `post_final_ms` | `final` → SSE 结束 | 是（终态已渲染） | 用量落库 / 标题 / 追问推荐 / 记忆抽取 |
+| `stream_total_ms` | 请求开始 → SSE 结束 | — | 完整连接时长 |
+| `total_ms` | 请求开始 → `graph_end` | — | **含拖尾**，与用户体感不等价，仅作内部对照 |
+
+规则：
+1. `marks` 记录的是**相对请求起点的偏移**（ms），不是时长；三段由相邻两个 mark 相减得到，不重复累加。
+2. 缺失关键点（如 clarify 无 token）时该段为 `None`，**不补 0**，避免把「未触发」读成「耗时 0」。
+3. `phases` 是流尾各阶段的**耗时**（累加），与七段 `segments` 口径分离，不混算。
+4. `total_ms` 优先取 `marks.graph_end`；非流式路径（评测）无 marks 时回落实时口径，行为不变。
+
+### 8.2 埋点位置
+
+| mark / phase | 位置 | 说明 |
+|---|---|---|
+| `first_token` | `_stream_body` 首次收到 token | `mark(..., once=True)`，只记第一次 |
+| `last_token` | 每次收到 token 覆盖写 | 最终值即末 token |
+| `graph_end` | 图流消费结束 | `graph.stream` 迭代器耗尽 |
+| `final` | `yield event: final` 之前 | `export_citations` 之后，代表终态已组装完毕 |
+| `end` | `event_stream` 的 `finally` | `finish()` 之前，代表 SSE 真正结束 |
+| `phase("citations")` | `export_citations` 前后 | 影响 `final.citations`，**必须同步** |
+| `phase("audit")` | `audit_node` 内 | 落库问答记录，图内执行 |
+| `phase("memory")` | 记忆抽取调用前后 | 两种模式（图内 / final 后）共用同一 phase 名 |
+| `phase("usage")` | 用量落库前后 | 只写库，不影响 final |
+| `phase("title")` / `phase("suggest")` | 自动标题 / 追问推荐前后 | 各自 yield `meta` / `suggest` |
+
+### 8.3 token 通道节点白名单 `_ANSWER_NODES`
+
+`graph.stream(stream_mode="messages")` 会捕获图内**所有**模型调用（含 `memory_node` 的抽取模型）。若不过滤：
+- 记忆抽取文本会被当作答案 token 推给前端（答案尾部污染）；
+- 末 token 时刻被推迟到记忆抽取结束（TTFT/末 token 口径失真，v1.28.0 的「1412ms 未归段」实为被伪装成流式的流尾）。
+
+实现：
+
+```python
+_ANSWER_NODES = {"kb_node", "casual_node", "fallback_node",
+                 "tools_node", "web_node", "direct_node"}
+
+node_name = (chunk_meta or {}).get("langgraph_node")
+if node_name is not None and node_name not in _ANSWER_NODES:
+    continue
+```
+
+用量采集同样只取作答节点，避免被抽取调用的 usage 覆盖。
+
+### 8.4 记忆抽取延后执行（`defer_memory`）
+
+`build_graph(..., defer_memory=True)` 时 `memory_node` 直接 `return {}`（不写状态），把抽取函数挂到编译产物的 `deferred_memory` 属性上，由 `chat.py` 在 `final` 之后调用。
+
+| 项 | 图内模式（A） | 延后模式（B） |
+|---|---|---|
+| 执行位置 | `memory_node`（`audit_node` 之后、END 之前） | `_stream_body` 末尾（suggest 之后） |
+| 对 `final` 的影响 | 无（节点只读 question/answer） | 无（返回 `{}`，不写 State） |
+| 末 token → final | 含抽取耗时 | 不含抽取耗时 |
+| 审计记录 | 不变 | 不变（`audit_node` 仍在图内先执行） |
+
+**顺序依据**：延后调用放在 `yield event: final` → 用量落库 → 标题 → 追问推荐 **之后**，保证 `meta` / `suggest` 不被抽取阻塞；同时 `final` 内容在任何时机都只由 `export_citations` 决定，与抽取无关。
+
+适用条件（`graph.py` 结尾）：非离线、`use_memory`、`route ∈ {kb, casual}`、`thread_id` 非空；不满足则不挂载，行为与旧版一致。
+
+### 8.5 一致性约束
+
+1. `final` 的 `citations` / `route` / `answer` 在两种模式下必须逐字节相同（`memory_node` 返回 `{}` 是代码级依据）。
+2. 审计记录不得丢、不得错序：`audit_node` 位置不变，仍在 `final` 之前。
+3. 记忆抽取异常一律吞掉（WARN），不得影响已发出的 `final`。
+4. `timing_enabled=false` 时 `mark` / `phase` 无操作，行为零差异。
+

@@ -1,0 +1,459 @@
+[
+  {
+    "thread_id": "43c66397-2cdb-4b01-b369-ce76a9b53105",
+    "question": "什么是大模型幻觉？为什么会产生幻觉？",
+    "client_marks": {
+      "first_token": 6619.66,
+      "last_token": 7506.73,
+      "final": 7537.41,
+      "end": 10778.58
+    },
+    "events": 206,
+    "final": {
+      "route": "kb",
+      "answer": "**结论：** 大模型幻觉是指大语言模型生成看似合理但与事实不符内容的现象，其产生主要有三方面原因 [1][2]。\n\n**一、什么是大模型幻觉**\n\n大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论 [1][2]。\n\n**二、为什么会产生幻觉**\n\n幻觉产生的原因主要有三方面 [1][2]：\n\n1. **训练数据本身含有噪声与错误**；\n2. **模型本质上是基于概率的生成器，缺乏事实校验机制**；\n3. **面对训练范围外的问题时会\"合理推测\"而非承认不知道**。\n\n**补充：** 抑制幻觉的常用手段包括检索增强生成（RAG）为模型提供可信上下文、拒答机制在知识未覆盖时直接承认不知道、引用溯源让每个结论可回溯到原文出处 [1][2]。",
+      "score": 0.999861478805542,
+      "citations": [
+        {
+          "no": 1,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "大模型幻觉",
+          "chunk_index": 1,
+          "attachment": false,
+          "score": 0.999861478805542,
+          "kind": "kb"
+        },
+        {
+          "no": 2,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "大模型幻觉",
+          "chunk_index": 2,
+          "attachment": false,
+          "score": 0.9277267456054688,
+          "kind": "kb"
+        }
+      ]
+    },
+    "stream_text": "**结论：** 大模型幻觉是指大语言模型生成看似合理但与事实不符内容的现象，其产生主要有三方面原因 [1][2]。\n\n**一、什么是大模型幻觉**\n\n大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论 [1][2]。\n\n**二、为什么会产生幻觉**\n\n幻觉产生的原因主要有三方面 [1][2]：\n\n1. **训练数据本身含有噪声与错误**；\n2. **模型本质上是基于概率的生成器，缺乏事实校验机制**；\n3. **面对训练范围外的问题时会\"合理推测\"而非承认不知道**。\n\n**补充：** 抑制幻觉的常用手段包括检索增强生成（RAG）为模型提供可信上下文、拒答机制在知识未覆盖时直接承认不知道、引用溯源让每个结论可回溯到原文出处 [1][2]。"
+  },
+  {
+    "thread_id": "facf0134-7550-4683-bd26-f22381810b36",
+    "question": "RAG 检索增强生成的标准流程是什么？",
+    "client_marks": {
+      "final": 1591.07,
+      "end": 2821.52
+    },
+    "events": 8,
+    "final": {
+      "route": "clarify",
+      "answer": "请问你要问的具体范围是什么？「标准」缺少限定条件（如城市 / 职级 / 年度 / 口径），补充后我再按知识库中的对应口径回答。",
+      "score": null,
+      "citations": []
+    },
+    "stream_text": ""
+  },
+  {
+    "thread_id": "9fbf4a64-985e-4385-ae6e-4e87fedc83ca",
+    "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+    "client_marks": {
+      "first_token": 2176.4,
+      "last_token": 2865.35,
+      "final": 2898.26,
+      "end": 5549.9
+    },
+    "events": 178,
+    "final": {
+      "route": "kb",
+      "answer": "结论：本系统采用 **BAAI/bge-m3** 模型生成 **1024 维**向量，由硅基流动 API 提供服务 [1][2]。\n\n补充说明：\n- Embedding（向量化/嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近 [1][2]。\n- 向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关 [1][2]。\n- 检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段；切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化 [1][2]。",
+      "score": 0.9998928308486938,
+      "citations": [
+        {
+          "no": 1,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "Embedding 向量化",
+          "chunk_index": 5,
+          "attachment": false,
+          "score": 0.9998928308486938,
+          "kind": "kb"
+        },
+        {
+          "no": 2,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "Embedding 向量化",
+          "chunk_index": 6,
+          "attachment": false,
+          "score": 0.7771025896072388,
+          "kind": "kb"
+        }
+      ]
+    },
+    "stream_text": "结论：本系统采用 **BAAI/bge-m3** 模型生成 **1024 维**向量，由硅基流动 API 提供服务 [1][2]。\n\n补充说明：\n- Embedding（向量化/嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近 [1][2]。\n- 向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关 [1][2]。\n- 检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段；切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化 [1][2]。"
+  },
+  {
+    "thread_id": "944d68db-8739-488a-8946-8b70ffff452b",
+    "question": "混合检索是如何融合向量与 BM25 结果的？",
+    "client_marks": {
+      "first_token": 9275.89,
+      "last_token": 10900.99,
+      "final": 10924.03,
+      "end": 12419.54
+    },
+    "events": 275,
+    "final": {
+      "route": "web",
+      "answer": "混合检索的融合思路是：两路检索各有所长，同时跑关键词检索（常用 BM25）和向量检索，再把结果合并取长补短 [1][2]。\n\n具体融合方式：\n- **排名融合**：整合两边的候选结果，可依数据与任务调整方法，不必只靠单一分数的简单加总 [3]。\n- **分数整合的难点**：两路分数量纲不同（如向量给\"相似度0.82\"，BM25 给\"tf-idf 分数12.7\"），需要专门技术整合不同评分体系，使关键词精确性与语义理解都在最终结果中得到体现 [1]。\n- **可选加一步重排序（reranking）**：有资料称在 embeddings 加 BM25 的基础上加入重排序步骤可改善结果 [2]；两阶段检索中第一阶段用稠密向量或 BM25 做快速召回，重排序帮助优先排列最相关的证据 [6]。\n\n实践建议：不要只看结果\"看起来是否合理\"，应用真实查询与标注数据评估召回率、排序质量及延迟，再调整权重与参数；遇到代码、罕见专名或精确条款时，关键词路径往往是不可忽略的补位 [3]。\n\n资料来源：[1][2][3][6]",
+      "score": null,
+      "citations": [
+        {
+          "no": 1,
+          "source": "https://www.cnblogs.com/zjdxr-up/p/23552152",
+          "section": "彻底理解RRF混合检索的实现机制和流程- FutureAI-Zeng",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 2,
+          "source": "https://www.facebook.com/shanolj/posts/day-31100-something-i-believe-everyone-should-understand-in-the-ai-erahybrid-sea/1136470578894520",
+          "section": "Hybrid search combines keyword and vector search (2026)",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 3,
+          "source": "https://www.instagram.com/p/DfHNDYNii74",
+          "section": "Instagram",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 6,
+          "source": "https://www.facebook.com/newlinedotco/posts/adding-an-agent-to-your-search-stack-costs-tokens-on-every-answer-in-our-test-a-/1427174599401749",
+          "section": "RAG test shows reranker beats agent for search ranking",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        }
+      ]
+    },
+    "stream_text": "混合检索的融合思路是：两路检索各有所长，同时跑关键词检索（常用 BM25）和向量检索，再把结果合并取长补短 [1][2]。\n\n具体融合方式：\n- **排名融合**：整合两边的候选结果，可依数据与任务调整方法，不必只靠单一分数的简单加总 [3]。\n- **分数整合的难点**：两路分数量纲不同（如向量给\"相似度0.82\"，BM25 给\"tf-idf 分数12.7\"），需要专门技术整合不同评分体系，使关键词精确性与语义理解都在最终结果中得到体现 [1]。\n- **可选加一步重排序（reranking）**：有资料称在 embeddings 加 BM25 的基础上加入重排序步骤可改善结果 [2]；两阶段检索中第一阶段用稠密向量或 BM25 做快速召回，重排序帮助优先排列最相关的证据 [6]。\n\n实践建议：不要只看结果\"看起来是否合理\"，应用真实查询与标注数据评估召回率、排序质量及延迟，再调整权重与参数；遇到代码、罕见专名或精确条款时，关键词路径往往是不可忽略的补位 [3]。\n\n资料来源：[1][2][3][6]"
+  },
+  {
+    "thread_id": "f56bfeb7-f358-4923-8eef-eddb5991e8e9",
+    "question": "Cross-Encoder 重排在 RAG 中起什么作用？",
+    "client_marks": {
+      "first_token": 3687.39,
+      "last_token": 5303.83,
+      "final": 5344.66,
+      "end": 6746.32
+    },
+    "events": 254,
+    "final": {
+      "route": "web",
+      "answer": "Cross-Encoder 重排在 RAG 中主要起“精排”作用：在初步检索（BM25/向量检索等）召回一批候选文档后，将「查询-文档」成对输入同一个 Transformer 模型，通过 token 级深度交互输出 0～1 的相关性分数，据此重新排序，把真正最相关的文档排到前面，再交给大语言模型 [1][2][7]。\n\n具体价值包括：\n- 提升精准度：弥补向量相似度对细粒度语义关系捕捉不足的问题（如区分“苹果公司”与“苹果水果”）[2]；\n- 过滤噪音、优化上下文：降低不相关文档对 LLM 生成答案的干扰 [2]；\n- 两阶段漏斗架构：粗排快速把海量文档缩到 Top-K（如 50～200），精排再缩到 Top-N（如 5～20），兼顾速度与精度 [7][8]。\n\n代价是计算开销更大（需在线计算查询-文档对，复杂度 O(N)），因此只对候选集使用，而非全库排序 [1][8]。\n\n资料来源：[1][2][7][8]",
+      "score": null,
+      "citations": [
+        {
+          "no": 1,
+          "source": "https://zhuanlan.zhihu.com/p/1928126905481138307",
+          "section": "RAG中Reranker（重排序）——BM25、Cross Encoder Reranker、FlashRank、RankLLM",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 2,
+          "source": "https://www.cupoy.com/collection/00000194DA20C40B000000026375706F795F72656C656173654355/00000197BCB2BE42000000096375706F795F72656C656173654349",
+          "section": "RAG 重要組件 - 重排器(ReRanker) - AI Agent 開發特訓營：短期實現智能自動化 - Cupoy",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 7,
+          "source": "https://github.com/lihe/MyGitBlog/issues/43",
+          "section": "什么是 Reranker（Cross-Encoder）？ · Issue #43 · lihe/MyGitBlog · GitHub",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 8,
+          "source": "https://raw.githubusercontent.com/HUANGsir-JH/Java-Note/master/agent/RAG/%E6%A3%80%E7%B4%A2/RAG%E7%B2%BE%E6%8E%92%E5%A4%9A%E9%98%B6%E6%A2%AF%E5%AE%9E%E7%8E%B0%E6%96%B9%E6%A1%88.md",
+          "section": "https://raw.githubusercontent.com/HUANGsir-JH/Java-Note/master/agent/RAG/%E6%A3%",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        }
+      ]
+    },
+    "stream_text": "Cross-Encoder 重排在 RAG 中主要起“精排”作用：在初步检索（BM25/向量检索等）召回一批候选文档后，将「查询-文档」成对输入同一个 Transformer 模型，通过 token 级深度交互输出 0～1 的相关性分数，据此重新排序，把真正最相关的文档排到前面，再交给大语言模型 [1][2][7]。\n\n具体价值包括：\n- 提升精准度：弥补向量相似度对细粒度语义关系捕捉不足的问题（如区分“苹果公司”与“苹果水果”）[2]；\n- 过滤噪音、优化上下文：降低不相关文档对 LLM 生成答案的干扰 [2]；\n- 两阶段漏斗架构：粗排快速把海量文档缩到 Top-K（如 50～200），精排再缩到 Top-N（如 5～20），兼顾速度与精度 [7][8]。\n\n代价是计算开销更大（需在线计算查询-文档对，复杂度 O(N)），因此只对候选集使用，而非全库排序 [1][8]。\n\n资料来源：[1][2][7][8]"
+  },
+  {
+    "thread_id": "4484e6f0-6fb3-4475-885e-9ff0d509cddd",
+    "question": "问答系统如何做查询改写？",
+    "client_marks": {
+      "first_token": 3393.5,
+      "last_token": 5339.8,
+      "final": 5372.89,
+      "end": 7511.41
+    },
+    "events": 339,
+    "final": {
+      "route": "web",
+      "answer": "问答系统的查询改写，核心是把用户口语化、模糊或不完整的原始查询，重写为系统更易理解和检索的形式，同时保留原意，以提升召回率、准确率和意图理解能力[1][3]。\n\n**主要方法：**\n- **基于规则/模板**：正则匹配、关键词替换、同义词扩展；快而稳定，但维护成本高、泛化弱，适合FAQ、客服等结构固定场景[1]。\n- **基于检索**：用embedding模型（如BGE、MiniLM）在日志或文档中找相似query，借助Elasticsearch、Milvus、FAISS等向量检索[1]。\n- **生成式方法**：用LLM做改写，包括上下文依赖型改写（把“他的词风呢”补全为“苏轼的词风特点是什么”）、多角度提问、术语对齐、假设文档嵌入（HyDE，先让LLM生成假设答案再向量检索）、子查询分解、退后提示（Step-back）等[4][5][6][7]。\n\n**按查询类型选择策略**：简单事实型优先HyDE；多方面/多跳查询用子查询分解；需要背景上下文的用退后提示[5]。\n\n**工程实践**：用比生成器更小的模型做改写、缓存改写结果、与流水线其他步骤并行、仅在检索置信度低时选择性改写；有案例通过自托管小模型并行推理把中位延迟从326ms降至155ms[5]。\n\n资料来源：[1][3][4][5][6][7]",
+      "score": null,
+      "citations": [
+        {
+          "no": 1,
+          "source": "https://adg.csdn.net/695227b95b9f5f31781b22a1.html",
+          "section": "查询改写（Query Rewriting）：从搜索到生成式AI的桥梁_人工智能_半城风花半城雨-智能体开发者社区",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 3,
+          "source": "https://blog.csdn.net/qq_43350218/article/details/145241709",
+          "section": "浅析Query改写的应用场景、原理与流程_在做agent对话系统时,可以对用户输入进行改写等处理,用于增强在知识检索环节能够-CSDN博客",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 4,
+          "source": "https://zhuanlan.zhihu.com/p/26631768854",
+          "section": "Query Rewriting查询改写方案汇总",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 5,
+          "source": "https://tianpan.co/zh/blog/2026/04/16/rag-query-rewrite-layer",
+          "section": "你的 RAG 系统缺少的查询改写层",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 6,
+          "source": "https://devpress.csdn.net/v1/article/detail/151357329",
+          "section": "【构建AI智能体】Query改写：提升RAG系统检索效果的黄金法则，让大模型回答更精准_人工智能_嘴巴吃糖了-深圳城市开发者社区",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 7,
+          "source": "https://developer.cloud.tencent.com/article/2586659?policyId=1003",
+          "section": "构建AI智能体：精准检索“翻译官”：RAG Query改写最佳实践-腾讯云开发者社区-腾讯云",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        }
+      ]
+    },
+    "stream_text": "问答系统的查询改写，核心是把用户口语化、模糊或不完整的原始查询，重写为系统更易理解和检索的形式，同时保留原意，以提升召回率、准确率和意图理解能力[1][3]。\n\n**主要方法：**\n- **基于规则/模板**：正则匹配、关键词替换、同义词扩展；快而稳定，但维护成本高、泛化弱，适合FAQ、客服等结构固定场景[1]。\n- **基于检索**：用embedding模型（如BGE、MiniLM）在日志或文档中找相似query，借助Elasticsearch、Milvus、FAISS等向量检索[1]。\n- **生成式方法**：用LLM做改写，包括上下文依赖型改写（把“他的词风呢”补全为“苏轼的词风特点是什么”）、多角度提问、术语对齐、假设文档嵌入（HyDE，先让LLM生成假设答案再向量检索）、子查询分解、退后提示（Step-back）等[4][5][6][7]。\n\n**按查询类型选择策略**：简单事实型优先HyDE；多方面/多跳查询用子查询分解；需要背景上下文的用退后提示[5]。\n\n**工程实践**：用比生成器更小的模型做改写、缓存改写结果、与流水线其他步骤并行、仅在检索置信度低时选择性改写；有案例通过自托管小模型并行推理把中位延迟从326ms降至155ms[5]。\n\n资料来源：[1][3][4][5][6][7]"
+  },
+  {
+    "thread_id": "d7dc3108-8b7b-4101-b1ae-8ad556eeec27",
+    "question": "引用标注的编号规则是什么？",
+    "client_marks": {
+      "first_token": 3532.56,
+      "last_token": 3764.25,
+      "final": 3817.28,
+      "end": 6484.24
+    },
+    "events": 45,
+    "final": {
+      "route": "kb",
+      "answer": "引用标注的编号规则是：编号与检索片段一一对应，模型需在答案中对每条结论标注资料来源编号（如 [1]、[2]）[1]。",
+      "score": 0.8216503262519836,
+      "citations": [
+        {
+          "no": 1,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "引用与溯源",
+          "chunk_index": 12,
+          "attachment": false,
+          "score": 0.8216503262519836,
+          "kind": "kb"
+        }
+      ]
+    },
+    "stream_text": "引用标注的编号规则是：编号与检索片段一一对应，模型需在答案中对每条结论标注资料来源编号（如 [1]、[2]）[1]。"
+  },
+  {
+    "thread_id": "1d4c0079-6aac-4181-861f-92ccca594a49",
+    "question": "系统如何判断检索结果不可用而拒答？",
+    "client_marks": {
+      "first_token": 3384.72,
+      "last_token": 4316.02,
+      "final": 4354.28,
+      "end": 7099.73
+    },
+    "events": 226,
+    "final": {
+      "route": "kb",
+      "answer": "系统判断检索结果不可用的依据是：**当检索结果的最高相似度低于拒答阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」**，而不是强行生成可能错误的答案 [1][2]。\n\n具体要点如下：\n\n1. **判断标准**：以检索结果的最高相似度与拒答阈值比较，低于阈值即触发拒答 [1][2]。\n2. **阈值取值**：本系统默认拒答阈值为 0.39（余弦相似度），该值经评测集调优确定 [1][2]。\n3. **设计原则**：宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门 [1][2]。\n4. **阈值权衡**：阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡，调优以命中率与拒答正确率双向达标为准 [1][2]。",
+      "score": 0.9275126457214355,
+      "citations": [
+        {
+          "no": 1,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "拒答机制",
+          "chunk_index": 14,
+          "attachment": false,
+          "score": 0.9275126457214355,
+          "kind": "kb"
+        },
+        {
+          "no": 2,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "拒答机制",
+          "chunk_index": 15,
+          "attachment": false,
+          "score": 0.6099780797958374,
+          "kind": "kb"
+        },
+        {
+          "no": 3,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "部署与运维",
+          "chunk_index": 17,
+          "attachment": false,
+          "score": 0.5179169774055481,
+          "kind": "kb"
+        },
+        {
+          "no": 4,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "大模型幻觉",
+          "chunk_index": 2,
+          "attachment": false,
+          "score": 0.39682358503341675,
+          "kind": "kb"
+        }
+      ]
+    },
+    "stream_text": "系统判断检索结果不可用的依据是：**当检索结果的最高相似度低于拒答阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」**，而不是强行生成可能错误的答案 [1][2]。\n\n具体要点如下：\n\n1. **判断标准**：以检索结果的最高相似度与拒答阈值比较，低于阈值即触发拒答 [1][2]。\n2. **阈值取值**：本系统默认拒答阈值为 0.39（余弦相似度），该值经评测集调优确定 [1][2]。\n3. **设计原则**：宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门 [1][2]。\n4. **阈值权衡**：阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡，调优以命中率与拒答正确率双向达标为准 [1][2]。"
+  },
+  {
+    "thread_id": "246ec41a-caa4-4ad4-87d0-dcbe1e78426a",
+    "question": "多轮对话的上下文是如何保存的？",
+    "client_marks": {
+      "first_token": 3489.17,
+      "last_token": 5505.17,
+      "final": 5543.77,
+      "end": 7477.67
+    },
+    "events": 340,
+    "final": {
+      "route": "web",
+      "answer": "多轮对话的上下文保存主要有以下几种方式：\n\n1. **完整历史存储与拼接**：将每轮的用户输入和模型回复按角色存入列表（或数据库），每次请求时把历史对话拼接后一并输入模型，使回复与之前内容保持连贯 [1][2]。\n\n2. **滑动窗口（保留最近 N 轮）**：对话过长时删掉最早的轮次，只保留最近若干轮。实现简单、可预测，但被滑出的早期关键信息会彻底丢失 [3][6]。\n\n3. **摘要压缩**：历史超过阈值时，把较早的对话交给模型压缩成摘要，用摘要替换原始多轮内容；实践中常采用「system + 摘要 + 最近 N 轮」的混合方式，兼顾远期记忆与近期语境 [3][6]。\n\n4. **关键信息提取**：不保留完整文本，只抽取每轮的核心要素（用户需求、结论、关键参数等），以结构化格式存储 [6]。\n\n5. **向量化召回**：每轮对话存入向量数据库，提问时按相似度检索相关历史再拼接输入，把「线性传递」变为「按需检索」 [6]。\n\n6. **存储介质分工**：短期上下文常放内存或 Redis（需设过期时间、加锁防并发覆盖），数据库用于留档（审计、分析），一般不直接当上下文存储用 [3]。\n\n此外还有分层缓冲（核心缓冲、重要信息缓冲、历史摘要缓冲、长期记忆存储）等工程化设计 [5]。\n\n资料来源：[1][2][3][5][6]",
+      "score": null,
+      "citations": [
+        {
+          "no": 1,
+          "source": "https://bbs.itying.com/topic/67a6865a55a429007d7d3ae4",
+          "section": "DeepSeek 在进行多轮对话时如何保持上下文？",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 2,
+          "source": "https://comate.baidu.com/zh/page/ggurf7u8qim",
+          "section": "多轮对话系统上下文历史保存技术实现与优化_文心快码",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 3,
+          "source": "https://developer.aliyun.com/article/1766888",
+          "section": "用 Java 接入大模型（五）：多轮对话的上下文怎么管-阿里云开发者社区",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 5,
+          "source": "https://developer.cloud.tencent.com/article/2589085",
+          "section": "85_多轮对话：上下文管理与压缩-腾讯云开发者社区-腾讯云",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        },
+        {
+          "no": 6,
+          "source": "https://blog.csdn.net/jingzhi111/article/details/151225021",
+          "section": "多轮对话-上下文管理",
+          "kind": "web",
+          "chunk_index": null,
+          "attachment": false,
+          "score": null
+        }
+      ]
+    },
+    "stream_text": "多轮对话的上下文保存主要有以下几种方式：\n\n1. **完整历史存储与拼接**：将每轮的用户输入和模型回复按角色存入列表（或数据库），每次请求时把历史对话拼接后一并输入模型，使回复与之前内容保持连贯 [1][2]。\n\n2. **滑动窗口（保留最近 N 轮）**：对话过长时删掉最早的轮次，只保留最近若干轮。实现简单、可预测，但被滑出的早期关键信息会彻底丢失 [3][6]。\n\n3. **摘要压缩**：历史超过阈值时，把较早的对话交给模型压缩成摘要，用摘要替换原始多轮内容；实践中常采用「system + 摘要 + 最近 N 轮」的混合方式，兼顾远期记忆与近期语境 [3][6]。\n\n4. **关键信息提取**：不保留完整文本，只抽取每轮的核心要素（用户需求、结论、关键参数等），以结构化格式存储 [6]。\n\n5. **向量化召回**：每轮对话存入向量数据库，提问时按相似度检索相关历史再拼接输入，把「线性传递」变为「按需检索」 [6]。\n\n6. **存储介质分工**：短期上下文常放内存或 Redis（需设过期时间、加锁防并发覆盖），数据库用于留档（审计、分析），一般不直接当上下文存储用 [3]。\n\n此外还有分层缓冲（核心缓冲、重要信息缓冲、历史摘要缓冲、长期记忆存储）等工程化设计 [5]。\n\n资料来源：[1][2][3][5][6]"
+  },
+  {
+    "thread_id": "5b10adfa-b5fd-46c5-a466-0e9ed53d34c4",
+    "question": "知识库文档切分采用了什么策略？",
+    "client_marks": {
+      "first_token": 3010.02,
+      "last_token": 3882.17,
+      "final": 3912.77,
+      "end": 6042.59
+    },
+    "events": 222,
+    "final": {
+      "route": "kb",
+      "answer": "知识库文档切分采用的策略是：**按「段落 → 句子 → 词」的层级降级切分，优先保持段落完整，块超长时才降级到更细的分隔符** [1][2]。\n\n具体要点如下：\n\n1. **层级降级顺序**：切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整 [1][2]。\n2. **降级触发条件**：只有当块超长时，才降级到更细的分隔符进行切分 [1][2]。\n3. **配套参数**：块大小默认 600 字符（经评测调优，从 800 收敛），块重叠默认 100 字符；重叠用于防止关键句恰好落在块边界被切断、避免语义丢失 [1][2]。\n4. **元数据保留**：切分时为每块保留来源文件与节标题元数据，作为引用溯源与出处展示的基础 [1][2]。",
+      "score": 0.9946430921554565,
+      "citations": [
+        {
+          "no": 1,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "知识库切分策略",
+          "chunk_index": 11,
+          "attachment": false,
+          "score": 0.9946430921554565,
+          "kind": "kb"
+        },
+        {
+          "no": 2,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "知识库切分策略",
+          "chunk_index": 10,
+          "attachment": false,
+          "score": 0.9837260842323303,
+          "kind": "kb"
+        }
+      ]
+    },
+    "stream_text": "知识库文档切分采用的策略是：**按「段落 → 句子 → 词」的层级降级切分，优先保持段落完整，块超长时才降级到更细的分隔符** [1][2]。\n\n具体要点如下：\n\n1. **层级降级顺序**：切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整 [1][2]。\n2. **降级触发条件**：只有当块超长时，才降级到更细的分隔符进行切分 [1][2]。\n3. **配套参数**：块大小默认 600 字符（经评测调优，从 800 收敛），块重叠默认 100 字符；重叠用于防止关键句恰好落在块边界被切断、避免语义丢失 [1][2]。\n4. **元数据保留**：切分时为每块保留来源文件与节标题元数据，作为引用溯源与出处展示的基础 [1][2]。"
+  }
+]

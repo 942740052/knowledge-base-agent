@@ -1,0 +1,53 @@
+[
+  {
+    "thread_id": "ee9a70bb-8c72-421a-912b-bde897e27971",
+    "question": "什么是大模型幻觉？为什么会产生幻觉？",
+    "client_marks": {
+      "first_token": 5995.65,
+      "last_token": 8701.95,
+      "final": 8712.97,
+      "end": 10734.19
+    },
+    "events": 218,
+    "final": {
+      "route": "kb",
+      "answer": "**结论：** 大模型幻觉是指大语言模型生成看似合理但与事实不符内容的现象；其产生主要有三方面原因 [1][2]。\n\n**一、什么是大模型幻觉**\n大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论 [1][2]。\n\n**二、为什么会产生幻觉**\n幻觉产生的原因主要有三方面 [1][2]：\n1. 训练数据本身含有噪声与错误；\n2. 模型本质上是基于概率的生成器，缺乏事实校验机制；\n3. 面对训练范围外的问题时会\"合理推测\"而非承认不知道。\n\n**补充：** 抑制幻觉的常用手段包括检索增强生成（RAG）、拒答机制和引用溯源；本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题 [1][2]。",
+      "score": 0.9998617172241211,
+      "citations": [
+        {
+          "no": 1,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "大模型幻觉",
+          "chunk_index": 1,
+          "attachment": false,
+          "score": 0.9998617172241211,
+          "kind": "kb"
+        },
+        {
+          "no": 2,
+          "source": "D:\\学习\\企业知识库Agent-knowledge-base-agent\\data\\AI产品知识库.md",
+          "section": "大模型幻觉",
+          "chunk_index": 2,
+          "attachment": false,
+          "score": 0.9273467659950256,
+          "kind": "kb"
+        }
+      ]
+    }
+  },
+  {
+    "thread_id": "413ad722-3f18-4c59-aae7-315d8e0a02ec",
+    "question": "RAG 检索增强生成的标准流程是什么？",
+    "client_marks": {
+      "final": 1477.35,
+      "end": 2134.12
+    },
+    "events": 8,
+    "final": {
+      "route": "clarify",
+      "answer": "请问你要问的具体范围是什么？「标准」缺少限定条件（如城市 / 职级 / 年度 / 口径），补充后我再按知识库中的对应口径回答。",
+      "score": null,
+      "citations": []
+    }
+  }
+]

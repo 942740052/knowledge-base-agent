@@ -55,6 +55,14 @@ _NODE_STAGES = {
 }
 
 
+# v1.28.1：只有这些节点产出的是「给用户看的答案增量」，其余节点的模型
+# 输出（记忆抽取等）不得进入 token 事件，否则会污染答案并扭曲 TTFT/末 token。
+_ANSWER_NODES = {
+    "kb_node", "casual_node", "fallback_node", "tools_node",
+    "web_node", "direct_node",
+}
+
+
 def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=None):
     """三通道流式（v1.7 扩展）：messages 取流式增量、updates 取阶段进度、
     values 取终态。
@@ -88,7 +96,16 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
             stream_mode=["messages", "values", "updates"],
         ):
             if mode_key == "messages":
-                chunk, _ = payload
+                chunk, chunk_meta = payload
+                # v1.28.1 关键修复：messages 通道会捕获图内**所有**模型调用
+                # （记忆抽取等节点的输出也会作为 chunk 流出），此前被当作
+                # 答案 token 推给前端，导致答案尾部混入记忆提炼文本、末 token
+                # 时刻被拖到记忆抽取结束。这里按 langgraph_node 白名单过滤，
+                # 仅透出「作答节点」的增量；用量同步只取作答节点（避免被
+                # 记忆抽取的 usage 覆盖）。
+                node_name = (chunk_meta or {}).get("langgraph_node")
+                if node_name is not None and node_name not in _ANSWER_NODES:
+                    continue
                 # v1.10.0 用量采集：上游（OpenAI 兼容）在流式块上报
                 # token 用量时累积记录，末块为准；未上报保持空
                 meta = getattr(chunk, "usage_metadata", None)
@@ -485,7 +502,8 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     graph = build_graph(cfg, user, chat_model=chat_model, agent=agent,
                         mentions=body.mention_sources or None,
                         attachments=attachments,
-                        kb_ids=body.kb_ids or None)
+                        kb_ids=body.kb_ids or None,
+                        defer_memory=True)
     tid = body.thread_id or str(uuid.uuid4())
     # ===== v1.10.0 分叉会话上下文播种（对齐 WeKnora session_fork）=====
     # 检查点无历史但 qa_record 有轮次 = 分叉会话（复制了问答记录而无
@@ -514,50 +532,59 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         seed_messages=seed_messages,
     )
 
-    def event_stream():
-        # v1.28.0：分段计时 trace 在生成器线程内建立（graph.stream 同线程，
-        # contextvar 自然传递）；finally 保证异常/断连也能落盘。
-        trace = obs_timing.start_trace(
-            request_id=f"{tid}:{uuid.uuid4().hex[:8]}",
-            question=question, kind="chat", config=cfg)
+    def _stream_body(trace):
         # 阶段进度 + 流式增量
         # v1.28.0 修正：SSE 同步生成器由 Starlette 逐次 next() 驱动，每次都在
         # 不同的工作线程上下文副本里执行，contextvar 不能跨 next() 保留；
         # 故逐步用 activated(trace) 重新挂载，保证节点内 current() 取到同一 trace。
-        try:
-            while True:
-                with obs_timing.activated(trace):
-                    try:
-                        item = next(gen)
-                    except StopIteration:
-                        break
-                if item[0] == "stage":
-                    data = {"stage": item[1], "status": item[2]}
-                    if len(item) > 3 and item[3]:
-                        data["detail"] = item[3]
-                    yield (f"event: stage\ndata: "
-                           f"{json.dumps(data, ensure_ascii=False)}\n\n")
-                else:
-                    yield f"event: token\ndata: {json.dumps({'delta': item[1]}, ensure_ascii=False)}\n\n"
-        finally:
-            obs_timing.finish(trace, route=final.get("route", ""), config=cfg)
+        while True:
+            with obs_timing.activated(trace):
+                try:
+                    item = next(gen)
+                except StopIteration:
+                    break
+            if item[0] == "stage":
+                data = {"stage": item[1], "status": item[2]}
+                if len(item) > 3 and item[3]:
+                    data["detail"] = item[3]
+                yield (f"event: stage\ndata: "
+                       f"{json.dumps(data, ensure_ascii=False)}\n\n")
+            else:
+                # v1.28.1 用户视角：首/末 token 时刻（TTFT 与流式时长的边界）
+                if trace is not None:
+                    trace.mark("first_token", once=True)
+                    trace.mark("last_token")
+                yield f"event: token\ndata: {json.dumps({'delta': item[1]}, ensure_ascii=False)}\n\n"
+        # 图执行结束（audit_node / memory_node 已在图内完成）
+        if trace is not None:
+            trace.mark("graph_end")
         # 终态（route / answer / score / citations）
         context = final.get("context") or []
         score = max((s for _, s in context), default=None) if context else None
         # v1.20.3（V-03）：联网路由同样产出结构化引用（kind="web"），
         # 编号与正文 [n] / 搜索结果序号一一对应
+        _t = time.perf_counter()
         citations = export_citations(final)
+        if trace is not None:
+            trace.phase("citations", (time.perf_counter() - _t) * 1000)
         final_event = {
             "route": final.get("route", ""),
             "answer": final.get("answer", ""),
             "score": score,
             "citations": citations,
         }
+        if trace is not None:
+            trace.mark("final")
         yield f"event: final\ndata: {json.dumps(final_event, ensure_ascii=False)}\n\n"
+        # v1.28.1：记忆抽取从图内挪到 final 之后执行——它不影响 answer /
+        # citations / route 与审计字段（节点本就返回空状态），原先却让终态
+        # 事件多等 0.7–1.8s。判定条件与图内 memory_node 一致。
+        deferred_memory = getattr(graph, "deferred_memory", None)  # 执行点在 suggest 之后
         # ===== v1.10.0 用量落库（对齐 WeKnora message_usage）=====
         # duration 为「流开始 → 终态消费完毕」全程；tokens 取流式块上报值
         # （上游未上报为空 dict → 落库 NULL，不伪造 0）。失败只 WARN：
         # 用量是观测数据，不能影响已产出的回答（FR-026 降级纪律）
+        _t = time.perf_counter()
         duration_ms = int((time.time() - stream_start) * 1000)
         try:
             from db import save_message_usage
@@ -567,9 +594,12 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
             )
         except Exception as e:  # noqa: BLE001
             logger.warning("消息用量落库失败（降级跳过）：%s", e)
+        if trace is not None:
+            trace.phase("usage", (time.perf_counter() - _t) * 1000)
         # ===== v1.10.0 首轮标题自动生成（对齐 WeKnora generate_session_title）=====
         # 仅首轮（count_turns==1）触发：模型把截断标题换成 4–10 字意图标题；
         # 离线 / 无模型 / 非首轮 / 生成失败一律跳过（保持截断标题）
+        _t = time.perf_counter()
         try:
             from db import count_turns, rename_session
             if (not cfg.offline and chat_model is not None
@@ -581,8 +611,11 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                            f"{json.dumps(meta, ensure_ascii=False)}\n\n")
         except Exception as e:  # noqa: BLE001
             logger.warning("会话标题自动生成失败（降级跳过）：%s", e)
+        if trace is not None:
+            trace.phase("title", (time.perf_counter() - _t) * 1000)
         # ===== v1.12.0 追问推荐（对齐 WeKnora message_suggestion_sets）=====
         # 拒答/兜底/追问澄清无追问价值（clarify 不在白名单）；瞬时事件不落库（刷新即失）
+        _t = time.perf_counter()
         try:
             route_now = final.get("route", "")
             if (not cfg.offline and chat_model is not None
@@ -594,5 +627,31 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                            f"{json.dumps({'questions': questions}, ensure_ascii=False)}\n\n")
         except Exception as e:  # noqa: BLE001
             logger.warning("追问推荐事件发送失败（降级跳过）：%s", e)
+        if trace is not None:
+            trace.phase("suggest", (time.perf_counter() - _t) * 1000)
+        # v1.28.1：记忆抽取放在流尾最后一步。它不产出任何事件、不参与
+        # final 内容与审计（audit_node 已在图内完成），放在标题 / 追问推荐
+        # 之后执行，避免这段 0.7–1.8s 拖延 meta / suggest 事件。
+        _t = time.perf_counter()
+        if deferred_memory is not None:
+            with obs_timing.activated(trace):
+                deferred_memory(question, final.get("answer", ""), tid,
+                                final.get("route", ""))
+        if trace is not None:
+            trace.phase("memory", (time.perf_counter() - _t) * 1000)
+
+    def event_stream():
+        # v1.28.0：分段计时 trace 在生成器线程内建立（graph.stream 同线程，
+        # contextvar 自然传递）；v1.28.1 起落盘移到 SSE 真正结束点，
+        # 以便记录 first/last token 与 final/end 关键时刻。
+        trace = obs_timing.start_trace(
+            request_id=f"{tid}:{uuid.uuid4().hex[:8]}",
+            question=question, kind="chat", config=cfg)
+        try:
+            yield from _stream_body(trace)
+        finally:
+            if trace is not None:
+                trace.mark("end")
+            obs_timing.finish(trace, route=final.get("route", ""), config=cfg)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")

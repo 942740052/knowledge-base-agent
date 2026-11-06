@@ -235,11 +235,38 @@ def _react_with_tools(bound_model, msgs: list, tool_set: list,
     return ai, called
 
 
+def extract_memory(db_path, user_id: int, chat_model, question: str,
+                   answer: str, thread_id: str) -> str | None:
+    """记忆抽取（v1.7；v1.28.1 从节点内提为模块函数）。
+
+    单次小 prompt 提炼一条 pending 记忆；任何异常只记日志、返回 None，
+    不影响问答主流程。API 侧在 `final` 之后调用（defer_memory），
+    使这段耗时不再阻塞终态事件；CLI/图内调用路径保持原位置。
+    """
+    try:
+        resp = chat_model.invoke([
+            SystemMessage(content=_MEMORY_SYSTEM),
+            HumanMessage(content=(
+                f"问题：{question}\n回答：{answer[:500]}"
+            )),
+        ])
+        content = (resp.content or "").strip().strip('"「」')
+        if content and content != "无" and len(content) <= _MEMORY_MAX_LEN:
+            create_memory(db_path, user_id=user_id, content=content,
+                          source_session_id=thread_id)
+            logger.info("记忆抽取入库（pending）：%s", content)
+            return content
+    except Exception as e:  # noqa: BLE001 —— 抽取失败不影响问答主流程
+        logger.warning("记忆抽取失败（降级跳过）：%s", e)
+    return None
+
+
 def build_graph(config: Config, user: dict | None = None,
                 chat_model=None, agent: dict | None = None,
                 mentions: list[str] | None = None,
                 attachments: list[dict] | None = None,
-                kb_ids: list[int] | None = None):
+                kb_ids: list[int] | None = None,
+                defer_memory: bool = False):
     """组装编排图（接口设计说明书 §2）：构建后可 invoke / stream。
 
     依赖（collection / 模型 / checkpointer）在此集中构造，
@@ -1050,6 +1077,8 @@ def build_graph(config: Config, user: dict | None = None,
         if not tid:
             logger.debug("未配置 thread_id，跳过审计落库")
             return {}
+        _t = time.perf_counter()
+        _tr = obs_timing.current()
         try:
             create_session(
                 db_path, tid, user_id=user_id,
@@ -1069,6 +1098,9 @@ def build_graph(config: Config, user: dict | None = None,
             )
         except Exception as e:  # noqa: BLE001 —— 落库失败不影响主流程
             logger.warning("审计落库失败（降级跳过）：%s", e)
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.phase("audit", (time.perf_counter() - _t) * 1000)
         return {}
 
     def memory_node(state: State, config: RunnableConfig) -> dict:
@@ -1082,23 +1114,19 @@ def build_graph(config: Config, user: dict | None = None,
         """
         if is_offline or not use_memory or state["route"] not in ("kb", "casual"):
             return {}
+        if defer_memory:
+            # v1.28.1：API 侧把记忆抽取挪到 final 之后（deferred_memory），
+            # 图内直接跳过，终态事件不再等待这段 LLM 耗时。
+            return {}
         tid = (config.get("configurable") or {}).get("thread_id")
         if not tid:
             return {}
-        try:
-            resp = chat_model.invoke([
-                SystemMessage(content=_MEMORY_SYSTEM),
-                HumanMessage(content=(
-                    f"问题：{state['question']}\n回答：{state.get('answer', '')[:500]}"
-                )),
-            ])
-            content = (resp.content or "").strip().strip('"「」')
-            if content and content != "无" and len(content) <= _MEMORY_MAX_LEN:
-                create_memory(db_path, user_id=user_id, content=content,
-                              source_session_id=tid)
-                logger.info("记忆抽取入库（pending）：%s", content)
-        except Exception as e:  # noqa: BLE001 —— 抽取失败不影响问答主流程
-            logger.warning("记忆抽取失败（降级跳过）：%s", e)
+        _t = time.perf_counter()
+        extract_memory(db_path, user_id, chat_model, state["question"],
+                       state.get("answer", ""), tid)
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.phase("memory", (time.perf_counter() - _t) * 1000)
         return {}
 
     # ---------------- 组装 ----------------
@@ -1133,7 +1161,21 @@ def build_graph(config: Config, user: dict | None = None,
         graph.add_edge(node, "audit_node")
     graph.add_edge("audit_node", "memory_node")
     graph.add_edge("memory_node", END)
-    return graph.compile(checkpointer=checkpointer)
+    compiled = graph.compile(checkpointer=checkpointer)
+    if defer_memory:
+        # v1.28.1：供 API 在 final 事件之后调用（记忆抽取挪出关键路径）。
+        # 判定条件与 memory_node 完全一致（离线/开关/路由），保证落库语义不变。
+        def _deferred_memory(question: str, answer: str, thread_id: str,
+                             route: str) -> None:
+            if is_offline or not use_memory or route not in ("kb", "casual"):
+                return
+            if not thread_id:
+                return
+            extract_memory(db_path, user_id, chat_model, question, answer,
+                           thread_id)
+
+        compiled.deferred_memory = _deferred_memory
+    return compiled
 
 
 def cite_sources(state: State) -> list[dict]:

@@ -206,6 +206,15 @@ docker compose down                            # 停止并移除容器（数据�
 #       GET /api/timings/stats?limit=500        按段聚合 p50/p95/max/mean
 #       GET /api/timings/{request_id}           按请求号精确取一条
 #     关闭开关：config.timing_enabled=false（埋点变空操作，行为零差异）
+#
+# 8e-1. 用户视角三段口径（v1.28.1，FR-053）
+#     TTFT      : 请求 → 首个 token          （用户在等白屏）
+#     stream    : 首 token → 末 token        （用户边看边出）
+#     tail      : 末 token → final           （答案已完整，用户在等「结束」）
+#     post_final: final → SSE 结束           （用量落库 / 标题 / 追问 / 记忆抽取）
+#     total_ms  : 请求 → 图执行结束，【含拖尾】，与用户体感不等价，仅内部对照
+#     读取：GET /api/timings/stats → _user（三段 p50/p95/max）+ _phases（流尾各阶段）
+#     备注：v1.28.1 起记忆抽取延后到 final 之后，拖尾 p50 1111ms → 35ms
 
 # 8f. CI（v1.28.0）
 #     GitHub Actions：.github/workflows/ci.yml（backend pytest + frontend npm build）
@@ -259,6 +268,17 @@ docker compose down                            # 停止并移除容器（数据�
 详见 [长期计划](docs/计划-plan/长期计划-long-plan.md)、[毕设周期](docs/计划-plan/毕设周期-schedule.md)、[TodoList](docs/计划-plan/TodoList.md)。
 
 ## 版本历史
+
+### v1.28.1 —— 用户视角延迟口径 + 消灭 1412ms 观测盲区（2026-11-06）
+
+- **结论**：那 1412ms **不在首 token 之前，而在末 token 之后**——用户早已看到完整答案；拖尾中 1077.5ms（97.0%）是图内记忆抽取。上一轮误判为「未归段」，是因为记忆抽取的模型输出被当成答案 token 推给前端，末 token 被推迟到抽取结束（客户端 last_token 与 mem_end 仅差约 8ms）
+- **口径改造**：`src/obs/timing.py` 新增 `marks`（first_token/last_token/graph_end/final/end 相对偏移）与 `phases`（audit/memory/citations/usage/title/suggest），`derived()` 输出 `ttft_ms / stream_ms / tail_ms / post_final_ms / stream_total_ms`；`total_ms` 保留并附 `total_note`：含图内拖尾（审计/记忆/引用组装），不含 final 之后的用量/标题/追问
+- **token 通道修复**：`src/api/chat.py` 按 `langgraph_node` 白名单（`_ANSWER_NODES`）过滤 messages 通道，只有作答节点的增量可成为答案 token，用量也只取作答节点
+- **记忆抽取延后**：`build_graph(defer_memory=True)` 时 `memory_node` 返回 `{}` 不写状态，抽取在 `final`/`meta`/`suggest` 之后执行；`final` 的 `citations/route/answer` 与延前逐字节一致
+- **实测（kb，n=5）**：拖尾 p50 **1111.3 → 35.4ms（−96.8%）**，p95 1338.3 → 37.6；TTFT p50 2795.6ms、流式 p50 755.9ms（无系统性变化，说明砍掉的只是拖尾）
+- **一致性**：同轮 `final.citations` vs 审计列逐字节一致 A 9/10、B 9/10（唯一差异 clarify 的 `[]` vs `NULL`，两轮相同，属既有语义）；route 10/10、refused 10/10
+- **硬约束复核**：正向 67/67、原负向 22/22、H1–H10 9/10、留出集 13/15 —— 与 v1.28.0 完全一致
+- **回归**：pytest **489 passed / 18 skipped**（202.22s）、前端 build 成功（1.13s）、E2E **18 passed**（42.82s）。证据见 `docs/审查-review/v1.28.1-user-timing/report.md`
 
 ### v1.28.0 —— 全链路分段计时 + 工程完备性（2026-11-06）
 

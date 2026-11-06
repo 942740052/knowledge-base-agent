@@ -31,7 +31,7 @@ class RequestTrace:
     """单次请求的分段计时容器。"""
 
     __slots__ = ("request_id", "kind", "question", "segments", "calls",
-                 "tokens", "started_at", "_t0")
+                 "tokens", "marks", "phases", "started_at", "_t0")
 
     def __init__(self, request_id: str, question: str, kind: str = "chat"):
         self.request_id = request_id
@@ -40,8 +40,27 @@ class RequestTrace:
         self.segments: dict[str, float] = {}
         self.calls: dict[str, int] = {}
         self.tokens: dict[str, int] = {"input": 0, "output": 0}
+        # v1.28.1 用户视角关键时刻（相对请求起点的毫秒偏移）：
+        # first_token / last_token / graph_end / final / end。
+        self.marks: dict[str, float] = {}
+        # 流尾拆解（末 token → final / SSE 结束）：audit / memory / citations /
+        # usage / title / suggest。与七段 segments 分开，二者口径不混。
+        self.phases: dict[str, float] = {}
         self.started_at = datetime.now().isoformat(timespec="seconds")
         self._t0 = time.perf_counter()
+
+    def mark(self, name: str, once: bool = False) -> float:
+        """记录关键时刻（相对 t0 的毫秒偏移）；once=True 时只记第一次。"""
+        if once and name in self.marks:
+            return self.marks[name]
+        self.marks[name] = round((time.perf_counter() - self._t0) * 1000, 2)
+        return self.marks[name]
+
+    def phase(self, name: str, ms: float) -> None:
+        """流尾阶段耗时（累加，口径独立于七段）。"""
+        if ms < 0:
+            return
+        self.phases[name] = round(self.phases.get(name, 0.0) + ms, 2)
 
     def add(self, name: str, ms: float) -> None:
         """累加一段耗时（同名多次调用累加，如查询改写触发两次检索）。"""
@@ -63,7 +82,39 @@ class RequestTrace:
     def total_ms(self) -> float:
         return round((time.perf_counter() - self._t0) * 1000, 2)
 
+    def derived(self) -> dict:
+        """用户视角三段（v1.28.1）：TTFT / 流式 / 流尾拖尾 + 流后事件。
+
+        口径（全部相对请求起点，缺关键点时为 None，不补 0）：
+        - ttft_ms：请求开始 → 首个 token
+        - stream_ms：首 token → 末 token
+        - tail_ms：末 token → final 事件（含图内审计/记忆与引用组装）
+        - post_final_ms：final → SSE 结束（用量落库/标题/追问推荐）
+        - stream_total_ms：请求开始 → SSE 结束（用户感知的完整时长）
+        total_ms 保留原口径（图执行结束点，含图内拖尾），由 marks.graph_end
+        取得；非流式路径（评测）无 marks，回落 total_ms()。
+        """
+        m = self.marks
+        first = m.get("first_token")
+        last = m.get("last_token")
+        fin = m.get("final")
+        end = m.get("end")
+        graph_end = m.get("graph_end")
+
+        def sub(a, b):
+            return round(a - b, 2) if a is not None and b is not None else None
+
+        return {
+            "ttft_ms": first,
+            "stream_ms": sub(last, first),
+            "tail_ms": sub(fin, last),
+            "post_final_ms": sub(end, fin),
+            "total_ms": graph_end if graph_end is not None else self.total_ms(),
+            "stream_total_ms": end,
+        }
+
     def as_record(self, route: str | None = None) -> dict:
+        derived = self.derived()
         return {
             "ts": self.started_at,
             "request_id": self.request_id,
@@ -71,10 +122,14 @@ class RequestTrace:
             "question": self.question[:200],
             "route": route or "",
             "path": "expand" if "expand" in self.calls else "plain",
-            "total_ms": self.total_ms(),
+            "total_ms": derived["total_ms"],
+            "total_note": "含图内拖尾（审计/记忆/引用组装），不含 final 之后的用量/标题/追问",
             "segments": self.segments,
             "calls": self.calls,
             "tokens": self.tokens,
+            "marks": self.marks,
+            "phases": self.phases,
+            "timings": derived,
         }
 
 
@@ -171,8 +226,27 @@ def find(request_id: str, config=None) -> dict | None:
 
 
 def stats(records: list[dict]) -> dict:
-    """按段聚合 p50/p95/max 与占比（只统计出现过该段的请求）。"""
+    """按段聚合 p50/p95/max 与占比（只统计出现过该段的请求）。
+
+    v1.28.1 追加：
+    - `_user`：TTFT / 流式 / 流尾拖尾 / 流后事件 / 流总时长的分位数
+    - `_phases`：流尾拆解（audit / memory / citations / usage / title / suggest）
+    均只统计该字段有值的请求（None 不参与，不按 0 计）。
+    """
     import statistics
+
+    def agg(values: list[float]) -> dict:
+        vals = sorted(values)
+        if not vals:
+            return {}
+        idx = min(len(vals) - 1, int(round(0.95 * (len(vals) - 1))))
+        return {
+            "n": len(vals),
+            "p50": round(statistics.median(vals), 2),
+            "p95": round(vals[idx], 2),
+            "max": round(vals[-1], 2),
+            "mean": round(sum(vals) / len(vals), 2),
+        }
 
     seg_values: dict[str, list[float]] = {}
     for rec in records:
@@ -180,27 +254,26 @@ def stats(records: list[dict]) -> dict:
             seg_values.setdefault(name, []).append(float(ms))
     out: dict[str, dict] = {}
     for name in SEGMENTS:
-        vals = sorted(seg_values.get(name) or [])
+        vals = seg_values.get(name) or []
         if not vals:
             continue
-        p50 = statistics.median(vals)
-        idx = min(len(vals) - 1, int(round(0.95 * (len(vals) - 1))))
-        out[name] = {
-            "n": len(vals),
-            "p50": round(p50, 2),
-            "p95": round(vals[idx], 2),
-            "max": round(vals[-1], 2),
-            "mean": round(sum(vals) / len(vals), 2),
-        }
+        out[name] = agg(vals)
     totals = [float(r.get("total_ms") or 0) for r in records]
     if totals:
-        totals.sort()
-        idx = min(len(totals) - 1, int(round(0.95 * (len(totals) - 1))))
-        out["_total"] = {
-            "n": len(totals),
-            "p50": round(statistics.median(totals), 2),
-            "p95": round(totals[idx], 2),
-            "max": round(totals[-1], 2),
-            "mean": round(sum(totals) / len(totals), 2),
-        }
+        out["_total"] = agg(totals)
+    # 用户视角三段与流尾拆解
+    user_keys = ("ttft_ms", "stream_ms", "tail_ms", "post_final_ms",
+                 "stream_total_ms")
+    user_values: dict[str, list[float]] = {k: [] for k in user_keys}
+    phase_values: dict[str, list[float]] = {}
+    for rec in records:
+        timings = rec.get("timings") or {}
+        for key in user_keys:
+            val = timings.get(key)
+            if val is not None:
+                user_values[key].append(float(val))
+        for name, ms in (rec.get("phases") or {}).items():
+            phase_values.setdefault(name, []).append(float(ms))
+    out["_user"] = {k: agg(v) for k, v in user_values.items() if v}
+    out["_phases"] = {k: agg(v) for k, v in phase_values.items()}
     return out

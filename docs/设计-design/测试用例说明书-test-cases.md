@@ -1802,3 +1802,24 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-051-18 行为零差异 | 埋点收口后重跑 main/H/L | 67/67、22/22、9/10、13/15 | 通过 |
 
 > 执行汇总（2026-11-06，v1.28.0）：新增单测 **3 passed**；全量 **486 passed / 18 skipped**；E2E **18 passed**（43.09s）；容器实测见 `docs/审查-review/v1.28.0-timing/docker-evidence.txt`。
+
+---
+
+## 50 v1.28.1 用户视角延迟口径（TC-052）
+
+| 用例 | 输入 / 操作 | 预期 | 结果 |
+|---|---|---|---|
+| TC-052-01 三段计算 | `derived()` 喂 marks：first=100 / last=400 / final=500 / end=800 / graph_end=520 | ttft=100、stream=300、tail=100、post_final=300、stream_total=800、total=520 | 通过（单测） |
+| TC-052-02 缺失不补 0 | 仅有 first_token | stream/tail/post_final 均为 None（不伪造 0） | 通过（单测） |
+| TC-052-03 统计扩展 | `stats()` 喂两条含 marks/phases 记录 | 返回 `_user`（ttft/stream/tail 的 n/p50/p95/max）与 `_phases`（audit/memory…） | 通过（单测） |
+| TC-052-04 token 过滤 | FakeGraph 依序产出 `memory_node` chunk 与 `kb_node` chunk | token 事件只含 kb_node 文本；usage 取作答节点，不被记忆覆盖 | 通过（单测） |
+| TC-052-05 拖尾位置 | 客户端记录 first/last/final/end，服务端记录同请求 marks | 拖尾落在**末 token 之后**；客户端 tail 与服务端 tail 差 < 50ms | 通过（实测：客户端 p50 35.1ms / 服务端 35.4ms） |
+| TC-052-06 拆解 1412ms | A 组（图内记忆）phases | memory 1077.5ms（97.0%）、audit 29.0ms（2.6%）、citations 0.0ms、其余约 4.8ms | 通过 |
+| TC-052-07 异步化前后 | A 组 vs B2 组（final 后记忆），同 10 题 | 拖尾 p50 1111.3→35.4ms（−96.8%）；p95 1338.3→37.6ms | 通过 |
+| TC-052-08 final 逐字节一致 | 同轮 `final.citations` vs `qa_record.citations`；A/B 跨轮 route/refused/citations | A 9/10、B 9/10 逐字节一致；route 10/10、refused 10/10；唯一差异为 clarify `[]` vs `NULL`（既有语义）与一道 web 题外部来源变化 | 通过（含 2 项说明） |
+| TC-052-09 审计不丢不乱序 | 检查 B2 组 `qa_record` 落库条数与字段语义 | 每请求 1 条，`citations/route/refused` 语义与 A 组相同 | 通过 |
+| TC-052-10 行为零差异 | main 89 + H 10 + L 15 | 67/67、22/22、9/10、13/15 | 通过 |
+| TC-052-11 全量回归 | `pytest tests -q` / `npm run build` / `run_e2e.ps1` | 489 passed + 18 skipped（202.22s）/ build 成功（1.13s）/ 18 passed（42.82s） | 通过 |
+| TC-052-12 关闭开关 | `timing_enabled=False` | `mark/phase` 空操作，不写盘，`final` 不变 | 通过（单测） |
+
+> 执行汇总（2026-11-06，v1.28.1）：新增单测 **6 passed**（`tests/test_v1280_timing.py` 扩容）；全量 **489 passed / 18 skipped**；E2E **18 passed**（42.82s）。证据目录 `docs/审查-review/v1.28.1-user-timing/`。

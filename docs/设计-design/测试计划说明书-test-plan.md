@@ -899,3 +899,34 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 | 查询扩展延迟 | 959.4→954.6ms（配对 −11.0ms） | **压不动**：耗时由上游模型解码主导，输出未触及 max_tokens 上限；第二次重排检索固定成本 |
 | 异步评测存储 | 进程内 `_TASKS` + TTL 24h | 进程重启即丢失，多副本不共享；已写入交接文档 |
 | 容器内检索耗时 | 热态 retrieve 587ms / rerank 478ms | Docker Desktop + 绑定挂载环境差异，非代码回归 |
+
+---
+
+## 26 v1.28.1 用户视角延迟口径（2026-11-06）
+
+**目标**：把 `/api/chat` 计时拆成 TTFT / 流式 / 流尾拖尾三段，回答「1412ms 在哪、要不要紧」；只挪可异步项，行为零差异。
+
+### 26.1 用例设计
+
+| 编号 | 用例 | 方法 | 判据 |
+|---|---|---|---|
+| TC-26-01 | `derived()` 三段计算 | 单测：构造 marks（first=100/last=400/final=500/end=800/graph_end=520） | ttft=100、stream=300、tail=100、post_final=300、total=520、stream_total=800 |
+| TC-26-02 | 缺关键点不补 0 | 单测：仅 first_token | ttft 有值，stream/tail/post_final 为 None |
+| TC-26-03 | `stats()` 输出 `_user` / `_phases` | 单测：两条样本 | `_user` 含 ttft/stream/tail 的 n/p50/p95/max；`_phases` 含 memory |
+| TC-26-04 | token 通道过滤 | 单测：FakeGraph 依次产出 `memory_node`、`kb_node` chunk | 仅 kb_node 文本进入 token 事件；usage 不被 memory 覆盖 |
+| TC-26-05 | 记忆延后不写状态 | 单测 + 实测 | `memory_node` 返回 `{}`；`final` 与图内模式逐字节一致 |
+| TC-26-06 | 拖尾位置实测 | 真机采集 10 题，客户端记录 first/last/final/end | `tail_ms` 的中位数落在末 token 之后；客户端与服务端相差 < 50ms |
+| TC-26-07 | 全量回归 | pytest / build / E2E / 四级行为指标 | 489 passed / build 成功 / 18 passed / 67-22-9-13 维持 |
+
+### 26.2 实测结果
+
+| 项 | 结果 |
+|---|---|
+| 全量 pytest | **489 passed / 18 skipped / 2 warnings**（202.22s；skipped 为 E2E，单独执行） |
+| 前端构建 | `vue-tsc -b && vite build` 成功，`✓ built in 1.13s` |
+| E2E | **18 passed**（42.82s） |
+| 行为指标 | 正向 67/67、原负向 22/22、H1–H10 9/10、留出集 13/15（全部持平） |
+| 拖尾（kb，n=5） | A 组 p50 1111.3ms → B2 组 p50 35.4ms（−96.8%）；p95 1338.3 → 37.6 |
+| 一致性 | 同轮 `final.citations` vs 审计列逐字节一致 A 9/10、B 9/10（唯一差异为 clarify 的 `[]` vs `NULL`，两轮相同，属既有语义） |
+
+证据：`docs/审查-review/v1.28.1-user-timing/report.md`。
