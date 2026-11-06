@@ -2895,3 +2895,106 @@ v1.25.0 留下的 10 条词表外近域题（H1–H10）**覆盖率 1.00、Top-1
 - 判定不解决**检索召回**问题（只解决「话题相关但答案槽缺失」）。
 - 「引用真实」只核验编号范围 + 引用句与正文重合，不覆盖「选错片段但引用合法」的语义错误。
 - 判定长尾 max 1504ms，由 3s 硬超时兜底（超时即不拒）。
+
+## 59. v1.28.0 全链路分段计时 + 工程完备性（2026-11-06）
+
+### 59.1 本轮定位
+
+**基建轮，不是算法轮**。先观测、后建设：没有分段数据就做容器化和 CI，等于给黑盒加包装。硬约束：四项行为指标（67/67、22/22、9/10、13/15）一条不许变；不改检索/判定参数与判据；不动 V-01 / clarify / 脏源过滤 / 评测集口径；`data/` 源文件不动。
+
+### 59.2 观测：七段计时
+
+| 项 | 实现 |
+|---|---|
+| 模块 | `src/obs/timing.py`：`SEGMENTS=("rewrite","expand","retrieve","fuse","rerank","answerability","generate")` |
+| API | `start_trace(request_id, question, kind, path, config)` / `current()` / `activated(trace)` / `finish(trace, route, config)` / `recent(limit)` / `find(rid)` / `stats(records)` |
+| 语义 | `Trace.count(name)` 返回 stop 函数；`Trace.add(name, ms)` **累加**（同一段多次调用求和，如扩展路径的两次检索） |
+| 落盘 | `logs/timing.jsonl`，一行一请求：`ts/request_id/kind/question/route/path/total_ms/segments/calls/tokens` |
+| 查询 | `GET /api/timings?limit=50`、`GET /api/timings/stats?limit=500`、`GET /api/timings/{request_id}`（全部 `require_admin`） |
+| 开关 | `timing_enabled`（默认 true）；关闭时 `start_trace` 返回 None，所有埋点空操作 |
+
+**埋点位置**：`src/retrieval/hybrid.py`（retrieve/fuse/rerank，仅 `current()` 非空时）、`src/agent/graph.py`（rewrite/expand/answerability/generate）、`src/eval/metrics.py`（评测口径同一套 trace）。
+
+**实测剖面（宿主，89 题评测口径）**：plain(n=66) rerank **745.77ms / 54.1%** 为最大段；total p50 1378.47ms；expand(n=23) expand 1778.15ms、rerank 1442.07ms、total 2762.96ms（**+100.5%**）。真实问答口径（kb n=8）generate **1618ms / 34.6%** 为最大段，total p50 4678.70ms，未归段约 1412ms（30.2%）。完整表见 `docs/审查-review/v1.28.0-timing/profile.md`。
+
+### 59.3 交付中发现的问题：SSE 路径 segments 为空
+
+- 现象：容器首跑 `/api/chat`，`timing.jsonl` 的 `total_ms` 有值、`segments={}`；评测口径正常。
+- 根因：`/api/chat` 是同步生成器，Starlette `iterate_in_threadpool` **逐次 `next()` 在不同工作线程执行**，contextvar 不能跨 `next()` 保留；`start_trace` 只在第一次 `next()` 的上下文生效，之后节点内 `current()` 为 None；`finish(trace)` 用对象本身，所以 total 仍落盘。
+- 修复：`timing.activated(trace)` + `chat.py` 改为逐 `next(gen)` 并在每步 `with activated(trace)`。**流式事件顺序与内容不变**。
+- 回归保护：`tests/test_v1280_timing.py` 3 条（跨线程挂载、关闭开关、分位数）。
+- 修复后容器内实测：total 4292.5ms，segments 六段齐全（rewrite 0.01 / retrieve 587.06 / fuse 0.03 / rerank 478.11 / answerability 789.04 / generate 1326.96）。
+
+### 59.4 查询扩展延迟复测（补 v1.27.0 欠项）
+
+| 方案 | p50 | p95 | max | 相对旧实现 |
+|---|---|---|---|---|
+| 旧（每请求新建客户端） | 959.4ms | 1970.9ms | 2252.9ms | — |
+| 新（客户端复用 + `query_expand_max_tokens=128`） | 954.6ms | 1985.4ms | 2255.4ms | 配对差值均值 **−11.0ms** |
+
+**结论：压不动**。① 耗时由上游模型解码主导（与多轮改写 p50 894.7ms 同量级），复用客户端只省握手，占比小；② `max_tokens` 上限从未生效（实际输出 <40 字）；③ `expand_and_retrieve` 内含第二次完整检索+重排（约 819ms），是固定成本。`same_outputs=8/10`（差异为同义改写，不影响判定）。
+
+### 59.5 评测异步化
+
+| 项 | 实现 |
+|---|---|
+| 提交 | `POST /api/eval-sets/{eval_set_id}/run-async` → 立即返回 `task_id` |
+| 查询 | `GET /api/eval-tasks`（列表）、`GET /api/eval-tasks/{task_id}`（`status`/`progress{completed,total,percent}`/`result`/`error`） |
+| 执行 | `ThreadPoolExecutor(max_workers=eval_task_max_workers=2)`；任务注册表 `_TASKS` + `_LOCK`；TTL `eval_task_ttl_hours=24` 惰性清理 |
+| 一致性 | 任务结果**直接塞 `run_eval` 返回值**，不二次加工；三跑对照见 `async.md` |
+
+**一致性结论**：题数/分数/passed/refused 全同；`max_score` 第 3–4 位小数抖动来自 rerank，与异步无关。决策层唯一差异 1 条（`usable_coverage.kept` 3→2，required/found/coverage/missing/refused/passed 全同），6 次重复探针显示 kept 3/2 交替、第 3 名分数 0.3852~0.3968 跨 floor 0.39 —— **上游边界抖动**，非异步引入。对照组自身的 `score_max_jitter` 0.0778 反而大于异步组 0.0069。
+
+### 59.6 容器化
+
+| 文件 | 内容 |
+|---|---|
+| `Dockerfile` | `python:3.11-slim` + libgomp1/curl + `pip install -r requirements.txt -i $PIP_INDEX_URL` + `COPY src data`；`CMD uvicorn api.app:app --app-dir src --host 0.0.0.0 --port 8000` |
+| `frontend/Dockerfile` | 多阶段 `node:20-alpine` → `nginx:1.27-alpine`；`ARG NPM_REGISTRY=https://registry.npmmirror.com` |
+| `frontend/nginx.conf` | SPA 回退 + `/api/chat` 关闭 `proxy_buffering` + `/api/` 反代 `http://backend:8000` |
+| `docker-compose.yml` | backend `18000:8000` + healthcheck（python urllib 打 `/api/health`）；挂载 `chroma_db/app.db/logs`，`data:ro`；frontend `8080:80` 依赖 backend healthy；密钥经 `env_file` + environment 注入 |
+| `.dockerignore` / `frontend/.dockerignore` | 排除 `.venv/node_modules/logs/chroma_db` 等 |
+
+**实测**：两镜像均构建成功；`docker compose up -d` 后 `docker compose ps` 两服务 healthy；`GET :18000/api/health` 200；`GET :8080/` 200；容器内真实问答（登录 `e2e_admin` → `/api/chat`「RAG 的工作流程包括哪些步骤？」）返回带 [1][2] 引用的答案；镜像内无 `.env`、无密钥环境变量、`grep sk-*` 零命中。证据：`docs/审查-review/v1.28.0-timing/docker-evidence.txt`。
+
+**构建踩坑（可复用）**：
+1. Docker Desktop 需在会话外启动（`Invoke-CimMethod -ClassName Win32_Process -MethodName Create`），终端 `Start-Process` 会随工具调用结束被回收。
+2. 国内网络下 `FROM node:20-alpine` 的 digest 解析可能卡在 Docker Hub；**先 `docker pull node:20-alpine` / `nginx:1.27-alpine`（走已配置的 registry mirror）**，再 build 即可命中本地层。
+3. 容器内 npm 默认走 `registry.npmjs.org`（可能极慢），用 `ARG NPM_REGISTRY` 覆盖为 npmmirror。
+
+### 59.7 CI 与启动期配置校验
+
+- `.github/workflows/ci.yml`：backend（py3.11 + `pip install -r requirements.txt` + 空密钥 `pytest -q`）、frontend（node20 + `npm ci` + `npm run build`）。
+- `scripts/ci.ps1`：本地等价模拟，实际输出 `== CI OK ==`（pytest 全绿 + build 退出码 0）。
+- **配置校验**：`Config.validate_config(cfg, require_keys=True)` 在 `api/app.py` lifespan 与 `src/main.py` CLI 启动时执行，覆盖密钥缺失、枚举非法、区间越界、必填为空；失败抛 `ConfigError`，Web 启动失败、CLI `sys.exit`。离线模式（`offline=true`）不要求密钥。
+- **坑（本轮踩到并修复）**：`get_cfg()` 缺密钥时会**静默降级为离线**，若 lifespan 只 `validate_config(get_cfg())`，缺密钥永远不会报错。正解是校验 `load_config(offline=False)`；仅显式 `KB_ALLOW_OFFLINE=1`（`tests/conftest.py` 统一设置，pytest/纯离线演示）跳过密钥必填，数值/枚举校验仍执行。实测：无 `.env` 启动 → `ConfigError: DEEPSEEK_API_KEY 未配置...` + `Application startup failed`；容器内不带密钥 `docker run` 同样启动即退出。
+
+### 59.8 变更明细
+
+| 文件 | 内容 |
+|---|---|
+| `src/obs/timing.py` / `__init__.py`（新） | 七段 trace、JSONL 落盘、`activated()`、`stats()` |
+| `src/api/timings.py`（新） | 三个观测接口（admin） |
+| `src/api/eval_tasks.py`（新） | 异步评测提交/列表/详情 |
+| `src/retrieval/hybrid.py`、`src/agent/graph.py`、`src/eval/metrics.py` | 埋点（不改业务逻辑） |
+| `src/api/chat.py` | SSE 逐 `next()` 挂载 trace |
+| `src/config.py` | `timing_*`、`eval_task_*`、`query_expand_max_tokens`、`ConfigError` + `validate_config` |
+| `src/qa/query_expand.py` | `_MODEL_CACHE` 客户端复用 |
+| `src/api/app.py`、`src/main.py` | 启动期校验 |
+| `Dockerfile`、`frontend/Dockerfile`、`frontend/nginx.conf`、`docker-compose.yml`、两个 `.dockerignore`（新） | 容器化 |
+| `.github/workflows/ci.yml`、`scripts/ci.ps1`（新） | CI |
+| `tests/test_v1280_timing.py`（新） | 3 条 |
+
+### 59.9 回归实测
+
+- 全量 pytest（不含 E2E）：**486 passed / 18 skipped**
+- `npm run build`：退出码 0
+- E2E（后端 8000 + Vite 5173）：**18 passed**（43.09s）
+- 行为指标（埋点收口后重跑）：67/67、22/22、9/10、13/15，与 v1.27.0 一致
+
+### 59.10 未做 / 已知边界
+
+- 异步任务**进程内存储**：重启丢失、多副本不共享；要持久化需落表 + 分布式队列（本轮不做）。
+- 未归段仍占真实问答 30.2%、评测 2.7%（记忆抽取 / 审计 / 引用组装），本轮不细拆。
+- 容器内检索/重排比宿主慢（热态 retrieve 587ms / rerank 478ms），属 Docker Desktop 绑定挂载环境差异。
+- 优化清单（rerank 缓存、expand 换小模型、answerability 预热）**只列不做**，改它们会动行为指标。

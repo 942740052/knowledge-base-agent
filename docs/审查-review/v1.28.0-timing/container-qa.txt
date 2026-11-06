@@ -1,0 +1,5 @@
+﻿[login] 200
+[chat] 200 content-type=text/event-stream; charset=utf-8
+[chat] events=8 kinds=['final', 'meta', 'stage']
+[chat] answer_len=98
+[chat] answer_head=知识库中检索到了与该问题相关的内容，但其中没有能直接回答这个问题所需的具体信息（如具体数值、路径、名单或名称）。为避免提供不准确的内容，暂不作答。建议换一种更具体的问法，或联系管理员补充相关资料。

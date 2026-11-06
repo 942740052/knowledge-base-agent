@@ -1,0 +1,128 @@
+{
+  "eval_set_id": 10,
+  "items": 89,
+  "seconds": {
+    "sync_a": 171.4,
+    "sync_b": 162.5,
+    "async": 175.8
+  },
+  "scores": {
+    "sync_a": {
+      "hit_rate": 1.0,
+      "refusal_accuracy": 1.0,
+      "total": 89
+    },
+    "sync_b": {
+      "hit_rate": 1.0,
+      "refusal_accuracy": 1.0,
+      "total": 89
+    },
+    "async": {
+      "hit_rate": 1.0,
+      "refusal_accuracy": 1.0,
+      "total": 89
+    }
+  },
+  "decision_diff_syncA_vs_syncB": 0,
+  "decision_diff_syncA_vs_async": 1,
+  "decision_examples": [
+    {
+      "question": "简历的格式规范和 ATS 优化对文件格式的要求一致吗？",
+      "field": "usable_coverage",
+      "left": {
+        "required": 2,
+        "found": 1,
+        "coverage": 0.5,
+        "missing": [
+          "格式规范#8"
+        ],
+        "kept": 3,
+        "candidates": 4
+      },
+      "right": {
+        "required": 2,
+        "found": 1,
+        "coverage": 0.5,
+        "missing": [
+          "格式规范#8"
+        ],
+        "kept": 2,
+        "candidates": 4
+      }
+    }
+  ],
+  "score_jitter_syncA_vs_syncB": {
+    "max_abs_diff": 0.0778,
+    "n_over_0.01": 1,
+    "top5": [
+      {
+        "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+        "left": 0.8973,
+        "right": 0.8195,
+        "abs_diff": 0.0778
+      },
+      {
+        "question": "一份文档从入库到生成带引用答案，中间要经过哪些环节？",
+        "left": 0.7175,
+        "right": 0.712,
+        "abs_diff": 0.0055
+      },
+      {
+        "question": "工作经历在简历中占多大比例？",
+        "left": 0.7785,
+        "right": 0.7824,
+        "abs_diff": 0.0039
+      },
+      {
+        "question": "不同经验年限的简历页数上限分别是多少？",
+        "left": 0.7693,
+        "right": 0.7654,
+        "abs_diff": 0.0039
+      },
+      {
+        "question": "为什么这套架构适合企业内网离线部署？",
+        "left": 0.7258,
+        "right": 0.7292,
+        "abs_diff": 0.0034
+      }
+    ]
+  },
+  "score_jitter_syncA_vs_async": {
+    "max_abs_diff": 0.0069,
+    "n_over_0.01": 0,
+    "top5": [
+      {
+        "question": "简历数字化原则里，好的写法通常具备什么特征？",
+        "left": 0.6704,
+        "right": 0.6635,
+        "abs_diff": 0.0069
+      },
+      {
+        "question": "简历文件应该怎么命名？",
+        "left": 0.8384,
+        "right": 0.8322,
+        "abs_diff": 0.0062
+      },
+      {
+        "question": "知识库支持哪些语言的文档？",
+        "left": 0.7953,
+        "right": 0.7903,
+        "abs_diff": 0.005
+      },
+      {
+        "question": "系统的 QPS 上限是多少？",
+        "left": 0.3365,
+        "right": 0.3396,
+        "abs_diff": 0.0031
+      },
+      {
+        "question": "Agent 无法完成任务时应该怎么做？",
+        "left": 0.7556,
+        "right": 0.758,
+        "abs_diff": 0.0024
+      }
+    ]
+  },
+  "decision_identical": false,
+  "aggregate_identical": true
+}

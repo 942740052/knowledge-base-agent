@@ -13,6 +13,8 @@
 调用方按口径选择拒答阈值（rerank_refuse_threshold / effective_refuse_threshold）。
 """
 
+import time
+
 import requests
 from langchain_core.documents import Document
 
@@ -240,6 +242,10 @@ def hybrid_retrieve(query, collection, cfg,
             return merged[: cfg.top_k], "cosine"
         return _cosine_retrieve(query, collection, cfg, visible), "cosine"
     try:
+        # v1.28.0 分段计时：检索（向量 + BM25）→ 融合 → rerank 三段独立计时。
+        from obs import timing as _timing
+        _trace = _timing.current()
+        _t_seg = time.perf_counter()
         # 向量通道：source 白名单过滤（FR-029，LLD §2.9）
         if collections:
             vec_hits = [doc for doc, _ in vector_search_multi(
@@ -256,9 +262,17 @@ def hybrid_retrieve(query, collection, cfg,
         else:
             retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
         bm25_hits = retriever.invoke(query)
+        if _trace is not None:
+            _trace.add("retrieve", (time.perf_counter() - _t_seg) * 1000)
+        _t_seg = time.perf_counter()
         fused = rrf_fuse(vec_hits, bm25_hits, k=cfg.rrf_k)[
             :cfg.hybrid_candidate_k * RERANK_CANDIDATE_FACTOR]
+        if _trace is not None:
+            _trace.add("fuse", (time.perf_counter() - _t_seg) * 1000)
+        _t_seg = time.perf_counter()
         ranked = rerank(query, fused, cfg.top_k, cfg)
+        if _trace is not None:
+            _trace.add("rerank", (time.perf_counter() - _t_seg) * 1000)
         return ranked, "rerank"
     except Exception as e:  # noqa: BLE001 —— FR-026 降级：重排失败回退纯向量
         logger.warning("混合检索降级为纯向量链路（FR-026）：%s", e)

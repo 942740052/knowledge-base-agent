@@ -1,0 +1,606 @@
+{
+  "plain": {
+    "stats": {
+      "rewrite": {
+        "n": 10,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "mean": 0.0
+      },
+      "retrieve": {
+        "n": 10,
+        "p50": 422.0,
+        "p95": 1716.7,
+        "max": 1716.7,
+        "mean": 554.0
+      },
+      "fuse": {
+        "n": 10,
+        "p50": 0.0,
+        "p95": 0.1,
+        "max": 0.1,
+        "mean": 0.0
+      },
+      "rerank": {
+        "n": 10,
+        "p50": 773.7,
+        "p95": 1060.8,
+        "max": 1060.8,
+        "mean": 809.5
+      },
+      "answerability": {
+        "n": 8,
+        "p50": 433.4,
+        "p95": 560.4,
+        "max": 560.4,
+        "mean": 441.5
+      },
+      "generate": {
+        "n": 8,
+        "p50": 1618.0,
+        "p95": 2063.8,
+        "max": 2063.8,
+        "mean": 1606.0
+      },
+      "_total": {
+        "n": 10,
+        "p50": 4678.7,
+        "p95": 7399.1,
+        "max": 7399.1,
+        "mean": 4522.5
+      }
+    },
+    "n": 10
+  },
+  "expand": {
+    "stats": {
+      "rewrite": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "mean": 0.0
+      },
+      "retrieve": {
+        "n": 8,
+        "p50": 512.1,
+        "p95": 690.7,
+        "max": 690.7,
+        "mean": 518.7
+      },
+      "fuse": {
+        "n": 8,
+        "p50": 0.0,
+        "p95": 0.0,
+        "max": 0.0,
+        "mean": 0.0
+      },
+      "rerank": {
+        "n": 8,
+        "p50": 741.7,
+        "p95": 973.0,
+        "max": 973.0,
+        "mean": 770.6
+      },
+      "answerability": {
+        "n": 3,
+        "p50": 470.6,
+        "p95": 549.1,
+        "max": 549.1,
+        "mean": 468.8
+      },
+      "generate": {
+        "n": 2,
+        "p50": 2230.3,
+        "p95": 2966.2,
+        "max": 2966.2,
+        "mean": 2230.3
+      },
+      "_total": {
+        "n": 8,
+        "p50": 8589.0,
+        "p95": 10345.4,
+        "max": 10345.4,
+        "mean": 7293.1
+      }
+    },
+    "n": 8
+  },
+  "plain_records": [
+    {
+      "ts": "2026-11-06T13:37:45",
+      "request_id": "prof-plain-0-88208c",
+      "kind": "chat",
+      "question": "什么是大模型幻觉？为什么会产生幻觉？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 5537.26,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 1716.67,
+        "fuse": 0.04,
+        "rerank": 901.35,
+        "answerability": 560.36,
+        "generate": 1400.84
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:37:51",
+      "request_id": "prof-plain-1-d57361",
+      "kind": "chat",
+      "question": "RAG 检索增强生成的标准流程是什么？",
+      "route": "clarify",
+      "path": "plain",
+      "total_ms": 1150.12,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 327.71,
+        "fuse": 0.03,
+        "rerank": 797.56
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:37:52",
+      "request_id": "prof-plain-2-2c57b7",
+      "kind": "chat",
+      "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4168.28,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 506.06,
+        "fuse": 0.03,
+        "rerank": 852.94,
+        "answerability": 470.79,
+        "generate": 1566.67
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:37:56",
+      "request_id": "prof-plain-3-390fbe",
+      "kind": "chat",
+      "question": "什么是 Agent 智能体？企业级 Agent 有哪些关键设计？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4538.73,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 353.51,
+        "fuse": 0.03,
+        "rerank": 678.72,
+        "answerability": 385.64,
+        "generate": 1923.55
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:01",
+      "request_id": "prof-plain-4-7ff1ec",
+      "kind": "chat",
+      "question": "文档切分的块大小和重叠参数是多少？为什么要重叠？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4851.17,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 466.91,
+        "fuse": 0.03,
+        "rerank": 1060.85,
+        "answerability": 399.43,
+        "generate": 1669.4
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:06",
+      "request_id": "prof-plain-5-066380",
+      "kind": "chat",
+      "question": "引用编号有什么作用？溯源审计会把哪些信息记录到数据库？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4898.71,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 629.28,
+        "fuse": 0.03,
+        "rerank": 942.99,
+        "answerability": 377.5,
+        "generate": 1720.3
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:11",
+      "request_id": "prof-plain-6-edb0da",
+      "kind": "chat",
+      "question": "系统为什么需要拒答机制？拒答阈值是多少？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4818.75,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 389.32,
+        "fuse": 0.03,
+        "rerank": 720.51,
+        "answerability": 467.35,
+        "generate": 2063.78
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:15",
+      "request_id": "prof-plain-7-c078d1",
+      "kind": "chat",
+      "question": "API 密钥应该如何安全存放？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 3821.32,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 351.81,
+        "fuse": 0.03,
+        "rerank": 704.36,
+        "answerability": 389.03,
+        "generate": 1214.85
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:19",
+      "request_id": "prof-plain-8-b30ff2",
+      "kind": "chat",
+      "question": "大模型幻觉的典型表现有哪些？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4041.78,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 343.75,
+        "fuse": 0.05,
+        "rerank": 686.17,
+        "answerability": 481.79,
+        "generate": 1288.28
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:23",
+      "request_id": "prof-plain-9-d8fabb",
+      "kind": "chat",
+      "question": "知识库的空间隔离是怎么做的？",
+      "route": "web",
+      "path": "plain",
+      "total_ms": 7399.12,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 454.67,
+        "fuse": 0.03,
+        "rerank": 749.77
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    }
+  ],
+  "expand_records": [
+    {
+      "ts": "2026-11-06T13:38:31",
+      "request_id": "prof-expand-0-7c5bff",
+      "kind": "chat",
+      "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+      "route": "web",
+      "path": "plain",
+      "total_ms": 8697.19,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 509.45,
+        "fuse": 0.03,
+        "rerank": 729.76
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:39",
+      "request_id": "prof-expand-1-a8a73e",
+      "kind": "chat",
+      "question": "简历中应避免哪些格式以免 ATS 解析失败？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4549.94,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 437.24,
+        "fuse": 0.03,
+        "rerank": 670.91,
+        "answerability": 470.62,
+        "generate": 1494.35
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:44",
+      "request_id": "prof-expand-2-667e7b",
+      "kind": "chat",
+      "question": "为什么 ATS 解析不了我的简历？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 5380.05,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 317.93,
+        "fuse": 0.02,
+        "rerank": 631.48,
+        "answerability": 386.62,
+        "generate": 2966.17
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:49",
+      "request_id": "prof-expand-3-d009e9",
+      "kind": "chat",
+      "question": "写简历时哪些排版会让机器筛选系统读不出来？",
+      "route": "web",
+      "path": "plain",
+      "total_ms": 9530.91,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 690.71,
+        "fuse": 0.03,
+        "rerank": 973.05
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:38:59",
+      "request_id": "prof-expand-4-3e8960",
+      "kind": "chat",
+      "question": "简历上的表格和图表会影响筛选吗？",
+      "route": "web",
+      "path": "plain",
+      "total_ms": 9577.53,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 584.94,
+        "fuse": 0.03,
+        "rerank": 753.59
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:39:08",
+      "request_id": "prof-expand-5-2d296a",
+      "kind": "chat",
+      "question": "ATS 友好的简历应该怎么排版？",
+      "route": "refuse",
+      "path": "plain",
+      "total_ms": 1782.75,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 514.69,
+        "fuse": 0.03,
+        "rerank": 692.75,
+        "answerability": 549.11
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:39:10",
+      "request_id": "prof-expand-6-c4d474",
+      "kind": "chat",
+      "question": "简历投递后总没回音，是不是格式被系统过滤了？",
+      "route": "web",
+      "path": "plain",
+      "total_ms": 8480.81,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 479.41,
+        "fuse": 0.03,
+        "rerank": 858.71
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:39:19",
+      "request_id": "prof-expand-7-209e02",
+      "kind": "chat",
+      "question": "简历要过机器筛选，格式上有什么讲究？",
+      "route": "web",
+      "path": "plain",
+      "total_ms": 10345.43,
+      "segments": {
+        "rewrite": 0.0,
+        "retrieve": 615.07,
+        "fuse": 0.03,
+        "rerank": 854.87
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    }
+  ]
+}

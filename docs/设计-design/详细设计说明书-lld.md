@@ -3171,3 +3171,116 @@ def python_repl(code: str) -> str
 - 全量 pytest 回归 + 实跑：阶乘/素数/字符串反转三例。
 
 > 签名：ZCode（AI 会话）· 用户拍板记录：AskUserQuestion 未响应，按预置推荐方案 A 实施，2026-11-06。
+
+---
+
+## 7 v1.28.0 观测与工程完备性设计（FR-049 ~ FR-052，2026-11-06）
+
+### 7.1 分段计时模块 `src/obs/timing.py`
+
+**设计目标**：不侵入业务语义、关闭时零开销、可跨线程（评测线程池）传递。
+
+| 元素 | 设计 |
+|---|---|
+| 段名 | `SEGMENTS = ("rewrite","expand","retrieve","fuse","rerank","answerability","generate")`，常量唯一来源 |
+| 上下文 | `contextvars.ContextVar[_Trace]`；`start_trace(kind, question)` 创建并 set，`current()` 取当前 trace，`reset()` 还原 token |
+| 计时 | `Trace.count(name)` 用 `perf_counter` 起算，返回 stop 函数；`Trace.add(name, ms)` 直接累加（用于 `finally` 兜底） |
+| 同名累加 | `segments[name] = segments.get(name,0)+ms`；查询扩展跑两遍检索时 retrieve/rerank 自然累加 |
+| 收口 | `finish(route, path, calls, tokens)` 计算 `total_ms` 并调用 `_append_jsonl`；`timing_enabled=false` 时整条链路直接 return |
+| 落盘 | `logs/timing.jsonl`，`ensure_ascii=False`；写失败仅告警不抛出（观测不能影响主流程） |
+| 读取 | `recent(limit)` / `find(request_id)` 从 JSONL 反序列化；`stats(records)` 计算每段 `n/p50/p95/max/mean` + `_total`，百分位用最近秩法 |
+| 并发 | 线程池任务各自 `start_trace`（contextvars 在线程池中默认不继承，需显式 start）；写文件加锁 |
+
+**埋点位置**（`src/agent/graph.py` / `src/retrieval/hybrid.py` / `src/eval/metrics.py`）：
+
+| 段 | 位置 | 备注 |
+|---|---|---|
+| rewrite | `rewrite_node` 调模型前后 | 首轮透传 → 0ms |
+| expand | `graph` 查询扩展分支 `finally` | 含第二次完整检索 |
+| retrieve / fuse / rerank | `hybrid_retrieve` 三个分支 | 仅 `current() is not None` 才计时 |
+| answerability | `answerability_node`、`_judge` | 两处口径一致 |
+| generate | `kb_node` 的 `stream_answer_safe` 前后 | 仅问答路径有 |
+
+### 7.2 计时查询 API `src/api/timings.py`
+
+```
+GET /api/timings?limit=50              → {"records":[...], "count":n}
+GET /api/timings/stats?limit=500       → {"stats":{"retrieve":{n,p50,p95,max,mean},...,"_total":{...}}}
+GET /api/timings/{request_id}          → {"record":{...}} 或 404
+```
+
+全部 `Depends(require_admin)`；`limit` 上限做钳制（防一次读爆内存）。
+
+### 7.3 评测异步任务 `src/api/eval_tasks.py`
+
+**状态机**：`queued → running → done | failed`
+
+```
+POST /api/eval-sets/{id}/run-async
+   ├─ 校验评测集存在 / 可访问（与同步接口同一函数）
+   ├─ 构造 EvalItem 列表（同序，保证与同步版同题）
+   ├─ EvalTask(task_id=uuid4.hex, status="queued", total=len(items))
+   ├─ _EXECUTOR.submit(_run_job, task, items, collection, cfg)
+   └─ return {"task_id", "status","total"}
+_run_job:
+   ├─ task.status="running"; started_at=now
+   ├─ run_eval(items, collection, cfg, progress_cb=_tick)   # _tick 更新 completed
+   ├─ task.result = {"hit_rate","refusal_accuracy","total","details"}
+   └─ task.status="done"; finished_at=now    （异常 → status="failed", error=str）
+```
+
+- 注册表：模块级 `_TASKS: dict[str, EvalTask]` + `_LOCK`；`_prune(cfg)` 在每次读写前惰性清理超 TTL 的终态任务。
+- 线程池：惰性单例，`max_workers=cfg.eval_task_max_workers`，`thread_name_prefix="eval-task"`。
+- 结果同构保证：直接把 `run_eval` 的返回值塞进 `task.result`，不做任何二次加工或重排序。
+- 边界：进程内存储，重启丢失；单进程多 worker 部署时任务不可跨 worker 查询（本轮为单实例部署，已记入交接）。
+
+### 7.4 启动期配置校验 `src/config.py`
+
+```
+class ConfigError(RuntimeError): ...
+
+def validate_config(cfg, require_keys=True) -> None:
+    # 1) 在线且 require_keys：DEEPSEEK_API_KEY / SILICONFLOW_API_KEY 非空
+    # 2) 枚举：retrieval_mode ∈ {"hybrid","vector"}
+    # 3) 区间：top_k≥1, chunk_size≥1, 0≤chunk_overlap<chunk_size,
+    #          refuse_threshold/rerank_refuse_threshold ∈ [0,1],
+    #          hybrid_candidate_k≥1, rrf_k≥1,
+    #          query_expand_timeout_s>0, query_expand_max_tokens≥16,
+    #          eval_task_max_workers≥1, eval_task_ttl_hours≥1
+    # 4) 非空：persist_dir / db_path / timing_log_path / collection_name
+    # 任一失败 → raise ConfigError("字段=值，期望 ...")
+```
+
+调用点：
+- `src/api/app.py` lifespan：`validate_config(load_config(offline=False), require_keys=not KB_ALLOW_OFFLINE); cfg = get_cfg(); start_scheduler(cfg)`——失败直接拒绝启动。
+  - 必须校验「在线配置」：`get_cfg()` 在缺密钥时会静默降级离线（v1.x 既有行为），若只校验 `get_cfg()` 的返回值，缺密钥永远发现不了。
+  - `KB_ALLOW_OFFLINE=1` 仅用于 pytest / 纯离线演示（`tests/conftest.py` 统一设置）；此时跳过密钥必填，数值/枚举校验仍执行。
+- `src/main.py`：`need_keys = args.mode not in ("user","cleanup-sessions") and not cfg.offline`；失败 `sys.exit("[启动检查] ...")`。
+
+实测（真实启动进程）：
+- 无 `.env` 且密钥为空 → `config.ConfigError: 配置校验失败：- DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）- SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）` + `ERROR: Application startup failed. Exiting.`
+- 容器不带密钥 `docker run --rm kb-agent-backend:1.28.0` → 同上，进程立即退出。
+
+### 7.5 容器拓扑与 CI
+
+```
+┌──────────────── browser ────────────────┐
+│  http://localhost:8080                 │
+└───────────────┬────────────────────────┘
+                │
+┌───────────────▼──────────────┐   /api/* 反向代理
+│ frontend (nginx:1.27-alpine) │ ───────────────┐
+│  SPA 回退 / SSE 不缓冲        │                │
+└──────────────────────────────┘                │
+                                                ▼
+                                 ┌──────────────────────────────┐
+                                 │ backend (python:3.11-slim)   │
+                                 │  uvicorn :8000               │
+                                 │  挂载 chroma_db / app.db /    │
+                                 │  logs / data(ro)             │
+                                 └──────────────────────────────┘
+```
+
+- 密钥：`.env` → `env_file` + `environment` 运行时注入；`.dockerignore` 排除 `.env`；镜像层不含密钥。
+- healthcheck：`python -c "urllib.request.urlopen('http://127.0.0.1:8000/api/health')"`（不依赖 curl）。
+- CI：pytest 在空密钥下走离线路径；前端 `npm ci --registry=<mirror>` + `npm run build`。

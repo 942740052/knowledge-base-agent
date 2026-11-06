@@ -1,0 +1,13 @@
+﻿ENV_FILE= D:\学习\企业知识库Agent-knowledge-base-agent\.env True
+env DEEPSEEK len= 0
+env SILICONFLOW len= 0
+cfg keys len= 0 0 offline= False
+ConfigError: 配置校验失败：
+- DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）
+- SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）
+ConfigError(bad): 配置校验失败：
+- DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）
+- SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）
+- retrieval_mode 非法：'bogus'（仅支持 hybrid / vector）
+- top_k 必须为 ≥1 的整数（当前 0）
+- chunk_overlap 必须在 [0, chunk_size) 内（当前 999）

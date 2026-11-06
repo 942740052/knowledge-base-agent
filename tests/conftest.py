@@ -4,8 +4,13 @@
 与测试用例说明书 TC-016 的离线验证口径一致。
 """
 
+import os
 import sys
 from pathlib import Path
+
+# v1.28.0：测试统一走离线自检，显式声明「允许离线启动」，
+# 以免启动期配置校验（缺密钥即失败）误伤离线用例。
+os.environ.setdefault("KB_ALLOW_OFFLINE", "1")
 
 SRC = Path(__file__).resolve().parent.parent / "src"
 if str(SRC) not in sys.path:

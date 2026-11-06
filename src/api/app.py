@@ -24,9 +24,26 @@ from api.deps import get_cfg, get_current_user, require_admin  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """应用生命周期（v1.12.0）：启动自动化调度器守护线程（在线且开启时）。"""
+    """应用生命周期（v1.12.0）：启动自动化调度器守护线程（在线且开启时）。
+
+    v1.28.0：启动前做配置校验——关键配置缺失/非法直接抛错，进程起不来，
+    避免运行到第一次问答才炸。
+
+    说明：`get_cfg()` 在缺密钥时会**静默降级为离线模式**（v1.x 既有行为），
+    因此这里必须校验「在线配置」本身，否则缺密钥永远发现不了。
+    仅当显式设置 `KB_ALLOW_OFFLINE=1`（测试/纯离线演示）时跳过密钥必填，
+    数值/枚举类校验始终执行。
+    """
+    import os
+
+    from config import load_config, validate_config
+
+    allow_offline = os.environ.get("KB_ALLOW_OFFLINE", "") == "1"
+    validate_config(load_config(offline=False), require_keys=not allow_offline)
+
+    cfg = get_cfg()
     from automation.scheduler import start_scheduler
-    start_scheduler(get_cfg())
+    start_scheduler(cfg)
     yield
     # 调度器为 daemon 线程，进程退出自动结束，无需显式停止
 
@@ -86,6 +103,7 @@ def create_app() -> FastAPI:
         chat,
         docs,
         eval_sets,
+        eval_tasks,
         favorites,
         kb as kb_registry,
         knowledge,
@@ -98,6 +116,7 @@ def create_app() -> FastAPI:
         sessions,
         skills,
         spaces,
+        timings,
         tools as toolsreg,
         wiki,
     )
@@ -131,6 +150,9 @@ def create_app() -> FastAPI:
     app.include_router(kb_registry.router, prefix="/api/kbs", tags=["knowledge"])
     # v1.22.0：评测集管理（FR-039 界面化）
     app.include_router(eval_sets.router, prefix="/api/eval-sets", tags=["eval"])
+    # v1.28.0：评测异步任务（提交返回 task_id + 轮询进度/结果）
+    app.include_router(eval_tasks.router, prefix="/api", tags=["eval"])
+    app.include_router(timings.router, prefix="/api/timings", tags=["observability"])
 
     @app.get("/api/health")
     def health():

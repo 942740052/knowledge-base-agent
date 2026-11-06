@@ -182,6 +182,34 @@ uvicorn src.api.app:app --port 8000
 cd frontend && npm install && npm run dev      # 开发：http://localhost:5173（/api 代理到 8000）
 cd frontend && npm run build                   # 生产：构建到 frontend/dist，由 FastAPI 静态托管
 #     JWT 权威实现：src/api/auth_jwt.py（v1.2 归一，Streamlit 端已移除）
+
+# 8c. Docker Compose 一键起（v1.28.0）
+#     前置：本机已装 Docker Desktop；根目录有 .env（提供 DEEPSEEK_API_KEY / SILICONFLOW_API_KEY）
+docker compose build                           # 构建 backend + frontend 两个镜像
+docker compose up -d                           # 后台启动；前端 http://localhost:8080，后端 http://localhost:18000
+docker compose ps                              # 两个服务均应为 healthy / running
+curl http://localhost:18000/api/health         # {"status":"ok",...}
+docker compose down                            # 停止并移除容器（数据卷仍保留在宿主目录）
+
+# 8d. 启动期配置校验（v1.28.0）
+#     在线模式缺密钥 / 参数非法 → 启动即失败并给出具体字段（FR-050）
+#     例：python src/main.py build  → [启动检查] 缺少 DEEPSEEK_API_KEY ...
+#         uvicorn 启动同样在 lifespan 阶段抛 ConfigError，不会带病运行
+#         （校验的是「在线配置」本身，不会因为 get_cfg() 自动降级离线而漏检）
+#     仅显式 KB_ALLOW_OFFLINE=1 才允许无密钥启动（pytest / 纯离线演示）
+
+# 8e. 观测：全链路分段计时（v1.28.0，FR-049）
+#     七段：rewrite / expand / retrieve / fuse / rerank / answerability / generate
+#     结构化日志落 logs/timing.jsonl（一行一请求，含 request_id）
+#     admin 接口按请求查询：
+#       GET /api/timings?limit=50               最近 N 条原始记录
+#       GET /api/timings/stats?limit=500        按段聚合 p50/p95/max/mean
+#       GET /api/timings/{request_id}           按请求号精确取一条
+#     关闭开关：config.timing_enabled=false（埋点变空操作，行为零差异）
+
+# 8f. CI（v1.28.0）
+#     GitHub Actions：.github/workflows/ci.yml（backend pytest + frontend npm build）
+#     本地等价模拟：powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 ```
 
 ## 六、当前成果（截至 v0.8.0）
@@ -231,6 +259,17 @@ cd frontend && npm run build                   # 生产：构建到 frontend/dis
 详见 [长期计划](docs/计划-plan/长期计划-long-plan.md)、[毕设周期](docs/计划-plan/毕设周期-schedule.md)、[TodoList](docs/计划-plan/TodoList.md)。
 
 ## 版本历史
+
+### v1.28.0 —— 全链路分段计时 + 工程完备性（2026-11-06）
+
+- **观测（先做）**：新增 `src/obs/timing.py`（contextvars + JSONL 落盘 + p50/p95/max 聚合），在 `rewrite / expand / retrieve / fuse / rerank / answerability / generate` 七处埋点；新增 `GET /api/timings`、`/api/timings/stats`、`/api/timings/{request_id}`（admin）。开关 `timing_enabled=false` 时全部为空操作
+- **实测剖面**：评测口径（89 题、无生成）最大段 **rerank p50 745.77ms（54.1%）**；真实问答口径最大段 **generate p50 1618ms（34.6%）**；扩展触发后总耗时 1378→2763ms（+100.5%），其中扩展段 1778ms ≈ 959ms 上游改写 + 819ms 第二次检索。详见 `docs/审查-review/v1.28.0-timing/profile.md`
+- **扩展延迟复测**：客户端实例复用 + `query_expand_max_tokens=128` 后，配对差值均值 **−11.0ms**（噪声内），p50 959.4→954.6ms——**压不动**，耗时由上游模型解码 + 第二次重排检索主导（`expand_latency.json`）
+- **评测异步化**：新增 `src/api/eval_tasks.py`——`POST /api/eval-sets/{id}/run-async` 返回 task_id，`GET /api/eval-tasks[/{id}]` 轮询进度与结果；线程池 `eval_task_max_workers`（默认 2）+ TTL 清理。同步/异步三跑对照：`hit_rate=1.0 / refusal_accuracy=1.0 / total=89` 完全一致，逐题通过/拒答判定 89/89 一致（唯一 `kept` ±1 已用同路径 6 次重复实验证明为 rerank 边界抖动）
+- **Docker 化**：新增根 `Dockerfile`（python:3.11-slim）、`frontend/Dockerfile`（node:20 → nginx:1.27）、`frontend/nginx.conf`（SPA 回退 + SSE 关闭 buffering + `/api` 反代）、`docker-compose.yml`（后端 18000、前端 8080、healthcheck、数据挂载）、`.dockerignore` ×2；**密钥只走运行时环境变量，镜像内无明文**
+- **CI**：新增 `.github/workflows/ci.yml`（backend pytest + frontend build）与本地等价脚本 `scripts/ci.ps1`
+- **启动期配置校验**：`src/config.py` 新增 `ConfigError` + `validate_config(cfg, require_keys)`；`api/app.py` lifespan 与 `src/main.py` 入口均先校验后启动（在线缺密钥 / 参数越界 → 启动即报错）
+- **硬约束复核**：正向 67/67、原负向 22/22、H1–H10 9/10、留出集 13/15 —— 与 v1.27.0 完全一致；未改任何检索/判定参数
 
 ### v1.23.4 —— python_repl 代码执行工具（沙箱子进程，2026-11-06）
 

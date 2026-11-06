@@ -13,12 +13,15 @@
 - 拒答正确率 = 拒答题中正确触发拒答的比例（2 题）
 """
 
+import time
+import uuid
 from dataclasses import dataclass, field
 
 from eval.completeness import (block_coverage, coverage_rate, required_blocks,
                                usable_block_coverage)
 from eval.dataset import EvalItem
 from guard.refuse import should_refuse_multi
+from obs import timing as obs_timing
 from qa.answerability import judge_answerability
 from qa.query_expand import expand_and_retrieve
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
@@ -73,6 +76,10 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
     # 拒答时，用「文档式问法」再检索一次；改写结果跨阈才替换判定依据。
     # 评测仍以同一套 retrieval + 拒答口径为准，不引入独立打分逻辑。
     if refused and config.query_expand_enabled:
+        _t_exp = time.perf_counter()
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.count("expand")
         try:
             hit_x = expand_and_retrieve(
                 item.question,
@@ -91,13 +98,20 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
                     max_score = max((s for _, s in scored), default=0.0)
         except Exception:  # noqa: BLE001 —— 增强路径失败按基础检索判定
             pass
+        finally:
+            if _tr is not None:
+                _tr.add("expand", (time.perf_counter() - _t_exp) * 1000)
 
     # v1.27.0（FR-050）：与 chat 链路同口径的可答性判定——只对「未拒答、
     # 准备作答」的题执行（即 V-01/clarify/合议/改写都已完成）；判为不可答
     # 按拒答计。离线/超时/异常/解析失败 → None，维持原判定（降级不拒）。
     judge_verdict = None
     if not refused:
+        _t_ans = time.perf_counter()
         verdict = judge_answerability(item.question, scored, config)
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.add("answerability", (time.perf_counter() - _t_ans) * 1000)
         judge_verdict = verdict
         if verdict is not None and not verdict.get("answerable"):
             refused = True
@@ -154,14 +168,35 @@ def refusal_accuracy(items: list[EvalItem], results: list[dict]) -> float:
     return sum(1 for r in negatives if r["passed"]) / len(negatives)
 
 
-def run_eval(items: list[EvalItem], collection, config) -> EvalReport:
+def run_eval(items: list[EvalItem], collection, config,
+             progress_cb=None) -> EvalReport:
     """逐题评测并汇总（FR-040）：加载链路后的唯一评测入口。
 
     hybrid 模式下 BM25 语料 + 索引只构建一次（build_hybrid_ctx），
     全部题共享；评测口径与 chat 链路完全一致。
+    progress_cb（v1.28.0）：可选进度回调 (completed, total)，仅供异步任务
+    回报进度，不影响评测结果。
     """
     hybrid_ctx = build_hybrid_ctx(collection, config)
-    results = [_judge(item, collection, config, hybrid_ctx) for item in items]
+    # v1.28.0：逐题分段计时（与 chat 链路同一套埋点口径），落 timing.jsonl
+    results: list[dict] = []
+    total = len(items)
+    for idx, item in enumerate(items):
+        trace = obs_timing.start_trace(
+            request_id=f"eval:{idx:03d}:{uuid.uuid4().hex[:6]}",
+            question=item.question, kind="eval", config=config)
+        result = None
+        try:
+            result = _judge(item, collection, config, hybrid_ctx)
+        finally:
+            obs_timing.finish(
+                trace,
+                route=None if result is None else (
+                    "refuse" if result.get("refused") else "kb"),
+                config=config)
+        results.append(result)
+        if progress_cb is not None:
+            progress_cb(len(results), total)
     cand, cand_items = coverage_rate(results, key="candidate_coverage")
     usable, usable_items = coverage_rate(results, key="usable_coverage")
     return EvalReport(

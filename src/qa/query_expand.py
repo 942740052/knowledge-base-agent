@@ -35,6 +35,30 @@ from utils.logger import get_logger
 
 logger = get_logger("qa.query_expand")
 
+# 进程内复用同一模型实例（v1.28.0 延迟治理）：ChatOpenAI 每次新建都会重建
+# httpx 客户端，等于每次改写重新做一次 TLS 握手；改写是兜底短请求，复用连接
+# 是最直接的降延迟手段。键含模型/地址/密钥/输出上限/超时，配置变更自动失效。
+_MODEL_CACHE: dict = {}
+
+
+def _build_model(cfg):
+    from config import get_chat_model
+    key = (
+        cfg.chat_model, cfg.deepseek_base_url, cfg.deepseek_api_key,
+        int(getattr(cfg, "query_expand_max_tokens", 96)),
+        float(cfg.query_expand_timeout_s),
+    )
+    cached = _MODEL_CACHE.get(key)
+    if cached is not None:
+        return cached
+    model = get_chat_model(cfg, {
+        "temperature": 0.0,
+        "max_tokens": key[3],
+        "timeout": key[4],
+    })
+    _MODEL_CACHE[key] = model
+    return model
+
 # 改写 prompt（system）：把「为什么这样写」写进提示词，便于评审与后续调优。
 EXPAND_SYSTEM_PROMPT = """你是企业知识库检索的「查询改写器」。目标是让检索更容易命中知识库，而不是回答问题。
 
@@ -84,9 +108,7 @@ def expand_query(question: str, cfg, model=None) -> str | None:
         return None
     try:
         if model is None:
-            from config import get_chat_model
-            model = get_chat_model(
-                cfg, {"temperature": 0.0, "timeout": cfg.query_expand_timeout_s})
+            model = _build_model(cfg)
         resp = model.invoke([
             {"role": "system", "content": EXPAND_SYSTEM_PROMPT},
             {"role": "user", "content": f"问题：{text}\n\n输出："},

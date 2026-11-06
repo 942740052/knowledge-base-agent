@@ -30,6 +30,7 @@ State.messages 经 add_messages reducer 增量累积历史（FR-012 消费，
 
 import re
 import sqlite3
+import time
 from typing import Annotated, TypedDict
 
 from langchain_core.documents import Document
@@ -80,6 +81,7 @@ from guard.refuse import (
     should_refuse_multi,
 )
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
+from obs import timing as obs_timing
 from qa.generator import stream_answer_safe
 from qa.answerability import judge_answerability
 from document.structured_splitter import expand_to_parent
@@ -448,9 +450,13 @@ def build_graph(config: Config, user: dict | None = None,
 
         改写结果仅供检索通道；生成仍用原始问题（历史已在 prompt 中）。
         """
+        _t = time.perf_counter()
         rewritten = rewrite_query(
             state["question"], state.get("messages", []), chat_model, config.offline
         )
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.add("rewrite", (time.perf_counter() - _t) * 1000)
         return {"rewritten_question": rewritten}
 
     clarify_slots = parse_slot_whitelist(config.clarify_slot_whitelist)
@@ -645,6 +651,10 @@ def build_graph(config: Config, user: dict | None = None,
                 # 失败/超时/输出异常一律沿用原链路（增强路径不得拉低可用性）。
                 if (config.query_expand_enabled
                         and not attachment_docs and not mentions):
+                    _t_exp = time.perf_counter()
+                    _tr = obs_timing.current()
+                    if _tr is not None:
+                        _tr.count("expand")
                     try:
                         hit_x = expand_and_retrieve(
                             question,
@@ -677,6 +687,9 @@ def build_graph(config: Config, user: dict | None = None,
                                 max_score, max_x, signal_x.get("by"))
                     except Exception as e:  # noqa: BLE001 —— 失败降级原链路
                         logger.warning("查询改写检索失败（降级原链路）：%s", e)
+                    finally:
+                        if _tr is not None:
+                            _tr.add("expand", (time.perf_counter() - _t_exp) * 1000)
                 logger.info("意图路由 → 兜底闲聊（口径 %s，最高分 %.4f < 阈值 %.4f）",
                             metric, max_score, threshold)
                 result = {"route": "fallback", "context": scored}
@@ -742,7 +755,11 @@ def build_graph(config: Config, user: dict | None = None,
         # 用改写后问题（多轮指代已消解）判定，与检索所用 query 同源；
         # 单轮场景 rewritten_question 等于原问题。
         query = state.get("rewritten_question") or state["question"]
+        _t = time.perf_counter()
         verdict = judge_answerability(query, scored, config)
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.add("answerability", (time.perf_counter() - _t) * 1000)
         if verdict is None or verdict.get("answerable"):
             return {}
         logger.info("可答性判定 → 拒答（缺失：%s）", verdict.get("missing") or "-")
@@ -791,7 +808,11 @@ def build_graph(config: Config, user: dict | None = None,
         history = _history(state)
         if history:
             messages = [messages[0]] + list(history) + [messages[1]]
+        _t_gen = time.perf_counter()
         answer = stream_answer_safe(chat_model, messages)
+        _tr = obs_timing.current()
+        if _tr is not None:
+            _tr.add("generate", (time.perf_counter() - _t_gen) * 1000)
         # v1.21.0（FR-013 降级）：判定器命中但处于 note/离线模式时，
         # 正常答案末尾追加附注；未命中时 clarify 为空，answer 原样返回。
         if state.get("clarify"):

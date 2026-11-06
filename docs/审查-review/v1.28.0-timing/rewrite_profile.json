@@ -1,0 +1,180 @@
+{
+  "n": 6,
+  "rewrite": {
+    "n": 6,
+    "p50": 894.7,
+    "p95": 1382.8,
+    "max": 1382.8,
+    "mean": 956.8
+  },
+  "records": [
+    {
+      "ts": "2026-11-06T13:44:21",
+      "request_id": "rew-0-beaa08",
+      "kind": "chat",
+      "question": "那这个阈值可以调整吗？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 5795.02,
+      "segments": {
+        "rewrite": 1042.16,
+        "retrieve": 1047.76,
+        "fuse": 0.04,
+        "rerank": 786.33,
+        "answerability": 483.98,
+        "generate": 1431.01
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:44:32",
+      "request_id": "rew-1-5585cd",
+      "kind": "chat",
+      "question": "它的维度可以改吗？",
+      "route": "refuse",
+      "path": "plain",
+      "total_ms": 2764.59,
+      "segments": {
+        "rewrite": 747.19,
+        "retrieve": 618.86,
+        "fuse": 0.03,
+        "rerank": 712.85,
+        "answerability": 660.95
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:44:39",
+      "request_id": "rew-2-1f81d9",
+      "kind": "chat",
+      "question": "那它和块大小是什么关系？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4876.51,
+      "segments": {
+        "rewrite": 743.82,
+        "retrieve": 316.28,
+        "fuse": 0.03,
+        "rerank": 752.89,
+        "answerability": 366.56,
+        "generate": 2131.2
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:44:48",
+      "request_id": "rew-3-827960",
+      "kind": "chat",
+      "question": "它和普通工作流有什么区别？",
+      "route": "refuse",
+      "path": "plain",
+      "total_ms": 3737.9,
+      "segments": {
+        "rewrite": 1382.82,
+        "retrieve": 916.59,
+        "fuse": 0.03,
+        "rerank": 670.26,
+        "answerability": 741.34
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:44:56",
+      "request_id": "rew-4-0adf8a",
+      "kind": "chat",
+      "question": "那它存在哪张表里？",
+      "route": "kb",
+      "path": "plain",
+      "total_ms": 4783.92,
+      "segments": {
+        "rewrite": 1091.52,
+        "retrieve": 483.51,
+        "fuse": 0.02,
+        "rerank": 1064.11,
+        "answerability": 540.38,
+        "generate": 752.15
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1,
+        "generate": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    },
+    {
+      "ts": "2026-11-06T13:45:05",
+      "request_id": "rew-5-65ca14",
+      "kind": "chat",
+      "question": "如果它泄露了怎么办？",
+      "route": "refuse",
+      "path": "plain",
+      "total_ms": 2453.87,
+      "segments": {
+        "rewrite": 733.55,
+        "retrieve": 448.04,
+        "fuse": 0.03,
+        "rerank": 757.04,
+        "answerability": 485.31
+      },
+      "calls": {
+        "rewrite": 1,
+        "retrieve": 1,
+        "fuse": 1,
+        "rerank": 1,
+        "answerability": 1
+      },
+      "tokens": {
+        "input": 0,
+        "output": 0
+      }
+    }
+  ]
+}

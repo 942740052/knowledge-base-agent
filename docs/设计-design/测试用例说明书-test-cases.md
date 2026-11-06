@@ -1777,3 +1777,28 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-046-15 意图不误伤 | 知识库题 2 条 | 不命中 | 通过 |
 
 > 执行汇总（2026-11-06，v1.23.4）：新增 **16 passed**（6.22s）；全量 = **483 passed, 2 warnings in 227.53s**。
+
+## 49 v1.28.0 分段计时 + 工程完备性（TC-051）
+
+| 用例 | 输入 / 操作 | 预期 | 结果 |
+|---|---|---|---|
+| TC-051-01 跨线程挂载 | 新线程内 `current()` 未挂载 → `activated(trace)` 内 | 挂载前 None、挂载后同一 trace，段耗时累加到同一对象 | 通过（单测） |
+| TC-051-02 关闭开关 | `timing_enabled=False` → `start_trace` | 返回 None，`activated(None)` 空操作，不写文件 | 通过（单测） |
+| TC-051-03 分位数 | `stats()` 喂 1/2/3ms 三条 | `n=3/p50=2.0/max=3.0`，`_total` 同口径 | 通过（单测） |
+| TC-051-04 SSE 分段 | 容器内 `POST /api/chat`（kb 路径） | `timing.jsonl` 记录 segments 含 rewrite/retrieve/fuse/rerank/answerability/generate | 通过（实测，修复后） |
+| TC-051-05 按请求查 | `GET /api/timings/{request_id}` | 返回该请求一条记录；非 admin 401/403 | 通过 |
+| TC-051-06 统计接口 | `GET /api/timings/stats?limit=500` | 各段 n/p50/p95/max/mean + `_total` | 通过 |
+| TC-051-07 扩展延迟 | 同题 10 组，旧实现 vs 客户端复用 + max_tokens=128 | p50 959.4→954.6ms，配对 −11.0ms（噪声内） | 通过（结论：压不动） |
+| TC-051-08 异步提交 | `POST /api/eval-sets/{id}/run-async` | 立即返回 task id，状态 running → succeeded | 通过 |
+| TC-051-09 异步一致 | 同一评测集同步跑 vs 异步跑，逐题对比 | 题数、分数、passed/refused 一致；`max_score` 抖动已归因 | 通过 |
+| TC-051-10 任务查询 | `GET /api/eval-tasks`、`/{task_id}` | 含 progress{completed,total,percent} 与 result | 通过 |
+| TC-051-11 配置校验 | 删空密钥 / 非法枚举 / 越界区间 / 空必填 | 启动即失败，报 `ConfigError` 指明字段 | 通过 |
+| TC-051-12 容器构建 | `docker compose build` | backend/frontend 镜像均产出 | 通过 |
+| TC-051-13 容器启动 | `docker compose up -d` + `docker compose ps` | 两服务 healthy | 通过 |
+| TC-051-14 健康检查 | `GET :18000/api/health` | 200 | 通过 |
+| TC-051-15 容器问答 | 登录 e2e_admin → `POST /api/chat`「RAG 的工作流程包括哪些步骤？」 | 返回带 [n] 引用的答案，SSE 事件 99 条 | 通过 |
+| TC-051-16 镜像密钥 | 镜像内 `ls /app`、`env`、`grep sk-*` | 无 `.env`、无密钥环境变量、无明文 key | 通过 |
+| TC-051-17 CI 本地 | `powershell -File scripts/ci.ps1` | pytest + 前端 build 全绿，输出 `== CI OK ==` | 通过 |
+| TC-051-18 行为零差异 | 埋点收口后重跑 main/H/L | 67/67、22/22、9/10、13/15 | 通过 |
+
+> 执行汇总（2026-11-06，v1.28.0）：新增单测 **3 passed**；全量 **486 passed / 18 skipped**；E2E **18 passed**（43.09s）；容器实测见 `docs/审查-review/v1.28.0-timing/docker-evidence.txt`。

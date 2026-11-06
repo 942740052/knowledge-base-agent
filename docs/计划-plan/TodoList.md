@@ -614,8 +614,26 @@
 - [x] 回归：pytest **458 passed / 0 failed**（256.07s）；`npm run build` 1.13s；E2E **18 passed**（41.14s）
 - [x] 文档同步：功能规格 §13（FR-048）、LLD §6.19、测试计划 §23、测试用例 §47、README、交接 §57
 
+## 版本记录 v1.28.0（2026-11-06）：全链路分段计时 + 工程完备性
+
+- [x] **先观测**：`src/obs/timing.py`（contextvars + JSONL + p50/p95/max），七段埋点（rewrite/expand/retrieve/fuse/rerank/answerability/generate）
+- [x] 查询接口：`GET /api/timings`、`/api/timings/stats`、`/api/timings/{request_id}`（admin）；开关 `timing_enabled`
+- [x] 耗时剖面实测（89 题）：plain n=66 最大段 rerank 745.77ms（54.1%）；expand n=23 扩展段 1778.15ms，总耗时 +100.5%
+- [x] 真实问答剖面（chat kb n=8）：最大段 generate 1618ms（34.6%），rerank 786.7ms（16.8%）
+- [x] 多轮改写实测：p50 894.7ms / p95 1382.8ms / mean 956.8ms（n=6）
+- [x] 扩展延迟复测（客户端复用 + max_tokens=128）：配对差值均值 −11.0ms，p50 959.4→954.6ms → **压不动**，原因定位为上游解码 + 第二次重排
+- [x] 评测异步化：`POST /api/eval-sets/{id}/run-async` + `GET /api/eval-tasks[/{id}]`；线程池 + TTL；同步接口保留
+- [x] 异步一致性对照：sync-A / sync-B / async 三跑 `1.0 / 1.0 / 89`；逐题判定 89/89 一致；唯一 `kept` ±1 用同题 6 次重复检索复现（floor=0.39 边界）
+- [x] Docker：后端 Dockerfile + 前端 Dockerfile/nginx.conf + compose + .dockerignore ×2；密钥运行时注入
+- [x] CI：`.github/workflows/ci.yml` + 本地 `scripts/ci.ps1`
+- [x] 启动期配置校验：`ConfigError` + `validate_config`，`main.py` 与 `api/app.py` lifespan 均在启动前校验
+- [x] 硬约束复核：正向 67/67、原负向 22/22、H1–H10 9/10、留出集 13/15（与 v1.27.0 一致）
+- [x] 文档同步：功能规格 §15（FR-049~052）、LLD §7、测试计划 §24、测试用例 §48、README（部署/观测）、交接文档、经验仓库
+- [x] 证据落盘：`docs/审查-review/v1.28.0-timing/`（profile.md / async.md / *.json / *.jsonl / docker 日志）
+
 ## 经验沉淀
 
 - [x] RAG 检索调优 → `经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md`（含 v0.4.0 战后记）
+- [x] RAG 链路分段计时与观测 → `经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG链路分段计时与容器化-rag-observability-docker.md`（v1.28.0）
 - [x] LangChain 1.x 迁移坑 → 同目录 `LangChain1x迁移坑-langchain-migration.md`
 - [ ] 后续开发中新问题随时入仓库对应分类（经验仓库 = 项目模板库）

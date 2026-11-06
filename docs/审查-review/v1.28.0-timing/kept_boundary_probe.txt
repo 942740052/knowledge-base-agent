@@ -1,0 +1,15 @@
+# kept 边界抖动探针（临时脚本 _tmp_kept_probe.py 输出，2026-11-06 14:12）
+# 目的：证明 usable_coverage.kept 的 ±1 变化来自 rerank 上游分数抖动撞上过滤下限，与同步/异步实现无关。
+# floor = rerank_refuse_threshold * citation_min_score_ratio = 0.39 * 1.0 = 0.3900
+
+floor=0.3900 threshold=0.39 ratio=1.0
+run0: metric=rerank max=0.7646 kept=3/4 found=1/2 nearest_floor=0.3897 scores=[0.7646, 0.6545, 0.3968, 0.3897]
+run1: metric=rerank max=0.7663 kept=2/4 found=1/2 nearest_floor=0.3892 scores=[0.7663, 0.6545, 0.3892, 0.3873]
+run2: metric=rerank max=0.7663 kept=3/4 found=1/2 nearest_floor=0.3852 scores=[0.7663, 0.6545, 0.3949, 0.3852]
+run3: metric=rerank max=0.7649 kept=2/4 found=1/2 nearest_floor=0.3892 scores=[0.7649, 0.6565, 0.3892, 0.3873]
+run4: metric=rerank max=0.7649 kept=3/4 found=1/2 nearest_floor=0.3852 scores=[0.7649, 0.6533, 0.3949, 0.3852]
+run5: metric=rerank max=0.7663 kept=2/4 found=1/2 nearest_floor=0.3892 scores=[0.7663, 0.6545, 0.3892, 0.3873]
+
+# 结论：同一题、同一代码路径、连续 6 次检索，kept 在 3 与 2 之间交替；
+# 第 3 名分数在 0.3852~0.3968 之间抖动，恰好跨过 floor=0.39。
+# 因此该字段的 ±1 属于上游重排分数的边界效应，不构成「异步与同步不一致」。

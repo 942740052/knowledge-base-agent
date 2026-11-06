@@ -1196,4 +1196,76 @@ v1.25.0 留出的 H1–H10 共 10 条「词表外近域题」存在高危盲区�
 - 不把判定放在检索之前（没有证据无法判断答案槽）；
 - 不动 V-01、clarify、v1.20.4 脏源过滤、v1.22.0 评测集接口口径与 `data/` 源文件。
 
+---
+
+## 15 v1.28.0 可观测性与工程完备性（FR-049 ~ FR-052，2026-11-06）
+
+> 定位：**基建轮，不改算法**。检索/判定参数与判据一律不动，四条行为硬指标必须维持 v1.27.0 原值。
+
+### 15.1 FR-049 全链路分段计时与按请求查询
+
+**需求**：链路里已串三次模型调用（多轮改写、查询扩展、可答性判定），端到端 p50 从 944ms 涨到 1511ms，必须能定位时间花在哪一段。
+
+**行为规格**：
+1. 七个固定段名：`rewrite / expand / retrieve / fuse / rerank / answerability / generate`；段名常量化，禁止各模块自造字符串。
+2. 每个请求一个 `request_id`，用 `contextvars` 贯穿异步链路；未开启 trace 时所有埋点为空操作。
+3. 同一请求内同名段**累加**（查询扩展会跑两遍检索，retrieve/rerank 记两遍之和）。
+4. 结构化落盘 `logs/timing.jsonl`，一行一请求，字段：`ts/request_id/kind/question/route/path/total_ms/segments/calls/tokens`。
+5. 查询接口（均 admin）：`GET /api/timings`、`GET /api/timings/stats`、`GET /api/timings/{request_id}`。
+6. `stats` 输出每段 `n/p50/p95/max/mean` 与 `_total`。
+7. 开关 `timing_enabled`；关闭后不写盘、不聚合，问答行为与结果零差异。
+
+**验收**：给出「未触发扩展」「触发扩展」两条路径的七段 p50/p95/max 表与占比；能点名最大段与优化空间。评测口径（无生成）最大段为 rerank（p50 745.77ms / 54.1%）；真实问答口径最大段为 generate（p50 1618ms / 34.6%）。证据见 `docs/审查-review/v1.28.0-timing/profile.md`。
+
+### 15.2 FR-050 启动期配置校验
+
+**需求**：关键配置缺失或非法时，启动即报错，而不是运行中才炸。
+
+**行为规格**：
+1. 新增 `ConfigError`；`validate_config(cfg, require_keys)` 集中校验。
+2. 在线模式（非 `offline`）且 `require_keys=True` 时，必须提供 `DEEPSEEK_API_KEY`、`SILICONFLOW_API_KEY`。
+3. 非法值校验：`retrieval_mode ∈ {hybrid, vector}`、`top_k ≥ 1`、`chunk_size ≥ 1`、`0 ≤ chunk_overlap < chunk_size`、`refuse_threshold / rerank_refuse_threshold ∈ [0,1]`、`hybrid_candidate_k ≥ 1`、`rrf_k ≥ 1`、`query_expand_timeout_s > 0`、`query_expand_max_tokens ≥ 16`、`eval_task_max_workers ≥ 1`、`eval_task_ttl_hours ≥ 1`、路径类字段非空。
+4. 校验失败 → 抛出 `ConfigError`，文案直接指出字段名与期望；`src/main.py` 以非零码退出，`api/app.py` 在 lifespan 阶段拒绝启动。
+5. `--offline` / `user` / `cleanup-sessions` 不要求密钥。
+6. **API 启动的在线判定**：`get_cfg()` 在缺密钥时会静默降级为离线（v1.x 既有行为），因此 lifespan 校验的是 `load_config(offline=False)` 本身，缺密钥即失败；只有显式 `KB_ALLOW_OFFLINE=1`（pytest / 纯离线演示）才跳过密钥必填，数值与枚举校验始终执行。
+
+**验收**：故意缺失密钥 → 启动失败并打印 `[启动检查]缺少...` / `ConfigError: DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）`；`retrieval_mode=foo` → 启动失败并指出合法取值；容器内不带密钥直接 `docker run` 同样启动即退出（实测见 `docs/审查-review/v1.28.0-timing/docker-evidence.txt` 第 7 节）。
+
+### 15.3 FR-051 评测异步任务
+
+**需求**：同步评测题一多就超时，需改为「提交返回 task_id + 轮询进度与结果」。
+
+**行为规格**：
+1. `POST /api/eval-sets/{eval_set_id}/run-async` → `{task_id, status, total}`，立即返回，不阻塞。
+2. `GET /api/eval-tasks`、`GET /api/eval-tasks/{task_id}` → 状态 `queued/running/done/failed` + `progress{completed,total,percent}` + 完成后 `result`。
+3. 结果结构与同步版 `run_eval` **同构**：`{hit_rate, refusal_accuracy, total, details}`。
+4. 线程池并发 `eval_task_max_workers`（默认 2），任务 TTL `eval_task_ttl_hours`（默认 24h）惰性清理。
+5. 同步接口 `/run` 保留，行为不变；权限口径一致（admin）。
+6. 结果一致性要求：同评测集、同题序下，聚合分数与逐题通过/拒答判定必须与同步版一致。
+
+**验收**：89 题三跑（sync-A / sync-B / async）聚合分数均为 `1.0 / 1.0 / 89`；逐题判定 89/89 一致。唯一字段级差异 `usable_coverage.kept` 3↔2 已用同题 6 次重复检索复现，证明为 rerank 分数在过滤下限 0.39 处的边界抖动。证据见 `docs/审查-review/v1.28.0-timing/async.md`。
+
+**已知边界**：任务表在进程内，进程重启即丢失；如需持久化另立需求。
+
+### 15.4 FR-052 容器化部署与 CI
+
+**需求**：后端 + 前端可一键起；密钥不进镜像；CI 覆盖 pytest 与前端 build。
+
+**行为规格**：
+1. 根 `Dockerfile`：`python:3.11-slim`，安装 `requirements.txt`，`uvicorn api.app:app --app-dir src`，暴露 8000；镜像内**不含任何密钥**。
+2. `frontend/Dockerfile`：`node:20-alpine` 构建 → `nginx:1.27-alpine` 托管；`nginx.conf` 做 SPA 回退、`/api/` 反代 `backend:8000`、`/api/chat` 关闭 `proxy_buffering`（SSE 逐字输出）。
+3. `docker-compose.yml`：`backend`（宿主 18000 → 容器 8000，healthcheck 打 `/api/health`）+ `frontend`（宿主 8080 → 80，依赖 backend healthy）；密钥通过 `env_file` / 运行时环境变量注入。
+4. `.dockerignore` 排除 `.git/.venv/node_modules/dist/chroma_db*/logs/docs/tests/*.db/.env`。
+5. `.github/workflows/ci.yml`：backend job（Python 3.11 + `pytest -q`，密钥置空走离线）+ frontend job（Node 20 + `npm ci` + `npm run build`）。
+6. `scripts/ci.ps1`：本地等价模拟，便于无 Actions 环境自检。
+
+**验收**：`docker compose build` 成功；`docker compose up -d` 后两容器 healthy；`/api/health` 200；容器内用 `e2e_admin` 登录并完成一次真实问答；镜像内 grep 不到明文密钥；CI 实际跑通并附输出。
+
+### 15.5 明确不做的（本轮）
+
+- 不调任何检索参数（`top_k / hybrid_candidate_k / rrf_k / 阈值`）与判定判据；
+- 不动 V-01、clarify、v1.20.4 脏源过滤、v1.22.0 评测集接口口径；
+- 不改 `data/` 下任何源文件；
+- 不为「耗时好看」而修改任何行为分支。
+
 

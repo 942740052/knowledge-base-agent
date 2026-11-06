@@ -445,17 +445,18 @@ def main() -> None:
     logger = get_logger("main", cfg.log_file_abs)
     logger.info("启动 mode=%s offline=%s", args.mode, args.offline)
 
-    # 启动前检查（FR-026 降级链路第 8 项，LLD §1.12）：在线模式密钥缺失 →
-    # 引导离线自检，避免链路跑到外部调用中途才失败（接口设计说明书 §4.2）。
-    # user / cleanup-sessions 模式纯 db 操作，不依赖 API 密钥，跳过检查。
-    if (args.mode not in ("user", "cleanup-sessions") and not cfg.offline
-            and (not cfg.deepseek_api_key or not cfg.siliconflow_api_key)):
-        missing = [k for k, v in (("DEEPSEEK_API_KEY", cfg.deepseek_api_key),
-                                  ("SILICONFLOW_API_KEY", cfg.siliconflow_api_key)) if not v]
+    # 启动前检查（FR-026 降级链路第 8 项，LLD §1.12；v1.28.0 升级为统一校验）：
+    # 在线模式密钥缺失 / 关键参数非法 → 启动即报错，避免跑到外部调用中途才失败。
+    # user / cleanup-sessions 模式纯 db 操作，不依赖 API 密钥，跳过密钥校验。
+    from config import ConfigError, validate_config
+    need_keys = args.mode not in ("user", "cleanup-sessions") and not cfg.offline
+    try:
+        validate_config(cfg, require_keys=need_keys)
+    except ConfigError as exc:
         sys.exit(
-            f"[启动检查] 未检测到 API 密钥：{', '.join(missing)}"
-            "（请配置 .env 或环境变量，FR-034）。\n"
-            "无密钥 / 断网时可加 --offline 使用离线自检模式（FR-038）跑通全链路。"
+            f"[启动检查] {exc}\n"
+            "请配置 .env 或环境变量（FR-034）；无密钥 / 断网时可加 --offline "
+            "使用离线自检模式（FR-038）跑通全链路。"
         )
 
     # 登录态注入（FR-027，v0.4.6）：--user 解析为登录用户，chat/sessions/build 消费

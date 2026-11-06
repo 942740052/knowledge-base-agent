@@ -114,6 +114,9 @@ class Config:
     query_expand_enabled: bool = True
     query_expand_timeout_s: float = 8.0   # 改写 LLM 超时（秒）：失败即降级原链路
     query_expand_max_chars: int = 120     # 改写结果长度上限（超长视为异常输出，弃用）
+    # v1.28.0 延迟治理：改写只输出一行（≤120 字），限制输出 token 并复用
+    # 模型实例（避免每次重建 httpx 客户端 / 重新 TLS 握手）。
+    query_expand_max_tokens: int = 128   # 略高于 max_chars=120 字的安全余量，不会截断
 
     # --- 可答性判定（v1.27.0，FR-050）---
     # 只对「已有检索结果、准备作答」的 kb 请求执行，位置在 V-01 / clarify /
@@ -131,6 +134,14 @@ class Config:
     answerability_max_tokens: int = 48     # 只输出一行 JSON
     answerability_evidence_k: int = 3      # 判定最多看前 3 条片段（控制输入 token；实测 3 条已覆盖全部正向答案）
     answerability_evidence_chars: int = 650  # 单条片段截断（覆盖父块 600 字，避免截断答案）
+
+    # --- 全链路分段计时（v1.28.0，观测） ---
+    timing_enabled: bool = True             # 关闭后埋点全为空操作，行为完全一致
+    timing_log_path: str = "logs/timing.jsonl"  # 结构化落盘（一行一请求）
+
+    # --- 评测异步任务（v1.28.0） ---
+    eval_task_max_workers: int = 2          # 同时运行的异步评测任务上限
+    eval_task_ttl_hours: int = 24           # 任务记录保留时长（内存态）
 
     # --- 评测集管理（v1.22.0，FR-039） ---
     eval_set_max_items: int = 200           # 单个评测集条目上限
@@ -279,6 +290,67 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
         # （LLD §4：retrieval_mode 离线强制 vector）
         cfg.retrieval_mode = "vector"
     return cfg
+
+
+class ConfigError(RuntimeError):
+    """启动期配置校验失败（v1.28.0）：缺失/非法配置在启动即暴露。"""
+
+
+def validate_config(cfg: Config, require_keys: bool = True) -> None:
+    """启动期配置校验（v1.28.0，工程完备性）。
+
+    原则：只校验「配置本身是否可用」，不触碰任何检索/判定参数与判据。
+    - 在线模式（require_keys=True 且非 offline）必须有模型密钥；
+    - 数值参数必须在合法区间，避免运行到一半才炸。
+
+    校验失败抛 ConfigError，由调用方决定退出码（API 进程 / CLI）。
+    """
+    errors: list[str] = []
+
+    if require_keys and not cfg.offline:
+        if not (cfg.deepseek_api_key or "").strip():
+            errors.append("DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）")
+        if not (cfg.siliconflow_api_key or "").strip():
+            errors.append("SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）")
+
+    if cfg.retrieval_mode not in ("hybrid", "vector"):
+        errors.append(
+            f"retrieval_mode 非法：{cfg.retrieval_mode!r}（仅支持 hybrid / vector）")
+    if not isinstance(cfg.top_k, int) or cfg.top_k < 1:
+        errors.append(f"top_k 必须为 ≥1 的整数（当前 {cfg.top_k!r}）")
+    if not isinstance(cfg.chunk_size, int) or cfg.chunk_size < 1:
+        errors.append(f"chunk_size 必须为 ≥1 的整数（当前 {cfg.chunk_size!r}）")
+    if not isinstance(cfg.chunk_overlap, int) or not (0 <= cfg.chunk_overlap < cfg.chunk_size):
+        errors.append(
+            f"chunk_overlap 必须在 [0, chunk_size) 内（当前 {cfg.chunk_overlap!r}）")
+    if not (0.0 <= float(cfg.refuse_threshold) <= 1.0):
+        errors.append(f"refuse_threshold 必须在 [0,1] 内（当前 {cfg.refuse_threshold!r}）")
+    if not (0.0 <= float(cfg.rerank_refuse_threshold) <= 1.0):
+        errors.append(
+            f"rerank_refuse_threshold 必须在 [0,1] 内（当前 {cfg.rerank_refuse_threshold!r}）")
+    if not isinstance(cfg.hybrid_candidate_k, int) or cfg.hybrid_candidate_k < 1:
+        errors.append(
+            f"hybrid_candidate_k 必须为 ≥1 的整数（当前 {cfg.hybrid_candidate_k!r}）")
+    if not isinstance(cfg.rrf_k, int) or cfg.rrf_k < 1:
+        errors.append(f"rrf_k 必须为 ≥1 的整数（当前 {cfg.rrf_k!r}）")
+    if not (float(cfg.query_expand_timeout_s) > 0):
+        errors.append(
+            f"query_expand_timeout_s 必须 >0（当前 {cfg.query_expand_timeout_s!r}）")
+    if not isinstance(cfg.query_expand_max_tokens, int) or cfg.query_expand_max_tokens < 16:
+        errors.append(
+            f"query_expand_max_tokens 必须为 ≥16 的整数（当前 {cfg.query_expand_max_tokens!r}）")
+    if not isinstance(cfg.eval_task_max_workers, int) or cfg.eval_task_max_workers < 1:
+        errors.append(
+            f"eval_task_max_workers 必须为 ≥1 的整数（当前 {cfg.eval_task_max_workers!r}）")
+    if not isinstance(cfg.eval_task_ttl_hours, int) or cfg.eval_task_ttl_hours < 1:
+        errors.append(
+            f"eval_task_ttl_hours 必须为 ≥1 的整数（当前 {cfg.eval_task_ttl_hours!r}）")
+    for name in ("persist_dir", "db_path", "timing_log_path", "collection_name"):
+        if not str(getattr(cfg, name) or "").strip():
+            errors.append(f"{name} 不能为空")
+
+    if errors:
+        raise ConfigError("配置校验失败：\n- " + "\n- ".join(errors))
 
 
 def get_embedder(cfg: Config):

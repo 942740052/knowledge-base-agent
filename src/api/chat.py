@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user
 from agent.graph import build_graph, export_citations
+from obs import timing as obs_timing
 from utils.logger import get_logger
 
 logger = get_logger("api.chat")
@@ -514,16 +515,32 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     )
 
     def event_stream():
+        # v1.28.0：分段计时 trace 在生成器线程内建立（graph.stream 同线程，
+        # contextvar 自然传递）；finally 保证异常/断连也能落盘。
+        trace = obs_timing.start_trace(
+            request_id=f"{tid}:{uuid.uuid4().hex[:8]}",
+            question=question, kind="chat", config=cfg)
         # 阶段进度 + 流式增量
-        for item in gen:
-            if item[0] == "stage":
-                data = {"stage": item[1], "status": item[2]}
-                if len(item) > 3 and item[3]:
-                    data["detail"] = item[3]
-                yield (f"event: stage\ndata: "
-                       f"{json.dumps(data, ensure_ascii=False)}\n\n")
-            else:
-                yield f"event: token\ndata: {json.dumps({'delta': item[1]}, ensure_ascii=False)}\n\n"
+        # v1.28.0 修正：SSE 同步生成器由 Starlette 逐次 next() 驱动，每次都在
+        # 不同的工作线程上下文副本里执行，contextvar 不能跨 next() 保留；
+        # 故逐步用 activated(trace) 重新挂载，保证节点内 current() 取到同一 trace。
+        try:
+            while True:
+                with obs_timing.activated(trace):
+                    try:
+                        item = next(gen)
+                    except StopIteration:
+                        break
+                if item[0] == "stage":
+                    data = {"stage": item[1], "status": item[2]}
+                    if len(item) > 3 and item[3]:
+                        data["detail"] = item[3]
+                    yield (f"event: stage\ndata: "
+                           f"{json.dumps(data, ensure_ascii=False)}\n\n")
+                else:
+                    yield f"event: token\ndata: {json.dumps({'delta': item[1]}, ensure_ascii=False)}\n\n"
+        finally:
+            obs_timing.finish(trace, route=final.get("route", ""), config=cfg)
         # 终态（route / answer / score / citations）
         context = final.get("context") or []
         score = max((s for _, s in context), default=None) if context else None
