@@ -2,7 +2,8 @@
   <!-- 应用壳 v1.6：与设计稿 partials/project-shell 同源——无顶栏纯侧栏（260px，<960px 收窄 72px 图标栏） -->
   <div class="app-shell">
     <!-- v1.15 新手引导（首登显示） -->
-    <OnboardingGuide />
+    <!-- v1.29.0：新手引导面向员工侧使用路径，管理台不弹 -->
+    <OnboardingGuide v-if="!isAdmin" />
     <aside
       class="zk-sidebar" :class="{ 'is-collapsed': collapsed || isNarrow, 'is-dragging': dragging }"
       :style="sidebarW ? { '--zhiku-shell-sidebar': sidebarW + 'px' } : undefined"
@@ -31,7 +32,8 @@
 
       <!-- 导航区（v1.20：17 项导航独立滚动，不再挤压会话区） -->
       <div class="zk-nav-scroll">
-        <nav class="zk-navgroup" aria-label="主导航">
+        <!-- 员工侧导航（v1.29.0：管理员不渲染，管理台只留管理项） -->
+        <nav v-if="!isAdmin" class="zk-navgroup" aria-label="主导航">
           <router-link
             v-for="n in mainNav" :key="n.name" :to="n.to"
             class="zk-nav" :data-active="route.name === n.name"
@@ -56,8 +58,9 @@
         </template>
       </div>
 
-      <!-- 会话列表区（v1.20：保底 180px 独立滚动，至少可见约 3 条会话） -->
-      <div class="zk-sess-area">
+      <!-- 会话列表区（v1.20：保底 180px 独立滚动，至少可见约 3 条会话）
+           v1.29.0：会话属员工侧功能，管理员不渲染 -->
+      <div v-if="!isAdmin" class="zk-sess-area" :data-ready="sessLoaded ? '1' : '0'">
         <div class="zk-sess-head">
           <span class="zk-sess-label">会话</span>
           <button type="button" class="zk-icon-btn zk-sess-add" title="新建会话" @click="newChat">
@@ -89,7 +92,7 @@
         </button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="sessions">会话列表</el-dropdown-item>
+            <el-dropdown-item v-if="!isAdmin" command="sessions">会话列表</el-dropdown-item>
             <el-dropdown-item command="profile">个人中心</el-dropdown-item>
             <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
           </el-dropdown-menu>
@@ -154,6 +157,8 @@ function syncNarrow() {
   isNarrow.value = window.innerWidth < 960
 }
 const sessions = ref<any[]>([])
+// v1.29.1：会话列表首轮加载完成标记（供 E2E 等外部观察，避免读到空列表即时基线）
+const sessLoaded = ref(false)
 const palette = ref<InstanceType<typeof CommandPalette> | null>(null)
 
 // 侧栏拖拽调宽（v1.8 收口）：200~420px 自由拖动，持久化 localStorage；
@@ -223,15 +228,24 @@ function fmtTime(v?: string) {
 }
 
 async function loadSessions() {
+  if (isAdmin) return  // v1.29.0：会话列表属员工侧，管理员不请求
   try {
     const { data } = await api.get('/sessions', { params: { limit: 50 } })
     sessions.value = data
   } catch {
     /* 静默：侧栏会话加载失败不阻断壳渲染 */
+  } finally {
+    sessLoaded.value = true
   }
 }
 
 function newChat() {
+  // v1.29.0：已在空白会话页时 router.push 是重复导航，ChatView 不会复位，
+  // 改为广播事件让其清空 thread/消息，确保「新建会话」真的开新会话
+  if (route.name === 'chat' && !route.query.thread) {
+    window.dispatchEvent(new Event('zhiku:new-chat'))
+    return
+  }
   router.push({ name: 'chat' })
 }
 

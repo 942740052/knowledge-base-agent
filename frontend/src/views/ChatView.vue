@@ -1115,6 +1115,13 @@ function streamQuestion(q: string) {
       })
       streaming.value = false
       streamHtml.value = ''
+      // v1.29.0：新会话首答结束把 session id 回写到 URL。
+      // 之前 threadId 只存在于组件内，URL 始终是 /：侧栏无法高亮当前会话，
+      // 且再次点「新建会话」时路由不变、watch 不触发，后续提问会续写同一 thread。
+      if (route.name === 'chat' && !route.query.thread && threadId.value) {
+        draftThread = threadId.value
+        void router.replace({ name: 'chat', query: { thread: threadId.value } })
+      }
       // 通知应用壳侧栏刷新会话列表
       window.dispatchEvent(new Event('zhiku:sessions-updated'))
     },
@@ -1162,6 +1169,24 @@ async function send() {
   delete drafts[draftThread || '__new__']
   persistDrafts()
   streamQuestion(q)
+}
+
+// v1.29.0：空白会话页内点「新建会话」——路由已是 /，router.push 不会触发 watch，
+// 必须显式复位，否则下一次提问仍写入上一条 thread，侧栏自然看不到新会话。
+function startNewChat() {
+  abort?.abort()
+  abort = null
+  streaming.value = false
+  threadId.value = ''
+  messages.value = []
+  streamHtml.value = ''
+  stages.value = {}
+  stageDetails.value = {}
+  suggestChips.value = []
+  restoreDraft('')
+}
+function onNewChatRequest() {
+  if (route.name === 'chat') startNewChat()
 }
 
 // ===== v1.18.2 引用区交互（对齐 WeKnora：折叠汇总 + 片段原文按需加载）=====
@@ -1362,10 +1387,12 @@ watch(
 
 onMounted(() => {
   document.addEventListener('click', onDocClick)
+  window.addEventListener('zhiku:new-chat', onNewChatRequest)
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocClick)
+  window.removeEventListener('zhiku:new-chat', onNewChatRequest)
 })
 
 onMounted(async () => {

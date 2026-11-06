@@ -8,25 +8,29 @@ const router = createRouter({
       path: '/',
       component: () => import('../layouts/MainLayout.vue'),
       children: [
-        { path: '', name: 'chat', component: () => import('../views/ChatView.vue') },
-        { path: 'agents', name: 'agents', component: () => import('../views/AgentsView.vue') },
-        { path: 'artifacts', name: 'artifacts', component: () => import('../views/ArtifactsView.vue') },
+        // v1.29.0 角色分离：employee 标记的员工侧路由，管理员直接访问会被重定向到管理台
+        { path: '', name: 'chat', component: () => import('../views/ChatView.vue'), meta: { employee: true } },
+        { path: 'agents', name: 'agents', component: () => import('../views/AgentsView.vue'), meta: { employee: true } },
+        { path: 'artifacts', name: 'artifacts', component: () => import('../views/ArtifactsView.vue'), meta: { employee: true } },
         { path: 'toolbox', name: 'toolbox', component: () => import('../views/ToolboxView.vue'), meta: { admin: true } },
-        { path: 'sessions', name: 'sessions', component: () => import('../views/SessionsView.vue') },
+        { path: 'sessions', name: 'sessions', component: () => import('../views/SessionsView.vue'), meta: { employee: true } },
         {
           path: 'kb-overview',
           name: 'kb-overview',
           component: () => import('../views/KbOverviewView.vue'),
+          meta: { employee: true },
         },
         {
           path: 'knowledge-search',
           name: 'knowledge-search',
           component: () => import('../views/KnowledgeSearchView.vue'),
+          meta: { employee: true },
         },
         {
           path: 'office',
           name: 'trae-office',
           component: () => import('../views/TraeOfficeView.vue'),
+          meta: { employee: true },
         },
         {
           path: 'profile',
@@ -61,6 +65,7 @@ const router = createRouter({
           path: 'wiki',
           name: 'wiki',
           component: () => import('../views/WikiView.vue'),
+          meta: { employee: true },
         },
         {
           path: 'admin/users',
@@ -104,12 +109,17 @@ const router = createRouter({
   ],
 })
 
-// 路由守卫：未登录 → /login；admin 页面对非 admin 拦截
+// 管理台默认落地页（v1.29.0）：文档管理是知识入库运维的起点，管理动作最先落在这里
+export const ADMIN_HOME = '/admin/docs'
+
+// 路由守卫：未登录 → /login；admin 页面对非 admin 拦截；
+// v1.29.0 员工侧页面对管理员显式拦截（不只靠菜单隐藏），直敲 URL 也会被重定向
 router.beforeEach((to) => {
   const token = localStorage.getItem('zhiku_token')
   const user = JSON.parse(localStorage.getItem('zhiku_user') || 'null')
   if (to.path !== '/login' && !token) return '/login'
   if (to.meta.admin && user?.role !== 'admin') return '/'
+  if (to.meta.employee && user?.role === 'admin') return ADMIN_HOME
   return true
 })
 

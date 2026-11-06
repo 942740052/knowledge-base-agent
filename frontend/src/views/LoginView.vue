@@ -153,6 +153,7 @@ import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import { useAuthStore } from '../stores/auth'
+import { ADMIN_HOME } from '../router'
 
 const REMEMBER_KEY = 'zhiku_remember_username'
 const router = useRouter()
@@ -221,7 +222,8 @@ async function doLogin() {
     if (remember.value) localStorage.setItem(REMEMBER_KEY, loginForm.username)
     else localStorage.removeItem(REMEMBER_KEY)
     auth.setAuth(data.token, data.user)
-    router.push('/')
+    // v1.29.0：管理员落地管理台首页，不再进入员工欢迎/聊天页
+    router.push(data.user?.role === 'admin' ? ADMIN_HOME : '/')
   } catch (e) {
     showError(e)
   } finally {

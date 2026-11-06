@@ -94,9 +94,13 @@ def test_login_page_render_and_mode_switch(page):
     assert page.locator(".lgf-submit").inner_text().strip() == "登 录"
 
 
-def test_admin_login_and_welcome_state(page):
-    """前置：管理员；断言登录成功、侧栏出现、欢迎态真实渲染与推荐问题。"""
-    login(page, "admin")
+def test_employee_login_and_welcome_state(page):
+    """前置：员工；断言登录成功、侧栏出现、欢迎态真实渲染与推荐问题。
+
+    v1.29.0：原用例用 e2e_admin 跑员工欢迎页，角色分离后管理员会被守卫
+    重定向到管理台，故改用 e2e_emp；断言内容与原先一致。
+    """
+    login(page, "emp")
     dismiss_onboarding_if_present(page)
 
     assert page.locator(".zk-sidebar").is_visible()
@@ -104,6 +108,7 @@ def test_admin_login_and_welcome_state(page):
     assert page.locator(".zk-nav-label").first.inner_text().strip() == "新对话"
     main_labels = page.locator(".zk-navgroup:not(.zk-navgroup-admin) .zk-nav-label").all_inner_texts()
     assert "工具箱" not in [s.strip() for s in main_labels]
+    assert page.locator(".zk-navgroup-admin").count() == 0, "员工端不应出现管理区导航"
 
     page.wait_for_selector(".pgt-welcome-zone")
     assert page.locator(".pw-title").inner_text().strip()
@@ -115,24 +120,25 @@ def test_admin_login_and_welcome_state(page):
 
 
 def test_kb_overview_render(page):
-    """前置：管理员；断言知识库页真实数据卡片（2 个知识库 + 文档卡）。"""
-    login(page, "admin")
+    """前置：员工；断言知识库页真实数据卡片（文档卡；库注册表仅管理员可见）。"""
+    login(page, "emp")
     page.goto("/kb-overview")
     page.wait_for_selector(".kb-page")
-    _wait_data(page, ".kb-kb-card", 1)
+    _wait_data(page, ".kb-card", 1)
 
     assert "知识库" in page.locator(".kb-title").inner_text()
     assert page.locator(".kb-search input").is_visible()
     assert page.locator(".kb-sort-select").is_visible()
-    assert page.locator(".kb-kb-card").count() >= 1
-    _wait_data(page, ".kb-card", 1)
     assert page.locator(".kb-card-name").count() >= 1
-    assert page.locator(".kb-cta").first.inner_text().strip().startswith("上传")
+    # 员工顶部 CTA 是「去提问」，上传/建库入口仅管理员可见
+    cta = page.locator(".kb-cta").first.inner_text().strip()
+    assert cta.endswith("去提问"), cta
+    assert "上传文档" not in page.locator(".kb-cta").all_inner_texts()
 
 
 def test_agents_page_render_and_filter(page):
-    """前置：管理员；断言智能体卡片与内置/自定义过滤真实生效。"""
-    login(page, "admin")
+    """前置：员工；断言智能体卡片与内置/自定义过滤真实生效。"""
+    login(page, "emp")
     page.goto("/agents")
     page.wait_for_selector(".agv-root")
     _wait_data(page, ".agv-card-wrap", 1)
@@ -154,8 +160,11 @@ def test_agents_page_render_and_filter(page):
 
 
 def test_onboarding_flow_and_persistence(page):
-    """前置：管理员且 localStorage 无完成标记；断言首登引导、步骤推进、跳过并持久化。"""
-    login(page, "admin", skip_guide=False)
+    """前置：员工且 localStorage 无完成标记；断言首登引导、步骤推进、跳过并持久化。
+
+    v1.29.0：引导只对员工弹（管理员落地管理台不弹），故账号由 admin 改为 emp。
+    """
+    login(page, "emp", skip_guide=False)
     page.wait_for_selector(".ob-mask")
 
     assert page.locator(".ob-mask").get_attribute("role") == "dialog"
@@ -186,8 +195,8 @@ def test_onboarding_flow_and_persistence(page):
 
 
 def test_sidebar_collapse_by_toggle(page):
-    """前置：管理员，侧栏默认 260px；断言点击收起为 72px、文案隐藏、再点展开。"""
-    login(page, "admin")
+    """前置：员工，侧栏默认 260px；断言点击收起为 72px、文案隐藏、再点展开。"""
+    login(page, "emp")
     assert abs(_sidebar_width(page) - 260) <= 2
     assert page.locator(".zk-nav-label").first.is_visible()
 
@@ -212,8 +221,8 @@ def test_sidebar_collapse_by_toggle(page):
 
 
 def test_sidebar_drag_collapse_then_drag_expand(page):
-    """前置：管理员，侧栏 260px；断言拖拽收窄自动收起、收起态右拖立即展开。"""
-    login(page, "admin")
+    """前置：员工，侧栏 260px；断言拖拽收窄自动收起、收起态右拖立即展开。"""
+    login(page, "emp")
     assert abs(_sidebar_width(page) - 260) <= 2
 
     bar = page.locator(".zk-drag-bar").bounding_box()
@@ -247,9 +256,12 @@ def test_sidebar_drag_collapse_then_drag_expand(page):
 
 
 def test_sidebar_session_area_scrollable_across_heights(page):
-    """v1.20 回归：17 项导航独立滚动，会话区保底 180px 可滚；889/768/900 三高度均可用，
-    收起态 72px 无横向溢出，常规态宽度仍 260px。"""
-    login(page, "admin")
+    """v1.20 回归：员工 7 项导航 + 会话区保底 180px 可滚；889/768/900 三高度均可用，
+    收起态 72px 无横向溢出，常规态宽度仍 260px。
+
+    v1.29.0：管理员侧栏不再渲染员工导航/会话区，改用员工账号验证同一布局。
+    """
+    login(page, "emp")
     page.wait_for_selector(".zk-sess-area")
     _wait_data(page, ".zk-sess", 1)
 
@@ -303,8 +315,8 @@ def test_sidebar_session_area_scrollable_across_heights(page):
 
 
 def test_office_route_render_and_hud(page):
-    """前置：管理员；断言 /office 路由、WebGL canvas、HUD 三卡与小队状态。"""
-    login(page, "admin")
+    """前置：员工；断言 /office 路由、WebGL canvas、HUD 三卡与小队状态。"""
+    login(page, "emp")
     page.goto("/office")
     page.wait_for_selector(".office-page")
     page.wait_for_function("() => !!window.__traeOffice", timeout=30000)
@@ -335,8 +347,8 @@ def test_office_route_render_and_hud(page):
 
 
 def test_office_rack_profile_card_by_canvas_click(page):
-    """前置：管理员进入 /office，3D 场景就绪；断言 canvas 点击机柜弹出简介卡（含机柜专属按钮）。"""
-    login(page, "admin")
+    """前置：员工进入 /office，3D 场景就绪；断言 canvas 点击机柜弹出简介卡（含机柜专属按钮）。"""
+    login(page, "emp")
     page.goto("/office")
     page.wait_for_selector(".office-page")
     page.wait_for_function("() => !!window.__traeOffice", timeout=30000)
@@ -411,9 +423,9 @@ def test_office_rack_profile_card_by_canvas_click(page):
 def test_toolbox_admin_placement_and_tabs(page):
     """前置：管理员；断言工具箱只在管理区导航、页面三页签真实切换（v1.22.0 增「评测集」）。"""
     login(page, "admin")
-    labels_main = page.locator(".zk-navgroup:not(.zk-navgroup-admin) .zk-nav-label").all_inner_texts()
+    # v1.29.0：管理员的员工导航整体不渲染，只剩管理区导航
+    assert page.locator(".zk-navgroup:not(.zk-navgroup-admin)").count() == 0
     labels_admin = page.locator(".zk-navgroup-admin .zk-nav-label").all_inner_texts()
-    assert "工具箱" not in [s.strip() for s in labels_main]
     assert "工具箱" in [s.strip() for s in labels_admin]
 
     page.goto("/toolbox")
@@ -457,8 +469,8 @@ def test_employee_toolbox_redirect_and_no_kbs_request(page):
 
 
 def test_chat_session_draft_persisted_and_restored(page):
-    """前置：管理员新会话；断言输入草稿在切换会话时写入 sessionStorage，新建会话后恢复。"""
-    login(page, "admin")
+    """前置：员工新会话；断言输入草稿在切换会话时写入 sessionStorage，新建会话后恢复。"""
+    login(page, "emp")
     page.wait_for_selector(".pgt-welcome-zone")
     page.wait_for_function(
         "() => document.querySelectorAll('.zk-sess').length > 0", timeout=10000
@@ -488,8 +500,8 @@ def test_chat_session_draft_persisted_and_restored(page):
 
 
 def test_artifacts_tabs_and_empty_or_cards(page):
-    """前置：管理员；断言产物页 7 个页签、按类型过滤与「全部」回退。"""
-    login(page, "admin")
+    """前置：员工；断言产物页 7 个页签、按类型过滤与「全部」回退。"""
+    login(page, "emp")
     page.goto("/artifacts")
     page.wait_for_selector(".afv-root")
     _wait_data(page, ".afv-card", 1)
@@ -499,7 +511,8 @@ def test_artifacts_tabs_and_empty_or_cards(page):
     assert tabs.first.inner_text().strip() == "全部"
     assert page.locator(".afv-tab.is-on").inner_text().strip() == "全部"
     total = page.locator(".afv-card").count()
-    assert total >= 10
+    # 产物按用户隔离：员工账号数量与管理员不同，这里只要求有数据可过滤
+    assert total >= 1
 
     page.locator(".afv-tab", has_text="图片").click()
     page.wait_for_timeout(300)

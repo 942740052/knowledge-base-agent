@@ -62,7 +62,22 @@ const active = ref(0)
 const inputEl = ref<HTMLInputElement | null>(null)
 
 const commands = computed<Command[]>(() => {
-  const nav: Command[] = [
+  // v1.29.0 角色分离：管理员命令面板不给员工侧入口（含新对话/会话列表），
+  // 否则菜单隐藏后仍可从这里绕过
+  if (auth.isAdmin) {
+    return [
+      { id: 'admin-dashboard', label: '管理总览', icon: 'layout-dashboard', hint: '管理', to: '/admin/dashboard' },
+      { id: 'admin-docs', label: '文档管理', icon: 'file-text', hint: '管理', to: '/admin/docs' },
+      { id: 'admin-tasks', label: '任务中心', icon: 'clock', hint: '管理', to: '/admin/tasks' },
+      { id: 'admin-users', label: '用户与权限', icon: 'users', hint: '管理', to: '/admin/users' },
+      { id: 'admin-spaces', label: '知识库空间', icon: 'folder-open', hint: '管理', to: '/admin/spaces' },
+      { id: 'admin-logs', label: '运行日志', icon: 'scroll-text', hint: '管理', to: '/admin/logs' },
+      { id: 'toolbox', label: '工具箱', icon: 'wrench', hint: 'MCP 服务 / 技能 / 评测集', to: '/toolbox' },
+      { id: 'models', label: '模型目录', icon: 'cpu', hint: '管理', to: '/models' },
+      { id: 'profile', label: '个人中心', icon: 'user-round', hint: '账号与偏好', to: '/profile' },
+    ]
+  }
+  return [
     { id: 'chat', label: '新对话', icon: 'message-square-plus', hint: '开始一次问答', to: '/' },
     { id: 'kb-overview', label: '知识库', icon: 'library', hint: '概览与导航', to: '/kb-overview' },
     { id: 'agents', label: '智能体', icon: 'bot', hint: '预设开场白', to: '/agents' },
@@ -71,18 +86,6 @@ const commands = computed<Command[]>(() => {
     { id: 'sessions', label: '会话列表', icon: 'history', hint: '历史对话', to: '/sessions' },
     { id: 'profile', label: '个人中心', icon: 'user-round', hint: '记忆与偏好', to: '/profile' },
   ]
-  if (auth.isAdmin) {
-    nav.push(
-      { id: 'admin-dashboard', label: '管理总览', icon: 'layout-dashboard', hint: '管理', to: '/admin/dashboard' },
-      { id: 'admin-docs', label: '文档管理', icon: 'file-text', hint: '管理', to: '/admin/docs' },
-      { id: 'admin-tasks', label: '任务中心', icon: 'clock', hint: '管理', to: '/admin/tasks' },
-      { id: 'admin-users', label: '用户与权限', icon: 'users', hint: '管理', to: '/admin/users' },
-      { id: 'admin-spaces', label: '知识库空间', icon: 'folder-open', hint: '管理', to: '/admin/spaces' },
-      { id: 'admin-logs', label: '运行日志', icon: 'scroll-text', hint: '管理', to: '/admin/logs' },
-      { id: 'models', label: '模型目录', icon: 'cpu', hint: '管理', to: '/models' },
-    )
-  }
-  return nav
 })
 
 const filtered = computed(() => {

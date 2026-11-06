@@ -102,7 +102,8 @@ def _assert_narrow_sidebar(page, height):
     # 图标不被 72px 宽度裁切：每项水平方向落在侧栏内
     sbox = box
     count = page.locator(".zk-nav").count()
-    assert count >= 15, f"导航项仅 {count} 条"
+    # v1.29.0：管理员不再渲染员工导航，管理员 10 项；员工为 7 项
+    assert count >= 7, f"导航项仅 {count} 条"
     for i in range(count):
         b = page.locator(".zk-nav").nth(i).bounding_box()
         assert b, f"{height} 高度下第 {i} 项导航不可见"
@@ -116,7 +117,7 @@ def _assert_narrow_sidebar(page, height):
 @pytest.mark.parametrize("height", [889, 768])
 def test_narrow_viewport_sidebar_and_pages(page, height):
     """<960px 宽 × 889/768 高：侧栏收起态可用 + 三页无横向溢出/卡片重叠。"""
-    login(page, "admin")
+    login(page, "emp")
     page.set_viewport_size({"width": NARROW_W, "height": height})
     page.wait_for_timeout(400)  # 等 resize 监听与宽度过渡（0.18s）
 
@@ -130,7 +131,7 @@ def test_narrow_viewport_sidebar_and_pages(page, height):
         "() => document.querySelectorAll('.kb-card').length >= 1", timeout=10000
     )
     _assert_no_h_overflow(page, f"{height}/知识库", ".kb-page")
-    _assert_cards_no_overlap(page, ".kb-kb-card", f"{height}/知识库-库卡")
+    # 员工看不到「知识库注册表」卡（仅管理员），只校验文档卡布局
     _assert_cards_no_overlap(page, ".kb-card", f"{height}/知识库-文档卡")
 
     # 导航可用：点击图标进入产物（768 高度下需在导航区滚动后命中）
