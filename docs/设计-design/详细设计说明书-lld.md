@@ -3007,6 +3007,70 @@ def _load_employees() -> list[dict]  # 读 employee 表（cfg.db_path_abs），�
 
 > 签名：ZCode（AI 会话）· 用户拍板记录：四项全选（修复现有 + 日期运算 + 汇率 + 单位换算），2026-11-06。
 
+### 6.20 v1.27.0 可答性判定（FR-050）
+
+**目标**：在「已有检索结果、准备作答」处增加证据可答性闸门，解决 H1–H10「话题相关但答案槽缺失」的照常作答问题。
+
+#### 6.20.1 模块与接口
+
+| 项 | 内容 |
+|---|---|
+| 模块 | `src/qa/answerability.py`（新增） |
+| `build_evidence(scored, k=3, cap=650)` | 取前 k 条 `(Document, score)`，单条截断 cap 字，拼成判定证据；只给判定器看，不进最终上下文 |
+| `parse_verdict(text)` | 解析 `{"answerable","missing"}`；不可解析返回 `None` |
+| `judge_answerability(question, scored, cfg, model=None)` | 关闭/离线/无证据 → `None`；异常/超时/解析失败 → `None`；成功 → `{"answerable","missing","latency_ms","input_tokens","output_tokens"}` |
+| `_build_model(cfg)` | 带 `/` 走 SiliconFlow `ChatOpenAI`（temperature=0、max_tokens=48、timeout=3s）；不带 `/` 走 `get_chat_model`（deepseek 对照）；**进程内按 (模型, base_url, key, 预算) 缓存实例**，避免每次重建 httpx 客户端重复 TLS 握手 |
+| 提示词 | `JUDGE_SYSTEM_PROMPT`：先判 A/B/C 类型，再按类型规则判；补「计数题逐字数」「指认题同义表述」两条通用规则；边界偏可答 |
+
+#### 6.20.2 编排接入（`src/agent/graph.py`）
+
+```
+classify_node → route_decision
+  ├─ kb → answerability_node ─┬─ 不可答 → refuse_node（ANSWERABILITY_MESSAGE）
+  │                           └─ 可答/None → kb_node → audit
+  ├─ casual / fallback / refuse / tools / clarify → （原路径不变）
+```
+
+- `State` 新增 `answerability_refuse: bool`；
+- `answerability_node`：`answerability_enabled` 关闭、`offline`、附件在场、`context` 为空 → 直接 `{}`；否则调用判定，不可答 → `{"route":"refuse","context":[],"answerability_refuse":True}`；
+- `refuse_node` 新增分支：`answerability_refuse` → `ANSWERABILITY_MESSAGE`（检索到相关内容但缺具体信息，建议更具体问法/联系管理员）；
+- 条件边：`answerability_node → refuse_node`（不可答）或 `→ kb_node`（其余）。
+
+#### 6.20.3 评测口径接入（`src/eval/metrics.py`）
+
+改写之后、`if item.expect_refusal` 之前：仅当 `not refused` 时调用判定；不可答 → `refused=True`、`refuse_signal={"by":"answerability","missing":...,"judge_ms":...}`；返回 dict 增加 `answerability` 字段。评测与聊天链路同源，避免「线上拒、评测不拒」。
+
+#### 6.20.4 配置项（`src/config.py`）
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `answerability_enabled` | `True` | 关闭即完全回退 v1.26.0 |
+| `answerability_model` | `Qwen/Qwen2.5-14B-Instruct` | 含 `/` 走 SiliconFlow，否则走 `get_chat_model` |
+| `answerability_timeout_s` | `3.0` | 超时按「不拒」降级 |
+| `answerability_max_tokens` | `48` | 只输出一行 JSON |
+| `answerability_evidence_k` | `3` | 判定最多看 3 条片段 |
+| `answerability_evidence_chars` | `650` | 单条截断，覆盖父块，避免截断答案 |
+
+#### 6.20.5 并行与延迟治理
+
+判定位于检索/rerank/查询改写之后、生成之前，**没有可并行的有效对象**：生成必须等判定结论，检索已完成且无其他独立准备步骤。因此只能从判定自身压缩：
+
+1. 小模型 + `max_tokens=48` + temperature=0；
+2. 提示词压到约 700 字，证据只取 3 条；
+3. 进程内复用 `ChatOpenAI`（去掉每请求 TLS 握手）；
+4. 硬超时 3s，超时降级不拒，避免尾延迟拖垮端到端。
+
+实测：判定 p50 489ms / p95 663ms；端到端 p50 944→1511ms（+567ms），配对增量 p50 430ms（全量）/478ms（仅判定题）；额外 token 输入均 778、输出均 9.8。
+
+#### 6.20.6 失败与回退
+
+| 场景 | 行为 |
+|---|---|
+| 开关关闭 / 离线 | 不调用，保持 v1.26.0 行为 |
+| 附件在场 | 豁免，直接用附件上下文作答 |
+| 超时 / 异常 / 非 JSON | `None` → 维持现状作答（降级不拒） |
+| 判定不可答 | 走 `refuse_node`，文案说明「有相关内容但缺具体信息」 |
+
 ### 6.19 v1.26.0 知识库查询改写门禁（FR-048）
 
 #### 6.19.1 模块与职责边界

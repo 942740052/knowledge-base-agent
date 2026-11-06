@@ -19,6 +19,7 @@ from eval.completeness import (block_coverage, coverage_rate, required_blocks,
                                usable_block_coverage)
 from eval.dataset import EvalItem
 from guard.refuse import should_refuse_multi
+from qa.answerability import judge_answerability
 from qa.query_expand import expand_and_retrieve
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 
@@ -91,6 +92,21 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
         except Exception:  # noqa: BLE001 —— 增强路径失败按基础检索判定
             pass
 
+    # v1.27.0（FR-050）：与 chat 链路同口径的可答性判定——只对「未拒答、
+    # 准备作答」的题执行（即 V-01/clarify/合议/改写都已完成）；判为不可答
+    # 按拒答计。离线/超时/异常/解析失败 → None，维持原判定（降级不拒）。
+    judge_verdict = None
+    if not refused:
+        verdict = judge_answerability(item.question, scored, config)
+        judge_verdict = verdict
+        if verdict is not None and not verdict.get("answerable"):
+            refused = True
+            refuse_signal = {
+                "by": "answerability",
+                "missing": verdict.get("missing", ""),
+                "judge_ms": verdict.get("latency_ms", 0),
+            }
+
     if item.expect_refusal:
         ok = refused  # 拒答题：系统拒答 = 正确
     else:
@@ -117,6 +133,8 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
             scored, required, threshold, config.citation_min_score_ratio,
             refused=refused,
         ),
+        # v1.27.0 可答性判定审计：None = 未执行/降级（按不拒处理）
+        "answerability": judge_verdict,
     }
 
 

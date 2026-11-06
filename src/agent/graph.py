@@ -70,6 +70,7 @@ from guard.clarify import (CLARIFY_ROUTE, append_clarify_note,
                            is_instruction_question, parse_slot_whitelist,
                            polish_clarify_question)
 from guard.refuse import (
+    ANSWERABILITY_MESSAGE,
     INTERNAL_ORG_MESSAGE,
     REFUSAL_MESSAGE,
     STRICT_KB_MESSAGE,
@@ -80,6 +81,7 @@ from guard.refuse import (
 )
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from qa.generator import stream_answer_safe
+from qa.answerability import judge_answerability
 from document.structured_splitter import expand_to_parent
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.query_expand import expand_and_retrieve
@@ -199,6 +201,7 @@ class State(TypedDict):
     strict_refuse: bool                              # 严格库模式拒答（v1.8.3，专用文案）
     internal_refuse: bool                            # 内部组织问题无依据拒答（v1.20.3，V-01）
     scope_refuse: bool                               # 近域能力维度未收录拒答（v1.24.0）
+    answerability_refuse: bool                       # 可答性判定拒答（v1.27.0）
     mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
     web_sources: list                                # 联网检索来源 [{source:url, section:title}]（v1.19.4，产物归档用）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
@@ -718,6 +721,34 @@ def build_graph(config: Config, user: dict | None = None,
             logger.warning("意图分类失败，默认走知识库链路（宁检索勿闲聊）：%s", e)
             return {"route": "kb", "context": []}
 
+    def answerability_node(state: State) -> dict:
+        """可答性判定（v1.27.0，FR-050）：证据是否陈述了问题所问的答案槽。
+
+        位置：classify_node 判定 kb 之后、kb_node 生成之前——V-01 / 严格库 /
+        clarify / 拒答合议 / 查询改写都已完成，只对「已准备作答」的请求执行。
+        附件分支豁免（用户显式提供答案来源）；@mention 不豁免（只限定范围，
+        不保证范围内有答案）。
+        降级（FR-026）：关闭开关 / 离线 / 无证据 / 判定不可用 → 返回 {} 继续
+        kb_node，维持 v1.26.0 行为（失败不得拉低可用性）。
+        """
+        if not config.answerability_enabled or is_offline:
+            return {}
+        if attachment_docs:
+            logger.info("可答性判定豁免（附件在场，用户已指定答案来源）")
+            return {}
+        scored = list(state.get("context") or [])
+        if not scored:
+            return {}
+        # 用改写后问题（多轮指代已消解）判定，与检索所用 query 同源；
+        # 单轮场景 rewritten_question 等于原问题。
+        query = state.get("rewritten_question") or state["question"]
+        verdict = judge_answerability(query, scored, config)
+        if verdict is None or verdict.get("answerable"):
+            return {}
+        logger.info("可答性判定 → 拒答（缺失：%s）", verdict.get("missing") or "-")
+        return {"route": "refuse", "context": [],
+                "answerability_refuse": True}
+
     def kb_node(state: State) -> dict:
         """知识库问答（FR-009~012）：检索片段 → 编号 → 提示词 → 流式生成。
 
@@ -947,6 +978,8 @@ def build_graph(config: Config, user: dict | None = None,
             msg = INTERNAL_ORG_MESSAGE
         elif state.get("strict_refuse"):
             msg = STRICT_KB_MESSAGE
+        elif state.get("answerability_refuse"):
+            msg = ANSWERABILITY_MESSAGE
         else:
             msg = REFUSAL_MESSAGE
         return {"answer": msg,
@@ -972,9 +1005,11 @@ def build_graph(config: Config, user: dict | None = None,
         """条件边（FR-022/024）：按 route 分流到对应节点（八分支）。
 
         v1.8.2 新增 web（全网搜索）/ direct（纯对话）；
-        v1.21.0 新增 clarify（FR-013 追问澄清）。
+        v1.21.0 新增 clarify（FR-013 追问澄清）；
+        v1.27.0 kb 先经 answerability_node 做可答性判定（FR-050），
+        判定通过后再进 kb_node 生成。
         """
-        return {"kb": "kb_node", "casual": "casual_node",
+        return {"kb": "answerability_node", "casual": "casual_node",
                 "fallback": "fallback_node",
                 "refuse": "refuse_node", "tools": "tools_node",
                 "web": "web_node", "direct": "direct_node",
@@ -1049,6 +1084,7 @@ def build_graph(config: Config, user: dict | None = None,
     graph = StateGraph(State)
     graph.add_node("rewrite_node", rewrite_node)
     graph.add_node("classify_node", classify_node)
+    graph.add_node("answerability_node", answerability_node)
     graph.add_node("kb_node", kb_node)
     graph.add_node("casual_node", casual_node)
     graph.add_node("fallback_node", fallback_node)
@@ -1067,6 +1103,10 @@ def build_graph(config: Config, user: dict | None = None,
         graph.add_edge(START, "rewrite_node")
         graph.add_edge("rewrite_node", "classify_node")
     graph.add_conditional_edges("classify_node", route_decision)
+    # v1.27.0：可答性判定通过 → kb 生成；判为不可答 → 专用拒答文案
+    graph.add_conditional_edges(
+        "answerability_node",
+        lambda s: "refuse_node" if s.get("route") == "refuse" else "kb_node")
     for node in ("kb_node", "casual_node", "fallback_node", "tools_node",
                  "web_node", "direct_node", "refuse_node", "clarify_node"):
         graph.add_edge(node, "audit_node")

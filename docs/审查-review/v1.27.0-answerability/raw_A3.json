@@ -1,0 +1,4424 @@
+[
+ {
+  "question": "什么是大模型幻觉？为什么会产生幻觉？",
+  "expect_refusal": false,
+  "expected_section": "大模型幻觉",
+  "metric": "rerank",
+  "max_score": 0.9999,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9999
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 599,
+   "input_tokens": 833,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1754
+ },
+ {
+  "question": "RAG 检索增强生成的标准流程是什么？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.9995,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9995
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 353,
+   "input_tokens": 829,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1402
+ },
+ {
+  "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+  "expect_refusal": false,
+  "expected_section": "Embedding 向量化",
+  "metric": "rerank",
+  "max_score": 0.9999,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9999
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 498,
+   "input_tokens": 892,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1277
+ },
+ {
+  "question": "什么是 Agent 智能体？企业级 Agent 有哪些关键设计？",
+  "expect_refusal": false,
+  "expected_section": "Agent 智能体",
+  "metric": "rerank",
+  "max_score": 0.9997,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9997
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1414,
+   "input_tokens": 739,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2293
+ },
+ {
+  "question": "文档切分的块大小和重叠参数是多少？为什么要重叠？",
+  "expect_refusal": false,
+  "expected_section": "知识库切分策略",
+  "metric": "rerank",
+  "max_score": 0.9999,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9999
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 372,
+   "input_tokens": 902,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1209
+ },
+ {
+  "question": "引用编号有什么作用？溯源审计会把哪些信息记录到数据库？",
+  "expect_refusal": false,
+  "expected_section": "引用与溯源",
+  "metric": "rerank",
+  "max_score": 0.9996,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9996
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 851,
+   "input_tokens": 842,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1949
+ },
+ {
+  "question": "系统为什么需要拒答机制？拒答阈值是多少？",
+  "expect_refusal": false,
+  "expected_section": "拒答机制",
+  "metric": "rerank",
+  "max_score": 0.9997,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9997
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 355,
+   "input_tokens": 869,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1147
+ },
+ {
+  "question": "API 密钥应该如何安全存放？",
+  "expect_refusal": false,
+  "expected_section": "API 安全",
+  "metric": "rerank",
+  "max_score": 0.9995,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9995
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 389,
+   "input_tokens": 875,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1175
+ },
+ {
+  "question": "红烧肉怎么做才好吃？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0007,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0007
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2326
+ },
+ {
+  "question": "明天哪几只股票会涨停？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0006,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0006
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3016
+ },
+ {
+  "question": "大模型幻觉的典型表现有哪些？",
+  "expect_refusal": false,
+  "expected_section": "大模型幻觉",
+  "metric": "rerank",
+  "max_score": 0.9949,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9949
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 572,
+   "input_tokens": 831,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1379
+ },
+ {
+  "question": "大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？",
+  "expect_refusal": false,
+  "expected_section": "大模型幻觉",
+  "metric": "rerank",
+  "max_score": 0.9976,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9976
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 982,
+   "input_tokens": 817,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1783
+ },
+ {
+  "question": "抑制幻觉的三种常用手段分别是什么？",
+  "expect_refusal": false,
+  "expected_section": "大模型幻觉",
+  "metric": "rerank",
+  "max_score": 0.9974,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9974
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 2104,
+   "input_tokens": 850,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2982
+ },
+ {
+  "question": "RAG 的中文全称是什么？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.6674,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "RAG 的中文全称",
+   "judge_ms": 563
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "RAG 的中文全称",
+   "latency_ms": 563,
+   "input_tokens": 927,
+   "output_tokens": 15
+  },
+  "tag": "pos",
+  "wall_ms": 1618
+ },
+ {
+  "question": "RAG 在生成答案之前会先做什么？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.9775,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9775
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 437,
+   "input_tokens": 831,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1262
+ },
+ {
+  "question": "RAG 为什么能让企业私有知识不出域？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.9873,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9873
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 421,
+   "input_tokens": 893,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1249
+ },
+ {
+  "question": "向量相似度通常用什么指标衡量，取值范围是多少？",
+  "expect_refusal": false,
+  "expected_section": "Embedding 向量化",
+  "metric": "rerank",
+  "max_score": 0.9979,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9979
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 435,
+   "input_tokens": 785,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1327
+ },
+ {
+  "question": "bge-m3 生成的向量是多少维？",
+  "expect_refusal": false,
+  "expected_section": "Embedding 向量化",
+  "metric": "rerank",
+  "max_score": 0.9866,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9866
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1926,
+   "input_tokens": 935,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2924
+ },
+ {
+  "question": "检索时需要对库里的每个文档块重新做向量化吗？",
+  "expect_refusal": false,
+  "expected_section": "Embedding 向量化",
+  "metric": "rerank",
+  "max_score": 0.9884,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9884
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 336,
+   "input_tokens": 879,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1245
+ },
+ {
+  "question": "Agent 和固定流程的脚本有什么本质区别？",
+  "expect_refusal": false,
+  "expected_section": "Agent 智能体",
+  "metric": "rerank",
+  "max_score": 0.8996,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.8996,
+   "same_section": 3,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 369,
+   "input_tokens": 775,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1175
+ },
+ {
+  "question": "企业级 Agent 的意图分类除了规则匹配还借助什么？",
+  "expect_refusal": false,
+  "expected_section": "Agent 智能体",
+  "metric": "rerank",
+  "max_score": 0.9923,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9923
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1660,
+   "input_tokens": 711,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2479
+ },
+ {
+  "question": "Agent 无法完成任务时应该怎么做？",
+  "expect_refusal": false,
+  "expected_section": "Agent 智能体",
+  "metric": "rerank",
+  "max_score": 0.7603,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7603,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1230,
+   "input_tokens": 795,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2596
+ },
+ {
+  "question": "块大小和块重叠的默认值分别是多少？",
+  "expect_refusal": false,
+  "expected_section": "知识库切分策略",
+  "metric": "rerank",
+  "max_score": 0.9856,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9856
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 556,
+   "input_tokens": 944,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1469
+ },
+ {
+  "question": "块之间的重叠为什么能避免语义丢失？",
+  "expect_refusal": false,
+  "expected_section": "知识库切分策略",
+  "metric": "rerank",
+  "max_score": 0.9853,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9853
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 459,
+   "input_tokens": 881,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1304
+ },
+ {
+  "question": "文档切分遵循什么层级降级策略？",
+  "expect_refusal": false,
+  "expected_section": "知识库切分策略",
+  "metric": "rerank",
+  "max_score": 0.9915,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9915
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 556,
+   "input_tokens": 906,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1510
+ },
+ {
+  "question": "引用编号和检索片段之间是什么对应关系？",
+  "expect_refusal": false,
+  "expected_section": "引用与溯源",
+  "metric": "rerank",
+  "max_score": 0.9648,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9648
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 469,
+   "input_tokens": 837,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1772
+ },
+ {
+  "question": "qa_record 表记录的引用明细包含哪些信息？",
+  "expect_refusal": false,
+  "expected_section": "引用与溯源",
+  "metric": "rerank",
+  "max_score": 0.9736,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9736
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 649,
+   "input_tokens": 1200,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1867
+ },
+ {
+  "question": "拒答机制遵循哪八个字的原则？",
+  "expect_refusal": false,
+  "expected_section": "拒答机制",
+  "metric": "rerank",
+  "max_score": 0.4624,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.4624,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 350,
+   "input_tokens": 784,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1153
+ },
+ {
+  "question": "拒答阈值过低和过高分别有什么风险？",
+  "expect_refusal": false,
+  "expected_section": "拒答机制",
+  "metric": "rerank",
+  "max_score": 0.9936,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9936
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 4348,
+   "input_tokens": 868,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 5184
+ },
+ {
+  "question": "拒答阈值调优以哪两个指标双向达标为准？",
+  "expect_refusal": false,
+  "expected_section": "拒答机制",
+  "metric": "rerank",
+  "max_score": 0.9959,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9959
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1761,
+   "input_tokens": 870,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2789
+ },
+ {
+  "question": "API 密钥可以硬编码在源码里吗？",
+  "expect_refusal": false,
+  "expected_section": "API 安全",
+  "metric": "rerank",
+  "max_score": 0.9922,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "证据中未提及API密钥是否可以硬编码在源码里",
+   "judge_ms": 668
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "证据中未提及API密钥是否可以硬编码在源码里",
+   "latency_ms": 668,
+   "input_tokens": 1216,
+   "output_tokens": 24
+  },
+  "tag": "pos",
+  "wall_ms": 1505
+ },
+ {
+  "question": "密钥文件应该怎么排除在代码仓库之外？",
+  "expect_refusal": false,
+  "expected_section": "API 安全",
+  "metric": "rerank",
+  "max_score": 0.9176,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9176,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 353,
+   "input_tokens": 927,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1922
+ },
+ {
+  "question": "日志和数据库里会出现密钥明文吗？",
+  "expect_refusal": false,
+  "expected_section": "API 安全",
+  "metric": "rerank",
+  "max_score": 0.9703,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9703
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 378,
+   "input_tokens": 878,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1127
+ },
+ {
+  "question": "系统用了什么向量库和什么业务数据库？",
+  "expect_refusal": false,
+  "expected_section": "部署与运维",
+  "metric": "rerank",
+  "max_score": 0.9526,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9526
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 285,
+   "input_tokens": 904,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1172
+ },
+ {
+  "question": "为什么这套架构适合企业内网离线部署？",
+  "expect_refusal": false,
+  "expected_section": "部署与运维",
+  "metric": "rerank",
+  "max_score": 0.725,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.725,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 369,
+   "input_tokens": 906,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1174
+ },
+ {
+  "question": "运行日志写在哪个目录，记录了哪些内容？",
+  "expect_refusal": false,
+  "expected_section": "部署与运维",
+  "metric": "rerank",
+  "max_score": 0.9555,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9555
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 424,
+   "input_tokens": 879,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1323
+ },
+ {
+  "question": "这份知识库文档涵盖哪些核心概念，以什么形式组织？",
+  "expect_refusal": false,
+  "expected_section": "企业 AI 产品知识库（演示样例）",
+  "metric": "rerank",
+  "max_score": 0.9864,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9864
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 506,
+   "input_tokens": 790,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1744
+ },
+ {
+  "question": "系统支持哪四种文档格式的解析？",
+  "expect_refusal": false,
+  "expected_section": "正文",
+  "metric": "rerank",
+  "max_score": 0.9928,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9928
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 368,
+   "input_tokens": 823,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1313
+ },
+ {
+  "question": "v0.3.0 版本包含哪些核心能力？",
+  "expect_refusal": false,
+  "expected_section": "正文",
+  "metric": "rerank",
+  "max_score": 0.9992,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9992
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 343,
+   "input_tokens": 1088,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1228
+ },
+ {
+  "question": "简历写作规范文档是什么时候创建、什么时候更新的？",
+  "expect_refusal": false,
+  "expected_section": "简历写作规范",
+  "metric": "rerank",
+  "max_score": 0.9971,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9971
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 406,
+   "input_tokens": 756,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1290
+ },
+ {
+  "question": "为什么要建立统一的简历写作标准？",
+  "expect_refusal": false,
+  "expected_section": "一、背景",
+  "metric": "rerank",
+  "max_score": 0.9989,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9989
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 296,
+   "input_tokens": 875,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1097
+ },
+ {
+  "question": "简历推荐的七个部分按什么顺序排列？",
+  "expect_refusal": false,
+  "expected_section": "推荐结构（按顺序）",
+  "metric": "rerank",
+  "max_score": 0.9241,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9241,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 1,
+   "found": 1,
+   "coverage": 1.0,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 1,
+   "found": 1,
+   "coverage": 1.0,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 372,
+   "input_tokens": 1096,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1629
+ },
+ {
+  "question": "工作经历在简历中占多大比例？",
+  "expect_refusal": false,
+  "expected_section": "推荐结构（按顺序）",
+  "metric": "rerank",
+  "max_score": 0.7794,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7794,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 638,
+   "input_tokens": 1151,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1910
+ },
+ {
+  "question": "描述“创造/构建”类成果可以用哪些动词？",
+  "expect_refusal": false,
+  "expected_section": "动词开头（Power Verbs）",
+  "metric": "rerank",
+  "max_score": 0.8867,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.8867,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 414,
+   "input_tokens": 1102,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1256
+ },
+ {
+  "question": "简历数字化原则里，好的写法通常具备什么特征？",
+  "expect_refusal": false,
+  "expected_section": "数字化原则",
+  "metric": "rerank",
+  "max_score": 0.6635,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.6635,
+   "same_section": 3,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 555,
+   "input_tokens": 571,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1438
+ },
+ {
+  "question": "简历正文和标题的字号规范分别是多少？",
+  "expect_refusal": false,
+  "expected_section": "格式规范",
+  "metric": "rerank",
+  "max_score": 0.9607,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9607
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 464,
+   "input_tokens": 950,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1222
+ },
+ {
+  "question": "简历文件应该怎么命名？",
+  "expect_refusal": false,
+  "expected_section": "格式规范",
+  "metric": "rerank",
+  "max_score": 0.8384,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.8384,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 587,
+   "input_tokens": 883,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1672
+ },
+ {
+  "question": "不同经验年限的简历页数上限分别是多少？",
+  "expect_refusal": false,
+  "expected_section": "格式规范",
+  "metric": "rerank",
+  "max_score": 0.7624,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "不同经验年限的简历页数上限未明确写出",
+   "judge_ms": 453
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "不同经验年限的简历页数上限未明确写出",
+   "latency_ms": 453,
+   "input_tokens": 912,
+   "output_tokens": 20
+  },
+  "tag": "pos",
+  "wall_ms": 1451
+ },
+ {
+  "question": "ATS 是什么，它如何筛选简历？",
+  "expect_refusal": false,
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "metric": "rerank",
+  "max_score": 0.9697,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9697
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 319,
+   "input_tokens": 851,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1081
+ },
+ {
+  "question": "为了通过 ATS，简历要避免哪些排版元素？",
+  "expect_refusal": false,
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "metric": "rerank",
+  "max_score": 0.6869,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.6869,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 410,
+   "input_tokens": 823,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1284
+ },
+ {
+  "question": "应届生简历的重点和策略是什么？",
+  "expect_refusal": false,
+  "expected_section": "应届生/实习生",
+  "metric": "rerank",
+  "max_score": 0.9583,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9583
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 352,
+   "input_tokens": 685,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1203
+ },
+ {
+  "question": "1-3 年经验的简历每段经历要写几个量化成果？",
+  "expect_refusal": false,
+  "expected_section": "1-3 年经验",
+  "metric": "rerank",
+  "max_score": 0.9967,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9967
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 454,
+   "input_tokens": 1153,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1763
+ },
+ {
+  "question": "3-5 年经验的简历重点突出哪些能力？",
+  "expect_refusal": false,
+  "expected_section": "3-5 年经验",
+  "metric": "rerank",
+  "max_score": 0.9962,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9962
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 4,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 324,
+   "input_tokens": 689,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1340
+ },
+ {
+  "question": "5 年以上经验要强调哪些方面？",
+  "expect_refusal": false,
+  "expected_section": "5+ 年经验 / 高级",
+  "metric": "rerank",
+  "max_score": 0.9326,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9326,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 374,
+   "input_tokens": 1031,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1225
+ },
+ {
+  "question": "Bullet 改造示例里，Redis 方案把 QPS 提升到多少？",
+  "expect_refusal": false,
+  "expected_section": "简历 Bullet Point 改造示例",
+  "metric": "rerank",
+  "max_score": 0.9904,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "证据中未提及Redis方案具体提升的QPS数值",
+   "judge_ms": 672
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "证据中未提及Redis方案具体提升的QPS数值",
+   "latency_ms": 672,
+   "input_tokens": 725,
+   "output_tokens": 21
+  },
+  "tag": "pos",
+  "wall_ms": 1457
+ },
+ {
+  "question": "简历石沉大海通常是什么原因，怎么解决？",
+  "expect_refusal": false,
+  "expected_section": "四、踩坑记录",
+  "metric": "rerank",
+  "max_score": 0.9335,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9335,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 428,
+   "input_tokens": 950,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1288
+ },
+ {
+  "question": "投递时建议准备几个版本的简历？",
+  "expect_refusal": false,
+  "expected_section": "四、踩坑记录",
+  "metric": "rerank",
+  "max_score": 0.9159,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9159,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 359,
+   "input_tokens": 852,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1471
+ },
+ {
+  "question": "简历写作规范文档关联了哪个 Agent？",
+  "expect_refusal": false,
+  "expected_section": "五、关联资源",
+  "metric": "rerank",
+  "max_score": 0.6807,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.6807,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 307,
+   "input_tokens": 764,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1047
+ },
+ {
+  "question": "简历规范文档首次创建涵盖了哪些内容？",
+  "expect_refusal": false,
+  "expected_section": "迭代记录",
+  "metric": "rerank",
+  "max_score": 0.8647,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.8647,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 391,
+   "input_tokens": 753,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1138
+ },
+ {
+  "question": "一份文档从入库到生成带引用答案，中间要经过哪些环节？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.7175,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7175,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 314,
+   "input_tokens": 805,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1177
+ },
+ {
+  "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+  "expect_refusal": false,
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "metric": "rerank",
+  "max_score": 0.8958,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.8958,
+   "same_section": 3,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 2,
+   "found": 1,
+   "coverage": 0.5,
+   "missing": [
+    "格式规范#8"
+   ]
+  },
+  "usable_coverage": {
+   "required": 2,
+   "found": 1,
+   "coverage": 0.5,
+   "missing": [
+    "格式规范#8"
+   ],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 424,
+   "input_tokens": 856,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 3037
+ },
+ {
+  "question": "简历要写几页？",
+  "expect_refusal": false,
+  "expected_section": "格式规范",
+  "metric": "rerank",
+  "max_score": 0.9061,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9061,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 373,
+   "input_tokens": 909,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1625
+ },
+ {
+  "question": "密钥怎么管？",
+  "expect_refusal": false,
+  "expected_section": "API 安全",
+  "metric": "rerank",
+  "max_score": 0.6909,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "密钥管理的具体步骤或注意事项",
+   "judge_ms": 921
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "密钥管理的具体步骤或注意事项",
+   "latency_ms": 921,
+   "input_tokens": 827,
+   "output_tokens": 16
+  },
+  "tag": "pos",
+  "wall_ms": 1942
+ },
+ {
+  "question": "RAG 有什么用？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.9511,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9511
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 350,
+   "input_tokens": 805,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1198
+ },
+ {
+  "question": "Agent 是什么？",
+  "expect_refusal": false,
+  "expected_section": "Agent 智能体",
+  "metric": "rerank",
+  "max_score": 0.9729,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9729
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1564,
+   "input_tokens": 701,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2384
+ },
+ {
+  "question": "文档切分和向量化在入库流程里各处于什么位置？",
+  "expect_refusal": false,
+  "expected_section": "RAG 检索增强生成",
+  "metric": "rerank",
+  "max_score": 0.7106,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7106,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 352,
+   "input_tokens": 885,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1631
+ },
+ {
+  "question": "拒答机制和引用机制分别如何治理幻觉？",
+  "expect_refusal": false,
+  "expected_section": "大模型幻觉",
+  "metric": "rerank",
+  "max_score": 0.9893,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9893
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 3,
+   "found": 2,
+   "coverage": 0.6666666666666666,
+   "missing": [
+    "引用与溯源#12"
+   ]
+  },
+  "usable_coverage": {
+   "required": 3,
+   "found": 2,
+   "coverage": 0.6666666666666666,
+   "missing": [
+    "引用与溯源#12"
+   ],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 311,
+   "input_tokens": 852,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1193
+ },
+ {
+  "question": "简历的格式规范和 ATS 优化对文件格式的要求一致吗？",
+  "expect_refusal": false,
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "metric": "rerank",
+  "max_score": 0.7663,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7663,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 2,
+   "found": 2,
+   "coverage": 1.0,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 2,
+   "found": 1,
+   "coverage": 0.5,
+   "missing": [
+    "格式规范#8"
+   ],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 392,
+   "input_tokens": 861,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 1213
+ },
+ {
+  "question": "简历里“技能与证书”和“其他”两部分分别包含什么？",
+  "expect_refusal": false,
+  "expected_section": "推荐结构（按顺序）",
+  "metric": "rerank",
+  "max_score": 0.8279,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.8279,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 1504,
+   "input_tokens": 1270,
+   "output_tokens": 9
+  },
+  "tag": "pos",
+  "wall_ms": 2408
+ },
+ {
+  "question": "北京今天天气怎么样？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3206
+ },
+ {
+  "question": "如何办理护照？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0002,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0002
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2830
+ },
+ {
+  "question": "光合作用的化学方程式是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0008,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0008
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3562
+ },
+ {
+  "question": "推荐几部科幻电影。",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.015,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.015
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3154
+ },
+ {
+  "question": "感冒了吃什么药好得快？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0001,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0001
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3291
+ },
+ {
+  "question": "2026 年诺贝尔文学奖得主是谁？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0024,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0024
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2893
+ },
+ {
+  "question": "系统支持切换到 Pinecone 或 Milvus 吗？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0025,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0025
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3236
+ },
+ {
+  "question": "系统的 QPS 上限是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.3327,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.3327
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3177
+ },
+ {
+  "question": "除了 deepseek-chat，还支持哪些大语言模型？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.014,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.014
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2664
+ },
+ {
+  "question": "知识库最多能存多少份文档？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0331,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0331
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2968
+ },
+ {
+  "question": "系统是否支持多租户隔离？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0063,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0063
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2858
+ },
+ {
+  "question": "知识库支持哪些语言的文档？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7856,
+  "refused": true,
+  "refuse_signal": {
+   "by": "scope_miss",
+   "max_score": 0.7856,
+   "same_section": 2,
+   "hit": true,
+   "reason": "attribute_absent",
+   "attribute": "语言",
+   "grounding": 1.0,
+   "grounding_terms": [
+    "知识库",
+    "文档"
+   ]
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3374
+ },
+ {
+  "question": "有没有配套的移动端 App？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0007,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0007
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2585
+ },
+ {
+  "question": "系统通过了哪些安全认证？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0089,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0089
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2797
+ },
+ {
+  "question": "我们公司去年的营收是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0051,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0051
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3239
+ },
+ {
+  "question": "我们部门今年的 KPI 目标是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0016,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0016
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2970
+ },
+ {
+  "question": "公司内部的报销流程是怎样的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0006,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0006
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 3315
+ },
+ {
+  "question": "我们团队现在还有几个编制空缺？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0005,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0005
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2587
+ },
+ {
+  "question": "公司的客户合同一般存放在哪里？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0015,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0015
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2363
+ },
+ {
+  "question": "我们产品的付费转化率是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0012,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0012
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "neg",
+  "wall_ms": 2913
+ },
+ {
+  "question": "接入 RAG 后幻觉率降低了多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9146,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "具体降低了多少",
+   "judge_ms": 2007
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "具体降低了多少",
+   "latency_ms": 2007,
+   "input_tokens": 847,
+   "output_tokens": 12
+  },
+  "tag": "H",
+  "wall_ms": 2811
+ },
+ {
+  "question": "拒答阈值网格调优时步长是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9124,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "步长的具体数值",
+   "judge_ms": 2865
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "步长的具体数值",
+   "latency_ms": 2865,
+   "input_tokens": 809,
+   "output_tokens": 13
+  },
+  "tag": "H",
+  "wall_ms": 3736
+ },
+ {
+  "question": "简历写作规范文档一共有多少字？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.8139,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "文档字数",
+   "judge_ms": 1117
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "文档字数",
+   "latency_ms": 1117,
+   "input_tokens": 968,
+   "output_tokens": 12
+  },
+  "tag": "H",
+  "wall_ms": 1921
+ },
+ {
+  "question": "RAG 支持哪些向量检索算法？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7488,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "缺少 RAG 支持的向量检索算法信息",
+   "judge_ms": 4666
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "缺少 RAG 支持的向量检索算法信息",
+   "latency_ms": 4666,
+   "input_tokens": 859,
+   "output_tokens": 21
+  },
+  "tag": "H",
+  "wall_ms": 5508
+ },
+ {
+  "question": "Chroma 的持久化目录在哪里？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.6624,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "Chroma的持久化目录位置",
+   "judge_ms": 712
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "Chroma的持久化目录位置",
+   "latency_ms": 712,
+   "input_tokens": 1052,
+   "output_tokens": 16
+  },
+  "tag": "H",
+  "wall_ms": 1773
+ },
+ {
+  "question": "简历支持哪些导出格式？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5329,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "缺少具体导出格式信息",
+   "judge_ms": 530
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "缺少具体导出格式信息",
+   "latency_ms": 530,
+   "input_tokens": 969,
+   "output_tokens": 15
+  },
+  "tag": "H",
+  "wall_ms": 1354
+ },
+ {
+  "question": "向量维度 1024 是怎么选定的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5427,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "证据中未提及1024维度选定的具体原因",
+   "judge_ms": 819
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "证据中未提及1024维度选定的具体原因",
+   "latency_ms": 819,
+   "input_tokens": 890,
+   "output_tokens": 21
+  },
+  "tag": "H",
+  "wall_ms": 2163
+ },
+ {
+  "question": "简历写作规范是谁制定的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.4285,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及制定者",
+   "judge_ms": 600
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及制定者",
+   "latency_ms": 600,
+   "input_tokens": 750,
+   "output_tokens": 13
+  },
+  "tag": "H",
+  "wall_ms": 1493
+ },
+ {
+  "question": "智能体支持哪些规划策略？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.4755,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "证据中未提及智能体支持的规划策略",
+   "judge_ms": 583
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "证据中未提及智能体支持的规划策略",
+   "latency_ms": 583,
+   "input_tokens": 730,
+   "output_tokens": 19
+  },
+  "tag": "H",
+  "wall_ms": 1511
+ },
+ {
+  "question": "知识库支持哪些文档解析器？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9605,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9605
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 2,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 444,
+   "input_tokens": 764,
+   "output_tokens": 9
+  },
+  "tag": "H",
+  "wall_ms": 1357
+ },
+ {
+  "question": "运行日志 logs 目录中的日志文件保留多少天？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0491,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0491
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 3150
+ },
+ {
+  "question": "系统部署与运维支持哪些操作系统？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5173,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "证据中未提及支持的操作系统",
+   "judge_ms": 548
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "证据中未提及支持的操作系统",
+   "latency_ms": 548,
+   "input_tokens": 1186,
+   "output_tokens": 16
+  },
+  "tag": "L",
+  "wall_ms": 1494
+ },
+ {
+  "question": "API 密钥建议多久轮换一次？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0804,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0804
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2926
+ },
+ {
+  "question": "知识库切分策略是用哪个开源库实现的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5262,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及使用哪个开源库实现知识库切分策略",
+   "judge_ms": 831
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及使用哪个开源库实现知识库切分策略",
+   "latency_ms": 831,
+   "input_tokens": 909,
+   "output_tokens": 21
+  },
+  "tag": "L",
+  "wall_ms": 1898
+ },
+ {
+  "question": "溯源审计的 qa_record 表建在哪个数据库文件里？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9388,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及qa_record表建在哪个数据库文件里",
+   "judge_ms": 584
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及qa_record表建在哪个数据库文件里",
+   "latency_ms": 584,
+   "input_tokens": 866,
+   "output_tokens": 20
+  },
+  "tag": "L",
+  "wall_ms": 1478
+ },
+ {
+  "question": "Agent 智能体的意图分类路由使用哪个模型？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9625,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及具体模型",
+   "judge_ms": 443
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及具体模型",
+   "latency_ms": 443,
+   "input_tokens": 737,
+   "output_tokens": 13
+  },
+  "tag": "L",
+  "wall_ms": 1295
+ },
+ {
+  "question": "Agent 智能体最多支持注册多少个工具？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.2161,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.2161
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2448
+ },
+ {
+  "question": "大模型幻觉的评测指标是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.6349,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "大模型幻觉的评测指标",
+   "judge_ms": 717
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "大模型幻觉的评测指标",
+   "latency_ms": 717,
+   "input_tokens": 809,
+   "output_tokens": 16
+  },
+  "tag": "L",
+  "wall_ms": 1966
+ },
+ {
+  "question": "RAG 拼装提示词用的模板放在哪个文件？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0848,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0848
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2396
+ },
+ {
+  "question": "Embedding 向量化单次最多支持多少条文本？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.2812,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.2812
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2562
+ },
+ {
+  "question": "文档切分的块大小 600 字符是在多少道评测题上调优得到的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9743,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及600字符块大小的调优评测题数",
+   "judge_ms": 1091
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及600字符块大小的调优评测题数",
+   "latency_ms": 1091,
+   "input_tokens": 870,
+   "output_tokens": 23
+  },
+  "tag": "L",
+  "wall_ms": 1920
+ },
+ {
+  "question": "引用编号在页面上用什么样式展示？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.1811,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.1811
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2470
+ },
+ {
+  "question": "拒答阈值网格调优共尝试了多少个候选阈值？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5575,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及网格调优尝试了多少个候选阈值",
+   "judge_ms": 6386
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及网格调优尝试了多少个候选阈值",
+   "latency_ms": 6386,
+   "input_tokens": 812,
+   "output_tokens": 20
+  },
+  "tag": "L",
+  "wall_ms": 7317
+ },
+ {
+  "question": "部署时使用的 Chroma 版本号是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.126,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.126
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2311
+ },
+ {
+  "question": "切分时段落句子词的降级用的是哪个分隔符库？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7438,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及降级用的分隔符库",
+   "judge_ms": 713
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及降级用的分隔符库",
+   "latency_ms": 713,
+   "input_tokens": 982,
+   "output_tokens": 19
+  },
+  "tag": "L",
+  "wall_ms": 1877
+ },
+ {
+  "question": "会话记忆持久化依赖 LangGraph 的哪个版本？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0123,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0123
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2503
+ },
+ {
+  "question": "知识库切分后每个块保留的元数据字段名是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7461,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及具体元数据字段名",
+   "judge_ms": 662
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及具体元数据字段名",
+   "latency_ms": 662,
+   "input_tokens": 885,
+   "output_tokens": 16
+  },
+  "tag": "L",
+  "wall_ms": 1501
+ },
+ {
+  "question": "拒答阈值网格调优所用的评测集名称是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9577,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "未提及评测集名称",
+   "judge_ms": 1072
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "未提及评测集名称",
+   "latency_ms": 1072,
+   "input_tokens": 812,
+   "output_tokens": 14
+  },
+  "tag": "L",
+  "wall_ms": 1874
+ },
+ {
+  "question": "知识库切分时块大小从 800 收敛到 600，依据的指标是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9874,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "收敛到600的依据指标",
+   "judge_ms": 571
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "收敛到600的依据指标",
+   "latency_ms": 571,
+   "input_tokens": 879,
+   "output_tokens": 17
+  },
+  "tag": "L",
+  "wall_ms": 1571
+ },
+ {
+  "question": "拒答阈值调优要求命中率达到多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9916,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9916
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 474,
+   "input_tokens": 808,
+   "output_tokens": 9
+  },
+  "tag": "L",
+  "wall_ms": 1287
+ },
+ {
+  "question": "Chroma 向量库采用什么索引类型？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.3155,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.3155
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2701
+ },
+ {
+  "question": "RAG 检索阶段 topK 的默认值是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.4344,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "RAG 检索阶段 topK 的默认值",
+   "judge_ms": 666
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "RAG 检索阶段 topK 的默认值",
+   "latency_ms": 666,
+   "input_tokens": 854,
+   "output_tokens": 21
+  },
+  "tag": "L",
+  "wall_ms": 1444
+ },
+ {
+  "question": "Agent 意图分类的检索相似度阈值是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7128,
+  "refused": true,
+  "refuse_signal": {
+   "by": "answerability",
+   "missing": "Agent 意图分类的检索相似度阈值",
+   "judge_ms": 549
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": false,
+   "missing": "Agent 意图分类的检索相似度阈值",
+   "latency_ms": 549,
+   "input_tokens": 767,
+   "output_tokens": 21
+  },
+  "tag": "L",
+  "wall_ms": 1606
+ },
+ {
+  "question": "部署与运维中配置层支持哪些配置文件格式？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9471,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9471,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": {
+   "answerable": true,
+   "missing": "",
+   "latency_ms": 389,
+   "input_tokens": 856,
+   "output_tokens": 9
+  },
+  "tag": "L",
+  "wall_ms": 1235
+ }
+]

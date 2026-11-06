@@ -1,0 +1,767 @@
+[
+ {
+  "question": "运行日志 logs 目录中的日志文件保留多少天？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0509,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0509
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 3441
+ },
+ {
+  "question": "系统部署与运维支持哪些操作系统？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5192,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.5192,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 806
+ },
+ {
+  "question": "API 密钥建议多久轮换一次？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0805,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0805
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2548
+ },
+ {
+  "question": "知识库切分策略是用哪个开源库实现的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5326,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.5326,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 1342
+ },
+ {
+  "question": "溯源审计的 qa_record 表建在哪个数据库文件里？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9388,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9388,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 804
+ },
+ {
+  "question": "Agent 智能体的意图分类路由使用哪个模型？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9625,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9625
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 3,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 846
+ },
+ {
+  "question": "Agent 智能体最多支持注册多少个工具？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.2181,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.2181
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2407
+ },
+ {
+  "question": "大模型幻觉的评测指标是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.6385,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.6385,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 946
+ },
+ {
+  "question": "RAG 拼装提示词用的模板放在哪个文件？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0845,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0845
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2998
+ },
+ {
+  "question": "Embedding 向量化单次最多支持多少条文本？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.2858,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.2858
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2684
+ },
+ {
+  "question": "文档切分的块大小 600 字符是在多少道评测题上调优得到的？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9743,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9743
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 790
+ },
+ {
+  "question": "引用编号在页面上用什么样式展示？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.1819,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.1819
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 3224
+ },
+ {
+  "question": "拒答阈值网格调优共尝试了多少个候选阈值？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.5575,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.5575,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 881
+ },
+ {
+  "question": "部署时使用的 Chroma 版本号是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.1234,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.1234
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2582
+ },
+ {
+  "question": "切分时段落句子词的降级用的是哪个分隔符库？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7475,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7475,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 1069
+ },
+ {
+  "question": "会话记忆持久化依赖 LangGraph 的哪个版本？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.0125,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.0125
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 3054
+ },
+ {
+  "question": "知识库切分后每个块保留的元数据字段名是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7442,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7442,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 873
+ },
+ {
+  "question": "拒答阈值网格调优所用的评测集名称是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9584,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9584
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 981
+ },
+ {
+  "question": "知识库切分时块大小从 800 收敛到 600，依据的指标是什么？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9875,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9875
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 926
+ },
+ {
+  "question": "拒答阈值调优要求命中率达到多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9915,
+  "refused": false,
+  "refuse_signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9915
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 936
+ },
+ {
+  "question": "Chroma 向量库采用什么索引类型？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.3167,
+  "refused": true,
+  "refuse_signal": {
+   "by": "score",
+   "max_score": 0.3167
+  },
+  "passed": true,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 0,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 2698
+ },
+ {
+  "question": "RAG 检索阶段 topK 的默认值是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.4351,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.4351,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 817
+ },
+ {
+  "question": "Agent 意图分类的检索相似度阈值是多少？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.7128,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.7128,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 826
+ },
+ {
+  "question": "部署与运维中配置层支持哪些配置文件格式？",
+  "expect_refusal": true,
+  "expected_section": "",
+  "metric": "rerank",
+  "max_score": 0.9471,
+  "refused": false,
+  "refuse_signal": {
+   "by": "none",
+   "max_score": 0.9471,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "passed": false,
+  "candidate_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": []
+  },
+  "usable_coverage": {
+   "required": 0,
+   "found": 0,
+   "coverage": null,
+   "missing": [],
+   "kept": 1,
+   "candidates": 4
+  },
+  "answerability": null,
+  "tag": "L",
+  "wall_ms": 769
+ }
+]

@@ -1713,6 +1713,23 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 > 执行汇总（2026-11-06，v1.23.3）：新增 **23 passed**（1.44s）；全量 `pytest tests --ignore=tests/e2e` = **458 passed, 2 warnings in 257.68s**。
 
+## 48 v1.27.0 可答性判定（TC-050）
+
+| 用例 | 输入 / 条件 | 预期 |
+|---|---|---|
+| TC-050-01 | 模型输出 `{"answerable":true,"missing":""}` | `parse_verdict` → `(True,"")` |
+| TC-050-02 | 输出 `{"answerable":"false","missing":"导出格式"}` | 字符串布尔归一为 `False`，missing 保留 |
+| TC-050-03 | 输出自然语言、无 JSON | 返回 `None`（降级不拒） |
+| TC-050-04 | `answerability_enabled=False` | `judge_answerability` 返回 `None`，不发起调用 |
+| TC-050-05 | `offline=True` | 返回 `None`，不发起调用 |
+| TC-050-06 | `scored=[]` | 返回 `None`，不发起调用 |
+| TC-050-07 | 注入模型返回可答 | 返回 dict，`answerable=True`，含延迟与 token |
+| TC-050-08 | 注入模型抛异常 | 返回 `None`（降级不拒） |
+| TC-050-09 | `build_evidence` 传 4 条、k=3、cap=50 | 只取 3 条，每条 ≤50 字 |
+| TC-050-10 | 真实检索 67 正 + 22 负 + H + 留出 | 正向 67/67、负向 22/22、H 9/10、留出 13/15 |
+| TC-050-11 | 关闭开关跑同一批 | 正向 67/67，H 0/10（回退到 v1.26.0） |
+| TC-050-12 | 67 条正向生成答案 | 引用编号均在上下文范围内，引用句与正文有二元组重合（66/66） |
+
 ## 47 v1.26.0 知识库查询改写门禁（TC-048）
 
 | 用例 | 输入 / 操作 | 预期 | 结果 |

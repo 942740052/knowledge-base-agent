@@ -115,6 +115,23 @@ class Config:
     query_expand_timeout_s: float = 8.0   # 改写 LLM 超时（秒）：失败即降级原链路
     query_expand_max_chars: int = 120     # 改写结果长度上限（超长视为异常输出，弃用）
 
+    # --- 可答性判定（v1.27.0，FR-050）---
+    # 只对「已有检索结果、准备作答」的 kb 请求执行，位置在 V-01 / clarify /
+    # 拒答合议 / 查询改写之后；附件分支豁免（用户已指定答案来源），
+    # @mention 不豁免（只限定范围，不保证范围内有答案）。
+    # 判据：证据是否显式陈述问题所问的答案槽（不看词覆盖/分数）。
+    # 失败（关闭/离线/超时/异常/解析失败）一律降级为「不拒」——回退既有行为，
+    # 不能把一次模型抖动放大成全站拒答。关闭开关即完全回退 v1.26.0 现状。
+    answerability_enabled: bool = True
+    # 小模型 + 小输出：判定是二分类 + 缺失项抽取，不需要强推理。
+    # 带 "/" 视为 SiliconFlow 模型 id（复用已有 embedding/rerank 凭据，
+    # 不新增供应商）；不带 "/" 走 get_chat_model（deepseek-* 对照用）。
+    answerability_model: str = "Qwen/Qwen2.5-14B-Instruct"
+    answerability_timeout_s: float = 3.0   # 单次判定超时（秒），超时按「不拒」降级
+    answerability_max_tokens: int = 48     # 只输出一行 JSON
+    answerability_evidence_k: int = 3      # 判定最多看前 3 条片段（控制输入 token；实测 3 条已覆盖全部正向答案）
+    answerability_evidence_chars: int = 650  # 单条片段截断（覆盖父块 600 字，避免截断答案）
+
     # --- 评测集管理（v1.22.0，FR-039） ---
     eval_set_max_items: int = 200           # 单个评测集条目上限
     eval_set_name_max_len: int = 64         # 评测集名称长度上限（1–64）
