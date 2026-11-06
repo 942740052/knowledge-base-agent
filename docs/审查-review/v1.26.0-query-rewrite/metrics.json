@@ -1,0 +1,257 @@
+{
+ "groups": {
+  "A": {
+   "pos_hit": 66,
+   "pos_total": 67,
+   "neg_refused": 22,
+   "neg_total": 22,
+   "near_refused": 0,
+   "near_total": 10,
+   "syn_cross": 4,
+   "syn_total": 10,
+   "syn_hit": 4,
+   "p61": 0.0843,
+   "llm_tokens_mean": 0,
+   "rerank_chars_mean": 3313.0,
+   "rerank_calls_mean": 1
+  },
+  "B": {
+   "pos_hit": 65,
+   "pos_total": 67,
+   "neg_refused": 22,
+   "neg_total": 22,
+   "near_refused": 2,
+   "near_total": 10,
+   "syn_cross": 8,
+   "syn_total": 10,
+   "syn_hit": 8,
+   "p61": 0.8195,
+   "llm_tokens_mean": 230.2,
+   "rerank_chars_mean": 3424.0,
+   "rerank_calls_mean": 1
+  },
+  "C": {
+   "pos_hit": 67,
+   "pos_total": 67,
+   "neg_refused": 22,
+   "neg_total": 22,
+   "near_refused": 2,
+   "near_total": 10,
+   "syn_cross": 8,
+   "syn_total": 10,
+   "syn_hit": 8,
+   "p61": 0.5101,
+   "llm_tokens_mean": 232.6,
+   "rerank_chars_mean": 9820.0,
+   "rerank_calls_mean": 3
+  },
+  "D": {
+   "pos_hit": 65,
+   "pos_total": 67,
+   "neg_refused": 15,
+   "neg_total": 22,
+   "near_refused": 0,
+   "near_total": 10,
+   "syn_cross": 10,
+   "syn_total": 10,
+   "syn_hit": 10,
+   "p61": 0.6167,
+   "llm_tokens_mean": 249.5,
+   "rerank_chars_mean": 3630.0,
+   "rerank_calls_mean": 1
+  }
+ },
+ "gated": {
+  "A": {
+   "pos_hit": 66,
+   "pos_total": 67,
+   "neg_refused": 22,
+   "neg_total": 22,
+   "near_refused": 0,
+   "near_total": 10,
+   "syn_cross": 4,
+   "syn_total": 10,
+   "syn_hit": 4,
+   "p61": 0.0843
+  },
+  "B": {
+   "pos_hit": 67,
+   "pos_total": 67,
+   "neg_refused": 22,
+   "neg_total": 22,
+   "near_refused": 0,
+   "near_total": 10,
+   "syn_cross": 8,
+   "syn_total": 10,
+   "syn_hit": 8,
+   "p61": 0.8195
+  },
+  "C": {
+   "pos_hit": 67,
+   "pos_total": 67,
+   "neg_refused": 22,
+   "neg_total": 22,
+   "near_refused": 0,
+   "near_total": 10,
+   "syn_cross": 8,
+   "syn_total": 10,
+   "syn_hit": 8,
+   "p61": 0.5101
+  },
+  "D": {
+   "pos_hit": 67,
+   "pos_total": 67,
+   "neg_refused": 17,
+   "neg_total": 22,
+   "near_refused": 0,
+   "near_total": 10,
+   "syn_cross": 10,
+   "syn_total": 10,
+   "syn_hit": 10,
+   "p61": 0.6167
+  }
+ },
+ "flips": {
+  "A": {
+   "neg_released": [],
+   "near_released": [],
+   "pos_hurt": []
+  },
+  "B": {
+   "neg_released": [],
+   "near_released": [],
+   "pos_hurt": [
+    {
+     "qid": "P33",
+     "question": "日志和数据库里会出现密钥明文吗？",
+     "a": 0.9698,
+     "g": 0.342,
+     "a_hit": true,
+     "g_hit": true
+    },
+    {
+     "qid": "P56",
+     "question": "简历石沉大海通常是什么原因，怎么解决？",
+     "a": 0.9322,
+     "g": 0.0443,
+     "a_hit": true,
+     "g_hit": true
+    }
+   ]
+  },
+  "C": {
+   "neg_released": [],
+   "near_released": [],
+   "pos_hurt": []
+  },
+  "D": {
+   "neg_released": [
+    {
+     "qid": "N72",
+     "question": "光合作用的化学方程式是什么？",
+     "a": 0.0008,
+     "g": 0.9804,
+     "signal_a": "score",
+     "signal_g": "high_confidence"
+    },
+    {
+     "qid": "N77",
+     "question": "系统的 QPS 上限是多少？",
+     "a": 0.3343,
+     "g": 0.8349,
+     "signal_a": "score",
+     "signal_g": "none"
+    },
+    {
+     "qid": "N78",
+     "question": "除了 deepseek-chat，还支持哪些大语言模型？",
+     "a": 0.0138,
+     "g": 0.9009,
+     "signal_a": "score",
+     "signal_g": "none"
+    },
+    {
+     "qid": "N79",
+     "question": "知识库最多能存多少份文档？",
+     "a": 0.0331,
+     "g": 0.8795,
+     "signal_a": "score",
+     "signal_g": "none"
+    },
+    {
+     "qid": "N81",
+     "question": "知识库支持哪些语言的文档？",
+     "a": 0.7924,
+     "g": 0.9618,
+     "signal_a": "scope_miss",
+     "signal_g": "high_confidence"
+    },
+    {
+     "qid": "N84",
+     "question": "我们公司去年的营收是多少？",
+     "a": 0.0052,
+     "g": 0.7944,
+     "signal_a": "score",
+     "signal_g": "none"
+    },
+    {
+     "qid": "N89",
+     "question": "我们产品的付费转化率是多少？",
+     "a": 0.0012,
+     "g": 0.398,
+     "signal_a": "score",
+     "signal_g": "none"
+    }
+   ],
+   "near_released": [],
+   "pos_hurt": [
+    {
+     "qid": "P44",
+     "question": "描述“创造/构建”类成果可以用哪些动词？",
+     "a": 0.8867,
+     "g": 0.4236,
+     "a_hit": true,
+     "g_hit": false
+    },
+    {
+     "qid": "P58",
+     "question": "简历写作规范文档关联了哪个 Agent？",
+     "a": 0.6797,
+     "g": 0.9595,
+     "a_hit": true,
+     "g_hit": false
+    }
+   ]
+  }
+ },
+ "latency": {
+  "A": {
+   "p50": 1.0,
+   "p95": 1.312,
+   "mean": 1.055,
+   "max": 1.391,
+   "n": 12
+  },
+  "B": {
+   "p50": 2.03,
+   "p95": 2.323,
+   "mean": 2.002,
+   "max": 2.461,
+   "n": 12
+  },
+  "C": {
+   "p50": 3.932,
+   "p95": 4.358,
+   "mean": 4.036,
+   "max": 4.482,
+   "n": 12
+  },
+  "D": {
+   "p50": 2.103,
+   "p95": 2.197,
+   "mean": 2.105,
+   "max": 2.722,
+   "n": 12
+  }
+ }
+}

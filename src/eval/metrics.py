@@ -19,6 +19,7 @@ from eval.completeness import (block_coverage, coverage_rate, required_blocks,
                                usable_block_coverage)
 from eval.dataset import EvalItem
 from guard.refuse import should_refuse_multi
+from qa.query_expand import expand_and_retrieve
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 
 
@@ -67,6 +68,28 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
     # v1.24.0：多信号合议（基础阈值 + 近域能力维度未收录），与 chat 链路同口径
     refused, refuse_signal = should_refuse_multi(
         item.question, scored, threshold, config)
+    # v1.26.0（FR-048）：与 chat 链路同口径的查询改写兜底——仅当基础检索判定
+    # 拒答时，用「文档式问法」再检索一次；改写结果跨阈才替换判定依据。
+    # 评测仍以同一套 retrieval + 拒答口径为准，不引入独立打分逻辑。
+    if refused and config.query_expand_enabled:
+        try:
+            hit_x = expand_and_retrieve(
+                item.question,
+                lambda q: hybrid_retrieve(q, collection, config, *hybrid_ctx),
+                config,
+            )
+            if hit_x:
+                _, scored_x, metric_x = hit_x
+                thr_x = (config.rerank_refuse_threshold if metric_x == "rerank"
+                         else config.effective_refuse_threshold)
+                refused_x, signal_x = should_refuse_multi(
+                    item.question, scored_x, thr_x, config)
+                if not refused_x:
+                    scored, metric, threshold = scored_x, metric_x, thr_x
+                    refused, refuse_signal = False, signal_x
+                    max_score = max((s for _, s in scored), default=0.0)
+        except Exception:  # noqa: BLE001 —— 增强路径失败按基础检索判定
+            pass
 
     if item.expect_refusal:
         ok = refused  # 拒答题：系统拒答 = 正确

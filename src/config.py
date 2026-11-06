@@ -107,6 +107,14 @@ class Config:
     clarify_slot_whitelist: str = "标准,额度,上限,目标,比例,期限"  # 缺参数白名单（逗号分隔）
     clarify_llm_polish: bool = False        # 反问话术 LLM 润色（默认关：纯模板，零延迟零 token）
 
+    # --- 知识库查询改写（v1.26.0，FR-048）---
+    # 只作用于「即将拒答的兜底带」：基础检索最高分 < 阈值、且已通过 V-01
+    # 内部问题 / 严格库 / mixed 转 web / 检索恒空 / clarify 判定之后。
+    # @ 限定与附件在场显式豁免（用户已指定范围，不扩写）。关闭即完全回退现状。
+    query_expand_enabled: bool = True
+    query_expand_timeout_s: float = 8.0   # 改写 LLM 超时（秒）：失败即降级原链路
+    query_expand_max_chars: int = 120     # 改写结果长度上限（超长视为异常输出，弃用）
+
     # --- 评测集管理（v1.22.0，FR-039） ---
     eval_set_max_items: int = 200           # 单个评测集条目上限
     eval_set_name_max_len: int = 64         # 评测集名称长度上限（1–64）
@@ -291,12 +299,17 @@ def get_chat_model(cfg: Config, overrides: dict | None = None):
     离线模式返回模板式假模型，支持 stream 流式接口，全链路无 API。
     overrides（v1.8.2）：智能体级采样参数（temperature / top_p /
     max_tokens），覆盖 .env 全局值；None 键保持全局默认。
+    v1.26.0：overrides 支持 timeout（秒）——查询改写属兜底增强路径，
+    必须有短超时，避免慢接口把知识库检索拖成分钟级。
     """
     if cfg.offline:
         from utils.offline import OfflineChatModel
         return OfflineChatModel()
     from langchain_openai import ChatOpenAI
     ov = overrides or {}
+    extra = {}
+    if ov.get("timeout"):
+        extra["timeout"] = float(ov["timeout"])
     return ChatOpenAI(
         model=cfg.chat_model,
         api_key=cfg.deepseek_api_key,
@@ -306,6 +319,7 @@ def get_chat_model(cfg: Config, overrides: dict | None = None):
             ov.get("temperature", cfg.chat_temperature),
             ov.get("top_p"), ov.get("max_tokens"),
         ),
+        **extra,
     )
 
 

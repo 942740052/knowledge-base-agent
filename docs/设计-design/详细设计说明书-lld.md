@@ -3006,3 +3006,68 @@ def _load_employees() -> list[dict]  # 读 employee 表（cfg.db_path_abs），�
 - 全量 pytest 回归 + 实跑：员工查询（真实库）、日期差、汇率 USD→CNY、100 磅=公斤、计算器 MCP 经数据分析师路由。
 
 > 签名：ZCode（AI 会话）· 用户拍板记录：四项全选（修复现有 + 日期运算 + 汇率 + 单位换算），2026-11-06。
+
+### 6.19 v1.26.0 知识库查询改写门禁（FR-048）
+
+#### 6.19.1 模块与职责边界
+
+新增 `src/qa/query_expand.py`，与既有 `agent.rewrite_node`（多轮指代消解）职责分离：
+
+| 模块 | 触发时机 | 作用 |
+|---|---|---|
+| `agent.rewrite_node` | 每轮问答前 | 用会话历史补全指代（「它/那个」→ 实体），产出主链路 query |
+| `qa/query_expand.py` | **仅基础检索判定拒答后** | 把问句换成「主题＋要求」的文档式问法，再检索一次；不写回会话、不改上下文 |
+
+#### 6.19.2 调用链与插入位置
+
+```
+classify_node
+  ├─ V-01 内部组织问题 → refuse（不扩展）
+  ├─ 严格库 / mixed 转 web / 检索恒空 → 各自分支（不扩展）
+  ├─ clarify 判定 → clarify（不扩展）
+  ├─ 基础检索 + should_refuse_multi
+  │    └─ refused=True 且 query_expand_enabled 且无附件且无 @mention
+  │         → expand_and_retrieve(question, hybrid_retrieve 绑定闭包)
+  │         → 改写句重新 should_refuse_multi
+  │              ├─ 未拒 → route=kb，context=prune_low_score(改写检索结果)
+  │              └─ 仍拒 → 维持原拒答/兜底
+  └─ 兜底日志
+```
+
+显式豁免：`attachment_docs` 非空、`mentions` 非空。二者表示用户已指定检索范围，改写会破坏范围约束。
+
+#### 6.19.3 接口
+
+```python
+expand_query(question: str, cfg, model=None) -> str | None
+expand_and_retrieve(question: str, retrieve, cfg, model=None)
+    -> tuple[str, list[tuple[Document, float]], str] | None
+```
+
+- `retrieve: (query) -> (scored, metric)`：由调用方绑定 `collection / hybrid_ctx / visible / collections`，保证**只有 query 被替换**；
+- 返回 `None` 表示不扩展（开关关闭/离线/异常/空/超长/等价）。
+
+#### 6.19.4 配置
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `query_expand_enabled` | `True` | `False` 完全回退 v1.25.0 行为 |
+| `query_expand_timeout_s` | `8.0` | 改写模型超时；`get_chat_model` 支持 `overrides["timeout"]` |
+| `query_expand_max_chars` | `120` | 改写输出上限，超长视为不可用 |
+
+#### 6.19.5 降级、引用与上下文一致性
+
+- 改写模型异常/超时 → `None`，原链路照常拒答，不阻断可用性；
+- 改写只进检索请求：`Document` 仍是库内原始块，引用编号与出处指向真实被使用片段；
+- 扩展词不写入 `context`、不写入会话消息、不影响 `citation_min_score_ratio` 过滤；
+- 二次判定沿用同一 `should_refuse_multi` 与阈值，不新增/下调任何判据。
+
+#### 6.19.6 评测同口径
+
+`src/eval/metrics.py::_judge`：基础检索判定拒答且 `query_expand_enabled` 时，按与 chat 相同的 `expand_and_retrieve` 重检索；仅当改写后不再拒答才替换 `scored/metric/threshold/refused/refuse_signal` 并重算 `max_score`；异常按基础检索结果计。
+
+#### 6.19.7 验证
+
+- `tests/test_v1260_query_expand.py` 14 条（开关/离线/异常/清洗/超长/等价/参数透传/图路由抬升/关闭回退）；
+- 109 题 × A/B/C/D 实验与 89 题在线评测数据落 `docs/审查-review/v1.26.0-query-rewrite/`；
+- 全量回归：pytest 458 passed、build 1.13s、E2E 18 passed。

@@ -1,0 +1,410 @@
+[
+ {
+  "qid": "P61",
+  "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+  "groups": {
+   "A": {
+    "total_s": 1.391,
+    "t_retrieval_s": 1.391,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3082
+   },
+   "B": {
+    "total_s": 2.323,
+    "t_retrieval_s": 1.426,
+    "t_llm_s": 0.897,
+    "rerank_calls": 1,
+    "rerank_chars": 3091
+   },
+   "C": {
+    "total_s": 4.212,
+    "t_retrieval_s": 3.001,
+    "t_llm_s": 1.211,
+    "rerank_calls": 3,
+    "rerank_chars": 9719
+   },
+   "D": {
+    "total_s": 2.171,
+    "t_retrieval_s": 1.029,
+    "t_llm_s": 1.142,
+    "rerank_calls": 1,
+    "rerank_chars": 3058
+   }
+  }
+ },
+ {
+  "qid": "P67",
+  "question": "拒答机制和引用机制分别如何治理幻觉？",
+  "groups": {
+   "A": {
+    "total_s": 0.965,
+    "t_retrieval_s": 0.965,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3390
+   },
+   "B": {
+    "total_s": 1.917,
+    "t_retrieval_s": 0.925,
+    "t_llm_s": 0.992,
+    "rerank_calls": 1,
+    "rerank_chars": 3364
+   },
+   "C": {
+    "total_s": 4.358,
+    "t_retrieval_s": 3.04,
+    "t_llm_s": 1.317,
+    "rerank_calls": 3,
+    "rerank_chars": 9857
+   },
+   "D": {
+    "total_s": 2.011,
+    "t_retrieval_s": 0.913,
+    "t_llm_s": 1.098,
+    "rerank_calls": 1,
+    "rerank_chars": 3527
+   }
+  }
+ },
+ {
+  "qid": "N77",
+  "question": "系统的 QPS 上限是多少？",
+  "groups": {
+   "A": {
+    "total_s": 0.875,
+    "t_retrieval_s": 0.874,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3596
+   },
+   "B": {
+    "total_s": 2.115,
+    "t_retrieval_s": 1.286,
+    "t_llm_s": 0.829,
+    "rerank_calls": 1,
+    "rerank_chars": 3863
+   },
+   "C": {
+    "total_s": 3.871,
+    "t_retrieval_s": 2.693,
+    "t_llm_s": 1.178,
+    "rerank_calls": 3,
+    "rerank_chars": 11830
+   },
+   "D": {
+    "total_s": 2.103,
+    "t_retrieval_s": 0.904,
+    "t_llm_s": 1.198,
+    "rerank_calls": 1,
+    "rerank_chars": 3834
+   }
+  }
+ },
+ {
+  "qid": "N81",
+  "question": "知识库支持哪些语言的文档？",
+  "groups": {
+   "A": {
+    "total_s": 1.312,
+    "t_retrieval_s": 1.312,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3297
+   },
+   "B": {
+    "total_s": 1.64,
+    "t_retrieval_s": 1.038,
+    "t_llm_s": 0.601,
+    "rerank_calls": 1,
+    "rerank_chars": 3704
+   },
+   "C": {
+    "total_s": 3.932,
+    "t_retrieval_s": 2.699,
+    "t_llm_s": 1.233,
+    "rerank_calls": 3,
+    "rerank_chars": 9953
+   },
+   "D": {
+    "total_s": 2.084,
+    "t_retrieval_s": 1.305,
+    "t_llm_s": 0.779,
+    "rerank_calls": 1,
+    "rerank_chars": 3306
+   }
+  }
+ },
+ {
+  "qid": "H1",
+  "question": "接入 RAG 后幻觉率降低了多少？",
+  "groups": {
+   "A": {
+    "total_s": 0.971,
+    "t_retrieval_s": 0.971,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3030
+   },
+   "B": {
+    "total_s": 1.942,
+    "t_retrieval_s": 0.922,
+    "t_llm_s": 1.021,
+    "rerank_calls": 1,
+    "rerank_chars": 2903
+   },
+   "C": {
+    "total_s": 4.312,
+    "t_retrieval_s": 3.446,
+    "t_llm_s": 0.866,
+    "rerank_calls": 3,
+    "rerank_chars": 10594
+   },
+   "D": {
+    "total_s": 2.197,
+    "t_retrieval_s": 1.022,
+    "t_llm_s": 1.175,
+    "rerank_calls": 1,
+    "rerank_chars": 3022
+   }
+  }
+ },
+ {
+  "qid": "H5",
+  "question": "Chroma 的持久化目录在哪里？",
+  "groups": {
+   "A": {
+    "total_s": 1.097,
+    "t_retrieval_s": 1.097,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3536
+   },
+   "B": {
+    "total_s": 2.312,
+    "t_retrieval_s": 1.235,
+    "t_llm_s": 1.077,
+    "rerank_calls": 1,
+    "rerank_chars": 3825
+   },
+   "C": {
+    "total_s": 3.773,
+    "t_retrieval_s": 2.655,
+    "t_llm_s": 1.118,
+    "rerank_calls": 3,
+    "rerank_chars": 9319
+   },
+   "D": {
+    "total_s": 2.155,
+    "t_retrieval_s": 0.99,
+    "t_llm_s": 1.165,
+    "rerank_calls": 1,
+    "rerank_chars": 3558
+   }
+  }
+ },
+ {
+  "qid": "S1",
+  "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+  "groups": {
+   "A": {
+    "total_s": 0.947,
+    "t_retrieval_s": 0.947,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3082
+   },
+   "B": {
+    "total_s": 2.461,
+    "t_retrieval_s": 1.432,
+    "t_llm_s": 1.029,
+    "rerank_calls": 1,
+    "rerank_chars": 3091
+   },
+   "C": {
+    "total_s": 3.594,
+    "t_retrieval_s": 2.677,
+    "t_llm_s": 0.917,
+    "rerank_calls": 3,
+    "rerank_chars": 9719
+   },
+   "D": {
+    "total_s": 2.177,
+    "t_retrieval_s": 1.054,
+    "t_llm_s": 1.124,
+    "rerank_calls": 1,
+    "rerank_chars": 3036
+   }
+  }
+ },
+ {
+  "qid": "S2",
+  "question": "ATS 优化有哪些注意事项？",
+  "groups": {
+   "A": {
+    "total_s": 0.921,
+    "t_retrieval_s": 0.921,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 2927
+   },
+   "B": {
+    "total_s": 2.109,
+    "t_retrieval_s": 0.956,
+    "t_llm_s": 1.153,
+    "rerank_calls": 1,
+    "rerank_chars": 3017
+   },
+   "C": {
+    "total_s": 3.924,
+    "t_retrieval_s": 3.024,
+    "t_llm_s": 0.9,
+    "rerank_calls": 3,
+    "rerank_chars": 8684
+   },
+   "D": {
+    "total_s": 2.722,
+    "t_retrieval_s": 0.961,
+    "t_llm_s": 1.761,
+    "rerank_calls": 1,
+    "rerank_chars": 3096
+   }
+  }
+ },
+ {
+  "qid": "S3",
+  "question": "简历中应避免哪些格式以免 ATS 解析失败？",
+  "groups": {
+   "A": {
+    "total_s": 1.0,
+    "t_retrieval_s": 1.0,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3363
+   },
+   "B": {
+    "total_s": 1.809,
+    "t_retrieval_s": 0.903,
+    "t_llm_s": 0.905,
+    "rerank_calls": 1,
+    "rerank_chars": 3112
+   },
+   "C": {
+    "total_s": 4.482,
+    "t_retrieval_s": 2.975,
+    "t_llm_s": 1.507,
+    "rerank_calls": 3,
+    "rerank_chars": 9370
+   },
+   "D": {
+    "total_s": 1.858,
+    "t_retrieval_s": 0.93,
+    "t_llm_s": 0.928,
+    "rerank_calls": 1,
+    "rerank_chars": 3045
+   }
+  }
+ },
+ {
+  "qid": "S9",
+  "question": "简历要过机器筛选，格式上有什么讲究？",
+  "groups": {
+   "A": {
+    "total_s": 1.246,
+    "t_retrieval_s": 1.246,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3279
+   },
+   "B": {
+    "total_s": 1.521,
+    "t_retrieval_s": 0.937,
+    "t_llm_s": 0.584,
+    "rerank_calls": 1,
+    "rerank_chars": 3535
+   },
+   "C": {
+    "total_s": 3.925,
+    "t_retrieval_s": 2.706,
+    "t_llm_s": 1.219,
+    "rerank_calls": 3,
+    "rerank_chars": 8707
+   },
+   "D": {
+    "total_s": 2.012,
+    "t_retrieval_s": 1.081,
+    "t_llm_s": 0.931,
+    "rerank_calls": 1,
+    "rerank_chars": 2817
+   }
+  }
+ },
+ {
+  "qid": "S4",
+  "question": "为什么 ATS 解析不了我的简历？",
+  "groups": {
+   "A": {
+    "total_s": 0.878,
+    "t_retrieval_s": 0.878,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3170
+   },
+   "B": {
+    "total_s": 1.841,
+    "t_retrieval_s": 1.113,
+    "t_llm_s": 0.728,
+    "rerank_calls": 1,
+    "rerank_chars": 3363
+   },
+   "C": {
+    "total_s": 4.15,
+    "t_retrieval_s": 3.028,
+    "t_llm_s": 1.122,
+    "rerank_calls": 3,
+    "rerank_chars": 9059
+   },
+   "D": {
+    "total_s": 1.932,
+    "t_retrieval_s": 0.897,
+    "t_llm_s": 1.035,
+    "rerank_calls": 1,
+    "rerank_chars": 3111
+   }
+  }
+ },
+ {
+  "qid": "S6",
+  "question": "简历上的表格和图表会影响筛选吗？",
+  "groups": {
+   "A": {
+    "total_s": 1.06,
+    "t_retrieval_s": 1.06,
+    "t_llm_s": 0.0,
+    "rerank_calls": 1,
+    "rerank_chars": 3302
+   },
+   "B": {
+    "total_s": 2.03,
+    "t_retrieval_s": 1.043,
+    "t_llm_s": 0.987,
+    "rerank_calls": 1,
+    "rerank_chars": 3598
+   },
+   "C": {
+    "total_s": 3.904,
+    "t_retrieval_s": 3.076,
+    "t_llm_s": 0.827,
+    "rerank_calls": 3,
+    "rerank_chars": 9054
+   },
+   "D": {
+    "total_s": 1.841,
+    "t_retrieval_s": 0.951,
+    "t_llm_s": 0.889,
+    "rerank_calls": 1,
+    "rerank_chars": 3136
+   }
+  }
+ }
+]

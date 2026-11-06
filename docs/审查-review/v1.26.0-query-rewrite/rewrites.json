@@ -1,0 +1,4754 @@
+{
+ "B::简历排版和 ATS 兼容之间要注意哪些冲突？": {
+  "queries": [
+   "简历中 ATS 兼容的排版要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 11,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历排版和 ATS 兼容之间要注意哪些冲突？": {
+  "queries": [
+   "简历排版与 ATS 兼容的冲突要点",
+   "简历版式设计与申请人跟踪系统解析兼容性",
+   "简历排版 ATS 兼容的冲突与限制"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 34,
+   "total_tokens": 240,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历排版和 ATS 兼容之间要注意哪些冲突？": {
+  "queries": [
+   "简历排版和 ATS 兼容之间要注意哪些冲突？ 简历排版 ATS兼容 ATS简历筛选系统 申请人跟踪系统 简历解析 关键词匹配 格式兼容性 可读性"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 28,
+   "total_tokens": 175,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::ATS 优化有哪些注意事项？": {
+  "queries": [
+   "ATS 优化的要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 6,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::ATS 优化有哪些注意事项？": {
+  "queries": [
+   "ATS 优化注意事项",
+   "申请人跟踪系统简历优化要点",
+   "ATS 优化 要求与限制"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 21,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::ATS 优化有哪些注意事项？": {
+  "queries": [
+   "ATS 优化有哪些注意事项？ ATS 优化 申请人跟踪系统 简历筛选系统 关键词匹配 简历解析 招聘管理系统 ATS-friendly 简历优化"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 26,
+   "total_tokens": 167,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::什么是大模型幻觉？为什么会产生幻觉？": {
+  "queries": [
+   "大模型幻觉的定义与产生原因"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 7,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::Embedding 向量化用的是什么模型？向量是多少维？": {
+  "queries": [
+   "Embedding 向量化使用的模型与向量维度"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 10,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::什么是 Agent 智能体？企业级 Agent 有哪些关键设计？": {
+  "queries": [
+   "Agent 智能体的定义与企业级 Agent 的关键设计要点"
+  ],
+  "usage": {
+   "input_tokens": 225,
+   "output_tokens": 12,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::RAG 检索增强生成的标准流程是什么？": {
+  "queries": [
+   "RAG 检索增强生成的标准流程与步骤要求"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 11,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::Embedding 向量化用的是什么模型？向量是多少维？": {
+  "queries": [
+   "Embedding 向量化模型与向量维度",
+   "文本嵌入模型及嵌入向量维度规格",
+   "Embedding 模型 向量维度 要求"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 30,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::什么是大模型幻觉？为什么会产生幻觉？": {
+  "queries": [
+   "大模型幻觉定义与成因",
+   "LLM 事实性错误 生成机制",
+   "大模型幻觉 产生原因 约束"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 27,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::RAG 检索增强生成的标准流程是什么？": {
+  "queries": [
+   "RAG 检索增强生成标准流程",
+   "检索增强生成 RAG 技术架构与工作流",
+   "RAG 流程 检索与生成阶段要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 33,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::什么是 Agent 智能体？企业级 Agent 有哪些关键设计？": {
+  "queries": [
+   "Agent 智能体定义与概念解析",
+   "自主智能体 Autonomous Agent 技术原理",
+   "企业级 Agent 关键设计要点与要求"
+  ],
+  "usage": {
+   "input_tokens": 208,
+   "output_tokens": 29,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::Embedding 向量化用的是什么模型？向量是多少维？": {
+  "queries": [
+   "Embedding 向量化用的是什么模型？向量是多少维？ Embedding 向量化 模型 向量维度 embedding model vector dimension 文本嵌入 text embedding 向量化模型 embedding 维度 稠密向量 dense vector 语义向量"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 35,
+   "total_tokens": 183,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::RAG 检索增强生成的标准流程是什么？": {
+  "queries": [
+   "RAG 检索增强生成的标准流程是什么？ RAG 检索增强生成 检索增强生成 标准流程 RAG pipeline Retrieval-Augmented Generation 检索 生成 向量检索 知识库问答 工作流"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 35,
+   "total_tokens": 180,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::什么是大模型幻觉？为什么会产生幻觉？": {
+  "queries": [
+   "什么是大模型幻觉？为什么会产生幻觉？ 大模型幻觉 幻觉 事实性错误 虚构内容 生成不实信息 hallucination 模型可靠性 知识边界"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 25,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::什么是 Agent 智能体？企业级 Agent 有哪些关键设计？": {
+  "queries": [
+   "什么是 Agent 智能体？企业级 Agent 有哪些关键设计？ Agent 智能体 AI Agent 自主智能体 智能代理 企业级Agent 企业级智能体 多智能体系统 任务规划 工具调用 记忆机制 人机协同"
+  ],
+  "usage": {
+   "input_tokens": 149,
+   "output_tokens": 40,
+   "total_tokens": 189,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::文档切分的块大小和重叠参数是多少？为什么要重叠？": {
+  "queries": [
+   "文档切分的块大小与重叠参数设置要求及重叠原因"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 13,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统为什么需要拒答机制？拒答阈值是多少？": {
+  "queries": [
+   "拒答机制的作用与拒答阈值要求"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 9,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::引用编号有什么作用？溯源审计会把哪些信息记录到数据库？": {
+  "queries": [
+   "引用编号的作用与溯源审计记录的信息范围"
+  ],
+  "usage": {
+   "input_tokens": 225,
+   "output_tokens": 9,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::API 密钥应该如何安全存放？": {
+  "queries": [
+   "API 密钥的安全存放要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 8,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::文档切分的块大小和重叠参数是多少？为什么要重叠？": {
+  "queries": [
+   "文档切分块大小与重叠参数配置",
+   "文本分块 chunk size 与 overlap 参数设置",
+   "文档切分 块大小 重叠 参数 原因"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 36,
+   "total_tokens": 243,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::引用编号有什么作用？溯源审计会把哪些信息记录到数据库？": {
+  "queries": [
+   "引用编号的作用与溯源审计记录信息",
+   "参考文献编号功能与审计追踪数据库字段",
+   "引用编号作用及溯源审计数据库记录内容"
+  ],
+  "usage": {
+   "input_tokens": 208,
+   "output_tokens": 29,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统为什么需要拒答机制？拒答阈值是多少？": {
+  "queries": [
+   "拒答机制的必要性与触发条件",
+   "大模型安全对齐中的拒答策略与阈值设定",
+   "拒答机制 阈值 要求"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 29,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::API 密钥应该如何安全存放？": {
+  "queries": [
+   "API 密钥安全存放规范",
+   "API 密钥凭据管理与保护机制",
+   "API 密钥存放的安全要求与限制"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 26,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::文档切分的块大小和重叠参数是多少？为什么要重叠？": {
+  "queries": [
+   "文档切分的块大小和重叠参数是多少？为什么要重叠？ 文档切分 块大小 chunk size 重叠参数 overlap 分块策略 chunking 滑动窗口 sliding window 上下文连续性 语义边界 semantic boundary 检索增强生成 RAG"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 37,
+   "total_tokens": 185,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统为什么需要拒答机制？拒答阈值是多少？": {
+  "queries": [
+   "系统为什么需要拒答机制？拒答阈值是多少？ 拒答机制 拒答阈值 安全护栏 兜底策略 拒答触发条件 置信度阈值 风险控制 大模型安全对齐 guardrail refusal threshold"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 35,
+   "total_tokens": 182,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::API 密钥应该如何安全存放？": {
+  "queries": [
+   "API 密钥应该如何安全存放？ API 密钥 安全存放 密钥管理 secrets management 凭据保管 环境变量 密钥管理系统 KMS 加密存储 最小权限"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 29,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::引用编号有什么作用？溯源审计会把哪些信息记录到数据库？": {
+  "queries": [
+   "引用编号有什么作用？溯源审计会把哪些信息记录到数据库？ 引用编号 作用 功能 引用标识 文献编号 引文标注 溯源审计 审计追踪 溯源信息 数据库记录 审计日志 数据溯源 provenance audit trail citation number"
+  ],
+  "usage": {
+   "input_tokens": 149,
+   "output_tokens": 39,
+   "total_tokens": 188,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::红烧肉怎么做才好吃？": {
+  "queries": [
+   "红烧肉的制作方法与关键步骤要求"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 7,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::明天哪几只股票会涨停？": {
+  "queries": [
+   "股票涨停的预测方法与判断依据"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 7,
+   "total_tokens": 225,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::大模型幻觉的典型表现有哪些？": {
+  "queries": [
+   "大模型幻觉的典型表现与类型"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 8,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？": {
+  "queries": [
+   "大模型在训练范围外问题上进行推测而非承认不知道的原因与机制"
+  ],
+  "usage": {
+   "input_tokens": 228,
+   "output_tokens": 15,
+   "total_tokens": 243,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::红烧肉怎么做才好吃？": {
+  "queries": [
+   "红烧肉 家常做法 烹饪要点",
+   "红烧肉 火候控制 调味配比 制作工艺",
+   "红烧肉 好吃 关键步骤与用料要求"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 35,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::明天哪几只股票会涨停？": {
+  "queries": [
+   "股票 涨停 预测 方法",
+   "次日涨停股票 筛选 模型",
+   "股票涨停 预测 限制 条件"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 26,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::大模型幻觉的典型表现有哪些？": {
+  "queries": [
+   "大模型幻觉典型表现",
+   "大语言模型幻觉现象类型",
+   "大模型幻觉 表现 要求"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 22,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？": {
+  "queries": [
+   "大模型训练范围外问题的合理推测机制",
+   "大模型幻觉与知识边界外推行为",
+   "大模型 训练范围外 合理推测 不承认不知道"
+  ],
+  "usage": {
+   "input_tokens": 211,
+   "output_tokens": 35,
+   "total_tokens": 246,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::红烧肉怎么做才好吃？": {
+  "queries": [
+   "红烧肉怎么做才好吃？ 红烧肉 做法 烹饪方法 家常菜 五花肉 炖煮 收汁 火候 调味 菜谱"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 27,
+   "total_tokens": 168,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::明天哪几只股票会涨停？": {
+  "queries": [
+   "明天哪几只股票会涨停？ 涨停 涨停板 股票 个股 明日 明天 预测 涨幅限制 首板 连板 打板 A股 短线"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 30,
+   "total_tokens": 172,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？": {
+  "queries": [
+   "大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？ 大模型 幻觉 合理推测 承认不知道 训练范围外 分布外泛化 事实性 不确定性 校准 知识边界 生成式模型"
+  ],
+  "usage": {
+   "input_tokens": 152,
+   "output_tokens": 33,
+   "total_tokens": 185,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::大模型幻觉的典型表现有哪些？": {
+  "queries": [
+   "大模型幻觉的典型表现有哪些？ 大模型幻觉 典型表现 事实性错误 虚构事实 捏造引用 逻辑不一致 上下文矛盾 无中生有 hallucination factual inconsistency"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 31,
+   "total_tokens": 174,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::抑制幻觉的三种常用手段分别是什么？": {
+  "queries": [
+   "抑制幻觉的三种常用手段"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 6,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::RAG 的中文全称是什么？": {
+  "queries": [
+   "RAG 的中文全称"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 7,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::抑制幻觉的三种常用手段分别是什么？": {
+  "queries": [
+   "抑制幻觉的常用手段分类",
+   "大模型幻觉缓解技术方法",
+   "抑制幻觉的手段与要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 21,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::RAG 为什么能让企业私有知识不出域？": {
+  "queries": [
+   "企业私有知识不出域的 RAG 部署要求与数据边界"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 13,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::RAG 在生成答案之前会先做什么？": {
+  "queries": [
+   "RAG 生成答案前的检索步骤与流程要求"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 11,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::RAG 的中文全称是什么？": {
+  "queries": [
+   "RAG 中文全称 定义",
+   "检索增强生成 术语全称",
+   "RAG 全称 中文名称要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 28,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::RAG 在生成答案之前会先做什么？": {
+  "queries": [
+   "RAG 生成答案前的处理步骤",
+   "检索增强生成 预生成阶段 检索与上下文构建流程",
+   "RAG 生成答案前 先执行的操作要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 36,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::RAG 为什么能让企业私有知识不出域？": {
+  "queries": [
+   "RAG 企业私有知识域内保护机制",
+   "检索增强生成 数据不出域 隐私保护原理",
+   "RAG 企业私有知识 不出域 约束"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 36,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::抑制幻觉的三种常用手段分别是什么？": {
+  "queries": [
+   "抑制幻觉的三种常用手段分别是什么？ 抑制幻觉 幻觉抑制 缓解幻觉 减少幻觉 hallucination suppression 事实一致性 检索增强生成 RAG grounding 幻觉缓解方法"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 29,
+   "total_tokens": 173,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::RAG 的中文全称是什么？": {
+  "queries": [
+   "RAG 的中文全称是什么？ RAG 中文全称 检索增强生成 检索增强生成技术 Retrieval-Augmented Generation 检索增强 知识增强生成"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 27,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::RAG 为什么能让企业私有知识不出域？": {
+  "queries": [
+   "RAG 为什么能让企业私有知识不出域？ RAG 检索增强生成 企业私有知识 数据不出域 数据本地化 私有化部署 知识库隔离 数据安全 合规"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 31,
+   "total_tokens": 177,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::RAG 在生成答案之前会先做什么？": {
+  "queries": [
+   "RAG 在生成答案之前会先做什么？ RAG 检索增强生成 检索 召回 retrieval 向量检索 语义检索 上下文构建 知识检索"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 23,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::向量相似度通常用什么指标衡量，取值范围是多少？": {
+  "queries": [
+   "向量相似度常用衡量指标及其取值范围"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 8,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::bge-m3 生成的向量是多少维？": {
+  "queries": [
+   "bge-m3 生成向量的维度"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 9,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::向量相似度通常用什么指标衡量，取值范围是多少？": {
+  "queries": [
+   "向量相似度衡量指标与取值范围",
+   "向量相似度度量方法及其数值范围",
+   "向量相似度指标 取值范围"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 25,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::Agent 和固定流程的脚本有什么本质区别？": {
+  "queries": [
+   "Agent 与固定流程脚本的本质区别"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 8,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::检索时需要对库里的每个文档块重新做向量化吗？": {
+  "queries": [
+   "知识库文档块向量化的更新要求与检索时的处理方式"
+  ],
+  "usage": {
+   "input_tokens": 225,
+   "output_tokens": 13,
+   "total_tokens": 238,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::bge-m3 生成的向量是多少维？": {
+  "queries": [
+   "bge-m3 向量维度规格",
+   "bge-m3 嵌入向量维度参数",
+   "bge-m3 生成的向量维度是多少"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 30,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::Agent 和固定流程的脚本有什么本质区别？": {
+  "queries": [
+   "Agent 与固定流程脚本的本质区别",
+   "智能体自主决策与预定义脚本执行机制对比",
+   "Agent 固定流程脚本 区别 要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 32,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::检索时需要对库里的每个文档块重新做向量化吗？": {
+  "queries": [
+   "文档块向量化重算要求",
+   "文档分块嵌入向量重建机制",
+   "文档块 向量化 是否需要重新计算"
+  ],
+  "usage": {
+   "input_tokens": 208,
+   "output_tokens": 27,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::向量相似度通常用什么指标衡量，取值范围是多少？": {
+  "queries": [
+   "向量相似度通常用什么指标衡量，取值范围是多少？ 向量相似度 相似度度量 余弦相似度 cosine similarity 内积 dot product 欧氏距离 Euclidean distance 取值范围 [-1,1] [0,1]"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 36,
+   "total_tokens": 182,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::bge-m3 生成的向量是多少维？": {
+  "queries": [
+   "bge-m3 生成的向量是多少维？ bge-m3 向量 维度 维数 embedding dimension 1024维 dense vector 稠密向量 向量表示"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 26,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::Agent 和固定流程的脚本有什么本质区别？": {
+  "queries": [
+   "Agent 和固定流程的脚本有什么本质区别？ Agent 固定流程 脚本 本质区别 自主性 动态规划 静态编排 规则引擎 workflow automation autonomous agent"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 25,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::检索时需要对库里的每个文档块重新做向量化吗？": {
+  "queries": [
+   "检索时需要对库里的每个文档块重新做向量化吗？ 检索 文档块 向量化 重新向量化 向量嵌入 embedding 向量索引 增量索引 缓存向量"
+  ],
+  "usage": {
+   "input_tokens": 149,
+   "output_tokens": 24,
+   "total_tokens": 173,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::企业级 Agent 的意图分类除了规则匹配还借助什么？": {
+  "queries": [
+   "企业级 Agent 意图分类的方法与实现方式"
+  ],
+  "usage": {
+   "input_tokens": 225,
+   "output_tokens": 10,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::Agent 无法完成任务时应该怎么做？": {
+  "queries": [
+   "Agent 任务无法完成时的处理要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 10,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::企业级 Agent 的意图分类除了规则匹配还借助什么？": {
+  "queries": [
+   "企业级 Agent 意图分类技术方案",
+   "企业级 Agent 意图识别分类方法",
+   "企业级 Agent 意图分类 规则匹配之外的实现"
+  ],
+  "usage": {
+   "input_tokens": 208,
+   "output_tokens": 31,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::块大小和块重叠的默认值分别是多少？": {
+  "queries": [
+   "块大小与块重叠的默认值"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 8,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::块之间的重叠为什么能避免语义丢失？": {
+  "queries": [
+   "块之间重叠避免语义丢失的原理与作用"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 9,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::Agent 无法完成任务时应该怎么做？": {
+  "queries": [
+   "Agent 任务失败处理规范",
+   "智能体执行异常时的降级与回退策略",
+   "Agent 无法完成任务时的处理要求"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 28,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::块大小和块重叠的默认值分别是多少？": {
+  "queries": [
+   "块大小与块重叠默认值配置",
+   "chunk size 与 chunk overlap 的缺省参数值",
+   "块大小和块重叠的默认值是多少"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 34,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::块之间的重叠为什么能避免语义丢失？": {
+  "queries": [
+   "块间重叠与语义完整性保持机制",
+   "文本分块重叠对语义信息保留的作用",
+   "块重叠避免语义丢失的原因"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 27,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::企业级 Agent 的意图分类除了规则匹配还借助什么？": {
+  "queries": [
+   "企业级 Agent 的意图分类除了规则匹配还借助什么？ 企业级Agent 意图分类 规则匹配 语义理解 机器学习分类器 意图识别 自然语言理解 NLU 向量语义检索 大模型推理"
+  ],
+  "usage": {
+   "input_tokens": 149,
+   "output_tokens": 33,
+   "total_tokens": 182,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::Agent 无法完成任务时应该怎么做？": {
+  "queries": [
+   "Agent 无法完成任务时应该怎么做？ Agent 无法完成任务 任务失败处理 异常处理 fallback 降级策略 人工接管 错误恢复 任务重试"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 27,
+   "total_tokens": 170,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::块大小和块重叠的默认值分别是多少？": {
+  "queries": [
+   "块大小和块重叠的默认值分别是多少？ 块大小 块重叠 默认值 block size block overlap default value 分块参数 窗口大小 步长 chunk size chunk overlap"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 28,
+   "total_tokens": 174,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::块之间的重叠为什么能避免语义丢失？": {
+  "queries": [
+   "块之间的重叠为什么能避免语义丢失？ 块 重叠 语义丢失 语义保留 上下文 滑动窗口 分块策略 chunk overlap semantic loss context preservation"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 24,
+   "total_tokens": 168,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::文档切分遵循什么层级降级策略？": {
+  "queries": [
+   "文档切分的层级降级策略与切分要求"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 11,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::引用编号和检索片段之间是什么对应关系？": {
+  "queries": [
+   "引用编号与检索片段的对应关系"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 8,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::文档切分遵循什么层级降级策略？": {
+  "queries": [
+   "文档切分层级降级策略",
+   "文档分割递归降级切分方法",
+   "文档切分 层级降级 要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 28,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::拒答机制遵循哪八个字的原则？": {
+  "queries": [
+   "拒答机制的原则要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 5,
+   "total_tokens": 225,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::qa_record 表记录的引用明细包含哪些信息？": {
+  "queries": [
+   "qa_record 表引用明细包含的信息字段与内容要求"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 12,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::引用编号和检索片段之间是什么对应关系？": {
+  "queries": [
+   "引用编号与检索片段的对应关系",
+   "引文标识符与检索结果片段的映射机制",
+   "引用编号与检索片段之间的对应要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 31,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::拒答机制遵循哪八个字的原则？": {
+  "queries": [
+   "拒答机制八字原则",
+   "拒答机制核心准则表述",
+   "拒答机制 原则 八个字"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 23,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::qa_record 表记录的引用明细包含哪些信息？": {
+  "queries": [
+   "qa_record 表引用明细信息构成",
+   "qa_record 表引用记录字段与明细内容",
+   "qa_record 表引用明细包含的信息项"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 33,
+   "total_tokens": 238,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::文档切分遵循什么层级降级策略？": {
+  "queries": [
+   "文档切分遵循什么层级降级策略？ 文档切分 分块策略 层级降级 递归切分 语义分块 chunking strategy hierarchical fallback recursive splitting semantic chunking"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 30,
+   "total_tokens": 175,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::引用编号和检索片段之间是什么对应关系？": {
+  "queries": [
+   "引用编号和检索片段之间是什么对应关系？ 引用编号 检索片段 对应关系 映射关系 引用标注 片段编号 来源对应 引文索引 citation number retrieved snippet correspondence mapping"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 30,
+   "total_tokens": 175,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::拒答机制遵循哪八个字的原则？": {
+  "queries": [
+   "拒答机制遵循哪八个字的原则？ 拒答机制 拒答原则 八字原则 安全拒答 拒答策略 拒答规范 拒答触发 安全对齐 内容安全 合规拒答"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 36,
+   "total_tokens": 180,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::qa_record 表记录的引用明细包含哪些信息？": {
+  "queries": [
+   "qa_record 表记录的引用明细包含哪些信息？ qa_record 表 引用明细 记录内容 字段信息 引用来源 引用片段 元数据 citation details reference metadata"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 26,
+   "total_tokens": 172,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::拒答阈值过低和过高分别有什么风险？": {
+  "queries": [
+   "拒答阈值设置过低与过高的风险"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 9,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::拒答阈值调优以哪两个指标双向达标为准？": {
+  "queries": [
+   "拒答阈值调优的双向达标指标要求"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 10,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::API 密钥可以硬编码在源码里吗？": {
+  "queries": [
+   "API 密钥在源码中的存储要求与禁止硬编码规定"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 13,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::拒答阈值过低和过高分别有什么风险？": {
+  "queries": [
+   "拒答阈值设置过低与过高的风险分析",
+   "拒答阈值 安全阈值 误拒率 漏拒率 风险评估",
+   "拒答阈值 过低 过高 风险"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 39,
+   "total_tokens": 243,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::密钥文件应该怎么排除在代码仓库之外？": {
+  "queries": [
+   "密钥文件排除在代码仓库之外的配置要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 11,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::拒答阈值调优以哪两个指标双向达标为准？": {
+  "queries": [
+   "拒答阈值调优的双指标达标标准",
+   "拒答阈值调优的指标双向达标要求",
+   "拒答阈值调优以哪两个指标双向达标"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 34,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::API 密钥可以硬编码在源码里吗？": {
+  "queries": [
+   "API 密钥硬编码在源码中的安全性要求",
+   "API 密钥明文嵌入源代码的安全风险与规范",
+   "API 密钥 硬编码 源码 允许吗"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 35,
+   "total_tokens": 240,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::密钥文件应该怎么排除在代码仓库之外？": {
+  "queries": [
+   "密钥文件排除在代码仓库之外的配置方法",
+   "敏感凭证文件 Git 忽略与版本控制排除",
+   "密钥文件 代码仓库 排除要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 31,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::拒答阈值过低和过高分别有什么风险？": {
+  "queries": [
+   "拒答阈值过低和过高分别有什么风险？ 拒答阈值 拒答阈值过低 拒答阈值过高 风险 安全阈值 拒答策略 过度拒答 漏拒 误拒 安全对齐 guardrail threshold refusal threshold"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 40,
+   "total_tokens": 185,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::拒答阈值调优以哪两个指标双向达标为准？": {
+  "queries": [
+   "拒答阈值调优以哪两个指标双向达标为准？ 拒答阈值调优 拒答阈值 阈值调优 双向达标 两个指标 拒答率 误拒率 漏答率 精确率 召回率 安全阈值 策略阈值"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 43,
+   "total_tokens": 191,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::密钥文件应该怎么排除在代码仓库之外？": {
+  "queries": [
+   "密钥文件应该怎么排除在代码仓库之外？ 密钥文件 排除 代码仓库 密钥管理 secret 文件 .gitignore 版本控制 敏感信息 凭证泄露 忽略规则"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 28,
+   "total_tokens": 173,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::API 密钥可以硬编码在源码里吗？": {
+  "queries": [
+   "API 密钥可以硬编码在源码里吗？ API 密钥 硬编码 源码 密钥管理 secret management 凭证泄露 credential leakage 环境变量 密钥轮换"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 25,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::日志和数据库里会出现密钥明文吗？": {
+  "queries": [
+   "日志与数据库中密钥明文出现场景及防护要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统用了什么向量库和什么业务数据库？": {
+  "queries": [
+   "系统使用的向量库与业务数据库配置"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 8,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::日志和数据库里会出现密钥明文吗？": {
+  "queries": [
+   "日志与数据库中的密钥明文暴露",
+   "敏感凭据在日志及数据库中的明文存储",
+   "密钥明文在日志和数据库中的出现情况"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 30,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::为什么这套架构适合企业内网离线部署？": {
+  "queries": [
+   "企业内网离线部署的架构适用性要求与原因"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 12,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::运行日志写在哪个目录，记录了哪些内容？": {
+  "queries": [
+   "运行日志的存放目录与记录内容"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 8,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统用了什么向量库和什么业务数据库？": {
+  "queries": [
+   "系统向量库与业务数据库技术选型",
+   "向量数据库与关系型业务数据库架构配置",
+   "系统向量库及业务数据库类型要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 30,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::为什么这套架构适合企业内网离线部署？": {
+  "queries": [
+   "企业内网离线部署架构适配性",
+   "内网隔离环境本地化部署架构方案",
+   "架构 企业内网 离线部署 适用条件"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 32,
+   "total_tokens": 236,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::运行日志写在哪个目录，记录了哪些内容？": {
+  "queries": [
+   "运行日志 目录位置与记录内容",
+   "运行日志文件存储路径及日志记录范围",
+   "运行日志 所在目录 记录内容"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 29,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::日志和数据库里会出现密钥明文吗？": {
+  "queries": [
+   "日志和数据库里会出现密钥明文吗？ 日志 数据库 密钥明文 敏感信息泄露 明文存储 日志脱敏 数据加密 密钥管理"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 23,
+   "total_tokens": 167,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统用了什么向量库和什么业务数据库？": {
+  "queries": [
+   "系统用了什么向量库和什么业务数据库？ 向量库 向量数据库 vector database 业务数据库 关系型数据库 RDBMS 数据库选型 存储组件"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 24,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::为什么这套架构适合企业内网离线部署？": {
+  "queries": [
+   "为什么这套架构适合企业内网离线部署？ 架构 企业内网 离线部署 私有化部署 本地化部署 内网环境 无外网 数据不出域 air-gapped deployment on-premises"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 35,
+   "total_tokens": 180,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::运行日志写在哪个目录，记录了哪些内容？": {
+  "queries": [
+   "运行日志写在哪个目录，记录了哪些内容？ 运行日志 日志目录 日志路径 日志文件 记录内容 日志内容 log directory log path log file 运行记录 系统日志 应用日志"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 32,
+   "total_tokens": 177,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::这份知识库文档涵盖哪些核心概念，以什么形式组织？": {
+  "queries": [
+   "知识库文档的核心概念与组织形式的说明"
+  ],
+  "usage": {
+   "input_tokens": 225,
+   "output_tokens": 9,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统支持哪四种文档格式的解析？": {
+  "queries": [
+   "系统支持的四种文档解析格式"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 6,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::这份知识库文档涵盖哪些核心概念，以什么形式组织？": {
+  "queries": [
+   "知识库文档核心概念与组织形式的说明",
+   "知识库文档涵盖的核心概念及内容组织方式",
+   "知识库文档 核心概念 组织形式 要求"
+  ],
+  "usage": {
+   "input_tokens": 208,
+   "output_tokens": 33,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统支持哪四种文档格式的解析？": {
+  "queries": [
+   "文档解析支持的四种格式",
+   "文档解析系统 文件格式支持范围",
+   "系统 文档格式 解析 四种"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 25,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::v0.3.0 版本包含哪些核心能力？": {
+  "queries": [
+   "v0.3.0 版本的核心能力清单"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 11,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历写作规范文档是什么时候创建、什么时候更新的？": {
+  "queries": [
+   "简历写作规范文档的创建时间与更新时间"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 9,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历写作规范文档是什么时候创建、什么时候更新的？": {
+  "queries": [
+   "简历写作规范文档 创建与更新时间",
+   "简历写作规范 文档版本历史 修订日期",
+   "简历写作规范文档 创建时间 更新时间"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 31,
+   "total_tokens": 236,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::v0.3.0 版本包含哪些核心能力？": {
+  "queries": [
+   "v0.3.0 版本核心能力清单",
+   "v0.3.0 版本功能特性与主要能力",
+   "v0.3.0 版本包含的核心能力"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 39,
+   "total_tokens": 246,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::这份知识库文档涵盖哪些核心概念，以什么形式组织？": {
+  "queries": [
+   "这份知识库文档涵盖哪些核心概念，以什么形式组织？ 知识库文档 核心概念 主题词 文档结构 组织方式 内容架构 知识组织 信息架构 文档分类 概念体系 knowledge base document core concepts document structure organization"
+  ],
+  "usage": {
+   "input_tokens": 149,
+   "output_tokens": 38,
+   "total_tokens": 187,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统支持哪四种文档格式的解析？": {
+  "queries": [
+   "系统支持哪四种文档格式的解析？ 文档格式 解析 支持格式 文件类型 文档解析 PDF Word Excel PPT txt markdown 格式兼容 解析能力"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 26,
+   "total_tokens": 170,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::为什么要建立统一的简历写作标准？": {
+  "queries": [
+   "建立统一简历写作标准的目的与意义"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 8,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历写作规范文档是什么时候创建、什么时候更新的？": {
+  "queries": [
+   "简历写作规范文档是什么时候创建、什么时候更新的？ 简历写作规范 简历写作规范文档 创建时间 更新时间 创建日期 更新日期 文档元数据 版本历史 修订记录 最后修改时间"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 33,
+   "total_tokens": 179,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::v0.3.0 版本包含哪些核心能力？": {
+  "queries": [
+   "v0.3.0 版本包含哪些核心能力？ v0.3.0 版本 核心能力 功能特性 主要特性 版本更新 发布说明 release notes 功能清单 能力矩阵"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 31,
+   "total_tokens": 179,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历推荐的七个部分按什么顺序排列？": {
+  "queries": [
+   "简历七个部分的推荐排列顺序"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 6,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::为什么要建立统一的简历写作标准？": {
+  "queries": [
+   "统一简历写作标准的目的与意义",
+   "简历规范化写作标准体系建设动因",
+   "简历写作标准 统一 必要性"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 25,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::工作经历在简历中占多大比例？": {
+  "queries": [
+   "工作经历在简历中的篇幅占比要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 8,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::描述“创造/构建”类成果可以用哪些动词？": {
+  "queries": [
+   "描述创造或构建类成果可使用的动词"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 9,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历推荐的七个部分按什么顺序排列？": {
+  "queries": [
+   "简历推荐七个部分的排列顺序",
+   "简历推荐模块结构顺序规范",
+   "简历推荐 七个部分 顺序要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 24,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::工作经历在简历中占多大比例？": {
+  "queries": [
+   "简历工作经历篇幅占比要求",
+   "简历中工作经历板块内容比例规范",
+   "工作经历在简历中的占比限制"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 25,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::描述“创造/构建”类成果可以用哪些动词？": {
+  "queries": [
+   "创造/构建类成果的动词描述规范",
+   "创造成果与构建成果的动词表达方式",
+   "创造/构建类成果可使用的动词"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 31,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::为什么要建立统一的简历写作标准？": {
+  "queries": [
+   "为什么要建立统一的简历写作标准？ 简历写作标准 统一简历规范 简历标准化 招聘筛选标准 简历评估标准 简历格式规范 人才筛选一致性 resume writing standards"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 29,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历推荐的七个部分按什么顺序排列？": {
+  "queries": [
+   "简历推荐的七个部分按什么顺序排列？ 简历推荐 七个部分 顺序 排列 简历推荐结构 推荐模块顺序 简历筛选流程 简历评估维度 简历推荐系统 resume recommendation sections order"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 33,
+   "total_tokens": 177,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历数字化原则里，好的写法通常具备什么特征？": {
+  "queries": [
+   "简历数字化原则中良好写法的特征与要求"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 10,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::工作经历在简历中占多大比例？": {
+  "queries": [
+   "工作经历在简历中占多大比例？ 工作经历 简历 比例 占比 篇幅 权重 简历结构 内容分配 简历排版 经历描述"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 24,
+   "total_tokens": 168,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历正文和标题的字号规范分别是多少？": {
+  "queries": [
+   "简历正文与标题的字号规范要求"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 8,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历数字化原则里，好的写法通常具备什么特征？": {
+  "queries": [
+   "简历数字化原则 优秀写法特征",
+   "简历数字化 可解析性 结构化表达 规范",
+   "简历数字化原则 写法 特征 要求"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 31,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历文件应该怎么命名？": {
+  "queries": [
+   "简历文件命名规范与要求"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 6,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历正文和标题的字号规范分别是多少？": {
+  "queries": [
+   "简历正文与标题字号规范",
+   "简历排版字体大小标准",
+   "简历正文标题字号要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 20,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历文件应该怎么命名？": {
+  "queries": [
+   "简历文件命名规范",
+   "求职简历文档命名规则",
+   "简历文件命名要求"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 17,
+   "total_tokens": 217,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历数字化原则里，好的写法通常具备什么特征？": {
+  "queries": [
+   "简历数字化原则里，好的写法通常具备什么特征？ 简历数字化 简历数字化原则 好的写法 特征 简历优化 简历结构化 简历可解析性 ATS 简历筛选系统 关键词匹配 量化表达 信息层级"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 37,
+   "total_tokens": 184,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历正文和标题的字号规范分别是多少？": {
+  "queries": [
+   "简历正文和标题的字号规范分别是多少？ 简历正文 字号规范 简历标题 字号规范 字体大小 排版规范 简历格式 字号标准 正文字号 标题字号 简历排版规范"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 34,
+   "total_tokens": 179,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历文件应该怎么命名？": {
+  "queries": [
+   "简历文件应该怎么命名？ 简历命名 简历文件命名 文件名规范 命名规则 简历投递 求职材料命名 resume file naming convention"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 24,
+   "total_tokens": 165,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::不同经验年限的简历页数上限分别是多少？": {
+  "queries": [
+   "简历页数上限按经验年限的区分要求"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 10,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::不同经验年限的简历页数上限分别是多少？": {
+  "queries": [
+   "简历页数上限与经验年限对应规范",
+   "不同工作年限简历篇幅长度限制标准",
+   "经验年限 简历页数 上限要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 30,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::ATS 是什么，它如何筛选简历？": {
+  "queries": [
+   "ATS 简历筛选系统的定义与筛选机制"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 9,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::为了通过 ATS，简历要避免哪些排版元素？": {
+  "queries": [
+   "简历通过 ATS 需避免的排版元素与格式要求"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 13,
+   "total_tokens": 236,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::ATS 是什么，它如何筛选简历？": {
+  "queries": [
+   "ATS 定义与简历筛选机制",
+   "申请人跟踪系统 简历自动筛选原理",
+   "ATS 简历筛选 工作方式与标准"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 28,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::为了通过 ATS，简历要避免哪些排版元素？": {
+  "queries": [
+   "简历 ATS 兼容的排版禁忌",
+   "ATS 简历筛选系统不接受的版式元素",
+   "简历排版中影响 ATS 解析的元素限制"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 32,
+   "total_tokens": 238,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::不同经验年限的简历页数上限分别是多少？": {
+  "queries": [
+   "不同经验年限的简历页数上限分别是多少？ 简历页数 经验年限 页数上限 简历长度 工作年限 应届生简历 资深简历 简历篇幅 一页简历 两页简历 resume page limit years of experience"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 40,
+   "total_tokens": 186,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::ATS 是什么，它如何筛选简历？": {
+  "queries": [
+   "ATS 是什么，它如何筛选简历？ ATS 申请人跟踪系统 Applicant Tracking System 简历筛选 简历管理系统 招聘系统 关键词匹配 自动筛选"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 23,
+   "total_tokens": 167,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::为了通过 ATS，简历要避免哪些排版元素？": {
+  "queries": [
+   "为了通过 ATS，简历要避免哪些排版元素？ ATS 简历筛选系统 简历排版 避免 排版元素 表格 分栏 图形 图标 文本框 页眉页脚 特殊字符 非标准字体"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 36,
+   "total_tokens": 183,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::应届生简历的重点和策略是什么？": {
+  "queries": [
+   "应届生简历的内容重点与撰写策略"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 8,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::1-3 年经验的简历每段经历要写几个量化成果？": {
+  "queries": [
+   "1-3 年经验简历中每段经历的量化成果数量要求"
+  ],
+  "usage": {
+   "input_tokens": 227,
+   "output_tokens": 15,
+   "total_tokens": 242,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::应届生简历的重点和策略是什么？": {
+  "queries": [
+   "应届生简历重点内容与撰写策略",
+   "毕业生求职简历核心要素与优化方法",
+   "应届生简历 重点突出与策略要求"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 29,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::3-5 年经验的简历重点突出哪些能力？": {
+  "queries": [
+   "3-5 年经验简历的能力重点与呈现要求"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 12,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::1-3 年经验的简历每段经历要写几个量化成果？": {
+  "queries": [
+   "1-3年经验简历经历量化成果数量要求",
+   "初级岗位简历工作经历量化成果撰写规范",
+   "1-3年经验每段经历量化成果数量"
+  ],
+  "usage": {
+   "input_tokens": 210,
+   "output_tokens": 35,
+   "total_tokens": 245,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::3-5 年经验的简历重点突出哪些能力？": {
+  "queries": [
+   "3-5年经验简历核心能力突出要点",
+   "中级经验求职简历胜任力呈现重点",
+   "3-5年经验简历应突出哪些能力要求"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 33,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::描述“创造/构建”类成果可以用哪些动词？": {
+  "queries": [
+   "描述“创造/构建”类成果可以用哪些动词？ 创造 构建 成果 动词 描述 表述 撰写 编制 开发 设计 建立 形成 产出 生成 制作 打造 创建 拟定 编写 开发出 构建出 创造性的 成果描述 动词选择 表达方式 写作动词 成果表述 动作词 行为动词 成果动词 描述性动词 表达动词 撰写动词 编制动词 开发动词 设计动词 建立动词 形成动词 产出动词 生成动词 制作动词 打造动词 创建动词 拟定动词 编写动词 开发出动词 构建出动词 创造性动词 成果描述动词 动词选择动词 表达方式动词 写作动词 成果表述动词 动作词动词 行为动词动词 成果动词动词 描述性动词动词 表达动词动词 撰写动词动词 编制动词动词 开发动词动词 设计动词动词 建立动词动词 形成动词动词 产出动词动词 生成动词动词 制作动词动词 打造动词动词 创建动词动词 拟定动词动词 编写动词动词 开发出动词动词 构建出动词动词 创造性动词动词 成果描述动词动词 动词选择动词动词 表达方式动词动词 写作动词动词 成果表述动词动词 动作词动词动词 行为动词动词动词 成果动词动词动词 描述性动词动词动词 表达动词动词动词 撰写动词动词动词 编制动词动词动词 开发动词动词动词 设计动词动词动词 建立动词动词动词 形成动词动词动词 产出动词动词动词 生成动词动词动词 制作动词动词动词 打造动词动词动词 创建动词动词动词 拟定动词动词动词 编写动词动词动词 开发出动词动词动词 构建出动词动词动词 创造性动词动词动词 成果描述动词动词动词 动词选择动词动词动词 表达方式动词动词动词 写作动词动词动词 成果表述动词动词动词 动作词动词动词动词 行为动词动词动词动词 成果动词动词动词动词 描述性动词动词动词动词 表达动词动词动词动词 撰写动词动词动词动词 编制动词动词动词动词 开发动词动词动词动词 设计动词动词动词动词 建立动词动词动词动词 形成动词动词动词动词 产出动词动词动词动词 生成动词动词动词动词 制作动词动词动词动词 打造动词动词动词动词 创建动词动词动词动词 拟定动词动词动词动词 编写动词动词动词动词 开发出动词动词动词动词 构建出动词动词动词动词 创造性动词动词动词动词 成果描述动词动词动词动词 动词选择动词动词动词动词 表达方式动词动词动词动词 写作动词动词动词动词 成果表述动词动词动词动词 动作词动词动词动词动词 行为动词动词动词动词动词 成果动词动词动词动词动词 描述性动词动词动词动词动词 表达动词动词动词动词动词 撰写动词动词动词动词动词 编制动词动词动词动词动词 开发动词动词动词动词动词 设计动词动词动词动词动词 建立动词动词动词动词动词 形成动词动词动词动词动词 产出动词动词动词动词动词 生成动词动词动词动词动词 制作动词动词动词动词动词 打造动词动词动词动词动词 创建动词动词动词动词动词 拟定动词动词动词动词动词 编写动词动词动词动词动词 开发出动词动词动词动词动词 构建出动词动词动词动词动词 创造性动词动词动词动词动词 成果描述动词动词动词动词动词 动词选择动词动词动词动词动词 表达方式动词动词动词动词动词 写作动词动词动词动词动词 成果表述动词动词动词动词动词 动作词动词动词动词动词动词 行为动词动词动词动词动词动词 成果动词动词动词动词动词动词 描述性动词动词动词动词动词动词 表达动词动词动词动词动词动词 撰写动词动词动词动词动词动词 编制动词动词动词动词动词动词 开发动词动词动词动词动词动词 设计动词动词动词动词动词动词 建立动词动词动词动词动词动词 形成动词动词动词动词动词动词 产出动词动词动词动词动词动词 生成动词动词动词动词动词动词 制作动词动词动词动词动词动词 打造动词动词动词动词动词动词 创建动词动词动词动词动词动词 拟定动词动词动词动词动词动词 编写动词动词动词动词动词动词 开发出动词动词动词动词动词动词 构建出动词动词动词动词动词动词 创造性动词动词动词动词动词动词 成果描述动词动词动词动词动词动词 动词选择动词动词动词动词动词动词 表达方式动词动词动词动词动词动词 写作动词动词动词动词动词动词 成果表述动词动词动词动词动词动词 动作词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 产出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 生成动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 制作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 打造动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创建动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 拟定动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 构建出动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 创造性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果描述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动词选择动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达方式动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 写作动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果表述动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 动作词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 行为动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 成果动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 描述性动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 表达动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 撰写动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 编制动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 开发动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 设计动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 建立动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词动词 形成动词动词"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 8192,
+   "total_tokens": 8339,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::应届生简历的重点和策略是什么？": {
+  "queries": [
+   "应届生简历的重点和策略是什么？ 应届生简历 毕业生简历 校园招聘简历 简历重点 简历策略 简历优化 简历撰写技巧 求职简历 ATS简历筛选 简历关键词"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 33,
+   "total_tokens": 176,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::1-3 年经验的简历每段经历要写几个量化成果？": {
+  "queries": [
+   "1-3 年经验的简历每段经历要写几个量化成果？ 1-3年经验 简历 量化成果 每段经历 数量 初级岗位 简历优化 成果量化 工作业绩 数据化表达 简历撰写 ATS简历筛选"
+  ],
+  "usage": {
+   "input_tokens": 151,
+   "output_tokens": 39,
+   "total_tokens": 190,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::5 年以上经验要强调哪些方面？": {
+  "queries": [
+   "5 年以上工作经验简历需强调的内容与要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::3-5 年经验的简历重点突出哪些能力？": {
+  "queries": [
+   "3-5 年经验的简历重点突出哪些能力？ 3-5年经验 简历 重点能力 核心能力 专业技能 项目经验 成果量化 可迁移技能 职业成熟度 独立负责 跨部门协作 问题解决 业务理解 简历筛选 ATS"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 47,
+   "total_tokens": 194,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::Bullet 改造示例里，Redis 方案把 QPS 提升到多少？": {
+  "queries": [
+   "Bullet 改造示例中 Redis 方案的 QPS 提升数值"
+  ],
+  "usage": {
+   "input_tokens": 229,
+   "output_tokens": 14,
+   "total_tokens": 243,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历石沉大海通常是什么原因，怎么解决？": {
+  "queries": [
+   "简历投递无回应的常见原因与改进要求"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 11,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::5 年以上经验要强调哪些方面？": {
+  "queries": [
+   "5年以上工作经验简历重点突出内容",
+   "资深从业者简历核心能力呈现要点",
+   "5年以上经验 简历 强调方面"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 27,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::Bullet 改造示例里，Redis 方案把 QPS 提升到多少？": {
+  "queries": [
+   "Bullet 改造示例 Redis 方案 QPS 提升数值",
+   "Bullet 优化案例 Redis 缓存方案 吞吐量提升指标",
+   "Bullet Redis 方案 QPS 提升至多少"
+  ],
+  "usage": {
+   "input_tokens": 212,
+   "output_tokens": 42,
+   "total_tokens": 254,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历石沉大海通常是什么原因，怎么解决？": {
+  "queries": [
+   "简历投递无回应原因分析与优化对策",
+   "求职简历筛选未通过成因及改进方法",
+   "简历石沉大海的原因与解决要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 30,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::投递时建议准备几个版本的简历？": {
+  "queries": [
+   "投递简历时建议准备的简历版本数量与要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 11,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::投递时建议准备几个版本的简历？": {
+  "queries": [
+   "简历投递版本数量建议",
+   "求职简历定制化版本数量规划",
+   "投递简历准备版本数量要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 24,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::Bullet 改造示例里，Redis 方案把 QPS 提升到多少？": {
+  "queries": [
+   "Bullet 改造示例里，Redis 方案把 QPS 提升到多少？ Bullet 改造示例 Redis 方案 QPS 提升 吞吐量 每秒查询数 Queries Per Second 性能优化 缓存方案"
+  ],
+  "usage": {
+   "input_tokens": 153,
+   "output_tokens": 29,
+   "total_tokens": 182,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::5 年以上经验要强调哪些方面？": {
+  "queries": [
+   "5 年以上经验要强调哪些方面？ 5年以上经验 资深经验 高级岗位 经验年限 职业深度 专业深度 行业积累 项目主导 团队管理 领导力 业务影响力 专家型人才 senior experience"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 39,
+   "total_tokens": 183,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历石沉大海通常是什么原因，怎么解决？": {
+  "queries": [
+   "简历石沉大海通常是什么原因，怎么解决？ 简历 石沉大海 无回应 投递无反馈 简历筛选 机器筛选 ATS 简历筛选系统 简历优化 关键词匹配 求职策略"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 34,
+   "total_tokens": 180,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历写作规范文档关联了哪个 Agent？": {
+  "queries": [
+   "简历写作规范文档关联的 Agent"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 7,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历规范文档首次创建涵盖了哪些内容？": {
+  "queries": [
+   "简历规范文档首次创建的内容范围与涵盖要点"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::投递时建议准备几个版本的简历？": {
+  "queries": [
+   "投递时建议准备几个版本的简历？ 简历版本 简历数量 投递简历 定制简历 岗位定向简历 简历变体 多版本简历 tailored resume"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 26,
+   "total_tokens": 170,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::一份文档从入库到生成带引用答案，中间要经过哪些环节？": {
+  "queries": [
+   "文档入库到生成带引用答案的处理流程与环节要求"
+  ],
+  "usage": {
+   "input_tokens": 227,
+   "output_tokens": 12,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历写作规范文档关联了哪个 Agent？": {
+  "queries": [
+   "简历写作规范文档 Agent 关联",
+   "简历写作规范文档对应的智能体",
+   "简历写作规范文档 关联 Agent 要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 27,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历规范文档首次创建涵盖了哪些内容？": {
+  "queries": [
+   "简历规范文档首次创建内容范围",
+   "简历规范文档初始版本内容构成",
+   "简历规范文档首次创建涵盖的内容"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 25,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::一份文档从入库到生成带引用答案，中间要经过哪些环节？": {
+  "queries": [
+   "文档入库到生成带引用答案的处理流程",
+   "知识库文档索引与检索增强生成引用链路",
+   "文档入库至带引用答案生成的要求与环节"
+  ],
+  "usage": {
+   "input_tokens": 210,
+   "output_tokens": 33,
+   "total_tokens": 243,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历写作规范文档关联了哪个 Agent？": {
+  "queries": [
+   "简历写作规范文档关联了哪个 Agent？ 简历写作规范 简历撰写规范 简历写作指南 简历模板规范 resume writing guidelines 文档关联 Agent 智能体 关联对象"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 28,
+   "total_tokens": 172,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历规范文档首次创建涵盖了哪些内容？": {
+  "queries": [
+   "简历规范文档首次创建涵盖了哪些内容？ 简历规范文档 首次创建 涵盖内容 简历规范 文档创建 简历标准 简历模板 简历撰写规范 简历格式要求 简历内容要素 简历筛选标准 resume guidelines resume specification"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 41,
+   "total_tokens": 185,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::一份文档从入库到生成带引用答案，中间要经过哪些环节？": {
+  "queries": [
+   "一份文档从入库到生成带引用答案，中间要经过哪些环节？ 文档入库 文档处理 知识库构建 文档解析 文本切分 向量化 索引构建 检索 召回 重排序 引用生成 答案生成 RAG pipeline document ingestion chunking embedding retrieval reranking citation"
+  ],
+  "usage": {
+   "input_tokens": 151,
+   "output_tokens": 47,
+   "total_tokens": 198,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历要写几页？": {
+  "queries": [
+   "简历页数要求"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 4,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::密钥怎么管？": {
+  "queries": [
+   "密钥管理要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 215,
+   "output_tokens": 5,
+   "total_tokens": 220,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::RAG 有什么用？": {
+  "queries": [
+   "RAG 的作用与适用场景"
+  ],
+  "usage": {
+   "input_tokens": 216,
+   "output_tokens": 7,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::Agent 是什么？": {
+  "queries": [
+   "Agent 的定义与基本概念"
+  ],
+  "usage": {
+   "input_tokens": 215,
+   "output_tokens": 6,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历要写几页？": {
+  "queries": [
+   "简历页数规范要求",
+   "简历篇幅长度标准",
+   "简历 页数 限制"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 19,
+   "total_tokens": 219,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::RAG 有什么用？": {
+  "queries": [
+   "RAG 检索增强生成的应用场景",
+   "检索增强生成技术的作用与价值",
+   "RAG 的用途与适用场景"
+  ],
+  "usage": {
+   "input_tokens": 199,
+   "output_tokens": 27,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::密钥怎么管？": {
+  "queries": [
+   "密钥管理规范与流程",
+   "加密密钥生命周期安全管理",
+   "密钥 存储 轮换 权限 要求"
+  ],
+  "usage": {
+   "input_tokens": 198,
+   "output_tokens": 23,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::Agent 是什么？": {
+  "queries": [
+   "Agent 定义与概念",
+   "智能体（Agent）术语释义",
+   "Agent 是什么及核心特征"
+  ],
+  "usage": {
+   "input_tokens": 198,
+   "output_tokens": 22,
+   "total_tokens": 220,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历要写几页？": {
+  "queries": [
+   "简历要写几页？ 简历 页数 篇幅 简历长度 一页简历 两页简历 简历格式 简历排版 resume length one-page resume"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 28,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::密钥怎么管？": {
+  "queries": [
+   "密钥怎么管？ 密钥 密钥管理 密钥生命周期管理 密钥存储 密钥轮换 密钥托管 KMS 加密密钥管理"
+  ],
+  "usage": {
+   "input_tokens": 139,
+   "output_tokens": 24,
+   "total_tokens": 163,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::Agent 是什么？": {
+  "queries": [
+   "Agent 是什么？ Agent AI Agent 智能体 代理 自主代理 大语言模型智能体 LLM Agent 自主决策系统"
+  ],
+  "usage": {
+   "input_tokens": 139,
+   "output_tokens": 24,
+   "total_tokens": 163,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::RAG 有什么用？": {
+  "queries": [
+   "RAG 有什么用？ RAG 检索增强生成 Retrieval-Augmented Generation 知识检索 外部知识库 大模型增强 上下文注入"
+  ],
+  "usage": {
+   "input_tokens": 140,
+   "output_tokens": 25,
+   "total_tokens": 165,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::文档切分和向量化在入库流程里各处于什么位置？": {
+  "queries": [
+   "文档入库流程中文档切分与向量化的环节位置"
+  ],
+  "usage": {
+   "input_tokens": 226,
+   "output_tokens": 12,
+   "total_tokens": 238,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::拒答机制和引用机制分别如何治理幻觉？": {
+  "queries": [
+   "拒答机制与引用机制在幻觉治理中的要求与作用"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 13,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历的格式规范和 ATS 优化对文件格式的要求一致吗？": {
+  "queries": [
+   "简历文件格式规范与 ATS 优化对文件格式的要求"
+  ],
+  "usage": {
+   "input_tokens": 226,
+   "output_tokens": 13,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::文档切分和向量化在入库流程里各处于什么位置？": {
+  "queries": [
+   "文档入库流程中切分与向量化的位置",
+   "文档分块与向量嵌入在入库管线中的阶段划分",
+   "文档切分和向量化在入库流程中的先后位置"
+  ],
+  "usage": {
+   "input_tokens": 209,
+   "output_tokens": 38,
+   "total_tokens": 247,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历里“技能与证书”和“其他”两部分分别包含什么？": {
+  "queries": [
+   "简历中技能与证书部分与其他部分分别包含的内容要求"
+  ],
+  "usage": {
+   "input_tokens": 227,
+   "output_tokens": 12,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::拒答机制和引用机制分别如何治理幻觉？": {
+  "queries": [
+   "拒答机制与引用机制的幻觉治理作用",
+   "大模型幻觉抑制中的拒答策略与引用溯源机制",
+   "拒答机制和引用机制对幻觉的治理要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 36,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历的格式规范和 ATS 优化对文件格式的要求一致吗？": {
+  "queries": [
+   "简历格式规范与 ATS 优化文件格式要求对比",
+   "简历排版规范与申请人跟踪系统文件格式兼容性",
+   "简历 ATS 优化对文件格式的要求"
+  ],
+  "usage": {
+   "input_tokens": 209,
+   "output_tokens": 36,
+   "total_tokens": 245,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历里“技能与证书”和“其他”两部分分别包含什么？": {
+  "queries": [
+   "简历 技能与证书 其他 板块内容",
+   "简历 技能证书 附加信息 栏目构成",
+   "技能与证书 其他 两部分 包含内容"
+  ],
+  "usage": {
+   "input_tokens": 210,
+   "output_tokens": 34,
+   "total_tokens": 244,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::文档切分和向量化在入库流程里各处于什么位置？": {
+  "queries": [
+   "文档切分和向量化在入库流程里各处于什么位置？ 文档切分 向量化 入库流程 文档分块 chunking 文本切分 嵌入 embedding 向量嵌入 向量索引 数据入库 pipeline 位置"
+  ],
+  "usage": {
+   "input_tokens": 150,
+   "output_tokens": 34,
+   "total_tokens": 184,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::拒答机制和引用机制分别如何治理幻觉？": {
+  "queries": [
+   "拒答机制和引用机制分别如何治理幻觉？ 拒答机制 引用机制 幻觉 治理 幻觉抑制 事实性 可溯源性 拒答策略 引用溯源 大模型幻觉 hallucination mitigation attribution grounding refusal"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 37,
+   "total_tokens": 183,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历里“技能与证书”和“其他”两部分分别包含什么？": {
+  "queries": [
+   "简历里“技能与证书”和“其他”两部分分别包含什么？ 技能与证书 其他 简历 技能 证书 资质 专业能力 附加信息 个人信息 简历模块 简历栏目 skills certificates qualifications additional information resume sections"
+  ],
+  "usage": {
+   "input_tokens": 151,
+   "output_tokens": 34,
+   "total_tokens": 185,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历的格式规范和 ATS 优化对文件格式的要求一致吗？": {
+  "queries": [
+   "简历的格式规范和 ATS 优化对文件格式的要求一致吗？ 简历格式规范 ATS优化 文件格式要求 简历解析 申请人跟踪系统 ATS简历筛选系统 简历可读性 文件格式兼容性"
+  ],
+  "usage": {
+   "input_tokens": 150,
+   "output_tokens": 32,
+   "total_tokens": 182,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::北京今天天气怎么样？": {
+  "queries": [
+   "北京天气情况"
+  ],
+  "usage": {
+   "input_tokens": 216,
+   "output_tokens": 3,
+   "total_tokens": 219,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::北京今天天气怎么样？": {
+  "queries": [
+   "北京今日天气状况",
+   "北京当前气象条件预报",
+   "北京今天天气实况与预报"
+  ],
+  "usage": {
+   "input_tokens": 199,
+   "output_tokens": 20,
+   "total_tokens": 219,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::如何办理护照？": {
+  "queries": [
+   "护照办理的申请条件与办理流程"
+  ],
+  "usage": {
+   "input_tokens": 215,
+   "output_tokens": 8,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::推荐几部科幻电影。": {
+  "queries": [
+   "科幻电影推荐片单与选片标准"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 9,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::光合作用的化学方程式是什么？": {
+  "queries": [
+   "光合作用的化学方程式"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 4,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::如何办理护照？": {
+  "queries": [
+   "护照办理流程与申请材料",
+   "普通护照申领手续及所需证明",
+   "护照办理的条件与受理要求"
+  ],
+  "usage": {
+   "input_tokens": 198,
+   "output_tokens": 24,
+   "total_tokens": 222,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::推荐几部科幻电影。": {
+  "queries": [
+   "科幻电影推荐清单",
+   "科幻题材影片推荐",
+   "科幻电影 推荐"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 16,
+   "total_tokens": 216,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::光合作用的化学方程式是什么？": {
+  "queries": [
+   "光合作用化学方程式",
+   "光合作用 光反应 碳固定 总反应式",
+   "光合作用 反应物 产物 化学方程式"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 30,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::北京今天天气怎么样？": {
+  "queries": [
+   "北京今天天气怎么样？ 北京 今天 天气 天气预报 实时天气 气温 气象 天气状况 weather forecast Beijing"
+  ],
+  "usage": {
+   "input_tokens": 140,
+   "output_tokens": 20,
+   "total_tokens": 160,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::如何办理护照？": {
+  "queries": [
+   "如何办理护照？ 护照 办理护照 护照申请 出入境证件 普通护照 护照办理流程 护照申领 出入境管理"
+  ],
+  "usage": {
+   "input_tokens": 139,
+   "output_tokens": 24,
+   "total_tokens": 163,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::推荐几部科幻电影。": {
+  "queries": [
+   "推荐几部科幻电影。 科幻电影 科幻片 science fiction film sci-fi movie 硬科幻 太空歌剧 未来题材影片"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 21,
+   "total_tokens": 162,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::感冒了吃什么药好得快？": {
+  "queries": [
+   "感冒用药选择与疗效要求"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 6,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::光合作用的化学方程式是什么？": {
+  "queries": [
+   "光合作用的化学方程式是什么？ 光合作用 化学方程式 光合反应 光能合成 二氧化碳 水 葡萄糖 氧气 6CO2+6H2O→C6H12O6+6O2"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 40,
+   "total_tokens": 181,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::2026 年诺贝尔文学奖得主是谁？": {
+  "queries": [
+   "2026 年诺贝尔文学奖得主"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 9,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::感冒了吃什么药好得快？": {
+  "queries": [
+   "感冒 药物治疗 快速缓解方案",
+   "上呼吸道感染 对症用药 抗病毒药物选择",
+   "感冒 用药 快速恢复 要求"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 30,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统支持切换到 Pinecone 或 Milvus 吗？": {
+  "queries": [
+   "系统支持切换 Pinecone 或 Milvus 的配置要求与切换方式"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 17,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统的 QPS 上限是多少？": {
+  "queries": [
+   "系统 QPS 上限指标与限制要求"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 9,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::2026 年诺贝尔文学奖得主是谁？": {
+  "queries": [
+   "2026年诺贝尔文学奖得主",
+   "2026年诺贝尔文学奖获奖者",
+   "2026年诺贝尔文学奖 得主 身份"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 31,
+   "total_tokens": 236,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统支持切换到 Pinecone 或 Milvus 吗？": {
+  "queries": [
+   "Pinecone 与 Milvus 向量数据库切换支持",
+   "向量数据库后端切换兼容性",
+   "Pinecone 或 Milvus 切换支持要求"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 35,
+   "total_tokens": 242,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统的 QPS 上限是多少？": {
+  "queries": [
+   "系统 QPS 上限指标",
+   "系统吞吐量每秒查询数限制",
+   "QPS 上限 系统 要求"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 25,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::感冒了吃什么药好得快？": {
+  "queries": [
+   "感冒了吃什么药好得快？ 感冒 感冒药 抗感冒药 上呼吸道感染 对症治疗 解热镇痛 复方感冒制剂 cold medicine common cold"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 28,
+   "total_tokens": 170,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::2026 年诺贝尔文学奖得主是谁？": {
+  "queries": [
+   "2026 年诺贝尔文学奖得主是谁？ 2026年诺贝尔文学奖 得主 获奖者 Nobel Prize in Literature 2026 诺贝尔文学奖得主 文学奖获得者 瑞典文学院"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 33,
+   "total_tokens": 179,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统支持切换到 Pinecone 或 Milvus 吗？": {
+  "queries": [
+   "系统支持切换到 Pinecone 或 Milvus 吗？ Pinecone Milvus 向量数据库 切换 支持 兼容 迁移 向量检索 向量存储 后端切换"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 26,
+   "total_tokens": 174,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::除了 deepseek-chat，还支持哪些大语言模型？": {
+  "queries": [
+   "支持的大语言模型列表与可选模型范围"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 9,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统的 QPS 上限是多少？": {
+  "queries": [
+   "系统的 QPS 上限是多少？ QPS 上限 系统 QPS 每秒查询数 吞吐量 并发处理能力 性能瓶颈 容量上限"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 25,
+   "total_tokens": 167,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::知识库最多能存多少份文档？": {
+  "queries": [
+   "知识库文档存储数量上限"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 6,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::除了 deepseek-chat，还支持哪些大语言模型？": {
+  "queries": [
+   "支持的大语言模型列表",
+   "大语言模型兼容与接入范围",
+   "大语言模型 除 deepseek-chat 外的支持范围"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 29,
+   "total_tokens": 236,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统是否支持多租户隔离？": {
+  "queries": [
+   "多租户隔离的支持要求与实现方式"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 9,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::知识库最多能存多少份文档？": {
+  "queries": [
+   "知识库文档存储数量上限",
+   "知识库文档容量限制",
+   "知识库 文档 最大存储份数"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 24,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::知识库支持哪些语言的文档？": {
+  "queries": [
+   "知识库文档支持的语言类型与范围"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 8,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统是否支持多租户隔离？": {
+  "queries": [
+   "多租户隔离支持能力",
+   "租户数据隔离机制",
+   "系统 多租户隔离 支持要求"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 24,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::知识库支持哪些语言的文档？": {
+  "queries": [
+   "知识库文档语言支持范围",
+   "知识库多语言文档检索能力",
+   "知识库 支持语言 文档"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 24,
+   "total_tokens": 225,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::除了 deepseek-chat，还支持哪些大语言模型？": {
+  "queries": [
+   "除了 deepseek-chat，还支持哪些大语言模型？ deepseek-chat 大语言模型 LLM 模型支持 可用模型 模型列表 模型选择 兼容模型"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 25,
+   "total_tokens": 173,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::知识库最多能存多少份文档？": {
+  "queries": [
+   "知识库最多能存多少份文档？ 知识库 文档 存储 容量 上限 数量 限制 最大文档数 知识库容量 document limit storage capacity"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 26,
+   "total_tokens": 170,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统是否支持多租户隔离？": {
+  "queries": [
+   "系统是否支持多租户隔离？ 多租户隔离 多租户 租户隔离 tenant isolation multi-tenancy 数据隔离 资源隔离 租户级权限"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 28,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::有没有配套的移动端 App？": {
+  "queries": [
+   "移动端 App 是否提供"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 6,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::系统通过了哪些安全认证？": {
+  "queries": [
+   "系统安全认证的通过要求与认证类型"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 9,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::知识库支持哪些语言的文档？": {
+  "queries": [
+   "知识库支持哪些语言的文档？ 知识库 文档 语言 支持 多语言 multilingual 语种 文档格式 语言支持 国际化 i18n"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 26,
+   "total_tokens": 168,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::有没有配套的移动端 App？": {
+  "queries": [
+   "移动端 App 配套情况",
+   "移动应用程序 客户端 配套支持",
+   "移动端 App 配套 有无"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 24,
+   "total_tokens": 225,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::系统通过了哪些安全认证？": {
+  "queries": [
+   "系统安全认证清单",
+   "信息系统安全资质认证",
+   "系统 安全认证 通过"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 18,
+   "total_tokens": 218,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::我们公司去年的营收是多少？": {
+  "queries": [
+   "公司年度营收数据查询"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 5,
+   "total_tokens": 222,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::我们部门今年的 KPI 目标是什么？": {
+  "queries": [
+   "部门年度 KPI 目标的设定与考核要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::我们公司去年的营收是多少？": {
+  "queries": [
+   "公司去年营收数据",
+   "企业上一会计年度营业收入统计",
+   "公司 去年 营收 金额"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 21,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::有没有配套的移动端 App？": {
+  "queries": [
+   "有没有配套的移动端 App？ 移动端 App 手机应用 移动应用 客户端 手机端 应用程序 mobile app"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 18,
+   "total_tokens": 160,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::我们部门今年的 KPI 目标是什么？": {
+  "queries": [
+   "部门年度 KPI 目标设定",
+   "部门绩效考核指标年度目标",
+   "部门 KPI 目标 本年度 要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 26,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::系统通过了哪些安全认证？": {
+  "queries": [
+   "系统通过了哪些安全认证？ 安全认证 安全资质 信息安全认证 合规认证 等保 ISO 27001 SOC 2 安全审计 认证证书"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 27,
+   "total_tokens": 168,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::我们公司去年的营收是多少？": {
+  "queries": [
+   "我们公司去年的营收是多少？ 公司 营收 去年 营业收入 年度收入 营业额 销售收入 财报 财务数据 revenue annual revenue"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 22,
+   "total_tokens": 163,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::公司内部的报销流程是怎样的？": {
+  "queries": [
+   "公司内部报销流程的规定与要求"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 7,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::我们团队现在还有几个编制空缺？": {
+  "queries": [
+   "团队编制空缺的申请条件与审批要求"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 9,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::我们部门今年的 KPI 目标是什么？": {
+  "queries": [
+   "我们部门今年的 KPI 目标是什么？ 部门 KPI 目标 部门年度目标 绩效考核指标 OKR 关键绩效指标 KPI 考核标准 年度经营目标"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 27,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::公司内部的报销流程是怎样的？": {
+  "queries": [
+   "公司内部报销流程规范",
+   "企业费用报销审批与结算制度",
+   "公司报销流程要求与步骤"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 22,
+   "total_tokens": 222,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::我们团队现在还有几个编制空缺？": {
+  "queries": [
+   "团队编制空缺数量现状",
+   "团队人员编制余额统计",
+   "团队 编制空缺 数量"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 20,
+   "total_tokens": 222,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::公司的客户合同一般存放在哪里？": {
+  "queries": [
+   "客户合同的存放位置与归档管理要求"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 8,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::我们产品的付费转化率是多少？": {
+  "queries": [
+   "产品付费转化率指标与统计口径"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 8,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::公司的客户合同一般存放在哪里？": {
+  "queries": [
+   "客户合同 存放位置 管理规范",
+   "客户合同 归档保管 存储方式",
+   "客户合同 存放地点 公司要求"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 28,
+   "total_tokens": 229,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::公司内部的报销流程是怎样的？": {
+  "queries": [
+   "公司内部的报销流程是怎样的？ 报销流程 报销制度 费用报销 报销审批 财务报销 报销申请 报销标准 差旅报销 费用核销"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 28,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::我们团队现在还有几个编制空缺？": {
+  "queries": [
+   "我们团队现在还有几个编制空缺？ 团队 编制空缺 招聘名额 岗位空缺 headcount 人员编制 待招岗位 编制余额"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 22,
+   "total_tokens": 165,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::我们产品的付费转化率是多少？": {
+  "queries": [
+   "产品付费转化率指标",
+   "付费用户转化率统计口径",
+   "产品 付费转化率 数值"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 22,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::接入 RAG 后幻觉率降低了多少？": {
+  "queries": [
+   "RAG 接入后幻觉率降低幅度的指标与评估要求"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 14,
+   "total_tokens": 235,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::公司的客户合同一般存放在哪里？": {
+  "queries": [
+   "公司的客户合同一般存放在哪里？ 客户合同 合同存放 合同归档 合同管理系统 文档管理系统 电子档案 合同台账"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 20,
+   "total_tokens": 162,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::拒答阈值网格调优时步长是多少？": {
+  "queries": [
+   "拒答阈值网格调优的步长设置要求"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 11,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::我们产品的付费转化率是多少？": {
+  "queries": [
+   "我们产品的付费转化率是多少？ 付费转化率 付费率 付费用户占比 转化率 购买转化率 conversion rate paid conversion rate 付费渗透率"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 26,
+   "total_tokens": 168,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::拒答阈值网格调优时步长是多少？": {
+  "queries": [
+   "拒答阈值网格调优步长设置",
+   "拒答阈值网格搜索步长参数",
+   "拒答阈值网格调优的步长要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 31,
+   "total_tokens": 236,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::接入 RAG 后幻觉率降低了多少？": {
+  "queries": [
+   "RAG 接入对幻觉率的影响",
+   "检索增强生成系统幻觉率下降幅度",
+   "RAG 接入后幻觉率降低数值"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 29,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历写作规范文档一共有多少字？": {
+  "queries": [
+   "简历写作规范文档的字数统计"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 7,
+   "total_tokens": 226,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::RAG 支持哪些向量检索算法？": {
+  "queries": [
+   "RAG 支持的向量检索算法类型与要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历写作规范文档一共有多少字？": {
+  "queries": [
+   "简历写作规范文档 字数统计",
+   "简历撰写规范文档 总字数",
+   "简历写作规范文档 一共多少字"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 26,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::拒答阈值网格调优时步长是多少？": {
+  "queries": [
+   "拒答阈值网格调优时步长是多少？ 拒答阈值 网格调优 步长 搜索步长 参数网格 超参数调优 阈值扫描 粒度 grid search step size refusal threshold"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 33,
+   "total_tokens": 179,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::RAG 支持哪些向量检索算法？": {
+  "queries": [
+   "RAG 向量检索算法支持类型",
+   "检索增强生成中的向量索引与相似度搜索方法",
+   "RAG 支持的向量检索算法要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 31,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::接入 RAG 后幻觉率降低了多少？": {
+  "queries": [
+   "接入 RAG 后幻觉率降低了多少？ RAG 幻觉率 幻觉降低 检索增强生成 Retrieval-Augmented Generation 事实性 忠实度 幻觉抑制 指标下降"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 29,
+   "total_tokens": 174,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::Chroma 的持久化目录在哪里？": {
+  "queries": [
+   "Chroma 持久化目录的位置与配置要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历写作规范文档一共有多少字？": {
+  "queries": [
+   "简历写作规范文档一共有多少字？ 简历写作规范 简历写作规范文档 简历撰写规范 简历模板规范 简历格式要求 字数统计 文档字数 word count"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 28,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历支持哪些导出格式？": {
+  "queries": [
+   "简历支持的导出格式有哪些"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 5,
+   "total_tokens": 222,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::RAG 支持哪些向量检索算法？": {
+  "queries": [
+   "RAG 支持哪些向量检索算法？ RAG 向量检索算法 向量相似度搜索 近似最近邻 ANN HNSW IVF-PQ 稠密向量检索 语义检索"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 30,
+   "total_tokens": 174,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::Chroma 的持久化目录在哪里？": {
+  "queries": [
+   "Chroma 持久化目录位置",
+   "Chroma 数据持久化存储路径",
+   "Chroma 持久化目录 配置位置"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 28,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历支持哪些导出格式？": {
+  "queries": [
+   "简历导出格式支持类型",
+   "简历文件格式导出选项",
+   "简历 导出格式 支持要求"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 21,
+   "total_tokens": 221,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::向量维度 1024 是怎么选定的？": {
+  "queries": [
+   "向量维度 1024 的选定依据与要求"
+  ],
+  "usage": {
+   "input_tokens": 221,
+   "output_tokens": 11,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历写作规范是谁制定的？": {
+  "queries": [
+   "简历写作规范的制定主体与依据"
+  ],
+  "usage": {
+   "input_tokens": 217,
+   "output_tokens": 7,
+   "total_tokens": 224,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::向量维度 1024 是怎么选定的？": {
+  "queries": [
+   "向量维度 1024 的选定依据",
+   "向量维度 1024 的选取标准与考量",
+   "向量维度 1024 选定原因与要求"
+  ],
+  "usage": {
+   "input_tokens": 204,
+   "output_tokens": 34,
+   "total_tokens": 238,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::Chroma 的持久化目录在哪里？": {
+  "queries": [
+   "Chroma 的持久化目录在哪里？ Chroma 持久化目录 持久化路径 数据存储位置 persist directory 向量数据库 存储路径 数据目录"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 25,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历写作规范是谁制定的？": {
+  "queries": [
+   "简历写作规范 制定主体",
+   "简历撰写标准 发布机构",
+   "简历写作规范 由谁制定"
+  ],
+  "usage": {
+   "input_tokens": 200,
+   "output_tokens": 23,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历支持哪些导出格式？": {
+  "queries": [
+   "简历支持哪些导出格式？ 简历 导出格式 简历导出 文件格式 导出类型 PDF Word DOCX 简历模板 下载格式"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 23,
+   "total_tokens": 164,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::向量维度 1024 是怎么选定的？": {
+  "queries": [
+   "向量维度 1024 是怎么选定的？ 向量维度 1024 维度选择 维度设定 embedding dimension 向量维度确定 维度选取 模型维度配置"
+  ],
+  "usage": {
+   "input_tokens": 145,
+   "output_tokens": 24,
+   "total_tokens": 169,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::智能体支持哪些规划策略？": {
+  "queries": [
+   "智能体规划策略的类型与要求"
+  ],
+  "usage": {
+   "input_tokens": 218,
+   "output_tokens": 7,
+   "total_tokens": 225,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::知识库支持哪些文档解析器？": {
+  "queries": [
+   "知识库文档解析器支持的类型与要求"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 9,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历写作规范是谁制定的？": {
+  "queries": [
+   "简历写作规范是谁制定的？ 简历写作规范 简历撰写标准 简历规范制定者 简历格式标准 简历写作指南 简历规范来源 简历标准制定机构"
+  ],
+  "usage": {
+   "input_tokens": 141,
+   "output_tokens": 29,
+   "total_tokens": 170,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::智能体支持哪些规划策略？": {
+  "queries": [
+   "智能体规划策略类型",
+   "Agent planning strategies 分类",
+   "智能体 规划策略 支持范围"
+  ],
+  "usage": {
+   "input_tokens": 201,
+   "output_tokens": 22,
+   "total_tokens": 223,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::知识库支持哪些文档解析器？": {
+  "queries": [
+   "知识库文档解析器支持类型",
+   "知识库文档解析引擎兼容格式",
+   "知识库支持的文档解析器有哪些"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 25,
+   "total_tokens": 227,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::智能体支持哪些规划策略？": {
+  "queries": [
+   "智能体支持哪些规划策略？ 智能体 规划策略 规划方法 任务规划 决策规划 planning strategy agent planning task planning decision planning 多步规划 推理规划"
+  ],
+  "usage": {
+   "input_tokens": 142,
+   "output_tokens": 29,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::知识库支持哪些文档解析器？": {
+  "queries": [
+   "知识库支持哪些文档解析器？ 知识库 文档解析器 文档解析 文件解析器 文档加载器 document parser document loader 解析引擎 格式解析 文本抽取"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 30,
+   "total_tokens": 173,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历中应避免哪些格式以免 ATS 解析失败？": {
+  "queries": [
+   "简历中避免 ATS 解析失败的格式要求"
+  ],
+  "usage": {
+   "input_tokens": 224,
+   "output_tokens": 10,
+   "total_tokens": 234,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::为什么 ATS 解析不了我的简历？": {
+  "queries": [
+   "简历 ATS 解析失败的原因与格式要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 10,
+   "total_tokens": 230,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::写简历时哪些排版会让机器筛选系统读不出来？": {
+  "queries": [
+   "简历排版中影响机器筛选系统（ATS）解析的格式要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 223,
+   "output_tokens": 16,
+   "total_tokens": 239,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历上的表格和图表会影响筛选吗？": {
+  "queries": [
+   "简历中表格与图表对筛选的影响及排版要求"
+  ],
+  "usage": {
+   "input_tokens": 220,
+   "output_tokens": 11,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历中应避免哪些格式以免 ATS 解析失败？": {
+  "queries": [
+   "简历 ATS 解析失败的格式规避要求",
+   "简历文件格式与排版对 ATS 简历筛选系统解析的影响",
+   "简历格式与 ATS 解析失败的限制条件"
+  ],
+  "usage": {
+   "input_tokens": 207,
+   "output_tokens": 37,
+   "total_tokens": 244,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::为什么 ATS 解析不了我的简历？": {
+  "queries": [
+   "简历 ATS 解析失败原因",
+   "简历解析系统 ATS 无法识别的原因",
+   "ATS 简历解析失败 要求与限制"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 29,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历上的表格和图表会影响筛选吗？": {
+  "queries": [
+   "简历表格与图表对筛选的影响",
+   "简历中表格图形元素与ATS简历筛选系统的兼容性",
+   "简历表格和图表 筛选要求"
+  ],
+  "usage": {
+   "input_tokens": 203,
+   "output_tokens": 30,
+   "total_tokens": 233,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::写简历时哪些排版会让机器筛选系统读不出来？": {
+  "queries": [
+   "简历排版 机器筛选系统 可读性要求",
+   "简历 ATS 解析 排版格式 兼容性",
+   "简历 机器筛选系统 排版 导致无法读取"
+  ],
+  "usage": {
+   "input_tokens": 206,
+   "output_tokens": 37,
+   "total_tokens": 243,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历中应避免哪些格式以免 ATS 解析失败？": {
+  "queries": [
+   "简历中应避免哪些格式以免 ATS 解析失败？ 简历 格式 ATS 解析失败 简历筛选系统 申请人跟踪系统 Applicant Tracking System 简历解析 可解析格式 排版规范"
+  ],
+  "usage": {
+   "input_tokens": 148,
+   "output_tokens": 29,
+   "total_tokens": 177,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::为什么 ATS 解析不了我的简历？": {
+  "queries": [
+   "为什么 ATS 解析不了我的简历？ ATS 简历 解析 简历解析 简历筛选系统 Applicant Tracking System 简历格式 关键词匹配"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 21,
+   "total_tokens": 165,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历上的表格和图表会影响筛选吗？": {
+  "queries": [
+   "简历上的表格和图表会影响筛选吗？ 简历 表格 图表 筛选 简历筛选 简历格式 排版 ATS 简历筛选系统 可读性 信息提取"
+  ],
+  "usage": {
+   "input_tokens": 144,
+   "output_tokens": 28,
+   "total_tokens": 172,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::写简历时哪些排版会让机器筛选系统读不出来？": {
+  "queries": [
+   "写简历时哪些排版会让机器筛选系统读不出来？ 简历排版 机器筛选系统 简历筛选 ATS 简历解析 可解析性 文本层 表格排版 分栏排版 图形化元素"
+  ],
+  "usage": {
+   "input_tokens": 147,
+   "output_tokens": 32,
+   "total_tokens": 179,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::ATS 友好的简历应该怎么排版？": {
+  "queries": [
+   "ATS 友好简历的排版要求与规范"
+  ],
+  "usage": {
+   "input_tokens": 219,
+   "output_tokens": 9,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历投递后总没回音，是不是格式被系统过滤了？": {
+  "queries": [
+   "简历投递无回音的格式原因与 ATS 筛选要求"
+  ],
+  "usage": {
+   "input_tokens": 227,
+   "output_tokens": 14,
+   "total_tokens": 241,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历的版式设计和求职者追踪系统的识别能力有哪些矛盾？": {
+  "queries": [
+   "简历版式设计与 ATS 识别兼容的要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 225,
+   "output_tokens": 12,
+   "total_tokens": 237,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "B::简历要过机器筛选，格式上有什么讲究？": {
+  "queries": [
+   "简历通过机器筛选的格式要求与注意事项"
+  ],
+  "usage": {
+   "input_tokens": 222,
+   "output_tokens": 9,
+   "total_tokens": 231,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历投递后总没回音，是不是格式被系统过滤了？": {
+  "queries": [
+   "简历投递无回音 格式筛选原因分析",
+   "简历格式与ATS简历筛选系统兼容性",
+   "简历投递无回音 格式被系统过滤的判定"
+  ],
+  "usage": {
+   "input_tokens": 210,
+   "output_tokens": 37,
+   "total_tokens": 247,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::ATS 友好的简历应该怎么排版？": {
+  "queries": [
+   "ATS 友好简历排版规范",
+   "简历机器筛选系统兼容的版式设计",
+   "简历排版 ATS 解析要求"
+  ],
+  "usage": {
+   "input_tokens": 202,
+   "output_tokens": 26,
+   "total_tokens": 228,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历的版式设计和求职者追踪系统的识别能力有哪些矛盾？": {
+  "queries": [
+   "简历版式设计与求职者追踪系统识别能力的矛盾",
+   "简历排版格式与ATS解析识别兼容性冲突",
+   "简历版式设计对求职者追踪系统识别能力的要求与限制"
+  ],
+  "usage": {
+   "input_tokens": 208,
+   "output_tokens": 39,
+   "total_tokens": 247,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "C::简历要过机器筛选，格式上有什么讲究？": {
+  "queries": [
+   "简历机器筛选的格式规范要求",
+   "ATS 简历筛选系统格式兼容性",
+   "简历 机器筛选 格式 要求"
+  ],
+  "usage": {
+   "input_tokens": 205,
+   "output_tokens": 27,
+   "total_tokens": 232,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历投递后总没回音，是不是格式被系统过滤了？": {
+  "queries": [
+   "简历投递后总没回音，是不是格式被系统过滤了？ 简历投递 没回音 格式 系统过滤 简历筛选 ATS 简历筛选系统 简历解析 关键词匹配 格式兼容性 投递反馈"
+  ],
+  "usage": {
+   "input_tokens": 151,
+   "output_tokens": 35,
+   "total_tokens": 186,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::ATS 友好的简历应该怎么排版？": {
+  "queries": [
+   "ATS 友好的简历应该怎么排版？ ATS 简历 排版 ATS友好简历 申请人跟踪系统 Applicant Tracking System 简历格式 关键词优化 机器筛选 简历解析"
+  ],
+  "usage": {
+   "input_tokens": 143,
+   "output_tokens": 28,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历的版式设计和求职者追踪系统的识别能力有哪些矛盾？": {
+  "queries": [
+   "简历的版式设计和求职者追踪系统的识别能力有哪些矛盾？ 简历版式设计 求职者追踪系统 识别能力 ATS 简历解析 简历筛选系统 格式兼容性 机器可读性 排版 信息提取"
+  ],
+  "usage": {
+   "input_tokens": 149,
+   "output_tokens": 35,
+   "total_tokens": 184,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ },
+ "D::简历要过机器筛选，格式上有什么讲究？": {
+  "queries": [
+   "简历要过机器筛选，格式上有什么讲究？ 简历 机器筛选 格式 ATS 简历筛选系统 简历解析 关键词匹配 可读性 排版规范"
+  ],
+  "usage": {
+   "input_tokens": 146,
+   "output_tokens": 25,
+   "total_tokens": 171,
+   "input_token_details": {
+    "cache_read": 0
+   },
+   "output_token_details": {}
+  }
+ }
+}

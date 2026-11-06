@@ -82,6 +82,7 @@ from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from qa.generator import stream_answer_safe
 from document.structured_splitter import expand_to_parent
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
+from qa.query_expand import expand_and_retrieve
 from qa.rewrite import rewrite_query
 from retrieval.hybrid import (build_hybrid_ctx, build_hybrid_ctx_multi,
                               hybrid_retrieve)
@@ -633,6 +634,46 @@ def build_graph(config: Config, user: dict | None = None,
                 clarify = _clarify_action(question, scored, threshold)
                 if clarify and clarify.get("route") == CLARIFY_ROUTE:
                     return clarify
+                # v1.26.0（FR-048）：查询改写兜底——把措辞换成文档式问法再检索一次。
+                # 插入位置：V-01 内部问题、严格库、mixed 转 web、检索恒空、clarify
+                # 判定之后，只服务「本该拒答但可能只是问法不对」的兜底带；
+                # @ 限定与附件是用户显式指定的答案来源，显式豁免、不扩写。
+                # 改写只影响检索请求，返回的仍是库内真实块（引用不失真）；
+                # 失败/超时/输出异常一律沿用原链路（增强路径不得拉低可用性）。
+                if (config.query_expand_enabled
+                        and not attachment_docs and not mentions):
+                    try:
+                        hit_x = expand_and_retrieve(
+                            question,
+                            lambda q: hybrid_retrieve(
+                                q, collection, config, *hybrid_ctx,
+                                visible=visible,
+                                collections=(collections
+                                             if len(collections) > 1 else None),
+                            ),
+                            config,
+                        )
+                        if hit_x:
+                            expanded, scored_x, metric_x = hit_x
+                            max_x = max((s for _, s in scored_x), default=0.0)
+                            thr_x = (config.rerank_refuse_threshold
+                                     if metric_x == "rerank"
+                                     else config.effective_refuse_threshold)
+                            refused_x, signal_x = should_refuse_multi(
+                                question, scored_x, thr_x, config)
+                            if not refused_x:
+                                logger.info(
+                                    "意图路由 → 知识库（查询改写命中 %s：原 %.4f → "
+                                    "改写 %.4f｜%s）", metric_x, max_score, max_x,
+                                    expanded)
+                                return {"route": "kb", "context": prune_low_score(
+                                    scored_x, thr_x,
+                                    config.citation_min_score_ratio)}
+                            logger.info(
+                                "查询改写未跨阈（原 %.4f → 改写 %.4f，%s），沿用拒答判定",
+                                max_score, max_x, signal_x.get("by"))
+                    except Exception as e:  # noqa: BLE001 —— 失败降级原链路
+                        logger.warning("查询改写检索失败（降级原链路）：%s", e)
                 logger.info("意图路由 → 兜底闲聊（口径 %s，最高分 %.4f < 阈值 %.4f）",
                             metric, max_score, threshold)
                 result = {"route": "fallback", "context": scored}
