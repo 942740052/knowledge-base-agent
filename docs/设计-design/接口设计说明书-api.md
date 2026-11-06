@@ -1,7 +1,7 @@
 # 接口设计说明书（API）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.0
+> 版本：v1.2（对齐项目 v1.28.1：补 v1.23–v1.28 新增接口——异步评测、分段计时观测、可答性判定链路）
 > 状态：撰写中（待评审）
 > 前置：详细设计说明书-lld.md
 
@@ -854,3 +854,44 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 **校验口径（400）**：名称为空 / > `eval_set_name_max_len`（默认 64）/ 与本集以外的评测集重名；`description` > 200；条目数 > `eval_set_max_items`（默认 200）；`question` 为空或 > `eval_question_max_len`（默认 500）；正向题（`expect_refusal=false`）`expected_section` 为空或 > 100；拒答题（`expect_refusal=true`）的 `expected_section` 非空。
 
 **评测明细 `details[]`**：`{question, expect_refusal, expected_section, metric, max_score, refused, passed}`，由 `eval.metrics.run_eval` 产出，结果不落库。
+
+
+### 10.6 v1.28.0 评测异步任务（FR-051）
+
+均挂载于 `/api` 前缀；权限口径与同步评测一致（admin，401/403）。
+
+| 方法 | 路径 | 请求要点 | 响应要点 |
+|---|---|---|---|
+| POST | `/api/eval-sets/{eval_set_id}/run-async` | body 可选 `{kb_id}`；立即返回不阻塞 | `{task_id, status: "queued", total}`；评测集不存在 404 |
+| GET | `/api/eval-tasks` | 无 | 任务列表（状态/进度/创建时间） |
+| GET | `/api/eval-tasks/{task_id}` | 无 | `status ∈ queued/running/done/failed` + `progress{completed,total,percent}` + 完成后 `result` |
+
+**结果同构**：`result` 与同步版 `run_eval` 完全一致（`{hit_rate, refusal_accuracy, total, details[]}`）；89 题三跑（sync-A/sync-B/async）聚合分数与逐题判定一致。线程池并发 `eval_task_max_workers`（默认 2），任务 TTL `eval_task_ttl_hours`（默认 24h）惰性清理。
+
+**已知边界**：任务表为进程内存储，进程重启即丢失；如需持久化另立需求。
+
+### 10.7 v1.28.0/1 分段计时观测（FR-049/053）
+
+挂载于 `/api/timings` 前缀；两个只读接口 + 一个按请求查询，均管理端专属。数据源为 `logs/timing.jsonl`（由 `src/obs/timing.py` 写入），本组接口只读不改写。
+
+| 方法 | 路径 | 请求要点 | 响应要点 |
+|---|---|---|---|
+| GET | `/api/timings` | `limit`（默认 50） | 最近 N 条原始记录（倒序）：`ts/request_id/kind/question/route/path/total_ms/segments/calls/tokens/marks/phases` |
+| GET | `/api/timings/stats` | `limit`（默认 500） | 按段聚合 `n/p50/p95/max/mean` 与 `_total`；v1.28.1 起新增 `_user`（ttft/stream/tail 三段）与 `_phases`（audit/memory/citations/usage/title/suggest） |
+| GET | `/api/timings/{request_id}` | request_id 可含 `/`（path 参数） | 按请求号精确取一条；不存在 404 |
+
+**七段口径**：`rewrite / expand / retrieve / fuse / rerank / answerability / generate`；同一请求内同名段累加（扩展路径会跑两遍检索）。`total_ms` 保留原口径（请求→图执行结束）并附 `total_note`——含图内拖尾、与用户体感不等价。
+
+**开关**：`timing_enabled=false` 时不写盘、不聚合，本组接口返回空，问答行为与结果零差异。
+
+### 10.8 v1.23–v1.27 检索链路扩展（无新增 HTTP 端点）
+
+以下能力复用 `POST /api/chat`（SSE）与文档管理既有端点，仅改变行为口径：
+
+| 版本 | 能力 | 接口影响 |
+|---|---|---|
+| v1.23.0（FR-043/044） | 结构化切分 + 父子块 | 入库链路内部行为；`GET /api/chunks` 返回的切片粒度变为子块（150–200 字），`chunk_index` 定位不变 |
+| v1.23.3/23.4 | 工具目录扩充（get_weather 真实数据源 / python_repl 沙箱） | `GET /api/tools` 目录条目增加；智能体 `tools` 数组按 `TOOL_CATALOG` 过滤 |
+| v1.24.0 | 表格重排补偿 + 多信号拒答 | 纯检索内部行为，接口形状不变 |
+| v1.26.0（FR-048） | 查询改写门禁 | 纯检索内部行为；仅对已判定拒答的请求触发改写重检索 |
+| v1.27.0（可答性判定） | 证据可答性闸门 | 纯检索内部行为；判定失败降级为"不拒"；SSE `final` 事件形状不变 |

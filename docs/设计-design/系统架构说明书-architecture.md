@@ -1,7 +1,7 @@
 # 系统架构说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.1（v1.0 + 前后端分离演进入框）
+> 版本：v1.2（对齐项目 v1.28.1：移除 SSR 历史表述、补 obs/automation/wiki 模块、容器化部署与可观测架构）
 > 状态：撰写中（待评审）
 > 前置：功能规格说明书-functional-spec.md
 > 后置：概要设计说明书-hld.md
@@ -28,7 +28,7 @@
 └─────────────────────────────────────────────┘
 ```
 
-> **双形态说明**：演进前为 Streamlit 服务端渲染（SSR）单进程形态（v0.8.0，页面直调业务模块）；演进后为前后端分离形态——**业务内核（编排/检索/存储层）完全复用**，仅表示层替换为「Vue 3 SPA + FastAPI 网关」。~~SSR 形态保留为兼容 / 管理 CLI 形态（详见 §3.6）~~ **v1.2 起 SSR 形态已彻底移除**（`src/web/` 删除），当前唯一 Web 形态为 FastAPI :8000 + Vue SPA。
+> **形态说明**：演进前曾为 Streamlit SSR 单进程形态（v0.8.0 前，已废弃）；当前唯一 Web 形态为 **FastAPI :8000 + Vue 3 SPA**（v1.2 起 `src/web/` 已删除），业务内核（编排/检索/存储层）与表示层完全解耦。
 
 - **前端展示层**：Vue 3 SPA（Vite + Element Plus），承载登录/问答/会话/管理端视图，通过 HTTP/JSON + SSE 与 API 服务交互，JWT 令牌经 `Authorization` 头携带（演进后）
 - **API 服务层**：FastAPI 网关——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
@@ -48,7 +48,6 @@
 | 关键词检索 | rank-bm25 + jieba | BM25 关键词通道，补向量通道措辞敏感短板（FR-016） |
 | 向量库 | Chroma | 嵌入式、零运维、适合中小规模 |
 | 关系库 | SQLite | 嵌入式、零运维，承载用户/会话/审计/检查点持久化 |
-| 表示层框架（兼容形态） | Streamlit | Python 原生、单人开发效率最高（SSR 形态保留） |
 | 编排框架 | LangChain + LangGraph | 组件统一 + 有状态多步 Agent 图 |
 | 工具协议 | MCP | 工具标准化，一次实现处处接入 |
 | 认证 | JWT（pyjwt，HS256） | 无状态令牌认证（v0.5.1）；演进后经 HTTP `Authorization` 头承载 |
@@ -68,7 +67,9 @@
 | guard | 阈值拒答 / 引用 / 出处 | FR-018~021 | retrieval |
 | agent | LangGraph 编排 / 工具 / MCP | FR-022~026 | qa、guard、retrieval |
 | auth | 用户认证 / 角色权限 / 文档可见性 | FR-027~029 | SQLite（user / doc_visibility 表） |
-| web | Streamlit 表示层（**SSR 兼容形态**）：问答 / 文档管理 / 会话列表 | FR-030~033 | auth、agent、document、db |
+| wiki | Wiki 页面与知识图谱生成（LLM 生成 `[[互链]]` Markdown，力导向 SVG 图谱） | FR-031 扩展（v1.7） | db、qa（LLM） |
+| automation | 自动化任务调度（daily/interval 定时执行智能体，产物即普通会话） | 平台能力（v1.12） | agent、db |
+| obs | 全链路分段计时（contextvars + JSONL 落盘 + p50/p95/max 聚合） | FR-049/053 | utils |
 | api | **FastAPI 网关（演进后）**：REST + SSE 路由 / JWT 鉴权中间件 / CORS / 静态托管 | FR-030~033 演进 | auth、agent、document、db、auth_jwt |
 | frontend | **Vue 3 SPA（演进后）**：登录 / 问答 / 会话 / 管理端视图 | FR-030~033 演进 | api（HTTP/JSON + SSE） |
 | eval | 评测集 / 指标 / 调优 | FR-038~042 | retrieval、qa |
@@ -85,8 +86,9 @@ document ──► retrieval ──► guard（拒答判定）
                            └──► agent（LangGraph 编排入口）
                                     │
                                     ├──► main（CLI 入口）
-                                    ├──► web（Streamlit 表示层·SSR 兼容形态）
-                                    └──► api（FastAPI 网关·演进后）──► frontend（Vue 3 SPA）
+                                    ├──► api（FastAPI 网关）──► frontend（Vue 3 SPA）
+                                    ├──► automation（调度器，定时触发 agent）
+                                    └──► wiki（LLM 生成 Wiki 页与图谱）
                                            │
                                            └──► auth（认证/可见性过滤）
 eval ──► retrieval / qa（评测复用检索与生成能力）
@@ -153,22 +155,11 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
 > 共享同一套 graph / eval / main 入口，仅注入不同的 embedder / chat_model / 检索口径——
 > 离线模式自动切换独立向量库、独立检查点库、独立拒答阈值（0.10），与真实数据互不污染。
 
-### 3.5 登录认证链路（JWT，v0.5.1 / v1.1 演进，FR-027）
+### 3.5 登录认证链路（JWT，FR-027；v1.2 起唯一形态）
 
-**SSR 形态（v0.5.1，Streamlit）**：
+> 历史：v0.5.1 曾在 Streamlit SSR 内签发 JWT（已随 SSR 移除）；v1.2 起 `auth_jwt` 权威实现归一至 `src/api/auth_jwt.py`。
 
-```
-登录：用户名 + 密码 → auth.login（bcrypt.checkpw 校验）
-  ├─ 校验失败 → 提示「用户名不存在或密码错误」（不区分，防枚举）
-  └─ 校验通过 → web.auth_jwt.create_token（HS256，payload：id/username/role/iat/exp=24h）
-                 → 存 st.session_state["jwt_token"] → st.rerun()（app.py 按登录态重建页面表）
-
-页面访问（无状态校验）：bootstrap.current_user → verify_token（验签名 + 验过期）
-  ├─ 有效 → 还原 {id, username, role} → 按角色注册页面 / 鉴权
-  └─ 缺失 / 过期 / 篡改 → 未登录 → 仅注册登录页 / 守卫跳登录页
-```
-
-**前后端分离形态（v1.1 演进，API + SPA）**：
+**前后端分离形态（当前）**：
 
 ```
 登录：POST /api/auth/login {username, password}
@@ -178,11 +169,8 @@ utils ──► 全局（配置 / 日志 / 外部调用容错）
   └─ 401 → 前端路由跳登录页（过期 / 篡改统一处理）
 ```
 
-> 无状态特性：服务端不保存登录会话记录，登录态完全由 JWT 自证（签名 + 过期）；
-> 双形态共用同一 `auth_jwt` 签发 / 校验函数与 `JWT_SECRET`——**令牌跨形态互认**，
-> 共存期 Streamlit 与 API 登录态等价。密钥 `JWT_SECRET` 与 API 密钥同源管理
-> （环境变量注入，不入 Git）。
-> **✅ v1.2**：`auth_jwt` 权威实现归一至 `src/api/auth_jwt.py`（Streamlit 端已随 `src/web/` 移除），互认描述历史化。
+> 无状态特性：服务端不保存登录会话记录，登录态完全由 JWT 自证（签名 + 过期）。
+> 密钥 `JWT_SECRET` 与 API 密钥同源管理（环境变量注入，不入 Git）。
 
 ### 3.6 前后端分离 API 链路（v1.1 演进，演进方案 §5 阶段 1）
 
@@ -198,9 +186,7 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
         └──► 业务内核原样复用：agent / retrieval / qa / document / auth / db
 ```
 
-> SSR 兼容：演进阶段 1 起 API 与 Streamlit **双轨并存**（各自独立端口，JWT 互认）；
-> 前端 SPA 完成后（阶段 2/3），Streamlit 保留为管理 CLI 形态或下线。
-> **✅ v1.2 已执行「下线」：Streamlit 移除，唯一 Web 形态为 FastAPI :8000 + Vue SPA。**
+> **✅ v1.2**：Streamlit SSR 已移除，唯一 Web 形态为 FastAPI :8000 + Vue SPA。
 
 ---
 
@@ -223,16 +209,31 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
   │ 浏览器客户端   │                            │ 硅基流动 API  │
   └──────────────┘                            └─────────────┘
 
-~~兼容形态：Streamlit（SSR，独立端口）在演进阶段 1 保留，与 API 双轨并存（JWT 互认）~~  ← v1.2 起移除
 ```
 
 - 外部依赖仅两个：DeepSeek 对话 API、硅基流动 embedding/rerank API（密钥经环境变量注入）
 - 前端静态由 API 服务托管（同机单服务），延续「嵌入式存储 + 零运维」哲学
+- **容器化部署（v1.28.0，FR-052）**：`docker compose up -d` 一键起 backend（python:3.11-slim，:8000，healthcheck 打 `/api/health`）+ frontend（node:20 构建产物 → nginx:1.27 托管，`/api/` 反代 backend、SSE 关闭 `proxy_buffering`）；密钥仅运行时注入，镜像内不含明文
+- **启动期配置校验（FR-050）**：在线模式缺密钥或参数非法 → lifespan 阶段抛 `ConfigError` 拒绝启动；仅显式 `KB_ALLOW_OFFLINE=1` 允许无密钥启动
 
 ### 4.2 并发与扩展边界
 
 - 单进程内串行处理请求；LangGraph checkpointer 以 thread_id 隔离会话（FR-023）
+- 评测异步任务线程池并发 `eval_task_max_workers`（默认 2）；自动化调度器 60s 检查间隔（离线不启动）
 - 当前瓶颈：Chroma 单机内存索引 + bge-m3 编码延迟 → 扩展路径为「向量库独立部署 + 并发请求队列」（论文展望章节素材）
+
+### 4.3 可观测架构（v1.28.0/v1.28.1，FR-049/053）
+
+```
+请求（request_id，contextvars 贯穿异步链路）
+  → obs.timing 七段埋点：rewrite / expand / retrieve / fuse / rerank / answerability / generate
+  → logs/timing.jsonl（一行一请求：marks 关键时刻 + phases 流尾阶段 + tokens）
+  → GET /api/timings（最近 N 条）/ stats（按段聚合 p50/p95/max/mean，含用户视角 _user 三段）/ {request_id}（精确查询）
+```
+
+- `timing_enabled=false` 时埋点为空操作，问答行为与结果零差异
+- 用户视角四段：ttft（请求→首 token）/ stream（首→末 token）/ tail（末 token→final）/ post_final（final→SSE 结束）
+- 记忆抽取延后至 final 之后执行（`defer_memory`），拖尾 p50 1111ms → 35.4ms，`final` 内容逐字节一致
 
 ---
 
@@ -241,7 +242,7 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
 | 关注点 | 设计 | 对应功能 |
 |---|---|---|
 | 密钥管理 | API 密钥仅从环境变量 / .env 读取，不落库、不进 Git（.env 已 ignore，.env.example 模板入库） | FR-034 |
-| 认证机制 | **JWT 令牌认证（v0.5.1 / v1.1 演进）**：登录成功由 `auth_jwt.create_token` 签发 HS256 签名令牌（payload 含用户 id/username/role + 签发/过期时间，24h 有效）。**SSR 形态**存 `st.session_state["jwt_token"]`；**演进后**由前端持有、经 HTTP `Authorization: Bearer` 头携带，FastAPI `Depends(get_current_user)` 鉴权中间件每次请求无状态校验——过期/篡改统一 401 处理；双形态共用签发/校验函数与密钥，令牌跨形态互认。密钥取环境变量 `JWT_SECRET`（缺省开发默认值，生产必须配置） | FR-027 |
+| 认证机制 | **JWT 令牌认证**：登录成功由 `src/api/auth_jwt.create_token` 签发 HS256 签名令牌（payload 含用户 id/username/role + 签发/过期时间，24h 有效），前端持有、经 HTTP `Authorization: Bearer` 头携带，FastAPI `Depends(get_current_user)` 鉴权中间件每次请求无状态校验——过期/篡改统一 401 处理。密钥取环境变量 `JWT_SECRET`（缺省开发默认值，生产必须配置） | FR-027 |
 | 口令存储 | 用户密码 bcrypt 哈希入库（`user` 表存哈希，不存明文），登录时 `bcrypt.checkpw` 校验 | FR-027 |
 | 越权防护 | 角色权限（管理员/员工，RBAC：基于角色的访问控制）+ 文档可见性过滤（检索前按权限过滤 doc_visibility） | FR-028/029 |
 | 幻觉治理 | 拒答闸（阈值双口径）+ 引用编号约束（仅依据资料回答）+ 溯源审计（引用明细落库） | FR-018~021 |
@@ -253,9 +254,9 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
 
 | 属性 | 架构支撑 | 状态 |
 |---|---|---|
-| 可测试性 | 离线自检双模式（假 embedding/假模型）→ pytest 13/13 + 评测 10/10；在线/离线双链路验证 | 已实现 |
-| 可维护性 | 文档驱动开发：SRS → 功能规格 → 架构 → HLD → LLD → 代码，功能编号全程贯穿；模块边界清晰（10 模块） | 已实现 |
+| 可测试性 | 离线自检双模式（假 embedding/假模型）；pytest 507 条（489 通过、18 跳过）+ E2E + GitHub Actions CI（FR-052） | 已实现 |
+| 可维护性 | 文档驱动开发：SRS → 功能规格 → 架构 → HLD → LLD → 代码，功能编号全程贯穿；模块边界清晰（13 模块） | 已实现 |
 | 可扩展性 | 检索层管道化（向量→混合→重排→可再插 BM25 权重调优）；MCP 工具标准化（FR-025）；模块新增不侵入已有链路；**前后端分离演进（v1.1）**——业务内核与表示层解耦，UI 迭代不触内核，API 独立扩展 | 已实现 |
 | 可靠性 | 检索/生成失败降级：rerank 失败回退纯向量（口径联动切换）、检索失败降级拒答（FR-026） | 已实现 |
 | 安全性 | 见 §5 安全架构 | 已实现（bcrypt 口令 + RBAC 权限 + JWT 令牌认证 v0.5.1） |
-| 可观测性 | 日志双输出（控制台 + 文件）+ eval/experiment 定量报告 | 已实现 |
+| 可观测性 | 日志双输出（控制台 + 文件）+ 全链路分段计时（七段 JSONL + 聚合查询接口，FR-049/053）+ eval/experiment 定量报告 + `/api/health` 健康检查 | 已实现 |

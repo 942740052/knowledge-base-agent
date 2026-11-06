@@ -1,7 +1,7 @@
 # 详细设计说明书（LLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.0
+> 版本：v1.2（对齐项目 v1.28.1：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1）
 > 状态：撰写中（待评审）
 > 前置：概要设计说明书-hld.md
 > 后置：数据库设计说明书-database.md / 接口设计说明书-api.md
@@ -3372,4 +3372,58 @@ if node_name is not None and node_name not in _ANSWER_NODES:
 2. 审计记录不得丢、不得错序：`audit_node` 位置不变，仍在 `final` 之前。
 3. 记忆抽取异常一律吞掉（WARN），不得影响已发出的 `final`。
 4. `timing_enabled=false` 时 `mark` / `phase` 无操作，行为零差异。
+
+## 9 v1.29.0 角色路由分离与会话回写设计（2026-11-06）
+
+> 只动前端：`router/index.ts`、`layouts/MainLayout.vue`、`views/ChatView.vue`、`views/LoginView.vue`、`components/CommandPalette.vue`。后端接口、检索链路、判定参数与判据零改动。
+
+### 9.1 路由元信息与守卫
+
+| 位置 | 设计 | 说明 |
+|---|---|---|
+| `router/index.ts` | `export const ADMIN_HOME = '/admin/docs'` | 管理员统一落地页常量，登录跳转与守卫共用，避免两处写死 |
+| 员工侧路由 | `meta: { employee: true }` | `''`(chat) / `agents` / `artifacts` / `sessions` / `kb-overview` / `knowledge-search` / `office` / `wiki` |
+| 管理侧路由 | `meta: { admin: true }`（既有） | 文档管理、用户与权限、知识库空间、运行日志、工具箱等 |
+| `beforeEach` | 未登录 → `/login`；`to.meta.admin && role !== 'admin'` → `/`；**新增** `to.meta.employee && role === 'admin'` → `ADMIN_HOME` | 「藏」由导航条件渲染保证，「拦」由守卫保证，二者缺一不可 |
+
+### 9.2 壳层与页面条件渲染
+
+| 文件 | 改动 | 目的 |
+|---|---|---|
+| `MainLayout.vue` | 员工主导航 `v-if="!isAdmin"`、会话区 `v-if="!isAdmin"`、下拉「会话列表」`v-if="!isAdmin"`、`<OnboardingGuide v-if="!isAdmin" />` | 管理员不出现任何员工侧入口 |
+| `MainLayout.vue` | `loadSessions()` 首行 `if (isAdmin) return` | 管理员不发 `GET /api/sessions`，避免无意义请求 |
+| `MainLayout.vue` | `.zk-sess-area` 增加 `:data-ready="sessLoaded ? '1' : '0'"`，`loadSessions()` 在 `finally` 置 `true` | 暴露「首轮加载完成」状态，供 E2E 取稳定基线 |
+| `LoginView.vue` | 登录成功 `role === 'admin' ? ADMIN_HOME : '/'` | 管理员落地管理台首页 |
+| `CommandPalette.vue` | `commands` 按 `isAdmin` 分流 | 管理员只出管理命令，员工命令列表保持原样 |
+| `KbOverviewView.vue` | 管理员 CTA「上传文档」，员工 CTA「去提问」（既有，不改） | 页面内操作也随角色收敛 |
+| `ChatView.vue` | 见 9.3 | 修复会话回写与新建会话复位 |
+
+### 9.3 会话回写设计（缺陷根因与修复）
+
+**根因（代码位置级）**：
+
+1. `ChatView.vue` 的 `onFinal` 调用了 `zhiku:sessions-updated`，但**从未把后端返回的 `session_id` 写入 `route.query.thread`**——`threadId` 只存在于组件内 ref。侧栏 `MainLayout.vue` 的选中态表达式是 `:data-active="route.query.thread === s.id"`，URL 无 `thread` 时恒为 `false`，故新会话永远不高亮。
+2. `MainLayout.vue` 的 `newChat()` 原实现恒为 `router.push({ name: 'chat' })`。当已在 `/`（无 thread）时这是**重复导航**，`ChatView` 的 `watch(() => route.query.thread)` 不触发，`threadId` / `messages` 不复位；下一次提问仍带着旧 `threadId` 续写同一会话，后端不建新会话，侧栏自然无新条目。
+
+**修复**：
+
+```ts
+// ChatView.vue onFinal（final 到达时）
+if (route.name === 'chat' && !route.query.thread && threadId.value) {
+  draftThread = threadId.value
+  void router.replace({ name: 'chat', query: { thread: threadId.value } })
+}
+window.dispatchEvent(new Event('zhiku:sessions-updated'))
+```
+
+```ts
+// MainLayout.vue newChat()
+if (route.name === 'chat' && !route.query.thread) {
+  window.dispatchEvent(new Event('zhiku:new-chat'))  // ChatView 监听并显式复位
+  return
+}
+router.push({ name: 'chat' })
+```
+
+**边界口径**：从已有会话发问——URL 已带 `thread`，`final` 只刷新列表，不重复回写；「新建会话但未发问」——后端会话记录由 `audit_node` 在问答时创建，未提问本就不该有条目，属设计如此。
 

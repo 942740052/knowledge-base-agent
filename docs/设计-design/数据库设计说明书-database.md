@@ -1,7 +1,7 @@
 # 数据库设计说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.0
+> 版本：v1.2（对齐项目 v1.28.1：表清单核对至 v1.22.0，补存储边界说明）
 > 状态：撰写中（待评审）
 > 前置：详细设计说明书-lld.md
 
@@ -246,3 +246,15 @@ CREATE TABLE IF NOT EXISTS eval_set (
 ```
 
 > `checkpoints` 相关表由 SqliteSaver 首次运行时自动创建，不手写 DDL。
+
+
+## 5 v1.20–v1.28 存储说明（2026-11-06 核对）
+
+v1.20.0 之后至 v1.28.1 **无新增数据库表或列**——该阶段的可答性判定、查询改写、分段计时（FR-049/053）均为内存态/日志态观测，评测异步任务（FR-051）为进程内存储。现状核对（`app.db` 实际表清单，25 张含框架表）：
+
+- **业务表**：`user` / `doc_visibility` / `session` / `qa_record` / `folder` / `doc_meta` / `chunk` / `ingest_task` / `memory` / `wiki_page` / `wiki_edge` / `model_config` / `agent` / `message_usage` / `eval_set` / `knowledge_base` / `skill` / `automation` / `automation_run` / `notification` / `favorite` / `mcp_service` / `search_provider`（与 §3.1 清单一致）
+- **框架表**：`checkpoints` / `checkpoint_writes`（LangGraph SqliteSaver 自动管理）、`employee`（第三方依赖残留表，非业务表）
+- **观测数据不进库**：分段计时写 `logs/timing.jsonl`（一行一请求，含七段耗时、marks 关键时刻、phases 流尾阶段）；运行日志写 `logs/run.log`。二者均不落 SQLite，重启后日志保留、聚合由查询接口实时计算
+- **评测任务为进程内存储**（FR-051 已知边界）：`eval_task_max_workers=2` 线程池、TTL 24h 惰性清理、重启即丢失；评测集本体（`eval_set` 表）持久化不受影响
+
+> DDL 权威仍以 `src/db.py` 为准；本文档 §3/§4 的表结构与建表语句覆盖全部业务表。

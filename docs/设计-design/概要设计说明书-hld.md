@@ -1,7 +1,7 @@
 # 概要设计说明书（HLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.0
+> 版本：v1.2（对齐项目 v1.28.1：web(Streamlit) 模块移除，补 obs/automation/wiki 模块与 JWT 归一口径）
 > 状态：撰写中（待评审）
 > 前置：系统架构说明书-architecture.md
 > 后置：详细设计说明书-lld.md
@@ -72,16 +72,17 @@
 - **输入**：用户名 + 密码；**输出**：登录用户上下文 / 可见文档 source 集合
 - **依赖**：db 模块（user / doc_visibility 表）、bcrypt、pyjwt
 
-### 1.10 web 模块（Streamlit 表示层·SSR 兼容形态）
+### 1.10 api 模块（FastAPI 网关）
 
-- **职责**：登录页 / 问答页 / 管理端四页 / 会话列表页（FR-030~033）+ **JWT 登录态无状态校验**（v0.5.1：`bootstrap.current_user` 每次页面运行经 `verify_token` 还原登录态，不存服务端会话记录）
-- **主要组件**：`app.py`（入口与路由）+ `bootstrap.py`（基础设施 / 登录态）+ `pages/`（chat / admin 四页 / sessions / login）+ `web/auth_jwt.py`（签发/校验）
-- **输入**：用户交互；**输出**：页面渲染与操作分发（直调各业务模块，不走 HTTP）
-- **依赖**：auth、agent、document、db
-- **页面与调用约定**：见接口设计说明书 §5
-- **v1.1 演进定位**：SSR 兼容形态——前后端分离落地后保留为管理 CLI 形态或下线（见演进方案 §5 阶段 3）
+> 历史：v0.8.0 前表示层为 Streamlit SSR（`src/web/`），v1.2 起已移除；JWT 权威实现同步上移至 `src/api/auth_jwt.py`。
 
-### 1.11 api 模块（FastAPI 网关，v1.1 演进）
+- **职责**：业务内核暴露为 REST + SSE API——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管、启动期配置校验（FR-050）
+- **主要组件**：`src/api/app.py`（FastAPI 入口 + 路由注册 + lifespan 校验 + SPA 静态托管）+ `src/api/auth.py`（get_current_user / RBAC 依赖）+ `src/api/chat.py`（SSE 流式 + stage 事件）+ `src/api/docs.py`（文档/切片/任务三路由组）+ `src/api/admin.py`（用户/空间/日志）+ `src/api/auth_jwt.py`（签发/校验）+ `src/api/eval_tasks.py`（异步评测，FR-051）+ `src/api/timings.py`（分段计时查询，FR-049）
+- **输入**：HTTP 请求（`Authorization: Bearer <token>`）；**输出**：JSON / `text/event-stream`（SSE）
+- **依赖**：agent、retrieval、qa、document、auth、db、obs（业务内核**原样复用**）
+- **接口规范**：见接口设计说明书 §8、§10
+
+### 1.11 frontend 模块（Vue 3 SPA）
 
 - **职责**：业务内核暴露为 REST + SSE API——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
 - **主要组件**：`src/api/app.py`（FastAPI 入口 + 路由注册）+ `src/api/auth.py`（get_current_user / RBAC 依赖）+ `src/api/chat.py`（SSE 流式）+ `src/api/docs.py`（文档管理）+ `src/api/admin.py`（用户/空间/日志）+ `src/api/auth_jwt.py`（签发/校验，与 web 共用或迁移）
@@ -89,12 +90,27 @@
 - **依赖**：agent、retrieval、qa、document、auth、db（业务内核**原样复用**）
 - **接口规范**：见接口设计说明书 §8（前后端分离 API 规范）
 
-### 1.12 frontend 模块（Vue 3 SPA，v1.1 演进）
+### 1.12 wiki 模块（Wiki 与知识图谱，v1.7）
 
-- **职责**：登录 / 问答 / 会话 / 管理端视图（FR-030~033 演进）
-- **主要组件**：`frontend/`（Vite + Vue 3 + TypeScript + Element Plus + Pinia + vue-router + axios）：登录页、问答页（SSE 流式渲染 + 引用卡）、会话列表、管理端（文档/用户/空间/日志）；设计令牌抽取自 `web/design.py`（智能绿体系 → CSS 变量）
-- **输入**：用户交互；**输出**：HTTP 请求（Bearer 头）+ SSE 消费
-- **依赖**：api（HTTP/JSON + SSE）；JWT 存 localStorage（安全备选 HttpOnly Cookie）
+- **职责**：LLM 按知识库资料生成含 `[[页面标题]]` 互链的 Wiki 页，解析互链建边，前端力导向 SVG 图谱
+- **主要组件**：`src/wiki/generator.py`（收集文档文本 → LLM 生成 → 建边）+ `src/wiki/prompt.py`（注入既有页面标题，防悬空引用）+ `src/api/wiki.py`（pages/graph 路由）
+- **依赖**：db（wiki_page / wiki_edge 表）、qa（LLM）
+
+### 1.13 automation 模块（自动化任务，v1.12）
+
+- **职责**：daily / interval 两种调度的定时任务，到期自动执行智能体提问，产物即普通会话（thread_id=`auto-{id}-{ts}`）
+- **主要组件**：`src/automation/scheduler.py`（调度数学与执行循环）+ `src/api/automations.py`（CRUD / 立即运行 / 运行历史）
+- **依赖**：agent、db（automation / automation_run / notification 表）；离线模式不启动
+
+### 1.14 obs 模块（可观测，v1.28.0，FR-049/053）
+
+- **职责**：全链路分段计时——contextvars 贯穿异步链路、七段埋点（rewrite/expand/retrieve/fuse/rerank/answerability/generate）、JSONL 落盘、p50/p95/max 聚合
+- **主要组件**：`src/obs/timing.py` + `src/api/timings.py`（查询路由）
+- **依赖**：utils；`timing_enabled=false` 时埋点为空操作，行为零差异
+
+---
+
+> 模块清单与依赖现状：document / retrieval / qa / guard / agent / eval / utils / db / auth / api / frontend / wiki / automation / obs（共 14 个业务模块，v1.28.1）。
 
 ---
 
@@ -106,11 +122,12 @@
 | 检索片段（含分数与口径） | retrieval | guard / qa | List[Document] + 分数 + 口径（rerank / cosine，阈值随口径联动） |
 | 拒答判定 | guard | agent | 布尔 + 提示 |
 | 带引用回答 | qa | agent / main / web | 流式文本 + 出处 |
-| 登录用户上下文 | auth | web / document | User（id / username / role）——**登录后由 `web/auth_jwt.create_token` 签发 JWT 令牌（v0.5.1），页面经 `verify_token` 无状态还原** |
-| 可见文档 source 集合 | auth | retrieval（where 过滤）/ web | List[str] |
-| 会话与审计记录 | db | agent（写入）/ web（读取） | session / qa_record 行 |
-| 登录用户上下文（演进） | api | frontend | **HTTP 响应 `{token, user}`**——`auth_jwt.create_token` 签发，前端持 token 经 `Authorization: Bearer` 回传（v1.1） |
-| 问答流式（演进） | api | frontend | **SSE**：`event: token`（delta）+ `event: final`（route/citations/score）（v1.1） |
+| 登录用户上下文 | api | frontend / document | User（id / username / role）——登录成功由 `api/auth_jwt.create_token` 签发 JWT，前端持 token 经 `Authorization: Bearer` 回传 |
+| 可见文档 source 集合 | auth | retrieval（where 过滤）/ api | List[str] |
+| 会话与审计记录 | db | agent（写入）/ api（读取） | session / qa_record 行 |
+| 问答流式 | api | frontend | **SSE**：`event: stage`（阶段）+ `event: token`（delta）+ `event: final`（route/citations/score） |
+| 分段计时记录 | obs | api（timings 查询） | `logs/timing.jsonl` 行（七段 + marks + phases） |
+| 自动化任务执行 | automation | agent | 到期触发一次问答（thread_id=`auto-{id}-{ts}`），产物写 session / notification |
 
 ---
 
@@ -119,6 +136,6 @@
 - **Document**：page_content（文本块）+ metadata（source、节标题）
 - **消息列表**：SystemMessage + HumanMessage + AIMessage（LangChain 消息对象）
 - **State**（LangGraph）：TypedDict，含问题、路由结果、检索片段、回答
-- **User**：id / username / role（admin | employee），认证通过后的会话上下文（JWT payload 内容，v0.5.1）
-- **JWT Token**（v0.5.1）：HS256 签名令牌，payload = `{sub=user.id, username, role, iat, exp=now+24h}`；存 `st.session_state["jwt_token"]`，服务端无会话记录，过期/篡改自动登出
+- **User**：id / username / role（admin | employee），认证通过后的会话上下文（JWT payload 内容）
+- **JWT Token**：HS256 签名令牌，payload = `{sub=user.id, username, role, iat, exp=now+24h}`；前端存 localStorage 并经 `Authorization: Bearer` 头携带（v1.2 起 SSR 的 `session_state` 存储已随 SSR 移除），服务端无会话记录，过期/篡改自动登出
 - **QARecord**：session_id / question / answer / refused / citations（引用溯源审计）

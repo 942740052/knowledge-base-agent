@@ -221,6 +221,20 @@ docker compose down                            # 停止并移除容器（数据�
 #     本地等价模拟：powershell -ExecutionPolicy Bypass -File scripts/ci.ps1
 ```
 
+### 角色说明（v1.29.0：管理员与员工信息架构分离）
+
+登录后按账号角色进入各自界面，两侧互不串门：
+
+| 角色 | 落地页 | 可见导航 | 说明 |
+|---|---|---|---|
+| `employee`（员工） | `/`（问答欢迎态） | 新对话、知识库、知识搜索、Wiki、智能体、Trae 办公室、产物（7 项）+ 侧栏会话列表 | 与 v1.28.x 完全一致，未做任何改动 |
+| `admin`（管理员） | `/admin/docs`（文档管理） | 工具箱、管理总览、文档管理、任务中心、用户与权限、知识库空间、运行日志、自动化、集成中心、模型目录（10 项） | 不渲染员工导航、会话列表、首登引导，也不发 `/api/sessions` 请求 |
+
+- **藏 + 拦**：员工侧路由（`/`、`/agents`、`/artifacts`、`/kb-overview`、`/knowledge-search`、`/wiki`、`/office`、`/sessions`）均带 `meta.employee`，管理员直接输入 URL 会被 `router.beforeEach` 重定向到 `/admin/docs`；管理侧路由带 `meta.admin`，员工访问回 `/`。
+- **无后门**：不提供「去员工端」入口，也不做预览式聊天；管理员要体验问答须用员工账号登录。
+- **落地页理由**：文档管理是知识入库运维的起点（文档不入库，问答/知识库空间/评测都无从谈起），也是管理员最高频动作。
+- 实现位置：`frontend/src/router/index.ts`（`ADMIN_HOME` + 守卫）、`frontend/src/layouts/MainLayout.vue`（条件渲染）、`frontend/src/views/LoginView.vue`（登录跳转）、`frontend/src/components/CommandPalette.vue`（命令分流）。
+
 ## 六、当前成果（截至 v0.8.0）
 
 - **功能**：42 项功能清单已实现 42 项（16 项高优先级核心 + 评测支撑件 + 混合检索/重排/幻觉实验 + 文档管理三件套 + 溯源审计落库/会话历史/查询改写 + 工具调用/MCP 集成/完整降级链路 + 用户认证/角色权限/文档可见性 + 配置管理/知识库空间/日志管理 + Web 前端问答/文档管理/引用跳转/会话列表 + 追问澄清（v1.21.0，FR-013） + 评测集管理界面化（v1.22.0，FR-039））
@@ -268,6 +282,15 @@ docker compose down                            # 停止并移除容器（数据�
 详见 [长期计划](docs/计划-plan/长期计划-long-plan.md)、[毕设周期](docs/计划-plan/毕设周期-schedule.md)、[TodoList](docs/计划-plan/TodoList.md)。
 
 ## 版本历史
+
+### v1.29.0 —— 角色信息架构分离 + 侧栏会话刷新修复（2026-11-06）
+
+- **会话列表不刷新（缺陷修复）**：根因是 `ChatView.vue` 的 `onFinal` 只派发了 `zhiku:sessions-updated`，**从未把后端返回的 `session_id` 写回 URL**；侧栏选中态是 `data-active = route.query.thread === s.id`，URL 无 `thread` 时新会话既不高亮也无法区分。另一处同源问题是 `MainLayout.vue` 的 `newChat()` 在已处于 `/` 时调 `router.push` 属重复导航，`watch(route.query.thread)` 不触发、`threadId`/消息不复位，下一次提问会续写旧会话，侧栏自然不新增。修复：`final` 后 `router.replace` 回写 `?thread=<id>`；空白页「新建会话」改广播 `zhiku:new-chat` 显式复位
+- **管理员/员工信息架构分离**：员工导航、会话区、首登引导、下拉「会话列表」对 admin 全部不渲染；员工侧 8 条路由加 `meta.employee`，管理员直达 URL 一律重定向 `/admin/docs`；管理员登录落地 `/admin/docs`；命令面板按角色分流。员工端导航（7 项）、默认页 `/`、权限行为零变化
+- **E2E 适配与新增**：原用 `e2e_admin` 跑聊天/知识库/智能体/产物/办公室等用例改用 `e2e_emp`；新增 `tests/e2e/test_frontend_roles.py` 11 条（管理员落地页、8 条员工路由拦截、员工导航与管理项互斥、新会话答完入列并选中）
+- **回归**：pytest **489 passed / 29 skipped**（252.14s）、`npm run build` 成功、E2E **29 passed**（57.29s）
+- **硬约束**：未改检索/判定/参数/判据，四条行为硬指标 67/67、22/22、9/10、13/15 不受影响
+- **副作用（如实记录）**：只有管理员账号的人无法在 Web 端体验问答与知识库问答，需另建员工账号；本轮按要求不加后门
 
 ### v1.28.1 —— 用户视角延迟口径 + 消灭 1412ms 观测盲区（2026-11-06）
 

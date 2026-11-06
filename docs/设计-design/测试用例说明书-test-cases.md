@@ -1823,3 +1823,21 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-052-12 关闭开关 | `timing_enabled=False` | `mark/phase` 空操作，不写盘，`final` 不变 | 通过（单测） |
 
 > 执行汇总（2026-11-06，v1.28.1）：新增单测 **6 passed**（`tests/test_v1280_timing.py` 扩容）；全量 **489 passed / 18 skipped**；E2E **18 passed**（42.82s）。证据目录 `docs/审查-review/v1.28.1-user-timing/`。
+
+## 51 v1.29.0 角色信息架构分离与侧栏会话刷新（TC-053）
+
+> 层级选择：会话列表刷新依赖「SSE `final` → URL 回写 → 壳层重拉 `/api/sessions` → 侧栏 DOM 高亮」的完整链路，前端单测无法覆盖跨组件 + 路由 + 网络协同，故用 Playwright E2E 在真实浏览器断言 DOM；角色分离同理（守卫重定向只能由真实路由验证）。
+
+| 用例 | 输入 / 操作 | 预期 | 结果 |
+|---|---|---|---|
+| TC-053-01 新会话答完入列 | 员工登录（e2e_emp）后从空白页提问，等 `final` | 侧栏 `.zk-sess` 数量 +1；URL 出现 `?thread=<id>`；`data-active="true"` 唯一 | 通过（E2E `test_new_session_appears_selected_after_answer`） |
+| TC-053-02 新建会话真复位 | 上一步后点 `.zk-sess-add`，再问第二题 | 回到欢迎态、URL 无 `thread`、`.ma-ans` 归零；第二问生成的新 thread 与第一问不同，侧栏再 +1 | 通过（同上） |
+| TC-053-03 管理员落地页 | admin 登录 | `pathname == /admin/docs`；`.docs-page` 可见；无欢迎态/聊天输入 | 通过（`test_admin_login_lands_on_admin_docs`） |
+| TC-053-04 管理员访问员工路由被拦 | admin 直接 `goto` `/`、`/agents`、`/artifacts`、`/kb-overview`、`/knowledge-search`、`/wiki`、`/office`、`/sessions` | 8 条全部重定向到 `/admin/docs`，且对应员工页面根节点不渲染 | 通过（8 条参数化，`test_admin_blocked_from_employee_routes`） |
+| TC-053-05 管理员导航无员工项 | admin 登录后读取侧栏导航文本 | 精确等于管理 10 项；员工导航组 0；会话区 0 | 通过（`test_admin_login_lands_on_admin_docs`） |
+| TC-053-06 员工导航与管理项 | emp 登录后读取导航，并 `goto` `/admin/docs`、`/admin/users`、`/toolbox` | 员工导航精确 7 项、管理导航组 0、会话区 1；三条管理路由全部回 `/` 且页面不渲染 | 通过（`test_employee_navigation_unchanged_and_admin_blocked`） |
+| TC-053-07 员工欢迎态/知识库/智能体不变 | emp 登录后依次验证欢迎态、知识库、智能体、引导、侧栏收起/拖拽、办公室、产物 | 与 v1.28.x 断言一致（员工 CTA 为「去提问」，产物仅本人数据） | 通过（`test_frontend_p2.py` 已改 emp） |
+| TC-053-08 全量回归 | `pytest tests -q` / `npm run build` / `run_e2e.ps1` | 489 passed + 29 skipped（252.14s）/ build 成功 / 29 passed（57.29s） | 通过 |
+| TC-053-09 行为硬指标不变 | main 89 + H 10 + L 15（未重跑，链路未触及） | 67/67、22/22、9/10、13/15 | 未受影响（本轮未改检索/判定/参数/判据，依据见 LLD §9 改动文件清单） |
+
+> 执行汇总（2026-11-06，v1.29.0）：全量 **489 passed / 29 skipped**（252.14s）；`npm run build` 成功；E2E **29 passed**（57.29s，其中角色/会话新增 11 条）。E2E 账号：`e2e_emp` 覆盖员工侧全部用例；`e2e_admin` 仅用于 11 条管理侧用例（管理员落地页 1、员工路由拦截 8、工具箱归位 1、评测集管理页 1）。

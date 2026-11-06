@@ -3075,3 +3075,72 @@ total_ms      请求 → graph_end           含拖尾，与体感不等价（�
 - TTFT 仍是最大体感项（p50 2.8s），但本轮不改检索/判定参数，故不动。
 - clarify 无 token，`ttft/stream/tail` 均为 `None`，这是预期（不补 0）。
 - 证据目录：`docs/审查-review/v1.28.1-user-timing/`。
+
+---
+
+## 61. v1.29.0 角色信息架构分离 + 侧栏会话刷新修复（2026-11-06）
+
+### 61.1 一句话结论
+
+新会话答完不出现的根因**不在后端**，而在前端两处状态没落位：① `final` 后没有把 `session_id` 回写 URL，侧栏选中态读的是 `route.query.thread`；② 在空白会话页再点「新建会话」是重复导航，`watch` 不触发导致后续提问续写旧会话。修复后 `final` 到达即回写 URL、派发刷新事件，新会话立刻入列并选中。
+
+### 61.2 缺陷根因（代码位置级）
+
+| # | 位置 | 事实 |
+|---|---|---|
+| 1 | `frontend/src/views/ChatView.vue` `onFinal` | 旧代码只 `dispatchEvent('zhiku:sessions-updated')`，`threadId` 仅存于组件内 ref；URL 始终是 `/` |
+| 2 | `frontend/src/layouts/MainLayout.vue` 会话项 | `:data-active="route.query.thread === s.id"`，URL 无 `thread` → 恒 false，新会话永不高亮 |
+| 3 | `frontend/src/layouts/MainLayout.vue` `newChat()` | 旧实现恒 `router.push({name:'chat'})`；已在 `/` 时是重复导航，`watch(route.query.thread)` 不触发，`threadId`/`messages` 不复位 |
+
+复现证据（Playwright，修复前）：首答后侧栏 +1 但 `active=0`、URL `/`；点新建后 welcome 不出现、messages 仍为 1；再问侧栏数量不增（续写同一 thread）。修复后：Q1 后 URL `?thread=089ad7…`、`active=1`、count+1；点新建 → `/`、welcome=True、messages=0；Q2 新 thread `d53766…`、count 再 +1。
+
+### 61.3 改动文件
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/src/views/ChatView.vue` | `onFinal` 增加 `router.replace({ name:'chat', query:{ thread: threadId } })`；新增 `startNewChat()` 与 `zhiku:new-chat` 监听，显式复位 thread/消息/流式态/阶段/建议 |
+| `frontend/src/layouts/MainLayout.vue` | `newChat()` 空白页分支改广播事件；员工导航/会话区/下拉会话列表/引导 `v-if="!isAdmin"`；`loadSessions()` 首行 `if (isAdmin) return`；`.zk-sess-area` 加 `data-ready` 供 E2E 取稳定基线 |
+| `frontend/src/router/index.ts` | 新增 `export const ADMIN_HOME = '/admin/docs'`；员工侧 8 条路由加 `meta.employee`；守卫新增 `to.meta.employee && role==='admin' → ADMIN_HOME` |
+| `frontend/src/views/LoginView.vue` | 登录成功按角色跳 `ADMIN_HOME` 或 `/` |
+| `frontend/src/components/CommandPalette.vue` | 命令列表按角色分流（管理员只出管理命令） |
+| `tests/e2e/test_frontend_roles.py` | 新增 11 条：管理员落地页、8 条员工路由拦截、员工导航与管理项互斥、新会话答完入列并选中 |
+| `tests/e2e/test_frontend_p2.py`、`test_frontend_responsive.py` | 聊天/知识库/智能体/引导/侧栏/办公室/产物/响应式用例由 `admin` 改 `emp`；断言随角色收敛（员工 CTA「去提问」、产物仅本人） |
+| `docker-compose.yml` / `Dockerfile` / `frontend/Dockerfile` | 镜像 tag 升 1.29.0 |
+
+### 61.4 角色矩阵（接手必读）
+
+| 角色 | 落地页 | 导航 | 会话区 / 引导 | 被拦截 |
+|---|---|---|---|---|
+| employee | `/` | 7 项员工导航 | 有 / 会弹 | 访问 `/admin/*`、`/toolbox` → `/` |
+| admin | `/admin/docs` | 10 项管理导航 | 无 / 不弹 | 访问 8 条员工路由 → `/admin/docs` |
+
+- 员工路由集合：`/`、`/agents`、`/artifacts`、`/kb-overview`、`/knowledge-search`、`/wiki`、`/office`、`/sessions`。
+- 管理员导航：工具箱、管理总览、文档管理、任务中心、用户与权限、知识库空间、运行日志、自动化、集成中心、模型目录。
+- **无后门**：不做「去员工端」入口、不做预览式聊天。
+
+### 61.5 副作用（如实记录）
+
+只有管理员账号的人无法在 Web 端体验问答——这是「管理台只留管理」的直接代价；需要体验问答时另建 employee 账号，本轮按要求不加后门。
+
+### 61.6 回归实测
+
+- 全量 pytest：**489 passed / 29 skipped**（252.14s）
+- 前端 build：`vue-tsc -b && vite build` 成功（无类型错误，仅既有 chunk >500kB 警告）
+- E2E：**29 passed**（57.29s）
+- 行为指标：未改检索/判定/参数/判据，67/67、22/22、9/10、13/15 不受影响（本轮未重跑，依据是改动文件清单不含后端链路）
+
+### 61.7 E2E 账号
+
+- `e2e_emp`（employee）：员工侧全部用例
+- `e2e_admin`（admin）：管理员落地页 1、员工路由拦截 8、工具箱归位 1、评测集管理页 1
+
+### 61.8 运行与验证命令
+
+```powershell
+# 本地 E2E：需后端 8000 + 前端 5173
+$env:E2E_BASE_URL='http://127.0.0.1:5173'
+& '.\.venv\Scripts\python.exe' -m pytest tests/e2e -v
+
+# 容器：先 build 再 up，勿 down（数据卷在宿主目录）
+docker compose build; docker compose up -d; docker compose ps
+```
