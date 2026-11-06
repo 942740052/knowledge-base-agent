@@ -2766,3 +2766,48 @@ docs = [expand_to_parent(d, config.parent_expansion_enabled) for d in docs]
 | `rrf_k` | 60 | 60 | 在 candidate_k=16 档，rrf_k=20/40/60/80 的池召回与 top4 召回完全相同 |
 
 > 说明：0.39 不是为让 28/62 通过而选——该区间内任意取值结果一致；47（0.2764）若要过需降到 ≤0.28，会放行 0.3335 的负样本，违背“宁可少答、不可错答”，因此不降。
+
+### 6.15 v1.23.1 时效锚词分话题 + get_weather 真实数据源（2026-11-06）
+
+**问题取证**（qa_record id=365 + serve 日志 08:58:42–08:58:54）：「今天重庆两江新区天龙石路气怎么样」（笔误漏「天」字）→ 工具意图正则 `(天气|气温|下雨)` 未命中 → 知识库未命中转全网 → `web_search` 时效增强（v1.19.0）把「今天」判为时效问法后**无条件追加「赛果 比分 战报」锚词 + news 主题**——天气页非新闻，唯一召回为两江新区足球赛报道，模型如实标注「未查到天气，仅有比赛报道」。非天气话题同样受害：任何含「今天/最新」的非赛果问题都会被锚词带偏到体育新闻。
+
+**目标**：① 锚词增强按话题区分，仅赛果类话题保留；② `get_weather` 从静态演示表升级为真实数据源（Open-Meteo），离线/失败降级演示表，保住 FR-038 离线口径。
+
+#### 6.15.1 锚词分话题（`src/agent/tools.py`）
+
+```python
+_SCORE_TOPIC_RE = re.compile(
+    r"(赛果|比分|战报|联赛|杯赛|锦标赛|小组赛|淘汰赛|决赛|半决赛|瑞士轮|"
+    r"赛事|比赛|对阵|球队|电竞|S赛|世界杯|奥飞|NBA|英超|西甲|中超)"
+)
+
+def _is_score_topic(query: str) -> bool: ...
+```
+
+- `_is_score_topic` 命中 → 维持 v1.19.0 全量增强（news 主题 + days=2 + 12 条 + `exclude_terms` + 「赛果 比分 战报」锚词 + `_inject_recency_hint`）；
+- 未命中（天气 / 新闻 / 一般时效问法）→ 仍走 **news + days=2 + 12 条**（时效召回保留），但**不追加锚词、不注入赛果提示**、`exclude_terms` 收窄为 `["前瞻", "预测"]`（赛果排除词是赛果语境专用）；
+- `_RECENCY_QUERY_RE`（时效判定）**不变**——天气问句含「今天」仍享受时效窗口，问题只出在锚词。
+
+#### 6.15.2 get_weather 真实数据源（Open-Meteo）
+
+```python
+_WEATHER_GEO: dict[str, tuple[float, float]] = {...}   # 演示城市 → (纬度, 经度)
+
+def _fetch_open_meteo(lat: float, lon: float, timeout: float = 5.0) -> str | None: ...
+```
+
+| 项 | 口径 |
+|---|---|
+| 数据源 | `https://api.open-meteo.com/v1/forecast?latitude=..&longitude=..&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&timezone=auto`——**免密钥**，不改 `.env`/密钥链 |
+| 城市表 | `_WEATHER_GEO` 覆盖演示 5 城 + 重庆（29.56, 106.55）+ 两江新区（29.71, 106.55）；未收录城市回退现有「支持的城市」引导文案 |
+| WMO code | 内置 `dict[int, str]` 映射中文天气现象（0 晴 / 1-3 多云 / 45,48 雾 / 51-57 毛毛雨 / 61-67 雨 / 71-77 雪 / 80-82 阵雨 / 95-99 雷阵雨） |
+| 降级链 | 网络异常 / 超时 / 响应缺字段 → `logger.warning` 留痕 + **回落演示表**（在线失败不阻断，FR-026 口径）；离线模式（`cfg.offline`）**直接走演示表**，不发起请求——FR-038 全量离线可测不变 |
+| 输出格式 | 与演示表同构：`{city}今日天气：{现象}，气温 {t}℃，{风}km/h，湿度 {h}%（数据源：Open-Meteo 实况）。`；失败降级输出与旧版完全一致，现有断言（`"支持的城市" in ...`）不动 |
+
+#### 6.15.3 验证
+
+- 新增 `tests/test_v1231_weather_anchor.py`：锚词分话题（赛果话题全量增强 / 天气话题无锚词 / exclude_terms 收窄）、`get_weather` 真实源 mock（正常 / 缺字段降级 / 异常降级 / 离线直用演示表）、重庆与两江新区可查、未知城市引导不变；
+- 全量 pytest 回归 + `npm run build` 沿用 v1.23.0 结果（本轮未改前端）；
+- 实跑验证：在线问「重庆两江新区今天天气怎么样」应路由 `get_weather` 并返回 Open-Meteo 实况。
+
+> 签名：ZCode（AI 会话）· 用户拍板记录：方案 A（锚词分话题）+ 真实天气（Open-Meteo）+ 拒绝 C（笔误正则过拟合），2026-11-06。

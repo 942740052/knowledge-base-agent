@@ -46,6 +46,73 @@ _EMPLOYEES: dict[str, dict[str, str]] = {
     "赵敏": {"部门": "人力资源部", "职务": "HRBP", "分机": "8018"},
 }
 
+# v1.23.1：城市 → (纬度, 经度)——get_weather 在线实况的数据锚点（Open-Meteo）。
+# 覆盖演示 5 城 + 重庆 + 两江新区（qa_record id=365 取证的用户实际问法）。
+_WEATHER_GEO: dict[str, tuple[float, float]] = {
+    "北京": (39.90, 116.41),
+    "上海": (31.23, 121.47),
+    "广州": (23.13, 113.26),
+    "深圳": (22.54, 114.06),
+    "杭州": (30.27, 120.16),
+    "重庆": (29.56, 106.55),
+    "重庆两江新区": (29.71, 106.55),
+    "两江新区": (29.71, 106.55),
+}
+
+# WMO weather interpretation codes（Open-Meteo 文档口径）→ 中文现象
+_WMO_TEXT: dict[int, str] = {
+    0: "晴", 1: "大致晴朗", 2: "多云", 3: "阴",
+    45: "雾", 48: "雾凇",
+    51: "毛毛雨（轻）", 53: "毛毛雨（中）", 55: "毛毛雨（密）",
+    56: "冻毛毛雨（轻）", 57: "冻毛毛雨（密）",
+    61: "小雨", 63: "中雨", 65: "大雨",
+    66: "冻雨（轻）", 67: "冻雨（密）",
+    71: "小雪", 73: "中雪", 75: "大雪", 77: "雪粒",
+    80: "阵雨（轻）", 81: "阵雨（中）", 82: "阵雨（强）",
+    85: "阵雪（轻）", 86: "阵雪（密）",
+    95: "雷阵雨", 96: "雷阵雨伴冰雹（轻）", 99: "雷阵雨伴冰雹（强）",
+}
+
+
+def _fetch_open_meteo(lat: float, lon: float, timeout: float = 5.0) -> str | None:
+    """调用 Open-Meteo 当前天气接口；成功返回中文实况串，失败返回 None。
+
+    无密钥、无鉴权（https://api.open-meteo.com/v1/forecast）。任何异常
+    （网络 / 超时 / 字段缺失 / JSON 解析）都按 FR-026 降级口径返回 None，
+    由调用方回落演示表，不阻断问答主流程。
+    """
+    import json as _json
+    import urllib.parse
+    import urllib.request
+
+    qs = urllib.parse.urlencode({
+        "latitude": lat, "longitude": lon,
+        "current": "temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m",
+        "timezone": "auto",
+    })
+    try:
+        req = urllib.request.Request(f"https://api.open-meteo.com/v1/forecast?{qs}")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+        cur = data.get("current") or {}
+        code = cur.get("weather_code")
+        temp = cur.get("temperature_2m")
+        if code is None or temp is None:
+            logger.warning("Open-Meteo 响应缺关键字段（weather_code/temperature_2m）")
+            return None
+        sky = _WMO_TEXT.get(int(code), f"天气代码 {code}")
+        wind = cur.get("wind_speed_10m")
+        humidity = cur.get("relative_humidity_2m")
+        parts = [f"{sky}，气温 {temp}℃"]
+        if wind is not None:
+            parts.append(f"风速 {wind}km/h")
+        if humidity is not None:
+            parts.append(f"湿度 {humidity}%")
+        return "，".join(parts)
+    except Exception as e:  # noqa: BLE001 —— FR-026 降级：工具故障不崩溃不阻断
+        logger.warning("Open-Meteo 请求失败（降级演示表）：%s", e)
+        return None
+
 # 工具意图关键词（classify_node 在闲聊规则之前判定，LLD §2.8：
 # 「你能帮我查天气吗」会被泛化的「你能帮我」闲聊正则误吞，故工具优先）。
 # 键为工具名：仅当该工具在本次可用工具集中时才参与意图判定（v1.8.2
@@ -97,7 +164,28 @@ def get_current_time() -> str:
 
 @tool
 def get_weather(city: str) -> str:
-    """查询指定城市的天气（演示数据，仅支持部分城市）。"""
+    """查询指定城市的天气（在线走 Open-Meteo 实况，离线/失败降级演示数据）。"""
+    if city not in _WEATHER_GEO:
+        cities = "、".join(_WEATHER_GEO)
+        return f"暂无「{city}」的天气数据，目前支持的城市：{cities}。"
+    # v1.23.1：离线模式（FR-038 口径）直接走演示表，不发起网络请求
+    try:
+        from config import load_config
+        if load_config().offline:
+            raise RuntimeError("offline mode")
+    except RuntimeError:
+        return _weather_demo_text(city)
+    except Exception:  # noqa: BLE001 —— 配置读取失败按在线处理，交由后续降级兜底
+        pass
+    lat, lon = _WEATHER_GEO[city]
+    live = _fetch_open_meteo(lat, lon)
+    if live:
+        return f"{city}今日天气：{live}（数据源：Open-Meteo 实况）。"
+    return _weather_demo_text(city)  # 降级链：网络异常/超时/缺字段回落演示表
+
+
+def _weather_demo_text(city: str) -> str:
+    """演示表输出（降级口径，与 v1.23.1 之前版本逐字一致）。"""
     if city in _WEATHER_DEMO:
         return f"{city}今日天气：{_WEATHER_DEMO[city]}。"
     cities = "、".join(_WEATHER_DEMO)
@@ -512,7 +600,23 @@ _RECENCY_QUERY_RE = re.compile(
 #   exclude_terms 将其从结果集里排除；
 # - 对 LLM 注入时间戳说明：同一窗口内同时存在「已完赛战报」与「赛事官网 0:0
 #   未开赛壳页」两类快照，此前「未开赛」误判的根源即把壳页当成了现实结果。
+# v1.23.1：赛果类话题识别——锚词「赛果 比分 战报」只为赛事问法服务；
+# 天气/新闻等一般时效问法（如「今天重庆天气怎么样」）被锚词锚到体育新闻
+# 属误伤（qa_record id=365 取证），故只有命中本式才追加锚词与赛果排除词。
+_SCORE_TOPIC_RE = re.compile(
+    r"(赛果|比分|战报|联赛|杯赛|锦标赛|小组赛|淘汰赛|决赛|半决赛|瑞士轮|"
+    r"赛事|比赛|对阵|球队|电竞|S赛|世界杯|NBA|英超|西甲|中超)"
+)
+
+
+def _is_score_topic(query: str) -> bool:
+    """赛果类话题判定（纯函数、离线可测）：命中才做赛果锚词增强。"""
+    return bool(_SCORE_TOPIC_RE.search(query or ""))
+
+
 def _expand_recency_query(query: str) -> str:
+    if not _is_score_topic(query):
+        return query  # v1.23.1：非赛果话题不追加锚词
     if re.search(r"(赛果|比分|战报|结果)", query):
         return query
     return query + " 赛果 比分 战报"
@@ -566,7 +670,13 @@ def web_search(query: str) -> str:
         body["days"] = 2
         # v1.19.1：前瞻/赛程/抽签稿 SEO 权重高且从未包含完赛结果，
         # 直接按终端词过滤，为战报腾位；不动稳定召回路径
-        body["exclude_terms"] = ["前瞻", "预测", "对阵公布", "抽签结果", "赛程公布"]
+        # v1.23.1：赛果排除词是赛果语境专用——非赛果话题（天气/新闻等）
+        # 只排除前瞻/预测，不再排除「对阵公布/抽签结果/赛程公布」
+        body["exclude_terms"] = (
+            ["前瞻", "预测", "对阵公布", "抽签结果", "赛程公布"]
+            if _is_score_topic(query)
+            else ["前瞻", "预测"]
+        )
     payload = _json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/search", data=payload,
@@ -606,7 +716,9 @@ def web_search(query: str) -> str:
         return WEB_NO_SOURCE_MESSAGE
 
     lines: list[str] = []
-    if recency:
+    if recency and _is_score_topic(query):
+        # v1.23.1：赛果时效提示只对赛果话题注入（天气/新闻不需要「完赛
+        # 优先、0:0 壳页」口径）
         lines = _inject_recency_hint(lines)
     if data.get("answer"):
         # 摘要已整合多来源、信息密度最高（含逐场结果），单独标注让模型优先采用

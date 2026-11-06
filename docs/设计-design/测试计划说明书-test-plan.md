@@ -597,3 +597,30 @@ URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET�
 - 未改 V-01 拒答口径、v1.20.4 脏源过滤、v1.21.0 clarify 行为、v1.22.0 评测集接口口径；
 - 仅调整 `rerank_refuse_threshold`（0.50 → 0.39），`citation_min_score_ratio` / `hybrid_candidate_k` / `rrf_k` 均保持原值并有扫描依据；
 - 引用仍指向子块真实来源（`source + section + chunk_index`），父块只替换喂模型的正文，不改变引用条数与顺序。
+
+## 19 v1.23.1 时效锚词分话题 + get_weather 真实数据源（2026-11-06）
+
+### 19.1 测试范围
+
+| 层 | 用例文件 | 覆盖 |
+|---|---|---|
+| 单元（锚词分话题） | `tests/test_v1231_weather_anchor.py::TestScoreTopic` | `_is_score_topic` 正反例（赛果话题 6 例命中 / 天气·新闻 4 例不命中）；`_expand_recency_query` 仅赛果话题追加锚词、已有锚词不重复 |
+| 单元（web_search 分支） | `tests/test_v1231_weather_anchor.py::TestWebSearchTopicSplit` | 赛果话题全量增强（news + days=2 + 12 条 + 5 词排除 + 时效提示）；**天气问法无锚词**（qa_record id=365 回归取证）、排除词收窄 `[前瞻, 预测]`、无时效提示；新闻话题同理 |
+| 单元（get_weather 实况） | `tests/test_v1231_weather_anchor.py::TestGetWeatherLive` | 重庆两江新区实况 mock；经纬度传参正确；网络失败回落演示表（输出与旧版逐字一致）；未知城市引导含重庆；离线模式不发请求（FR-038） |
+| 单元（Open-Meteo 客户端） | `tests/test_v1231_weather_anchor.py::TestFetchOpenMeteo` | 全字段成功串接；缺字段 / 空响应 / 网络异常 → None；未知 WMO code 显示代码值 |
+| 回归 | `tests/test_weknora_v119x_p1.py` | 时效用例 1 条更新（新闻话题断言反转：无锚词 / 排除词收窄 / 无提示）；其余 17 条不动 |
+| 全量 | `pytest tests --ignore=tests/e2e` | **383 passed**（193.56s），零失败零跳过新增 |
+
+### 19.2 实跑验证
+
+| 场景 | 输入 | 结果 |
+|---|---|---|
+| 真实实况 | `get_weather('重庆两江新区')` | 「重庆两江新区今日天气：阴，气温 16.8℃，风速 4.4km/h，湿度 94%（数据源：Open-Meteo 实况）。」 |
+| 真实实况 | `get_weather('北京')` | 「北京今日天气：晴，气温 5.8℃，风速 2.7km/h，湿度 47%（数据源：Open-Meteo 实况）。」 |
+| 未知城市 | `get_weather('火星')` | 引导文案列出 7 城（含重庆/两江新区），与旧口径一致 |
+
+### 19.3 边界口径
+
+- `npm run build` 沿用 v1.23.0 结果（本轮未改前端）；E2E 沿用 v1.23.0（18 passed）；
+- `_RECENCY_QUERY_RE` 未改——时效判定与召回窗口口径不变，只区分锚词与赛果语境提示；
+- 演示表 `_WEATHER_DEMO` 5 城保留（离线口径与降级输出不变，`test_agent_tools.py` 既有断言零改动通过）。

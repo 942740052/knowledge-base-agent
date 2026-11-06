@@ -1593,3 +1593,25 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 > 执行汇总（2026-11-06，v1.23.0）：`pytest tests/test_structured_splitter.py tests/test_eval_completeness.py -q` = **20 passed**；全量 `pytest tests -q` = **366 passed, 18 skipped, 2 warnings in 273.90s**；`npm run build` 退出码 0（11.18s）；E2E **18 passed in 53.62s**。
 > 失败项如实记录：62 号由 PASS→FAIL（0.5883→0.4356，切分代价）；47/61 仍 FAIL（分数 0.2764/0.0824，属分数分布低尾与跨节召回，不是阈值能解决）。
+
+## 43 v1.23.1 时效锚词分话题 + get_weather 真实数据源（TC-042）
+
+| 用例 | 前置 / 输入 | 覆盖点 | 预期 | 结果 |
+|---|---|---|---|---|
+| TC-042-01 赛果话题识别 | `今天S赛比分` / `英超最新战报` / `瑞士轮赛果` / `世界杯对阵` / `今天有什么比赛` / `NBA最新消息` | `_is_score_topic` 词表 | 全部命中 True | 通过（`test_score_topic_hits_match_terms`） |
+| TC-042-02 非赛果话题 | `今天重庆天气怎么样` / `最新AI行业新闻` / `现在的油价` / `今天有什么新闻` | 反例不误伤 | 全部 False | 通过（`test_weather_and_news_not_score_topic`） |
+| TC-042-03 锚词仅赛果追加 | `_expand_recency_query` | 分话题扩词 | 赛果话题追加「赛果 比分 战报」；天气/新闻原样返回；已含锚词不重复 | 通过（`test_expand_anchors_only_score_topic` 等 2 条） |
+| TC-042-04 赛果话题全量增强 | mock Tavily，query=`今天S赛结果如何` | v1.19.0 口径保留 | news + days=2 + 12 条 + 5 词排除 + 【时效说明】 | 通过（`test_score_topic_keeps_full_recency_shape`） |
+| TC-042-05 天气问法不锚定 | mock Tavily，query=`今天重庆天气怎么样` | **qa_record id=365 回归取证** | 无锚词；仍 news+days=2+12 条；排除词收窄 `[前瞻, 预测]`；无【时效说明】 | 通过（`test_weather_query_no_anchor_no_hint`） |
+| TC-042-06 新闻话题不锚定 | query=`最新AI行业新闻` | 分话题一致性 | 无锚词、排除词收窄 | 通过（`test_news_query_no_anchor`） |
+| TC-042-07 重庆实况 | mock `_fetch_open_meteo` | 新城市覆盖 | 「重庆两江新区…16.8…Open-Meteo」 | 通过（`test_chongqing_live_via_mock`） |
+| TC-042-08 经纬度传参 | 捕获 lat/lon | 城市坐标正确 | 重庆落在 28–30 / 105–108 | 通过（`test_passes_city_coords`） |
+| TC-042-09 网络失败降级 | mock 返回 None | FR-026 降级 | 输出与旧演示表逐字一致 | 通过（`test_network_failure_falls_back_to_demo`） |
+| TC-042-10 未知城市引导 | `火星` | 引导口径 | 「支持的城市」含重庆 | 通过（`test_unknown_city_guidance_includes_chongqing`） |
+| TC-042-11 离线不发请求 | monkeypatch cfg.offline=True | **FR-038 口径** | `_fetch_open_meteo` 零调用，演示表输出 | 通过（`test_offline_mode_uses_demo_directly`） |
+| TC-042-12 Open-Meteo 成功 | mock 全字段响应 | 字段串接 | 现象+气温+风速+湿度齐全 | 通过（`test_success_full_fields`） |
+| TC-042-13 Open-Meteo 异常 | 缺字段 / 空响应 / 网络异常 | 一律 None | 三条均返回 None 不抛异常 | 通过（3 条） |
+| TC-042-14 未知 WMO code | weather_code=42 | 兜底显示 | 「天气代码 42」不崩溃 | 通过（`test_unknown_weather_code_shows_code`） |
+| TC-042-15 旧时效用例口径反转 | `tests/test_weknora_v119x_p1.py` 新闻话题 | v1.19.0 断言更新 | 新闻话题：无锚词 / 排除词收窄 / 无时效提示 | 通过（更新后 87 条全过） |
+
+> 执行汇总（2026-11-06，v1.23.1）：新增 `tests/test_v1231_weather_anchor.py` **15 passed**；`test_v1231 + test_weknora_v119x_p1 + test_agent_tools` 合计 **87 passed**；全量 `pytest tests --ignore=tests/e2e` = **383 passed, 2 warnings in 193.56s**；`npm run build` 沿用 v1.23.0（本轮未改前端）。实跑：`get_weather('重庆两江新区')` = 「阴，气温 16.8℃，风速 4.4km/h，湿度 94%（数据源：Open-Meteo 实况）」。

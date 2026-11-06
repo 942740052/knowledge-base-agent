@@ -174,6 +174,7 @@ def _install_fake_web(monkeypatch):
 class TestWebSearchRecencyParams:
     def test_recency_uses_news_topic_days_and_12_results(self, monkeypatch):
         tool, captured = _install_fake_web(monkeypatch)
+        # v1.23.1：赛果锚词只对赛果类话题追加——新闻话题走时效窗口但无锚词
         out = tool.invoke({"query": "今天 AI 行业有什么新闻"})
         body = captured[0]
         assert body["topic"] == "news"
@@ -182,9 +183,9 @@ class TestWebSearchRecencyParams:
         assert body["days"] != 12
         assert body["search_depth"] == "advanced"
         assert body["include_answer"] is True
-        assert "赛果 比分 战报" in body["query"]
-        assert body["exclude_terms"] == ["前瞻", "预测", "对阵公布", "抽签结果", "赛程公布"]
-        assert "【时效说明】" in out
+        assert "赛果 比分 战报" not in body["query"]
+        assert body["exclude_terms"] == ["前瞻", "预测"]
+        assert "【时效说明】" not in out
 
     def test_non_recency_keeps_default_shape(self, monkeypatch):
         tool, captured = _install_fake_web(monkeypatch)
