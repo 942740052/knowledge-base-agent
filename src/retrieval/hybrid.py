@@ -95,6 +95,22 @@ def rrf_fuse(vec_hits: list[Document], bm25_hits: list[Document],
     return [docs[key] for key in ranked]
 
 
+def _rerank_text(doc: Document, cfg) -> str:
+    """构造送进 Cross-Encoder 的文本（v1.24.0）。
+
+    仅对表格块拼接「路径：<section_path>」：表格转为结构化文本后缺少
+    上下文词（如「命名」「页数」），拼上章节路径能显著提升相关性打分；
+    段落/列表块自带上下文，拼路径反而会抬高负样本分数（实测 77 号）。
+    """
+    if not getattr(cfg, "rerank_section_prefix_enabled", False):
+        return doc.page_content
+    meta = doc.metadata or {}
+    if meta.get("block_type") != "table":
+        return doc.page_content
+    path = meta.get("section_path") or meta.get("section") or ""
+    return f"路径：{path}\n{doc.page_content}" if path else doc.page_content
+
+
 def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Document, float]]:
     """Cross-Encoder 精排（FR-017）：硅基流动 POST /v1/rerank。
 
@@ -102,6 +118,9 @@ def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Docu
     域内/域外区分度远高于向量余弦相似度（LLD §2.5）。
     429/5xx/网络错误经 with_retry 退避重试；重试用尽抛出，
     由 hybrid_retrieve 降级为纯向量链路。
+
+    v1.24.0：送评文本经 `_rerank_text` 加工（表格块拼 section_path），
+    返回的仍是原始 Document，避免路径前缀污染上下文与引用明细。
     """
     if not docs:
         return []
@@ -110,7 +129,7 @@ def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Docu
     payload = {
         "model": cfg.rerank_model,
         "query": query,
-        "documents": [d.page_content for d in docs],
+        "documents": [_rerank_text(d, cfg) for d in docs],
         "top_n": top_k,
     }
 

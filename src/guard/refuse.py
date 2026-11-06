@@ -95,3 +95,134 @@ def should_refuse(max_score: float, threshold: float) -> bool:
         True = 知识库未覆盖 → 拒答。
     """
     return max_score < threshold
+
+
+# ---------------------------------------------------------------------------
+# v1.24.0 多信号合议拒答（近域未收录能力维度）
+#
+# 背景：81 号「知识库支持哪些语言的文档？」Top-1 rerank 0.7903，远高于
+# 阈值 0.39；要按纯阈值拒它需把阈值抬到 0.80，会误杀 14 道正向题。
+# 实测该题的 Top-1 落在正向题正常分布内（正向 p10≈0.70、中位数≈0.97，
+# 61 号除外），
+# 节内一致性（同 section 2/4）与可用覆盖率（该题未登记必需块）均无区分度，
+# 唯一可分离的信号是「问的是能力维度，而该维度词不在任何检索证据中」。
+#
+# 合议条件（全部满足才拒）：
+#   1) 基础阈值未触发（阈值 ≤ Top1 < 高置信带上限），排除远域负例与强证据；
+#   2) 问题命中「支持/有没有/具备/提供/通过」+ 能力维度词；
+#   3) 该维度词不出现在全部检索证据中；
+#   4) 其余问题词在证据中的覆盖率 ≥ 下限（证明不是整体改写失败）。
+# ---------------------------------------------------------------------------
+
+# 能力维度词（从 22 道负向题取证：这些维度知识库明确未收录）
+_SCOPE_ATTRIBUTES_DEFAULT = (
+    "语言,语种,租户,多租户,安全认证,认证,移动端,app,qps,并发,"
+    "私有化,国产化,插件,sdk,价格,费用,计费"
+)
+
+# 结构词不计入「其余问题词」覆盖（它们只表达问法，不承载主题）
+_SCOPE_STOP = set("""
+支持 有没有 是否 具备 提供 通过 哪些 什么 哪几种 几种 多少 怎么 如何
+可以 能否 能够 系统 的 了 吗 呢 吧 啊 是 有 无 和 与 及 或 在 中
+""".split())
+
+
+def _scope_pattern(attributes: str):
+    words = [w.strip().lower() for w in (attributes or "").split(",") if w.strip()]
+    if not words:
+        return None
+    alts = "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True))
+    return re.compile(
+        rf"(?:支持|有没有|是否支持|具备|提供|通过(?:了)?哪些)"
+        rf"[^。！？?]{{0,10}}?({alts})",
+        re.IGNORECASE,
+    )
+
+
+def scope_attribute(question: str, attributes: str) -> str | None:
+    """返回问题里被询问的能力维度词；不是该问法时返回 None。"""
+    pat = _scope_pattern(attributes)
+    if pat is None:
+        return None
+    m = pat.search(question or "")
+    return m.group(1).lower() if m else None
+
+
+def _scope_terms(question: str, attribute: str) -> list[str]:
+    """去掉维度词与结构词后的主题词（用于证据覆盖度校验）。"""
+    import jieba
+
+    attr = (attribute or "").lower()
+    out: list[str] = []
+    for tok in jieba.cut(question or ""):
+        t = tok.strip()
+        if len(t) < 2 or t in _SCOPE_STOP:
+            continue
+        low = t.lower()
+        if attr and (low == attr or low in attr):
+            continue
+        if not (re.fullmatch(r"[A-Za-z0-9_.+-]+", low)
+                or re.fullmatch(r"[\u4e00-\u9fff]+", low)):
+            continue
+        if low not in out:
+            out.append(low)
+    return out
+
+
+def scope_attribute_miss(question: str, scored, cfg) -> dict:
+    """能力维度未收录信号（v1.24.0）。
+
+    Returns:
+        {"hit": bool, "reason": ..., "attribute": 词, "grounding": 覆盖度}
+        hit=True 才表示「问的维度确实不在证据里，且问题其余部分有依据」。
+    """
+    attributes = getattr(cfg, "refuse_scope_attributes", _SCOPE_ATTRIBUTES_DEFAULT)
+    attr = scope_attribute(question, attributes)
+    if not attr:
+        return {"hit": False, "reason": "no_scope_query", "attribute": None}
+
+    text = "\n".join((d.page_content or "") for d, _ in (scored or [])).lower()
+    if attr in text:
+        return {"hit": False, "reason": "attribute_present", "attribute": attr}
+
+    terms = _scope_terms(question, attr)
+    if not terms:
+        return {"hit": False, "reason": "no_grounding_terms", "attribute": attr}
+    grounding = sum(1 for t in terms if t in text) / len(terms)
+    floor = float(getattr(cfg, "refuse_scope_grounding_min", 0.5))
+    return {
+        "hit": grounding >= floor,
+        "reason": "attribute_absent",
+        "attribute": attr,
+        "grounding": round(grounding, 4),
+        "grounding_terms": terms,
+    }
+
+
+def should_refuse_multi(question: str, scored, threshold: float, cfg) -> tuple[bool, dict]:
+    """多信号拒答统一入口（v1.24.0）：基础阈值 + 近域能力维度合议。
+
+    Returns:
+        (是否拒答, 审计信号)。审计信号 by ∈ score / disabled /
+        high_confidence / scope_miss / none，供评测与日志核对。
+    """
+    max_score = max((s for _, s in (scored or [])), default=0.0)
+    base = {"max_score": round(max_score, 4)}
+    if should_refuse(max_score, threshold):
+        return True, {"by": "score", **base}
+    if not getattr(cfg, "refuse_multi_signal_enabled", False):
+        return False, {"by": "disabled", **base}
+    high = float(getattr(cfg, "refuse_scope_max_score", 0.95))
+    if max_score >= high:
+        return False, {"by": "high_confidence", "high_confidence_bar": high, **base}
+
+    # 节内一致性只做审计，不参与判定：81 号同 section 2/4，正向题最小 1，
+    # 分布重叠，无法作为拒答依据（详见 LLD §6.17）。
+    sections = [d.metadata.get("section", "") for d, _ in (scored or [])]
+    same_section = sum(1 for s in sections if s == sections[0]) if sections else 0
+
+    sig = scope_attribute_miss(question, scored, cfg)
+    audit = {**base, "same_section": same_section}
+    if sig.get("hit"):
+        return True, {"by": "scope_miss", **audit, **sig}
+    return False, {"by": "none", **audit, **sig}

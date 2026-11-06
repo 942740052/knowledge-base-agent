@@ -1,0 +1,295 @@
+{
+  "config": {
+    "model": "BAAI/bge-reranker-v2-m3",
+    "candidate_k": 16,
+    "rrf_k": 60,
+    "pool": 32,
+    "prefix": "路径：<section_path>\\n<child page_content>"
+  },
+  "questions": [
+    {
+      "idx": 47,
+      "question": "简历文件应该怎么命名？",
+      "expect_refusal": false,
+      "top1_base": 0.276363,
+      "top1_exp": 0.836178,
+      "top1_delta": 0.559815,
+      "top1_table_only": 0.836178,
+      "top1_table_only_delta": 0.559815,
+      "targets": [
+        {
+          "block": "格式规范#8",
+          "base": 0.276363,
+          "exp": 0.836178,
+          "delta": 0.559815,
+          "table_only": 0.836178,
+          "table_only_delta": 0.559815,
+          "base_rank": 1,
+          "exp_rank": 1
+        }
+      ]
+    },
+    {
+      "idx": 61,
+      "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+      "expect_refusal": false,
+      "top1_base": 0.082355,
+      "top1_exp": 0.063019,
+      "top1_delta": -0.019335,
+      "top1_table_only": 0.084114,
+      "top1_table_only_delta": 0.001759,
+      "targets": [
+        {
+          "block": "2.3 ATS（ applicant tracking system ）优化#10",
+          "base": 0.082355,
+          "exp": 0.063019,
+          "delta": -0.019335,
+          "table_only": 0.084114,
+          "table_only_delta": 0.001759,
+          "base_rank": 1,
+          "exp_rank": 1
+        },
+        {
+          "block": "格式规范#8",
+          "base": 0.00016,
+          "exp": 0.00029,
+          "delta": 0.00013,
+          "table_only": 0.000291,
+          "table_only_delta": 0.000131,
+          "base_rank": 8,
+          "exp_rank": 8
+        }
+      ]
+    },
+    {
+      "idx": 62,
+      "question": "简历要写几页？",
+      "expect_refusal": false,
+      "top1_base": 0.435615,
+      "top1_exp": 0.905936,
+      "top1_delta": 0.470321,
+      "top1_table_only": 0.906138,
+      "top1_table_only_delta": 0.470524,
+      "targets": [
+        {
+          "block": "格式规范#8",
+          "base": 0.435615,
+          "exp": 0.905936,
+          "delta": 0.470321,
+          "table_only": 0.906138,
+          "table_only_delta": 0.470524,
+          "base_rank": 1,
+          "exp_rank": 1
+        }
+      ]
+    },
+    {
+      "idx": 68,
+      "question": "简历的格式规范和 ATS 优化对文件格式的要求一致吗？",
+      "expect_refusal": false,
+      "top1_base": 0.764661,
+      "top1_exp": 0.929838,
+      "top1_delta": 0.165177,
+      "top1_table_only": 0.766257,
+      "top1_table_only_delta": 0.001596,
+      "targets": [
+        {
+          "block": "2.3 ATS（ applicant tracking system ）优化#12",
+          "base": 0.657848,
+          "exp": 0.929838,
+          "delta": 0.27199,
+          "table_only": 0.654539,
+          "table_only_delta": -0.003309,
+          "base_rank": 2,
+          "exp_rank": 1
+        },
+        {
+          "block": "格式规范#8",
+          "base": 0.178794,
+          "exp": 0.38553,
+          "delta": 0.206736,
+          "table_only": 0.385224,
+          "table_only_delta": 0.20643,
+          "base_rank": 5,
+          "exp_rank": 6
+        }
+      ]
+    },
+    {
+      "idx": 1,
+      "question": "什么是大模型幻觉？为什么会产生幻觉？",
+      "expect_refusal": false,
+      "top1_base": 0.99986,
+      "top1_exp": 0.999871,
+      "top1_delta": 1.1e-05,
+      "top1_table_only": 0.99986,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 3,
+      "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+      "expect_refusal": false,
+      "top1_base": 0.999893,
+      "top1_exp": 0.999884,
+      "top1_delta": -9e-06,
+      "top1_table_only": 0.999894,
+      "top1_table_only_delta": 2e-06,
+      "targets": []
+    },
+    {
+      "idx": 5,
+      "question": "文档切分的块大小和重叠参数是多少？为什么要重叠？",
+      "expect_refusal": false,
+      "top1_base": 0.999867,
+      "top1_exp": 0.99991,
+      "top1_delta": 4.3e-05,
+      "top1_table_only": 0.999867,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 11,
+      "question": "大模型幻觉的典型表现有哪些？",
+      "expect_refusal": false,
+      "top1_base": 0.994891,
+      "top1_exp": 0.996848,
+      "top1_delta": 0.001957,
+      "top1_table_only": 0.994891,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 14,
+      "question": "RAG 的中文全称是什么？",
+      "expect_refusal": false,
+      "top1_base": 0.667368,
+      "top1_exp": 0.577487,
+      "top1_delta": -0.089881,
+      "top1_table_only": 0.665479,
+      "top1_table_only_delta": -0.001889,
+      "targets": []
+    },
+    {
+      "idx": 29,
+      "question": "拒答阈值过低和过高分别有什么风险？",
+      "expect_refusal": false,
+      "top1_base": 0.993661,
+      "top1_exp": 0.986035,
+      "top1_delta": -0.007626,
+      "top1_table_only": 0.993661,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 42,
+      "question": "简历推荐的七个部分按什么顺序排列？",
+      "expect_refusal": false,
+      "top1_base": 0.924096,
+      "top1_exp": 0.963153,
+      "top1_delta": 0.039057,
+      "top1_table_only": 0.924372,
+      "top1_table_only_delta": 0.000276,
+      "targets": []
+    },
+    {
+      "idx": 45,
+      "question": "简历数字化原则里，好的写法通常具备什么特征？",
+      "expect_refusal": false,
+      "top1_base": 0.663477,
+      "top1_exp": 0.853532,
+      "top1_delta": 0.190055,
+      "top1_table_only": 0.663477,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 48,
+      "question": "不同经验年限的简历页数上限分别是多少？",
+      "expect_refusal": false,
+      "top1_base": 0.547837,
+      "top1_exp": 0.76694,
+      "top1_delta": 0.219103,
+      "top1_table_only": 0.769131,
+      "top1_table_only_delta": 0.221294,
+      "targets": []
+    },
+    {
+      "idx": 52,
+      "question": "1-3 年经验的简历每段经历要写几个量化成果？",
+      "expect_refusal": false,
+      "top1_base": 0.996646,
+      "top1_exp": 0.998538,
+      "top1_delta": 0.001892,
+      "top1_table_only": 0.996646,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 67,
+      "question": "拒答机制和引用机制分别如何治理幻觉？",
+      "expect_refusal": false,
+      "top1_base": 0.989294,
+      "top1_exp": 0.990705,
+      "top1_delta": 0.001412,
+      "top1_table_only": 0.989294,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 9,
+      "question": "红烧肉怎么做才好吃？",
+      "expect_refusal": true,
+      "top1_base": 0.000263,
+      "top1_exp": 0.000743,
+      "top1_delta": 0.00048,
+      "top1_table_only": 0.000743,
+      "top1_table_only_delta": 0.00048,
+      "targets": []
+    },
+    {
+      "idx": 70,
+      "question": "北京今天天气怎么样？",
+      "expect_refusal": true,
+      "top1_base": 2.1e-05,
+      "top1_exp": 2.1e-05,
+      "top1_delta": 0.0,
+      "top1_table_only": 2.1e-05,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 77,
+      "question": "系统的 QPS 上限是多少？",
+      "expect_refusal": true,
+      "top1_base": 0.33272,
+      "top1_exp": 0.401879,
+      "top1_delta": 0.069159,
+      "top1_table_only": 0.336453,
+      "top1_table_only_delta": 0.003733,
+      "targets": []
+    },
+    {
+      "idx": 81,
+      "question": "知识库支持哪些语言的文档？",
+      "expect_refusal": true,
+      "top1_base": 0.710964,
+      "top1_exp": 0.779797,
+      "top1_delta": 0.068833,
+      "top1_table_only": 0.710964,
+      "top1_table_only_delta": 0.0,
+      "targets": []
+    },
+    {
+      "idx": 76,
+      "question": "系统支持切换到 Pinecone 或 Milvus 吗？",
+      "expect_refusal": true,
+      "top1_base": 0.002395,
+      "top1_exp": 0.002154,
+      "top1_delta": -0.000241,
+      "top1_table_only": 0.002429,
+      "top1_table_only_delta": 3.5e-05,
+      "targets": []
+    }
+  ]
+}

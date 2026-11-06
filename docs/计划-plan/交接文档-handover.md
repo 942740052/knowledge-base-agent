@@ -2556,3 +2556,63 @@ LLD §6.15（签名 + 口径 + 拍板记录）/ 测试计划 §19 / 测试用例
 - 风险 1：Open-Meteo 为第三方免费服务，无 SLA——已有降级演示表兜底，但极端情况在线天气会静默回演示数据（输出带「数据源」标注可辨别，降级输出无标注）；
 - 风险 2：`_SCORE_TOPIC_RE` 词表覆盖不了的新赛事叫法会走「非赛果」分支（少锚词，宁窄勿宽，与 clarify 同哲学）；
 - 后续可选：工具意图正则对「气怎么样/温如何」类笔误的容错（本轮已拒绝，过拟合）；get_current_time / query_employee 同款真实化不在本轮范围。
+
+## 54. v1.24.0 双覆盖率 + 表格重排补偿 + 拒答多信号合议（2026-11-06）
+
+### 54.1 背景
+
+用户一次性提出三项工程正确性改造，明确「不接受为指标好看的做法」：①旧 `block_coverage` 统计 topN 是否含必需块，但真正喂模型的是 `prune_low_score` 之后的结果，指标失真（本轮 66.67%→100% 是假象）；②重排输入只有孤立子块，表格块丢章节语义；③81 号硬负例 Top-1 0.79，单阈值拒它必误杀正向题。
+
+### 54.2 代码变更
+
+| 文件 | 变更 |
+|---|---|
+| `src/eval/completeness.py` | 新增 `usable_block_coverage(scored, required, threshold, ratio=1.0, refused=False)`：先按 `prune_low_score` 过滤，再复用 `block_coverage`；返回附 `kept` / `candidates`；`coverage_rate` 支持口径字段名 |
+| `src/eval/metrics.py` | `EvalReport` 增加 `usable_coverage` / `usable_coverage_items`，保留 `coverage` 为候选口径；`_judge` 同时产出 `candidate_coverage` / `usable_coverage` / `refuse_signal`；`summary()` 与 `print_report` 并列输出两口径 |
+| `src/retrieval/hybrid.py` | 新增 `_rerank_text(doc, cfg)`：仅 `block_type=table` 拼 `路径：<section_path>\n`；`rerank` payload 用拼后文本，返回仍映射原始 `Document` |
+| `src/guard/refuse.py` | 保留 `should_refuse`；新增 `scope_attribute` / `_scope_terms` / `scope_attribute_miss` / `should_refuse_multi`；审计 `by ∈ score/disabled/high_confidence/scope_miss/none` |
+| `src/agent/graph.py` | `State.scope_refuse`；kb 分支在 V-01 之后、`prune_low_score` 之前做合议，命中 `route=refuse` / `context=[]`；附件与 `@` 限定时跳过 |
+| `src/config.py` | `rerank_section_prefix_enabled=True`、`refuse_multi_signal_enabled=True`、`refuse_scope_max_score=0.95`、`refuse_scope_grounding_min=0.5`、`refuse_scope_attributes` |
+
+### 54.3 双覆盖率实测
+
+| 口径 | 数值 |
+|---|---|
+| 候选覆盖率（旧） | **79.17%（19/24 块，4 题登记）** |
+| 可用覆盖率（新） | **54.17%（13/24 块）** |
+
+逐题：42 1/1 → 1/1；61 1/2 → **0/2**（整题被拒答，旧口径仍算覆盖）；67 2/3 → 2/3（缺失块从未进候选）；68 2/2 → **1/2**（`格式规范#8` 0.3852 被过滤）。表格前缀落地前候选为 66.67%，可用同为 54.17%。
+
+### 54.4 重排补偿实验与落地
+
+- 实验前判据：目标题跨阈 + ≥10 道对照变化 ≤0.004 + 负样本不越阈。
+- **全块拼路径：否决**（77 0.3327→0.4019 越阈；14 0.6674→0.5775）。
+- **仅表格拼路径：落地**。47 0.2764→**0.8362**、62 0.4356→**0.9061**、68 目标块 0.1788→**0.3852**（差 0.0048 仍不过）、61 0.0824→0.0841（仍拒）、77 0.3365 仍拒、81 不变；对照最大变化 -0.0019。
+- 全量：命中率 97.01%→**98.51%**，拒答正确率不变，候选覆盖率 66.67%→**79.17%**，可用覆盖率不变。
+
+### 54.5 多信号拒答
+
+- 门槛：基础 0.39（最高优先）→ 开关 → 0.95 高置信豁免 → 「支持类问法 + 维度词缺失 + 其余主题词覆盖 ≥0.5」→ `scope_miss`。
+- 依据：67 正向中 42 道 Top-1 ≥0.95；81 为 0.7903 在带外；81 主题词覆盖 0.75；正向 0 道含维度词；覆盖 <0.5 的 7 道均不含维度词。
+- 否决信号：`same_section`（81=2/4、正向最小 1）、`gap`（81=0.0747、正向有 0.0001）、可用覆盖率（拒答前未计算，循环论证）——只入审计。
+- 验收：81 `by=scope_miss`；拒答 **100%（22/22）**；正向 **98.51%（66/67）**、**零新增误伤**；V-01 / clarify 不变；开关回退单测通过。
+
+### 54.6 验证
+
+- `pytest tests -q`：**400 passed, 18 skipped, 2 warnings**（383 + 17）；
+- `npm run build`（frontend）：退出码 0，`✓ built in 995ms`；
+- `tests/e2e/run_e2e.ps1 -q`：**18 passed in 41.10s**（首次因前端未启动 18 skipped，启动 5173 后补跑）。
+
+### 54.7 诚实失败项
+
+1. **61 号仍误拒**（0.0843，`by=score`），既有问题，本轮未修复；
+2. **68 号可用覆盖率仍 1/2**（`格式规范#8` 0.3852 < 0.39），未通过降阈值硬修；
+3. **全块拼路径方案被否决**，不保留为暗开关；
+4. **维度词表是覆盖面边界**：词表外的近域负例（如「支持哪些数据源」）不会触发合议，需扩充配置而非抬阈值；
+5. **Top-1 绝对值跨设置不稳**（81：0.7110 @ top_n=32 vs 0.7903/0.7856 @ top_k=4），规则只用 0.39/0.95 两条边界，不依赖绝对值比较。
+
+### 54.8 未动 / 风险
+
+- 未动：`data/` 源文件、v1.20.4 脏源过滤、v1.21.0 clarify、v1.22.0 评测集接口口径、`rerank_refuse_threshold=0.39`；
+- 风险：表格前缀对表格块普遍加分（48 号对照也 +0.2213），若未来出现「表格块与问题措辞高度相似但主题不符」的负例，前缀可能推高其分数；本轮 77 号仍拒，但样本有限；
+- 临时脚本 `_tmp_dual_cov.py` / `_tmp_rerank_prefix.py` / `_tmp_signals.py` / `_tmp_stats.py` / `_tmp_pos_table.py` 已清理，原始数据保留在 `docs/审查-review/v1.24.0-*/`。

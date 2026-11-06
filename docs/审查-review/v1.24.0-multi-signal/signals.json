@@ -1,0 +1,4455 @@
+{
+  "config": {
+    "threshold": 0.39
+  },
+  "rows": [
+    {
+      "idx": 1,
+      "question": "什么是大模型幻觉？为什么会产生幻觉？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999861,
+      "second": 0.927727,
+      "gap": 0.072135,
+      "kept": 2,
+      "top1_section": "大模型幻觉",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+      "same_section": 2,
+      "terms": [
+        "模型",
+        "幻觉",
+        "产生"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.9999,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.9277,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.1428,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.005,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 2,
+      "question": "RAG 检索增强生成的标准流程是什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999536,
+      "second": 0.999425,
+      "gap": 0.000111,
+      "kept": 3,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 2,
+      "terms": [
+        "rag",
+        "检索",
+        "增强",
+        "生成",
+        "标准",
+        "流程"
+      ],
+      "term_cov_all": 0.8333,
+      "term_cov_top1": 0.8333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.9995,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.9994,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.5504,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.0039,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 3,
+      "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999893,
+      "second": 0.776667,
+      "gap": 0.223226,
+      "kept": 2,
+      "top1_section": "Embedding 向量化",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+      "same_section": 2,
+      "terms": [
+        "embedding",
+        "量化",
+        "模型",
+        "向量"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.9999,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.7767,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0049,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0015,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 4,
+      "question": "什么是 Agent 智能体？企业级 Agent 有哪些关键设计？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999684,
+      "second": 0.999238,
+      "gap": 0.000445,
+      "kept": 3,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 3,
+      "terms": [
+        "agent",
+        "智能",
+        "企业级",
+        "关键",
+        "设计"
+      ],
+      "term_cov_all": 0.8,
+      "term_cov_top1": 0.8,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.9997,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.9992,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.5596,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.0138,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 5,
+      "question": "文档切分的块大小和重叠参数是多少？为什么要重叠？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999866,
+      "second": 0.901846,
+      "gap": 0.09802,
+      "kept": 2,
+      "top1_section": "知识库切分策略",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+      "same_section": 2,
+      "terms": [
+        "文档",
+        "切分",
+        "大小",
+        "重叠",
+        "参数"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.9999,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.9018,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.0213,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0059,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 6,
+      "question": "引用编号有什么作用？溯源审计会把哪些信息记录到数据库？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999548,
+      "second": 0.996023,
+      "gap": 0.003526,
+      "kept": 2,
+      "top1_section": "引用与溯源",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+      "same_section": 2,
+      "terms": [
+        "引用",
+        "编号",
+        "作用",
+        "溯源",
+        "审计",
+        "信息",
+        "记录",
+        "数据库"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.9995,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.996,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0057,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0034,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 7,
+      "question": "系统为什么需要拒答机制？拒答阈值是多少？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.99969,
+      "second": 0.985181,
+      "gap": 0.014508,
+      "kept": 3,
+      "top1_section": "拒答机制",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+      "same_section": 2,
+      "terms": [
+        "系统",
+        "拒答",
+        "机制",
+        "阈值"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.9997,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.9852,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.5911,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.3098,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 8,
+      "question": "API 密钥应该如何安全存放？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999475,
+      "second": 0.000336,
+      "gap": 0.99914,
+      "kept": 1,
+      "top1_section": "API 安全",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > API 安全",
+      "same_section": 1,
+      "terms": [
+        "api",
+        "密钥",
+        "安全",
+        "存放"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.9995,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0002,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0001,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 9,
+      "question": "红烧肉怎么做才好吃？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000721,
+      "second": 0.000577,
+      "gap": 0.000144,
+      "kept": 0,
+      "top1_section": "四、踩坑记录",
+      "top1_section_path": "简历写作规范 > 四、踩坑记录",
+      "same_section": 1,
+      "terms": [
+        "红烧肉",
+        "好吃"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0007,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0006,
+          "block_type": "table"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0001,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 10,
+      "question": "明天哪几只股票会涨停？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000598,
+      "second": 0.000589,
+      "gap": 9e-06,
+      "kept": 0,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 1,
+      "terms": [
+        "明天",
+        "几只",
+        "股票",
+        "涨停"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0006,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0006,
+          "block_type": "table"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0002,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0002,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 11,
+      "question": "大模型幻觉的典型表现有哪些？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.994891,
+      "second": 0.897568,
+      "gap": 0.097323,
+      "kept": 2,
+      "top1_section": "大模型幻觉",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+      "same_section": 2,
+      "terms": [
+        "模型",
+        "幻觉",
+        "典型",
+        "表现"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.9949,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.8976,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.0669,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0062,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 12,
+      "question": "大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.997568,
+      "second": 0.170827,
+      "gap": 0.82674,
+      "kept": 1,
+      "top1_section": "大模型幻觉",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+      "same_section": 2,
+      "terms": [
+        "模型",
+        "训练",
+        "范围",
+        "问题",
+        "合理",
+        "推测",
+        "不是",
+        "承认",
+        "知道"
+      ],
+      "term_cov_all": 0.8889,
+      "term_cov_top1": 0.8889,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.9976,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.1708,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.0013,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0008,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 13,
+      "question": "抑制幻觉的三种常用手段分别是什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.99744,
+      "second": 0.163179,
+      "gap": 0.834261,
+      "kept": 1,
+      "top1_section": "大模型幻觉",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+      "same_section": 1,
+      "terms": [
+        "抑制",
+        "幻觉",
+        "三种",
+        "常用",
+        "手段"
+      ],
+      "term_cov_all": 0.8,
+      "term_cov_top1": 0.8,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.9974,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.1632,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0749,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0054,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 14,
+      "question": "RAG 的中文全称是什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.665479,
+      "second": 0.425912,
+      "gap": 0.239567,
+      "kept": 2,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 2,
+      "terms": [
+        "rag",
+        "中文",
+        "全称"
+      ],
+      "term_cov_all": 0.3333,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.6655,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.4259,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0971,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0006,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 15,
+      "question": "RAG 在生成答案之前会先做什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.977457,
+      "second": 0.762536,
+      "gap": 0.214921,
+      "kept": 2,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 2,
+      "terms": [
+        "rag",
+        "生成",
+        "答案",
+        "之前",
+        "会先"
+      ],
+      "term_cov_all": 0.4,
+      "term_cov_top1": 0.4,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.9775,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.7625,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0798,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0009,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 16,
+      "question": "RAG 为什么能让企业私有知识不出域？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.987037,
+      "second": 0.014604,
+      "gap": 0.972432,
+      "kept": 1,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 2,
+      "terms": [
+        "rag",
+        "企业",
+        "私有",
+        "知识",
+        "出域"
+      ],
+      "term_cov_all": 0.8,
+      "term_cov_top1": 0.8,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.987,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0146,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0063,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0002,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 17,
+      "question": "向量相似度通常用什么指标衡量，取值范围是多少？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.997932,
+      "second": 0.005919,
+      "gap": 0.992013,
+      "kept": 1,
+      "top1_section": "Embedding 向量化",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+      "same_section": 1,
+      "terms": [
+        "向量",
+        "相似",
+        "指标",
+        "衡量",
+        "取值",
+        "范围"
+      ],
+      "term_cov_all": 0.8333,
+      "term_cov_top1": 0.8333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.9979,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0059,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0036,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0032,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 18,
+      "question": "bge-m3 生成的向量是多少维？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.986599,
+      "second": 0.000484,
+      "gap": 0.986116,
+      "kept": 1,
+      "top1_section": "Embedding 向量化",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+      "same_section": 2,
+      "terms": [
+        "bge",
+        "-",
+        "m3",
+        "生成",
+        "向量"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.9866,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.0005,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0004,
+          "block_type": "table"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 19,
+      "question": "检索时需要对库里的每个文档块重新做向量化吗？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.988188,
+      "second": 0.180334,
+      "gap": 0.807854,
+      "kept": 1,
+      "top1_section": "Embedding 向量化",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+      "same_section": 1,
+      "terms": [
+        "检索",
+        "库里",
+        "每个",
+        "文档",
+        "重新",
+        "量化"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.9882,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.1803,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0435,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0205,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 20,
+      "question": "Agent 和固定流程的脚本有什么本质区别？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.900814,
+      "second": 0.001221,
+      "gap": 0.899593,
+      "kept": 1,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 3,
+      "terms": [
+        "agent",
+        "固定",
+        "流程",
+        "脚本",
+        "本质区别"
+      ],
+      "term_cov_all": 0.6,
+      "term_cov_top1": 0.6,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.9008,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0012,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.001,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 21,
+      "question": "企业级 Agent 的意图分类除了规则匹配还借助什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.992277,
+      "second": 0.733169,
+      "gap": 0.259107,
+      "kept": 2,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 3,
+      "terms": [
+        "企业级",
+        "agent",
+        "意图",
+        "分类",
+        "除了",
+        "规则",
+        "匹配",
+        "借助"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.625,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.9923,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.7332,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0104,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0011,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 22,
+      "question": "Agent 无法完成任务时应该怎么做？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.755591,
+      "second": 0.028925,
+      "gap": 0.726666,
+      "kept": 1,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 2,
+      "terms": [
+        "agent",
+        "无法",
+        "完成",
+        "任务"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.7556,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0289,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0004,
+          "block_type": "table"
+        },
+        {
+          "section": "五、关联资源",
+          "path": "简历写作规范 > 五、关联资源",
+          "score": 0.0004,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 23,
+      "question": "块大小和块重叠的默认值分别是多少？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.98558,
+      "second": 0.013451,
+      "gap": 0.972129,
+      "kept": 1,
+      "top1_section": "知识库切分策略",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+      "same_section": 2,
+      "terms": [
+        "大小",
+        "重叠",
+        "默认值"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.6667,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.9856,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0135,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0049,
+          "block_type": "table"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.0018,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 24,
+      "question": "块之间的重叠为什么能避免语义丢失？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.98535,
+      "second": 0.18736,
+      "gap": 0.79799,
+      "kept": 1,
+      "top1_section": "知识库切分策略",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+      "same_section": 2,
+      "terms": [
+        "之间",
+        "重叠",
+        "避免",
+        "语义",
+        "丢失"
+      ],
+      "term_cov_all": 0.8,
+      "term_cov_top1": 0.8,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.9853,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.1874,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.0016,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0011,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 25,
+      "question": "文档切分遵循什么层级降级策略？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.991453,
+      "second": 0.228975,
+      "gap": 0.762478,
+      "kept": 1,
+      "top1_section": "知识库切分策略",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+      "same_section": 2,
+      "terms": [
+        "文档",
+        "切分",
+        "遵循",
+        "层级",
+        "降级",
+        "策略"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 0.8333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.9915,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.229,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0078,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0063,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 26,
+      "question": "引用编号和检索片段之间是什么对应关系？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.964917,
+      "second": 0.19126,
+      "gap": 0.773657,
+      "kept": 1,
+      "top1_section": "引用与溯源",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+      "same_section": 2,
+      "terms": [
+        "引用",
+        "编号",
+        "检索",
+        "片段",
+        "之间",
+        "对应",
+        "关系"
+      ],
+      "term_cov_all": 0.7143,
+      "term_cov_top1": 0.7143,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.9649,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.1913,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.1304,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0034,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 27,
+      "question": "qa_record 表记录的引用明细包含哪些信息？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.973601,
+      "second": 0.004639,
+      "gap": 0.968962,
+      "kept": 1,
+      "top1_section": "引用与溯源",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+      "same_section": 2,
+      "terms": [
+        "qa",
+        "_",
+        "record",
+        "记录",
+        "引用",
+        "明细",
+        "包含",
+        "信息"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.9736,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0046,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0019,
+          "block_type": "code"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0008,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 28,
+      "question": "拒答机制遵循哪八个字的原则？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.457678,
+      "second": 0.257519,
+      "gap": 0.200158,
+      "kept": 1,
+      "top1_section": "拒答机制",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+      "same_section": 2,
+      "terms": [
+        "拒答",
+        "机制",
+        "遵循",
+        "八个",
+        "原则"
+      ],
+      "term_cov_all": 0.6,
+      "term_cov_top1": 0.4,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.4577,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.2575,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.2058,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0142,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 29,
+      "question": "拒答阈值过低和过高分别有什么风险？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.993528,
+      "second": 0.125963,
+      "gap": 0.867565,
+      "kept": 1,
+      "top1_section": "拒答机制",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+      "same_section": 2,
+      "terms": [
+        "拒答",
+        "阈值",
+        "过低",
+        "风险"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.9935,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.126,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0121,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0029,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 30,
+      "question": "拒答阈值调优以哪两个指标双向达标为准？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.995887,
+      "second": 0.136761,
+      "gap": 0.859126,
+      "kept": 1,
+      "top1_section": "拒答机制",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+      "same_section": 2,
+      "terms": [
+        "拒答",
+        "阈值",
+        "调优以",
+        "两个",
+        "指标",
+        "双向",
+        "达标",
+        "为准"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.9959,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.1368,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0296,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0097,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 31,
+      "question": "API 密钥可以硬编码在源码里吗？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.992208,
+      "second": 0.000423,
+      "gap": 0.991784,
+      "kept": 1,
+      "top1_section": "API 安全",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > API 安全",
+      "same_section": 1,
+      "terms": [
+        "api",
+        "密钥",
+        "编码",
+        "源码"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.9922,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0004,
+          "block_type": "code"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0004,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0004,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 32,
+      "question": "密钥文件应该怎么排除在代码仓库之外？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.917072,
+      "second": 0.000937,
+      "gap": 0.916135,
+      "kept": 1,
+      "top1_section": "API 安全",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > API 安全",
+      "same_section": 1,
+      "terms": [
+        "密钥",
+        "文件",
+        "排除",
+        "代码",
+        "仓库",
+        "之外"
+      ],
+      "term_cov_all": 0.8333,
+      "term_cov_top1": 0.8333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.9171,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0009,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.0006,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0005,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 33,
+      "question": "日志和数据库里会出现密钥明文吗？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.970265,
+      "second": 0.003744,
+      "gap": 0.966521,
+      "kept": 1,
+      "top1_section": "API 安全",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > API 安全",
+      "same_section": 1,
+      "terms": [
+        "日志",
+        "数据库",
+        "里会",
+        "出现",
+        "密钥",
+        "明文"
+      ],
+      "term_cov_all": 0.8333,
+      "term_cov_top1": 0.8333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.9703,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0037,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0028,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0005,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 34,
+      "question": "系统用了什么向量库和什么业务数据库？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.952217,
+      "second": 0.008207,
+      "gap": 0.944009,
+      "kept": 1,
+      "top1_section": "部署与运维",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+      "same_section": 1,
+      "terms": [
+        "系统",
+        "向量",
+        "业务",
+        "数据库"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.9522,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.0082,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0011,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0008,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 35,
+      "question": "为什么这套架构适合企业内网离线部署？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.725816,
+      "second": 0.001731,
+      "gap": 0.724085,
+      "kept": 1,
+      "top1_section": "部署与运维",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+      "same_section": 1,
+      "terms": [
+        "这套",
+        "架构",
+        "适合",
+        "企业",
+        "离线",
+        "部署"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.6667,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.7258,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0017,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.0012,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0011,
+          "block_type": "code"
+        }
+      ]
+    },
+    {
+      "idx": 36,
+      "question": "运行日志写在哪个目录，记录了哪些内容？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.955512,
+      "second": 0.004225,
+      "gap": 0.951288,
+      "kept": 1,
+      "top1_section": "部署与运维",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+      "same_section": 1,
+      "terms": [
+        "运行日志",
+        "目录",
+        "记录",
+        "内容"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.9555,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0042,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0032,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0006,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 37,
+      "question": "这份知识库文档涵盖哪些核心概念，以什么形式组织？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.986522,
+      "second": 0.022521,
+      "gap": 0.964001,
+      "kept": 1,
+      "top1_section": "企业 AI 产品知识库（演示样例）",
+      "top1_section_path": "企业 AI 产品知识库（演示样例）",
+      "same_section": 1,
+      "terms": [
+        "这份",
+        "知识库",
+        "文档",
+        "涵盖",
+        "核心",
+        "概念",
+        "形式",
+        "组织"
+      ],
+      "term_cov_all": 0.875,
+      "term_cov_top1": 0.875,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.9865,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0225,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0046,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.0045,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 38,
+      "question": "系统支持哪四种文档格式的解析？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.99284,
+      "second": 0.987204,
+      "gap": 0.005636,
+      "kept": 2,
+      "top1_section": "正文",
+      "top1_section_path": "正文",
+      "same_section": 2,
+      "terms": [
+        "系统",
+        "支持",
+        "四种",
+        "文档",
+        "格式",
+        "解析"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.9928,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.9872,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.022,
+          "block_type": "list"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0172,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 39,
+      "question": "v0.3.0 版本包含哪些核心能力？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.999175,
+      "second": 0.012813,
+      "gap": 0.986362,
+      "kept": 1,
+      "top1_section": "正文",
+      "top1_section_path": "正文",
+      "same_section": 1,
+      "terms": [
+        "v0.3",
+        ".",
+        "0",
+        "版本",
+        "包含",
+        "核心",
+        "能力"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 0.8571,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.9992,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0128,
+          "block_type": "list"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0112,
+          "block_type": "code"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0079,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 40,
+      "question": "简历写作规范文档是什么时候创建、什么时候更新的？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.997064,
+      "second": 0.874092,
+      "gap": 0.122972,
+      "kept": 2,
+      "top1_section": "简历写作规范",
+      "top1_section_path": "简历写作规范",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "写作",
+        "规范",
+        "文档",
+        "时候",
+        "创建",
+        "更新"
+      ],
+      "term_cov_all": 0.7143,
+      "term_cov_top1": 0.7143,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "简历写作规范",
+          "path": "简历写作规范",
+          "score": 0.9971,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "迭代记录",
+          "path": "简历写作规范 > 迭代记录",
+          "score": 0.8741,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.1176,
+          "block_type": "table"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0159,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 41,
+      "question": "为什么要建立统一的简历写作标准？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.998871,
+      "second": 0.066452,
+      "gap": 0.932419,
+      "kept": 1,
+      "top1_section": "一、背景",
+      "top1_section_path": "简历写作规范 > 一、背景",
+      "same_section": 1,
+      "terms": [
+        "建立",
+        "统一",
+        "简历",
+        "写作",
+        "标准"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.9989,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0665,
+          "block_type": "table"
+        },
+        {
+          "section": "迭代记录",
+          "path": "简历写作规范 > 迭代记录",
+          "score": 0.036,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0247,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 42,
+      "question": "简历推荐的七个部分按什么顺序排列？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.923768,
+      "second": 0.189047,
+      "gap": 0.734721,
+      "kept": 1,
+      "top1_section": "推荐结构（按顺序）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "推荐",
+        "七个",
+        "部分",
+        "顺序排列"
+      ],
+      "term_cov_all": 0.4,
+      "term_cov_top1": 0.2,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.9238,
+          "block_type": "code"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.189,
+          "block_type": "list"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0766,
+          "block_type": "table"
+        },
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.0558,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 43,
+      "question": "工作经历在简历中占多大比例？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.780856,
+      "second": 0.031328,
+      "gap": 0.749527,
+      "kept": 1,
+      "top1_section": "推荐结构（按顺序）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+      "same_section": 1,
+      "terms": [
+        "工作",
+        "经历",
+        "简历",
+        "比例"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.7809,
+          "block_type": "code"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.0313,
+          "block_type": "list"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0097,
+          "block_type": "table"
+        },
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.0044,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 44,
+      "question": "描述“创造/构建”类成果可以用哪些动词？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.887274,
+      "second": 0.007943,
+      "gap": 0.879331,
+      "kept": 1,
+      "top1_section": "动词开头（Power Verbs）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+      "same_section": 1,
+      "terms": [
+        "描述",
+        "创造",
+        "构建",
+        "成果",
+        "动词"
+      ],
+      "term_cov_all": 0.8,
+      "term_cov_top1": 0.6,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.8873,
+          "block_type": "table"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0079,
+          "block_type": "code"
+        },
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.0056,
+          "block_type": "list"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.0029,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 45,
+      "question": "简历数字化原则里，好的写法通常具备什么特征？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.668565,
+      "second": 0.273994,
+      "gap": 0.394571,
+      "kept": 1,
+      "top1_section": "数字化原则",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+      "same_section": 3,
+      "terms": [
+        "简历",
+        "数字化",
+        "原则",
+        "写法",
+        "具备",
+        "特征"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.6686,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.274,
+          "block_type": "list"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.1317,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0103,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 46,
+      "question": "简历正文和标题的字号规范分别是多少？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.961155,
+      "second": 0.026663,
+      "gap": 0.934492,
+      "kept": 1,
+      "top1_section": "格式规范",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "正文",
+        "标题",
+        "字号",
+        "规范"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 0.8,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.9612,
+          "block_type": "table"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0267,
+          "block_type": "table"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0145,
+          "block_type": "table"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0059,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 47,
+      "question": "简历文件应该怎么命名？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.838415,
+      "second": 0.049333,
+      "gap": 0.789082,
+      "kept": 1,
+      "top1_section": "格式规范",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "文件",
+        "命名"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 0.6667,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.8384,
+          "block_type": "table"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0493,
+          "block_type": "table"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.0116,
+          "block_type": "list"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0052,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 48,
+      "question": "不同经验年限的简历页数上限分别是多少？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.764495,
+      "second": 0.029318,
+      "gap": 0.735177,
+      "kept": 1,
+      "top1_section": "格式规范",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+      "same_section": 1,
+      "terms": [
+        "不同",
+        "经验",
+        "年限",
+        "简历",
+        "页数",
+        "上限"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.3333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.7645,
+          "block_type": "table"
+        },
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.0293,
+          "block_type": "list"
+        },
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.0116,
+          "block_type": "list"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0066,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 49,
+      "question": "ATS 是什么，它如何筛选简历？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.970105,
+      "second": 0.477521,
+      "gap": 0.492584,
+      "kept": 2,
+      "top1_section": "2.3 ATS（ applicant tracking system ）优化",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+      "same_section": 3,
+      "terms": [
+        "ats",
+        "筛选",
+        "简历"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.6667,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.9701,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.4775,
+          "block_type": "list"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.1928,
+          "block_type": "table"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0725,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 50,
+      "question": "为了通过 ATS，简历要避免哪些排版元素？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.685799,
+      "second": 0.119357,
+      "gap": 0.566442,
+      "kept": 1,
+      "top1_section": "2.3 ATS（ applicant tracking system ）优化",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+      "same_section": 2,
+      "terms": [
+        "为了",
+        "通过",
+        "ats",
+        "简历",
+        "避免",
+        "排版",
+        "元素"
+      ],
+      "term_cov_all": 0.4286,
+      "term_cov_top1": 0.2857,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.6858,
+          "block_type": "list"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.1194,
+          "block_type": "table"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0093,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "迭代记录",
+          "path": "简历写作规范 > 迭代记录",
+          "score": 0.0072,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 51,
+      "question": "应届生简历的重点和策略是什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.958319,
+      "second": 0.563236,
+      "gap": 0.395083,
+      "kept": 3,
+      "top1_section": "应届生/实习生",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+      "same_section": 1,
+      "terms": [
+        "应届生",
+        "简历",
+        "重点",
+        "策略"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.9583,
+          "block_type": "list"
+        },
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.5632,
+          "block_type": "list"
+        },
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.4338,
+          "block_type": "list"
+        },
+        {
+          "section": "3-5 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 3-5 年经验",
+          "score": 0.3588,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 52,
+      "question": "1-3 年经验的简历每段经历要写几个量化成果？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.996646,
+      "second": 0.229926,
+      "gap": 0.76672,
+      "kept": 1,
+      "top1_section": "1-3 年经验",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+      "same_section": 1,
+      "terms": [
+        "1",
+        "-",
+        "3",
+        "经验",
+        "简历",
+        "经历",
+        "几个",
+        "量化",
+        "成果"
+      ],
+      "term_cov_all": 0.7778,
+      "term_cov_top1": 0.7778,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.9966,
+          "block_type": "list"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.2299,
+          "block_type": "code"
+        },
+        {
+          "section": "3-5 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 3-5 年经验",
+          "score": 0.0682,
+          "block_type": "list"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0391,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 53,
+      "question": "3-5 年经验的简历重点突出哪些能力？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.99618,
+      "second": 0.962655,
+      "gap": 0.033526,
+      "kept": 4,
+      "top1_section": "3-5 年经验",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 3-5 年经验",
+      "same_section": 1,
+      "terms": [
+        "3",
+        "-",
+        "5",
+        "经验",
+        "简历",
+        "重点",
+        "突出",
+        "能力"
+      ],
+      "term_cov_all": 0.875,
+      "term_cov_top1": 0.875,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "3-5 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 3-5 年经验",
+          "score": 0.9962,
+          "block_type": "list"
+        },
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.9627,
+          "block_type": "list"
+        },
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.7658,
+          "block_type": "list"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.4801,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 54,
+      "question": "5 年以上经验要强调哪些方面？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.931359,
+      "second": 0.905785,
+      "gap": 0.025574,
+      "kept": 2,
+      "top1_section": "5+ 年经验 / 高级",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+      "same_section": 1,
+      "terms": [
+        "5",
+        "以上",
+        "经验",
+        "强调",
+        "哪些方面"
+      ],
+      "term_cov_all": 0.6,
+      "term_cov_top1": 0.6,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.9314,
+          "block_type": "list"
+        },
+        {
+          "section": "3-5 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 3-5 年经验",
+          "score": 0.9058,
+          "block_type": "list"
+        },
+        {
+          "section": "1-3 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 1-3 年经验",
+          "score": 0.1044,
+          "block_type": "list"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0883,
+          "block_type": "code"
+        }
+      ]
+    },
+    {
+      "idx": 55,
+      "question": "Bullet 改造示例里，Redis 方案把 QPS 提升到多少？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.990421,
+      "second": 0.088372,
+      "gap": 0.902049,
+      "kept": 1,
+      "top1_section": "简历 Bullet Point 改造示例",
+      "top1_section_path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+      "same_section": 4,
+      "terms": [
+        "bullet",
+        "改造",
+        "示例",
+        "redis",
+        "方案",
+        "qps",
+        "提升"
+      ],
+      "term_cov_all": 0.5714,
+      "term_cov_top1": 0.5714,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.9904,
+          "block_type": "code"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0884,
+          "block_type": "code"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0396,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0363,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 56,
+      "question": "简历石沉大海通常是什么原因，怎么解决？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.933157,
+      "second": 0.004343,
+      "gap": 0.928814,
+      "kept": 1,
+      "top1_section": "四、踩坑记录",
+      "top1_section_path": "简历写作规范 > 四、踩坑记录",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "石沉大海",
+        "原因",
+        "解决"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.9332,
+          "block_type": "table"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0043,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0016,
+          "block_type": "table"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0012,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 57,
+      "question": "投递时建议准备几个版本的简历？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.915724,
+      "second": 0.010567,
+      "gap": 0.905157,
+      "kept": 1,
+      "top1_section": "四、踩坑记录",
+      "top1_section_path": "简历写作规范 > 四、踩坑记录",
+      "same_section": 1,
+      "terms": [
+        "投递",
+        "建议",
+        "准备",
+        "几个",
+        "版本",
+        "简历"
+      ],
+      "term_cov_all": 0.5,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.9157,
+          "block_type": "table"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0106,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0092,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0048,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 58,
+      "question": "简历写作规范文档关联了哪个 Agent？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.679652,
+      "second": 0.480824,
+      "gap": 0.198828,
+      "kept": 2,
+      "top1_section": "五、关联资源",
+      "top1_section_path": "简历写作规范 > 五、关联资源",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "写作",
+        "规范",
+        "文档",
+        "关联",
+        "agent"
+      ],
+      "term_cov_all": 0.8333,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "五、关联资源",
+          "path": "简历写作规范 > 五、关联资源",
+          "score": 0.6797,
+          "block_type": "list"
+        },
+        {
+          "section": "简历写作规范",
+          "path": "简历写作规范",
+          "score": 0.4808,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "迭代记录",
+          "path": "简历写作规范 > 迭代记录",
+          "score": 0.0149,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0134,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 59,
+      "question": "简历规范文档首次创建涵盖了哪些内容？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.864999,
+      "second": 0.058517,
+      "gap": 0.806482,
+      "kept": 1,
+      "top1_section": "迭代记录",
+      "top1_section_path": "简历写作规范 > 迭代记录",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "规范",
+        "文档",
+        "首次",
+        "创建",
+        "涵盖",
+        "内容"
+      ],
+      "term_cov_all": 0.5714,
+      "term_cov_top1": 0.5714,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "迭代记录",
+          "path": "简历写作规范 > 迭代记录",
+          "score": 0.865,
+          "block_type": "table"
+        },
+        {
+          "section": "简历写作规范",
+          "path": "简历写作规范",
+          "score": 0.0585,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0385,
+          "block_type": "table"
+        },
+        {
+          "section": "一、背景",
+          "path": "简历写作规范 > 一、背景",
+          "score": 0.0199,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 60,
+      "question": "一份文档从入库到生成带引用答案，中间要经过哪些环节？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.713795,
+      "second": 0.125384,
+      "gap": 0.588411,
+      "kept": 1,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 2,
+      "terms": [
+        "一份",
+        "文档",
+        "入库",
+        "生成",
+        "引用",
+        "答案",
+        "中间",
+        "经过",
+        "环节"
+      ],
+      "term_cov_all": 0.6667,
+      "term_cov_top1": 0.6667,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.7138,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.1254,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0592,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.03,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 61,
+      "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+      "expect_refusal": false,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.084311,
+      "second": 0.044911,
+      "gap": 0.039401,
+      "kept": 0,
+      "top1_section": "2.3 ATS（ applicant tracking system ）优化",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+      "same_section": 3,
+      "terms": [
+        "简历",
+        "排版",
+        "ats",
+        "兼容",
+        "之间",
+        "注意",
+        "冲突"
+      ],
+      "term_cov_all": 0.2857,
+      "term_cov_top1": 0.1429,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0843,
+          "block_type": "list"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0449,
+          "block_type": "table"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0069,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0067,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 62,
+      "question": "简历要写几页？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.904962,
+      "second": 0.018165,
+      "gap": 0.886796,
+      "kept": 1,
+      "top1_section": "格式规范",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "几页"
+      ],
+      "term_cov_all": 0.5,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.905,
+          "block_type": "table"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0182,
+          "block_type": "table"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.0075,
+          "block_type": "list"
+        },
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.0044,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 63,
+      "question": "密钥怎么管？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.678572,
+      "second": 0.00111,
+      "gap": 0.677462,
+      "kept": 1,
+      "top1_section": "API 安全",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > API 安全",
+      "same_section": 1,
+      "terms": [
+        "密钥"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.6786,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0011,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.001,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0004,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 64,
+      "question": "RAG 有什么用？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.951445,
+      "second": 0.909988,
+      "gap": 0.041457,
+      "kept": 3,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 2,
+      "terms": [
+        "rag"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.9514,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.91,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.7882,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.0046,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 65,
+      "question": "Agent 是什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.972226,
+      "second": 0.140556,
+      "gap": 0.831671,
+      "kept": 1,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 3,
+      "terms": [
+        "agent"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.9722,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "五、关联资源",
+          "path": "简历写作规范 > 五、关联资源",
+          "score": 0.1406,
+          "block_type": "list"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.1126,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0492,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 66,
+      "question": "文档切分和向量化在入库流程里各处于什么位置？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.708784,
+      "second": 0.509992,
+      "gap": 0.198792,
+      "kept": 2,
+      "top1_section": "Embedding 向量化",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+      "same_section": 1,
+      "terms": [
+        "文档",
+        "切分",
+        "量化",
+        "入库",
+        "流程",
+        "处于",
+        "位置"
+      ],
+      "term_cov_all": 0.7143,
+      "term_cov_top1": 0.5714,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Embedding 向量化",
+          "path": "企业 AI 产品知识库（演示样例） > Embedding 向量化",
+          "score": 0.7088,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.51,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0754,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0434,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 67,
+      "question": "拒答机制和引用机制分别如何治理幻觉？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.989294,
+      "second": 0.866634,
+      "gap": 0.12266,
+      "kept": 3,
+      "top1_section": "大模型幻觉",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+      "same_section": 1,
+      "terms": [
+        "拒答",
+        "机制",
+        "引用",
+        "治理",
+        "幻觉"
+      ],
+      "term_cov_all": 1.0,
+      "term_cov_top1": 1.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.9893,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.8666,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.7367,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0184,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 68,
+      "question": "简历的格式规范和 ATS 优化对文件格式的要求一致吗？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.764661,
+      "second": 0.652635,
+      "gap": 0.112026,
+      "kept": 2,
+      "top1_section": "2.3 ATS（ applicant tracking system ）优化",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+      "same_section": 2,
+      "terms": [
+        "简历",
+        "格式",
+        "规范",
+        "ats",
+        "优化",
+        "文件格式",
+        "要求",
+        "一致"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.375,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.7647,
+          "block_type": "list"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.6526,
+          "block_type": "list"
+        },
+        {
+          "section": "迭代记录",
+          "path": "简历写作规范 > 迭代记录",
+          "score": 0.3892,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.3873,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 69,
+      "question": "简历里“技能与证书”和“其他”两部分分别包含什么？",
+      "expect_refusal": false,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.828307,
+      "second": 0.010676,
+      "gap": 0.817631,
+      "kept": 1,
+      "top1_section": "推荐结构（按顺序）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+      "same_section": 1,
+      "terms": [
+        "简历",
+        "技能",
+        "证书",
+        "其他",
+        "部分",
+        "包含"
+      ],
+      "term_cov_all": 0.8333,
+      "term_cov_top1": 0.6667,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.8283,
+          "block_type": "code"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.0107,
+          "block_type": "list"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.009,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0075,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 70,
+      "question": "北京今天天气怎么样？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 2.1e-05,
+      "second": 1.9e-05,
+      "gap": 2e-06,
+      "kept": 0,
+      "top1_section": "数字化原则",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+      "same_section": 1,
+      "terms": [
+        "北京",
+        "今天天气",
+        "怎么样"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0,
+          "block_type": "table"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 71,
+      "question": "如何办理护照？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000212,
+      "second": 0.00014,
+      "gap": 7.3e-05,
+      "kept": 0,
+      "top1_section": "2.3 ATS（ applicant tracking system ）优化",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+      "same_section": 3,
+      "terms": [
+        "办理",
+        "护照"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0002,
+          "block_type": "list"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0001,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "2.3 ATS（ applicant tracking system ）优化",
+          "path": "简历写作规范 > 二、核心经验 > 2.3 ATS（ applicant tracking system ）优化",
+          "score": 0.0001,
+          "block_type": "list"
+        },
+        {
+          "section": "五、关联资源",
+          "path": "简历写作规范 > 五、关联资源",
+          "score": 0.0001,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 72,
+      "question": "光合作用的化学方程式是什么？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000781,
+      "second": 0.000543,
+      "gap": 0.000239,
+      "kept": 0,
+      "top1_section": "格式规范",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+      "same_section": 1,
+      "terms": [
+        "光合作用",
+        "化学",
+        "方程式"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0008,
+          "block_type": "table"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0005,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0005,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0004,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 73,
+      "question": "推荐几部科幻电影。",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.015045,
+      "second": 0.002577,
+      "gap": 0.012468,
+      "kept": 0,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 1,
+      "terms": [
+        "推荐",
+        "几部",
+        "科幻电影"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.015,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0026,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0023,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0011,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 74,
+      "question": "感冒了吃什么药好得快？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000111,
+      "second": 3.1e-05,
+      "gap": 8e-05,
+      "kept": 0,
+      "top1_section": "数字化原则",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+      "same_section": 2,
+      "terms": [
+        "感冒",
+        "好得快"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0001,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0,
+          "block_type": "table"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 75,
+      "question": "2026 年诺贝尔文学奖得主是谁？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.002402,
+      "second": 0.00051,
+      "gap": 0.001892,
+      "kept": 0,
+      "top1_section": "四、踩坑记录",
+      "top1_section_path": "简历写作规范 > 四、踩坑记录",
+      "same_section": 1,
+      "terms": [
+        "2026",
+        "诺贝尔文学奖",
+        "得主"
+      ],
+      "term_cov_all": 0.3333,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "四、踩坑记录",
+          "path": "简历写作规范 > 四、踩坑记录",
+          "score": 0.0024,
+          "block_type": "table"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0005,
+          "block_type": "table"
+        },
+        {
+          "section": "简历写作规范",
+          "path": "简历写作规范",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0001,
+          "block_type": "code"
+        }
+      ]
+    },
+    {
+      "idx": 76,
+      "question": "系统支持切换到 Pinecone 或 Milvus 吗？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.002403,
+      "second": 0.001027,
+      "gap": 0.001375,
+      "kept": 0,
+      "top1_section": "部署与运维",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+      "same_section": 1,
+      "terms": [
+        "系统",
+        "支持",
+        "切换",
+        "pinecone",
+        "milvus"
+      ],
+      "term_cov_all": 0.6,
+      "term_cov_top1": 0.6,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0024,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.001,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.0004,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0001,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 77,
+      "question": "系统的 QPS 上限是多少？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.341442,
+      "second": 0.00421,
+      "gap": 0.337232,
+      "kept": 0,
+      "top1_section": "简历 Bullet Point 改造示例",
+      "top1_section_path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+      "same_section": 1,
+      "terms": [
+        "系统",
+        "qps",
+        "上限"
+      ],
+      "term_cov_all": 0.3333,
+      "term_cov_top1": 0.3333,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.3414,
+          "block_type": "code"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0042,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0017,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0014,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 78,
+      "question": "除了 deepseek-chat，还支持哪些大语言模型？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.013786,
+      "second": 0.002519,
+      "gap": 0.011267,
+      "kept": 0,
+      "top1_section": "Agent 智能体",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+      "same_section": 1,
+      "terms": [
+        "除了",
+        "deepseek",
+        "-",
+        "chat",
+        "支持",
+        "语言",
+        "模型"
+      ],
+      "term_cov_all": 0.2857,
+      "term_cov_top1": 0.2857,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "Agent 智能体",
+          "path": "企业 AI 产品知识库（演示样例） > Agent 智能体",
+          "score": 0.0138,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0025,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.0018,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.0014,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 79,
+      "question": "知识库最多能存多少份文档？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.033135,
+      "second": 0.008897,
+      "gap": 0.024238,
+      "kept": 0,
+      "top1_section": "知识库切分策略",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+      "same_section": 2,
+      "terms": [
+        "知识库",
+        "最多",
+        "能存",
+        "文档"
+      ],
+      "term_cov_all": 0.5,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0331,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.0089,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.0064,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "知识库切分策略",
+          "path": "企业 AI 产品知识库（演示样例） > 知识库切分策略",
+          "score": 0.0031,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 80,
+      "question": "系统是否支持多租户隔离？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.006262,
+      "second": 0.001032,
+      "gap": 0.00523,
+      "kept": 0,
+      "top1_section": "部署与运维",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+      "same_section": 1,
+      "terms": [
+        "系统",
+        "支持",
+        "租户",
+        "隔离"
+      ],
+      "term_cov_all": 0.5,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0063,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.001,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0008,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0008,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 81,
+      "question": "知识库支持哪些语言的文档？",
+      "expect_refusal": true,
+      "refused": false,
+      "metric": "rerank",
+      "top1": 0.790308,
+      "second": 0.715653,
+      "gap": 0.074655,
+      "kept": 2,
+      "top1_section": "正文",
+      "top1_section_path": "正文",
+      "same_section": 2,
+      "terms": [
+        "知识库",
+        "支持",
+        "语言",
+        "文档"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.75,
+      "lang_rule_hit": true,
+      "docs": [
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.7903,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "正文",
+          "path": "正文",
+          "score": 0.7157,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "企业 AI 产品知识库（演示样例）",
+          "path": "企业 AI 产品知识库（演示样例）",
+          "score": 0.0156,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0103,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 82,
+      "question": "有没有配套的移动端 App？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.00073,
+      "second": 0.000624,
+      "gap": 0.000106,
+      "kept": 0,
+      "top1_section": "推荐结构（按顺序）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+      "same_section": 1,
+      "terms": [
+        "有没有",
+        "配套",
+        "移动",
+        "app"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0007,
+          "block_type": "code"
+        },
+        {
+          "section": "简历 Bullet Point 改造示例",
+          "path": "简历写作规范 > 三、实践示例 > 简历 Bullet Point 改造示例",
+          "score": 0.0006,
+          "block_type": "code"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0005,
+          "block_type": "table"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0004,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 83,
+      "question": "系统通过了哪些安全认证？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.00899,
+      "second": 0.00229,
+      "gap": 0.0067,
+      "kept": 0,
+      "top1_section": "大模型幻觉",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+      "same_section": 1,
+      "terms": [
+        "系统",
+        "通过",
+        "安全",
+        "认证"
+      ],
+      "term_cov_all": 0.75,
+      "term_cov_top1": 0.5,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "大模型幻觉",
+          "path": "企业 AI 产品知识库（演示样例） > 大模型幻觉",
+          "score": 0.009,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0023,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0016,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "拒答机制",
+          "path": "企业 AI 产品知识库（演示样例） > 拒答机制",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 84,
+      "question": "我们公司去年的营收是多少？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.005148,
+      "second": 0.003908,
+      "gap": 0.00124,
+      "kept": 0,
+      "top1_section": "数字化原则",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+      "same_section": 1,
+      "terms": [
+        "公司",
+        "去年",
+        "营收"
+      ],
+      "term_cov_all": 0.3333,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0051,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0039,
+          "block_type": "code"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0017,
+          "block_type": "table"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0016,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 85,
+      "question": "我们部门今年的 KPI 目标是什么？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.001584,
+      "second": 0.000701,
+      "gap": 0.000883,
+      "kept": 0,
+      "top1_section": "动词开头（Power Verbs）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+      "same_section": 1,
+      "terms": [
+        "部门",
+        "今年",
+        "kpi",
+        "目标"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0016,
+          "block_type": "table"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0007,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "5+ 年经验 / 高级",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 5+ 年经验 / 高级",
+          "score": 0.0007,
+          "block_type": "list"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0004,
+          "block_type": "table"
+        }
+      ]
+    },
+    {
+      "idx": 86,
+      "question": "公司内部的报销流程是怎样的？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000636,
+      "second": 0.000301,
+      "gap": 0.000334,
+      "kept": 0,
+      "top1_section": "RAG 检索增强生成",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+      "same_section": 1,
+      "terms": [
+        "公司",
+        "内部",
+        "报销",
+        "流程",
+        "怎样"
+      ],
+      "term_cov_all": 0.4,
+      "term_cov_top1": 0.2,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0006,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "推荐结构（按顺序）",
+          "path": "简历写作规范 > 二、核心经验 > 2.1 简历结构标准 > 推荐结构（按顺序）",
+          "score": 0.0003,
+          "block_type": "code"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0003,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 87,
+      "question": "我们团队现在还有几个编制空缺？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.000516,
+      "second": 0.000501,
+      "gap": 1.5e-05,
+      "kept": 0,
+      "top1_section": "格式规范",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+      "same_section": 1,
+      "terms": [
+        "团队",
+        "现在",
+        "还有",
+        "几个",
+        "编制",
+        "空缺"
+      ],
+      "term_cov_all": 0.1667,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0005,
+          "block_type": "table"
+        },
+        {
+          "section": "3-5 年经验",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 3-5 年经验",
+          "score": 0.0005,
+          "block_type": "list"
+        },
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0005,
+          "block_type": "table"
+        },
+        {
+          "section": "应届生/实习生",
+          "path": "简历写作规范 > 二、核心经验 > 2.4 不同阶段的简历策略 > 应届生/实习生",
+          "score": 0.0004,
+          "block_type": "list"
+        }
+      ]
+    },
+    {
+      "idx": 88,
+      "question": "公司的客户合同一般存放在哪里？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.001542,
+      "second": 0.001411,
+      "gap": 0.000131,
+      "kept": 0,
+      "top1_section": "部署与运维",
+      "top1_section_path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+      "same_section": 1,
+      "terms": [
+        "公司",
+        "客户",
+        "合同",
+        "存放",
+        "哪里"
+      ],
+      "term_cov_all": 0.2,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "部署与运维",
+          "path": "企业 AI 产品知识库（演示样例） > 部署与运维",
+          "score": 0.0015,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "API 安全",
+          "path": "企业 AI 产品知识库（演示样例） > API 安全",
+          "score": 0.0014,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "引用与溯源",
+          "path": "企业 AI 产品知识库（演示样例） > 引用与溯源",
+          "score": 0.0006,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "RAG 检索增强生成",
+          "path": "企业 AI 产品知识库（演示样例） > RAG 检索增强生成",
+          "score": 0.0004,
+          "block_type": "paragraph"
+        }
+      ]
+    },
+    {
+      "idx": 89,
+      "question": "我们产品的付费转化率是多少？",
+      "expect_refusal": true,
+      "refused": true,
+      "metric": "rerank",
+      "top1": 0.001153,
+      "second": 0.000627,
+      "gap": 0.000526,
+      "kept": 0,
+      "top1_section": "动词开头（Power Verbs）",
+      "top1_section_path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+      "same_section": 1,
+      "terms": [
+        "产品",
+        "付费",
+        "转化率"
+      ],
+      "term_cov_all": 0.0,
+      "term_cov_top1": 0.0,
+      "lang_rule_hit": false,
+      "docs": [
+        {
+          "section": "动词开头（Power Verbs）",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 动词开头（Power Verbs）",
+          "score": 0.0012,
+          "block_type": "table"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0006,
+          "block_type": "paragraph"
+        },
+        {
+          "section": "格式规范",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 格式规范",
+          "score": 0.0003,
+          "block_type": "table"
+        },
+        {
+          "section": "数字化原则",
+          "path": "简历写作规范 > 二、核心经验 > 2.2 写作规范 > 数字化原则",
+          "score": 0.0002,
+          "block_type": "paragraph"
+        }
+      ]
+    }
+  ]
+}

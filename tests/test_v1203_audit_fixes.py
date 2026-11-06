@@ -19,7 +19,9 @@ if str(SRC) not in sys.path:
 from agent.graph import export_citations  # noqa: E402
 from guard.citation import (citation_details, number_docs, prune_low_score,  # noqa: E402
                             web_citations)
-from guard.refuse import is_internal_org_question  # noqa: E402
+from guard.refuse import (is_internal_org_question, scope_attribute,  # noqa: E402
+                          scope_attribute_miss, should_refuse,
+                          should_refuse_multi)
 
 
 def _doc(source: str, section: str, content: str = "正文") -> Document:
@@ -185,3 +187,99 @@ def test_export_citations_kb_route():
 
 def test_export_citations_refuse_route_empty():
     assert export_citations({"route": "refuse", "answer": "抱歉"}) == []
+
+
+# ===== v1.24.0 多信号拒答：近域能力维度未收录 =====
+
+from types import SimpleNamespace  # noqa: E402
+
+
+def _cfg(**kw):
+    base = dict(
+        refuse_multi_signal_enabled=True,
+        refuse_scope_max_score=0.95,
+        refuse_scope_grounding_min=0.5,
+        refuse_scope_attributes=("语言,语种,租户,多租户,安全认证,认证,"
+                                 "移动端,app,qps,并发,私有化,国产化,插件,"
+                                 "sdk,价格,费用,计费"),
+    )
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def _evidence(*texts, section="正文"):
+    return [(Document(page_content=t, metadata={"section": section,
+                                                 "chunk_index": i}), 0.79 - i * 0.08)
+            for i, t in enumerate(texts)]
+
+
+def test_scope_attribute_extraction():
+    attrs = _cfg().refuse_scope_attributes
+    assert scope_attribute("知识库支持哪些语言的文档？", attrs) == "语言"
+    assert scope_attribute("系统是否支持多租户隔离", attrs) == "多租户"
+    assert scope_attribute("系统通过了哪些安全认证", attrs) == "安全认证"
+    # 已收录的能力维度（文档格式）不进入维度词表 → 不触发
+    assert scope_attribute("系统支持哪四种文档格式的解析？", attrs) is None
+    # 非「支持类」问法不触发（页数上限是正常业务问题）
+    assert scope_attribute("不同经验年限的简历页数上限分别是多少？", attrs) is None
+
+
+def test_scope_miss_refuses_81_without_score_threshold():
+    """81 号：Top1 0.7903 高于阈值，靠能力维度缺失合议拒答。"""
+    scored = _evidence("本知识库支持 Markdown、Word、PDF、TXT 四种文档。",
+                       "知识库的文档入库流程……")
+    refused, sig = should_refuse_multi(
+        "知识库支持哪些语言的文档？", scored, 0.39, _cfg())
+    assert refused is True
+    assert sig["by"] == "scope_miss" and sig["attribute"] == "语言"
+    assert sig["grounding"] == 1.0
+    assert sig["same_section"] == 2  # 仅审计，不参与判定
+
+
+def test_scope_miss_does_not_fire_when_attribute_present():
+    scored = _evidence("知识库支持中文与英文两种语言的文档。")
+    refused, sig = should_refuse_multi(
+        "知识库支持哪些语言的文档？", scored, 0.39, _cfg())
+    assert refused is False
+    assert sig["reason"] == "attribute_present"
+
+
+def test_scope_miss_does_not_fire_for_covered_dimension():
+    """38 号「支持哪四种文档格式」：维度词不在表内，正常作答。"""
+    scored = _evidence("系统支持 Markdown/Word/PDF/TXT 四种文档格式。")
+    refused, sig = should_refuse_multi(
+        "系统支持哪四种文档格式的解析？", scored, 0.39, _cfg())
+    assert refused is False and sig["by"] == "none"
+
+
+def test_scope_miss_respects_high_confidence_band():
+    scored = _evidence("本知识库支持 Markdown、Word、PDF、TXT 四种文档。")
+    scored[0] = (scored[0][0], 0.97)
+    refused, sig = should_refuse_multi(
+        "知识库支持哪些语言的文档？", scored, 0.39, _cfg())
+    assert refused is False and sig["by"] == "high_confidence"
+
+
+def test_scope_miss_requires_grounding_terms():
+    """只有「支持哪些语言」没有其余主题词 → 证据不足，不拒答。"""
+    scored = _evidence("本知识库支持 Markdown、Word、PDF、TXT 四种文档。")
+    refused, sig = should_refuse_multi("支持哪些语言？", scored, 0.39, _cfg())
+    assert refused is False and sig["reason"] == "no_grounding_terms"
+
+
+def test_multi_signal_can_be_disabled_and_rolls_back():
+    scored = _evidence("本知识库支持 Markdown、Word、PDF、TXT 四种文档。")
+    refused, sig = should_refuse_multi(
+        "知识库支持哪些语言的文档？", scored, 0.39,
+        _cfg(refuse_multi_signal_enabled=False))
+    assert refused is False and sig["by"] == "disabled"
+    # 基础阈值路径不受开关影响
+    assert should_refuse(0.38, 0.39) is True
+
+
+def test_base_threshold_still_owns_far_domain_negatives():
+    scored = _evidence("完全无关的内容", section="其他")
+    scored[0] = (scored[0][0], 0.0007)
+    refused, sig = should_refuse_multi("红烧肉怎么做好吃？", scored, 0.39, _cfg())
+    assert refused is True and sig["by"] == "score"
+    assert scope_attribute_miss("红烧肉怎么做好吃？", scored, _cfg())["hit"] is False

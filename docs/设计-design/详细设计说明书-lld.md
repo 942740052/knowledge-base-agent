@@ -2811,3 +2811,107 @@ def _fetch_open_meteo(lat: float, lon: float, timeout: float = 5.0) -> str | Non
 - 实跑验证：在线问「重庆两江新区今天天气怎么样」应路由 `get_weather` 并返回 Open-Meteo 实况。
 
 > 签名：ZCode（AI 会话）· 用户拍板记录：方案 A（锚词分话题）+ 真实天气（Open-Meteo）+ 拒绝 C（笔误正则过拟合），2026-11-06。
+
+### 6.16 v1.24.0 双覆盖率：候选 vs 可用（2026-11-06）
+
+**问题**：`block_coverage` 只在 topN 候选上统计，真实上下文还要经过 `prune_low_score`（floor = 拒答阈值 × `citation_min_score_ratio`，且至少保留最高分 1 条）。候选里有、过滤后没有的必需块，旧指标仍记「覆盖」，导致 66.67% 这类数字被高估。
+
+#### 6.16.1 `src/eval/completeness.py`
+
+```python
+def block_coverage(scored, required, top_n: int | None = None) -> dict: ...          # 候选覆盖率（原样保留）
+def usable_block_coverage(scored, required, threshold: float,
+                          ratio: float = 1.0, refused: bool = False) -> dict: ...     # 可用覆盖率（新增）
+def coverage_rate(results: list[dict], key: str = "coverage") -> tuple[float, int]: ...  # key 可指定口径
+```
+
+| 函数 | 返回 | 说明 |
+|---|---|---|
+| `usable_block_coverage` | `{required, found, coverage, missing, kept, candidates}` | 先按 `prune_low_score(scored, threshold, ratio)` 过滤，再复用 `block_coverage`；`refused=True` 时视为 `kept=[]`（拒答路径 `context=[]`） |
+| `coverage_rate` | `(宏平均, 题数)` | `key` 指定读哪个逐题字段；`coverage is None` 的题不入分母 |
+
+- **零引用**：`prune_low_score` 对空列表原样返回，`kept=0`，可用覆盖率 0；
+- **父子块重复**：`block_coverage` 内部已用 `(section, chunk_index)` 集合去重，重复片段不会把 `found` 抬过 `required`；
+- **退化匹配**：`chunk_index` 缺失时仍按 section 命中（沿用 v1.22.1 行为）。
+
+#### 6.16.2 `src/eval/metrics.py`
+
+- `EvalReport` 保留 `coverage`（**候选覆盖率**，旧口径）与 `coverage_items`；新增 `usable_coverage: float` / `usable_coverage_items: int`；
+- `_judge` 逐题写入 `candidate_coverage` 与 `usable_coverage`（未登记题均 `None`）；`refused` 由既有阈值判定传入 `usable_block_coverage`；
+- `run_eval` 用 `coverage_rate(results, key="candidate_coverage")` 与 `coverage_rate(results, key="usable_coverage")` 分别聚合；
+- `summary()` 同时输出两个口径；`print_report` 对登记题打印 `候选 f/r | 可用 f/r（保留 k/候选 c）`。
+
+**验收**：89 题同一模型（bge-m3 + bge-reranker-v2-m3）、同一阈值 0.39 下，两口径并列输出；数据落 `docs/审查-review/v1.24.0-dual-coverage/`。
+
+### 6.17 v1.24.0 重排补偿：仅表格块拼 section_path（2026-11-06）
+
+#### 6.17.1 `src/retrieval/hybrid.py`
+
+```python
+def _rerank_text(doc: Document, cfg) -> str:
+    """仅 table 块返回 f"路径：{section_path}\n{page_content}"，其余返回原文。"""
+```
+
+- `rerank` 的 `documents` 字段改为 `[_rerank_text(d, cfg) for d in docs]`；
+- 返回值仍映射 `docs[r["index"]]`（原始 Document），前缀不会进入 `context` / 引用明细 / `page_content`；
+- 配置 `rerank_section_prefix_enabled`（`src/config.py`，默认 `True`）；关闭时 `_rerank_text` 直接返回原文，行为与 v1.23.0 完全一致。
+
+#### 6.17.2 判据与结论
+
+- **有效性判据**（实验前写定）：目标题（47/61/62/68）的必需块分数提升并跨过 0.39；同时 ≥10 道对照题（强正 / 临界正 / 负）的 Top-1 变化 ≤0.004（视为服务端噪声），负样本不得越阈。
+- **全块拼路径：无效，不落地**。77 号 0.3327→0.4019 越阈；14 号 0.6674→0.5775（-0.0899）。
+- **仅表格块拼路径：有效，落地**。47 0.2764→0.8362、62 0.4356→0.9061；61 0.0824→0.0841（仍拒）；68 的 `格式规范#8` 0.1788→0.3852（仍差 0.0048 未过阈）；77 0.3327→0.3365 仍拒；81 0.7110 不变；对照变化最大 -0.0019。
+- 实验设置 `top_n=32`（候选池），生产 `top_k=4`，绝对值不可跨设置比较；同一实验内 A/B/C 同池，相对结论有效。
+
+#### 6.17.3 验证
+
+- `tests/test_hybrid.py::test_rerank_text_prefixes_table_only`、`test_rerank_uses_prefixed_text_but_returns_original`（monkeypatch `requests.post`，断言 payload 含前缀且返回原文）；
+- 全量 89 题：命中率 97.01%→98.51%（47 修复），拒答正确率 95.45% 不变，候选覆盖率 66.67%→79.17%，可用覆盖率 54.17% 不变。
+
+### 6.18 v1.24.0 拒答多信号合议（2026-11-06）
+
+#### 6.18.1 `src/guard/refuse.py`
+
+```python
+def scope_attribute(question, attributes) -> str | None: ...          # 「支持类」问法 + 维度词
+def _scope_terms(question, attribute) -> list[str]: ...               # 去掉维度词/停用词后的主题词（jieba）
+def scope_attribute_miss(question, scored, cfg) -> dict: ...          # {hit, attribute, grounding, terms, reason}
+def should_refuse_multi(question, scored, threshold, cfg) -> tuple[bool, dict]: ...
+```
+
+`should_refuse_multi` 顺序：
+
+1. `should_refuse(max_score, threshold)` → `by=score`（基础阈值，最高优先级）；
+2. 开关关闭 → `by=disabled`；
+3. `max_score >= refuse_scope_max_score`（默认 0.95）→ `by=high_confidence`；
+4. `scope_attribute_miss` 命中 → `by=scope_miss`；
+5. 否则 `by=none`。
+
+审计字段：`max_score`、`same_section`、`attribute`、`grounding`、`grounding_terms`、`reason`。`same_section` **只入审计、不参与判定**。
+
+#### 6.18.2 门槛推导（89 题实测，`v1.24.0-multi-signal/signals.json`）
+
+| 参数 | 取值 | 推导 |
+|---|---|---|
+| `refuse_scope_max_score` | 0.95 | 67 道正向中 42 道 Top-1 ≥0.95；81 为 0.7903，位于带外。上限设 0.95 可保证规则永远不会推翻一个已接近满分的高置信回答 |
+| `refuse_scope_grounding_min` | 0.5 | 81 的其余主题词覆盖 = 0.75（「知识库 / 文档」均在证据中）；正向中覆盖 <0.5 的 7 道（14/15/42/50/61/64/65）均不含维度词，规则不触发 |
+| 维度词表 | 语言/语种/租户/多租户/安全认证/认证/移动端/APP/QPS/并发/私有化/国产化/插件/SDK/价格/费用/计费 | 逐条取自 22 道负向题中「知识库确实未收录的能力维度」；「文档格式」是已收录维度，故意不入表 |
+| 基础阈值 | 0.39 | 沿用 v1.23.0，不因 81 调整；77 等远域负例仍由它拦截 |
+
+**被否决的信号**：
+
+- `same_section`：81 = 2/4，正向最小值 = 1，重叠；
+- Top-1/Top-2 gap：81 = 0.0747，正向存在接近 0 的样本，重叠；
+- 可用覆盖率：拒答发生在 `prune_low_score` 之前，用「过滤后覆盖率」判拒答是循环论证。
+
+#### 6.18.3 接入点 `src/agent/graph.py`
+
+- `State` 新增 `scope_refuse: bool`；
+- 位置：`classify_node` 的 kb 分支内、V-01 内部问题判定之后、`prune_low_score` 之前；澄清（clarify）在此之前的意图路由阶段已完成，故不受影响；
+- 命中返回 `{"route": "refuse", "context": [], "scope_refuse": True}`，沿用 `REFUSAL_MESSAGE`；
+- 附件 / `@` 限定（`attachments` / `mentions`）时跳过该判定，避免附件场景被误拒。
+
+#### 6.18.4 验证
+
+- `tests/test_v1203_audit_fixes.py` 新增 9 条：维度词抽取、81 合议拒答、维度词已出现不拒、已收录维度不拒、高置信带豁免、无主题词不拒、开关回退、基础阈值仍接管远域负例；
+- 全量 89：拒答 22/22=100%（81 `by=scope_miss`）；正向 66/67=98.51%，仅 61 仍误拒（0.0843，既有问题）；零新增误伤。

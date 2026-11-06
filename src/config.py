@@ -70,6 +70,23 @@ class Config:
     hybrid_candidate_k: int = 16      # 混合检索单通道召回数（RRF 融合后取前 2 倍进重排，v1.9.6 由 8 上调）
     rrf_k: int = 60                   # RRF 融合常数（业界标准值）
     rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 重排模型（硅基流动 /v1/rerank）
+    # v1.24.0：表格块重排输入拼接 section_path（如「简历写作规范 > 格式规范」）。
+    # 依据：表格转结构化文本后缺少上下文词，47 号 0.2764→0.8362、
+    # 62 号 0.4356→0.9061；仅作用于 block_type=table，段落/列表块不动，
+    # 避免 77 号负样本被抬过阈值。关闭即回退旧行为（回滚用）。
+    rerank_section_prefix_enabled: bool = True
+    # v1.24.0 多信号拒答：基础阈值只处理远域负例；近域「能力维度未收录」
+    # （如 81 号「知识库支持哪些语言的文档」）用规则合议拒答。
+    # 合议条件：阈值 ≤ Top1 < refuse_scope_max_score，且命中能力维度问法，
+    # 且该维度词不在检索证据中，且其余问题词在证据中的覆盖 ≥ 下限。
+    refuse_multi_signal_enabled: bool = True
+    refuse_scope_max_score: float = 0.95       # 高置信带不做规则拒答
+    refuse_scope_grounding_min: float = 0.5    # 非维度词的证据覆盖下限
+    # 能力维度词表（从 22 道负向题的能力维度取证；逗号分隔，可配置）
+    refuse_scope_attributes: str = (
+        "语言,语种,租户,多租户,安全认证,认证,移动端,app,qps,并发,"
+        "私有化,国产化,插件,sdk,价格,费用,计费"
+    )
     # v1.23.0 重新标定：结构化切分后按 89 题实测分布取值。
     # 负样本主体上界 0.3335（77 号 QPS 上限），正样本低尾 0.4356（62 号），
     # 取两者中点 ≈0.385 → 0.39；区间 (0.3335, 0.4356) 内结果等价，

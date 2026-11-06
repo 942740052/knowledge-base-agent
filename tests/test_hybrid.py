@@ -21,7 +21,8 @@ from document.indexer import build_index, get_collection
 from document.loader import load_document
 from document.splitter import build_splitter, split_documents
 from eval.hallucination import load_hallucination_dataset
-from retrieval.hybrid import bm25_search, hybrid_retrieve, load_corpus, rrf_fuse
+from retrieval.hybrid import (bm25_search, hybrid_retrieve, load_corpus,
+                              rrf_fuse, rerank, _rerank_text)
 
 from config import get_embedder  # noqa: E402  (与上面 config 导入同模块，便于阅读)
 
@@ -129,3 +130,58 @@ def test_hallucination_dataset_load():
     assert len(items) == 8, "诱导幻觉题数量与设计不符"
     assert all(i.question for i in items)
     assert all(i.judge_hint for i in items), "裁判判据提示缺失"
+
+
+# ---------- v1.24.0 表格块拼 section_path ----------
+
+def _doc(block_type: str, text: str = "样式 | 规范") -> Document:
+    return Document(
+        page_content=f"【格式规范】\n{text}",
+        metadata={"section": "格式规范", "section_path": "简历写作规范 > 格式规范",
+                  "block_type": block_type},
+    )
+
+
+def test_rerank_text_prefixes_table_only():
+    """仅表格块拼路径；段落块保持原样，关闭开关后全部原样。"""
+    cfg = load_config(offline=False)
+    cfg.rerank_section_prefix_enabled = True
+    table = _doc("table")
+    para = _doc("paragraph", "正文与标题字号不得小于 10.5 磅。")
+    assert _rerank_text(table, cfg).startswith("路径：简历写作规范 > 格式规范\n")
+    assert _rerank_text(para, cfg) == para.page_content
+
+    cfg.rerank_section_prefix_enabled = False
+    assert _rerank_text(table, cfg) == table.page_content
+
+
+def test_rerank_uses_prefixed_text_but_returns_original(monkeypatch):
+    """送评文本带路径，返回的 Document 仍是原文（前缀不污染上下文/引用）。"""
+    import retrieval.hybrid as hybrid_mod
+
+    cfg = load_config(offline=False)
+    cfg.siliconflow_api_key = "test-key"
+    cfg.rerank_section_prefix_enabled = True
+    docs = [_doc("table"), _doc("paragraph", "段落正文")]
+    captured = {}
+
+    class _Resp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"results": [
+                {"index": i, "relevance_score": 0.9 - i * 0.1}
+                for i in range(len(docs))
+            ]}
+
+    def _post(url, headers=None, json=None, timeout=None):
+        captured.update(json)
+        return _Resp()
+
+    monkeypatch.setattr(hybrid_mod.requests, "post", _post)
+    scored = rerank("简历文件应该怎么命名？", docs, len(docs), cfg)
+
+    assert captured["documents"][0].startswith("路径：简历写作规范 > 格式规范\n")
+    assert captured["documents"][1] == docs[1].page_content
+    assert [d.page_content for d, _ in scored] == [d.page_content for d in docs]

@@ -76,6 +76,7 @@ from guard.refuse import (
     UNAVAILABLE_MESSAGE,
     is_internal_org_question,
     should_refuse,
+    should_refuse_multi,
 )
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from qa.generator import stream_answer_safe
@@ -196,6 +197,7 @@ class State(TypedDict):
     degraded: bool                                   # 检索降级标记（FR-026）
     strict_refuse: bool                              # 严格库模式拒答（v1.8.3，专用文案）
     internal_refuse: bool                            # 内部组织问题无依据拒答（v1.20.3，V-01）
+    scope_refuse: bool                               # 近域能力维度未收录拒答（v1.24.0）
     mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
     web_sources: list                                # 联网检索来源 [{source:url, section:title}]（v1.19.4，产物归档用）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
@@ -638,6 +640,21 @@ def build_graph(config: Config, user: dict | None = None,
                     result.update(clarify)
                 return result
             logger.info("意图路由 → 知识库（口径 %s，最高分 %.4f）", metric, max_score)
+            # v1.24.0 多信号拒答：基础阈值已放行，但问题问的是能力维度、
+            # 该维度词不在任何检索证据中（如「知识库支持哪些语言的文档」），
+            # 且其余问题词在证据中有依据 → 属近域未收录，拒答而非硬答。
+            # 附件 / @ 限定是用户显式指定的答案来源，不适用该规则。
+            if not attachment_docs and not mentions:
+                scope_refused, scope_signal = should_refuse_multi(
+                    question, scored, threshold, config)
+                if scope_refused:
+                    logger.info(
+                        "意图路由 → 拒答（多信号 %s，维度 %s 未收录，Top1 %.4f，"
+                        "grounding %s）", scope_signal.get("by"),
+                        scope_signal.get("attribute"), max_score,
+                        scope_signal.get("grounding"))
+                    return {"route": "refuse", "context": [],
+                            "scope_refuse": True}
             # v1.20.3（V-04）：剔除低于阈值比例下限的同批噪声片段，
             # 避免引用卡混入 score≈1e-4 的无关内容（至少保留最高分 1 条）
             kept = prune_low_score(scored, threshold,

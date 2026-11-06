@@ -93,11 +93,48 @@ def block_coverage(scored, required, top_n: int | None = None) -> dict:
     }
 
 
-def coverage_rate(results: list[dict]) -> tuple[float, int]:
-    """全部已登记题的覆盖率宏平均；返回 (覆盖率, 参与题数)。"""
-    rows = [r["coverage"] for r in results
-            if isinstance(r.get("coverage"), dict)
-            and r["coverage"].get("coverage") is not None]
+def usable_block_coverage(
+    scored,
+    required,
+    threshold: float,
+    ratio: float = 1.0,
+    refused: bool = False,
+) -> dict:
+    """可用覆盖率（v1.24.0）：按真实进入上下文的片段统计必需块。
+
+    与 `block_coverage`（候选覆盖率）的区别：先走与生产 kb 分支相同的
+    `prune_low_score` 过滤，再统计必需块是否仍被保留。候选里有、过滤后
+    没有的块不再算「覆盖」。
+
+    Args:
+        scored: [(Document, 分数)]，按相关性降序（hybrid_retrieve 输出）。
+        required: ((section, chunk_index), ...) 或 None。
+        threshold: 当前口径拒答阈值（rerank / cosine）。
+        ratio: 引用过滤比例（与 config.citation_min_score_ratio 一致）。
+        refused: 该题是否被判拒答。拒答路径 context=[]，可用覆盖率为 0。
+    Returns:
+        block_coverage 结果 + {"kept": 保留片段数, "candidates": 候选片段数}。
+    """
+    from guard.citation import prune_low_score
+
+    candidates = list(scored or [])
+    # 拒答题不进 kb 分支（context=[]）；过滤逻辑只对被采纳的题生效
+    kept = [] if refused else prune_low_score(candidates, threshold, ratio)
+    cov = block_coverage(kept, required)
+    cov.update({"kept": len(kept), "candidates": len(candidates)})
+    return cov
+
+
+def coverage_rate(results: list[dict], key: str = "coverage") -> tuple[float, int]:
+    """全部已登记题的覆盖率宏平均；返回 (覆盖率, 参与题数)。
+
+    Args:
+        results: 逐题结果。
+        key: 读取哪个口径的字段（candidate_coverage / usable_coverage）。
+    """
+    rows = [r[key] for r in results
+            if isinstance(r.get(key), dict)
+            and r[key].get("coverage") is not None]
     if not rows:
         return 0.0, 0
     return sum(r["coverage"] for r in rows) / len(rows), len(rows)
