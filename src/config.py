@@ -32,6 +32,17 @@ class Config:
     chunk_size: int = 600            # 切分块字符数（800→600：主题更聚焦，见 FR-042 调优）
     chunk_overlap: int = 100          # 块间重叠，防语义切断
 
+    # --- 结构化切分与父子块（v1.23.0，FR-043/044） ---
+    structured_split_enabled: bool = True   # 关闭回退旧递归切分（测试 / 回滚用）
+    # 语料依据：AI 知识库 9 个多主题段落 225–289 字，其余段落 ≤179 字；
+    # 上限 200 恰好只切多主题段落，目标 150 保证「问题句 + 定义句」同块。
+    split_child_target_chars: int = 150     # 段落装箱目标长度
+    split_child_max_chars: int = 200        # 段落超过此值才语义细切
+    split_child_overlap_chars: int = 0      # 子块重叠字符数（默认 0，避免二次稀释）
+    split_min_child_chars: int = 100        # 小于此值的相邻段落可合并（表格/列表/代码不参与）
+    split_table_as_text: bool = True        # 表格转结构化文本；False 保留 Markdown 表
+    parent_expansion_enabled: bool = True   # 生成时用父块正文替换子块正文
+
     # --- 入库增强（v1.11.0，对齐 WeKnora chunker/preview + generate_questions）---
     chunk_questions: bool = True      # 入库时为切片生成「可能的问题」并参与向量化（仅在线；离线自动跳过）
     chunk_question_count: int = 3     # 每切片生成问题数（1–5）
@@ -59,7 +70,12 @@ class Config:
     hybrid_candidate_k: int = 16      # 混合检索单通道召回数（RRF 融合后取前 2 倍进重排，v1.9.6 由 8 上调）
     rrf_k: int = 60                   # RRF 融合常数（业界标准值）
     rerank_model: str = "BAAI/bge-reranker-v2-m3"  # Cross-Encoder 重排模型（硅基流动 /v1/rerank）
-    rerank_refuse_threshold: float = 0.50  # rerank 分数口径拒答阈值（v0.4.0 评测分隔带中点定稿：正向最低 0.9995 / 域外最高 0.0009）
+    # v1.23.0 重新标定：结构化切分后按 89 题实测分布取值。
+    # 负样本主体上界 0.3335（77 号 QPS 上限），正样本低尾 0.4356（62 号），
+    # 取两者中点 ≈0.385 → 0.39；区间 (0.3335, 0.4356) 内结果等价，
+    # 0.50 与 0.39 的拒答正确率相同（均为 21/22，仅 81 号 0.7924 无法靠
+    # 阈值拒掉），但 0.50 多误伤 28/62 两道正向题，故下调。
+    rerank_refuse_threshold: float = 0.39
     # v1.20.3（V-04）：引用过滤下限 = 当前口径拒答阈值 × 该比例；<=0 关闭过滤。
     # 默认 1.0 复用既有校准阈值，不引入新的魔法数字；过滤后至少保留最高分 1 条。
     citation_min_score_ratio: float = 1.0

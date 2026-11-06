@@ -1572,3 +1572,24 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-040-11 真实库覆盖率 | 28 块真实库跑 `run_eval` | 指标集成 | 输出 `必需块覆盖率 87.50%（4 题）`，61 号缺"格式规范" | 通过（实测） |
 
 > 执行汇总（2026-11-06，v1.22.1）：`pytest tests/test_eval_completeness.py tests/test_v1203_audit_fixes.py -q` = **22 passed**；全量 `pytest tests -q` = **353 passed, 18 skipped**（176.02s）；`npm run build` 退出码 0；E2E **18 passed**（38.93s）。
+
+## 42 v1.23.0 结构化切分与父子块（TC-041）
+
+| 用例 | 前置 / 输入 | 覆盖点 | 预期 | 结果 |
+|---|---|---|---|---|
+| TC-041-01 标题边界 | 两个 `##` 节各含正文 | 不跨节合并 | 生成两个 section，正文各归其节 | 通过（`test_heading_is_section_boundary`） |
+| TC-041-02 两列表格 | Markdown 两列表（表头+2 行） | 表格整块、结构化文本 | 单块 `table`，输出 `- 首列：次列`，无竖线碎片 | 通过（`test_table_kept_whole_and_structured`） |
+| TC-041-03 多列表格 | 三列表（表头+2 行） | 列名:值 | 单块，输出 `- 列名：值；列名：值` | 通过（`test_multi_column_table_to_text`） |
+| TC-041-04 代码/列表整块 | 7 行代码块、4 项列表 | 不按字数硬断 | 各为单块，内容完整 | 通过（`test_code_and_list_kept_whole`） |
+| TC-041-05 超长段落 | 单段 >200 字 | 语义细切 | 按句号切成 ≤200 字子块，不切表格/列表 | 通过（`test_long_paragraph_split_by_sentence`） |
+| TC-041-06 父子块 | 子块 + `parent_content` | 父块扩展 | `expand_to_parent` 替换正文，条数/顺序不变 | 通过（`test_parent_expansion_keeps_count_and_order`） |
+| TC-041-07 引用锚点 | 父块扩展后取 `source/section/chunk_index` | 引用不失真 | 仍指向子块，可定位到原文 | 通过（`test_parent_expansion_keeps_citation_anchor`） |
+| TC-041-08 序号稳定 | 同 source 多页 + indexer | 不重编号 | `chunk_index` 源内连续，ID 仍 `source::index` | 通过（`test_indexer_preserves_structured_chunk_index`） |
+| TC-041-09 语料可复现 | `.kbignore` 排除夹具/FAQ | 源文件不改 | 默认库只含 4 个业务源，`data/` 源文件零改动 | 通过（`test_kbignore_excludes_fixtures_and_other_kb_sources`） |
+| TC-041-10 三库重建 | 默认库 / FAQ 库 / clarify 库 | 片段数核对 | 45 / 2 / 6；默认库 18+1+2+24 | 通过（实测） |
+| TC-041-11 关键题 Top-1 | 28/47/61/62 | 向量+重排层面 | 28 `拒答机制#14` 0.4577、47 `格式规范#8` 0.2764、61 `ATS#10` 0.0824、62 `格式规范#8` 0.4356 | 通过（实测，四题 Top-1 均指向正确 section） |
+| TC-041-12 阈值重标 | 89 题 `max_score` 分布 | 分隔带依据 | 负样本主体上界 0.3335、正样本低尾 0.4356，中点 0.385→0.39；区间内结果等价 | 通过（实测） |
+| TC-041-13 指标对照 | 改前 28 块 / 改后 45 块 | 前后一致回归 | 命中率 0.9403 / 拒答 0.9545 / Top-1 0.9851 / MRR 0.9925 不变；覆盖率 0.875→0.6667；阈值 0.39 后命中率 0.9701 | 通过（实测，见测试计划 §18） |
+
+> 执行汇总（2026-11-06，v1.23.0）：`pytest tests/test_structured_splitter.py tests/test_eval_completeness.py -q` = **20 passed**；全量 `pytest tests -q` = **366 passed, 18 skipped, 2 warnings in 273.90s**；`npm run build` 退出码 0（11.18s）；E2E **18 passed in 53.62s**。
+> 失败项如实记录：62 号由 PASS→FAIL（0.5883→0.4356，切分代价）；47/61 仍 FAIL（分数 0.2764/0.0824，属分数分布低尾与跨节召回，不是阈值能解决）。

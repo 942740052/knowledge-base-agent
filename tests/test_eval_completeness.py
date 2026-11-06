@@ -23,15 +23,14 @@ def test_unregistered_question_returns_none():
 
 
 def test_all_required_blocks_found():
-    """42 号两块都进 topK → 覆盖率 1.0。"""
+    """42 号七个部分合并为一个 code 块，进入 topK → 覆盖率 1.0。"""
     q = "简历推荐的七个部分按什么顺序排列？"
     scored = [
         (_doc("推荐结构（按顺序）", 2), 0.9),
-        (_doc("推荐结构（按顺序）", 3), 0.8),
-        (_doc("格式规范", 6), 0.7),
+        (_doc("格式规范", 8), 0.7),
     ]
     cov = block_coverage(scored, required_blocks(q))
-    assert cov["found"] == 2 and cov["required"] == 2
+    assert cov["found"] == 1 and cov["required"] == 1
     assert cov["coverage"] == 1.0
     assert cov["missing"] == []
 
@@ -39,7 +38,7 @@ def test_all_required_blocks_found():
 def test_partial_coverage_reports_missing_block():
     """61 号缺「格式规范」→ 0.5，且 missing 指出具体块。"""
     q = "简历排版和 ATS 兼容之间要注意哪些冲突？"
-    scored = [(_doc("2.3 ATS（ applicant tracking system ）优化", 7), 0.16)]
+    scored = [(_doc("2.3 ATS（ applicant tracking system ）优化", 10), 0.16)]
     cov = block_coverage(scored, required_blocks(q))
     assert cov["coverage"] == 0.5
     assert any("格式规范" in item for item in cov["missing"])
@@ -54,7 +53,6 @@ def test_top_n_truncates():
         (_doc("其他", 3), 0.7),
         (_doc("其他", 4), 0.6),
         (_doc("推荐结构（按顺序）", 2), 0.5),
-        (_doc("推荐结构（按顺序）", 3), 0.4),
     ]
     assert block_coverage(scored, required_blocks(q), top_n=4)["coverage"] == 0.0
     assert block_coverage(scored, required_blocks(q), top_n=6)["coverage"] == 1.0
@@ -65,7 +63,7 @@ def test_missing_chunk_index_falls_back_to_section():
     q = "简历推荐的七个部分按什么顺序排列？"
     scored = [(_doc("推荐结构（按顺序）"), 0.9)]
     cov = block_coverage(scored, required_blocks(q))
-    assert cov["found"] == 2
+    assert cov["found"] == 1
 
 
 def test_coverage_rate_macro_average_and_exclusion():

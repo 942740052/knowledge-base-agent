@@ -491,6 +491,23 @@
 - [x] **测试**——`tests/test_eval_completeness.py` 7 条 + `tests/test_v1203_audit_fixes.py` 2 条；两文件合计 **22 passed**；全量数字见测试计划 §17.3
 - [x] **文档**——实验报告 §10、测试计划 §17、测试用例 §41、LLD §6.13、功能规格 FR-018/FR-040、交接 §51
 
+## 第三十五阶段：结构化切分重建（v1.23.0，2026-11-06）✅ 已完成
+
+> 口径：根因修复，不为过测试改数据；`data/` 源文件一个字不动；指标下降如实报。
+
+- [x] **结构化切分**——`src/document/structured_splitter.py`：按标题层级建 section（不跨标题合并）；表格整块转结构化文本（2 列 `- 首列：次列` / 多列 `- 列名：值；…`）；列表、代码块整块保留；仅超长段按语义边界细切
+- [x] **配置化**——`split_child_target_chars=150` / `split_child_max_chars=200` / `split_child_overlap_chars=0` / `split_min_child_chars=100` / `split_table_as_text=true` / `parent_expansion_enabled=true` / `structured_split_enabled=true`
+- [x] **父子块**——子块检索 + 父块 `parent_content` 喂模型；`expand_to_parent` 只替换正文，条数与顺序不变；引用仍指向子块 `source + section + chunk_index`
+- [x] **三库重建**——`kb_collection` 28→**45**、`kb_FAQ_hezk` 2→**2**、`kb_clarify_demo` 4→**6**；新增 `data/.kbignore` 排除测试种子与 FAQ 种子
+- [x] **改前基线**——`docs/审查-review/v1.23.0-structured-split/baseline-eval-v2.json`（28 块 / 阈值 0.50）：命中率 0.940299、拒答 0.954545、Top-1 0.985075、MRR 0.992537、覆盖率 0.875
+- [x] **改后复测**——同题集 89 题同模型：命中率 **0.970149**、拒答 **0.954545**、Top-1 **0.985075**、MRR **0.992537**、覆盖率 **0.666667**
+- [x] **关键题**——28 FAIL→PASS（0.4577）；62 PASS（0.4356，0.50 下会 FAIL）；47 仍 FAIL（0.2764）；61 Top-1 已到正确节 `ATS#10` 但 0.0824 仍 FAIL
+- [x] **阈值重标**——`rerank_refuse_threshold` 0.50→**0.39**（负样本主体上界 0.3335 / 正样本低尾 0.4356 的中点）；`citation_min_score_ratio=1.0`、`hybrid_candidate_k=16`、`rrf_k=60` 维持并附扫描依据
+- [x] **诚实失败项**——47/61 仍 FAIL、覆盖率下降 0.875→0.666667、62 分数余量变小、66 Top-1 由对变错（靠节排名 2 通过）
+- [x] **测试**——全量 pytest **366 passed / 18 skipped**（273.90s）；`npm run build` 退出码 0（11.18s）；E2E **18 passed**（53.62s）
+- [x] **文档**——功能规格 §12.4、LLD §6.14.11、测试计划 §18、测试用例 §42、交接 §52、经验仓库新增 1 篇
+- [x] **未动**——V-01 口径、v1.20.4 脏源过滤、v1.21.0 clarify 行为、v1.22.0 评测集接口口径
+
 ## 进度追踪
 
 | 里程碑 | 状态 | 完成时间 | 版本 |
@@ -535,6 +552,7 @@
 | **FR-013 追问澄清（方案 B：条件触发 + 降级附注）** | ✅ | 11-06 | **v1.21.0** |
 | **FR-039 评测集管理界面化（8 接口 + 工具箱第三页签）** | ✅ | 11-06 | **v1.22.0** |
 | **标签取证 + 必需块覆盖率 + V-01 补 88 号** | ✅ | 11-06 | **v1.22.1** |
+| **结构化切分重建（标题分节 + 表格整块 + 父子块溯源）** | ✅ | 11-06 | **v1.23.0** |
 | 论文初稿（等模板） | ⬜ | 12-25 截止 | - |
 
 ---

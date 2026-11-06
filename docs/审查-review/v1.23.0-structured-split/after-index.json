@@ -1,0 +1,178 @@
+{
+  "kb_collection": {
+    "total": 45,
+    "docs": {
+      "AI产品知识库.md": {
+        "chunks": 18,
+        "sections": {
+          "企业 AI 产品知识库（演示样例）": 1,
+          "大模型幻觉": 2,
+          "RAG 检索增强生成": 2,
+          "Embedding 向量化": 2,
+          "Agent 智能体": 3,
+          "知识库切分策略": 2,
+          "引用与溯源": 2,
+          "拒答机制": 2,
+          "API 安全": 1,
+          "部署与运维": 1
+        },
+        "chunk_lens": [
+          99,
+          149,
+          156,
+          149,
+          150,
+          145,
+          134,
+          125,
+          143,
+          42,
+          149,
+          154,
+          103,
+          148,
+          132,
+          107,
+          187,
+          187
+        ],
+        "block_types": {
+          "paragraph": 18
+        }
+      },
+      "产品发布说明.docx": {
+        "chunks": 1,
+        "sections": {
+          "正文": 1
+        },
+        "chunk_lens": [
+          135
+        ],
+        "block_types": {
+          "paragraph": 1
+        }
+      },
+      "产品发布说明.txt": {
+        "chunks": 2,
+        "sections": {
+          "正文": 2
+        },
+        "chunk_lens": [
+          125,
+          58
+        ],
+        "block_types": {
+          "paragraph": 2
+        }
+      },
+      "简历写作规范-resume-writing-standard.md": {
+        "chunks": 24,
+        "sections": {
+          "简历写作规范": 1,
+          "一、背景": 1,
+          "推荐结构（按顺序）": 1,
+          "动词开头（Power Verbs）": 1,
+          "数字化原则": 4,
+          "格式规范": 1,
+          "2.3 ATS（ applicant tracking system ）优化": 4,
+          "应届生/实习生": 1,
+          "1-3 年经验": 1,
+          "3-5 年经验": 1,
+          "5+ 年经验 / 高级": 1,
+          "简历 Bullet Point 改造示例": 4,
+          "四、踩坑记录": 1,
+          "五、关联资源": 1,
+          "迭代记录": 1
+        },
+        "chunk_lens": [
+          54,
+          36,
+          616,
+          182,
+          19,
+          126,
+          19,
+          61,
+          229,
+          87,
+          194,
+          56,
+          142,
+          90,
+          89,
+          91,
+          80,
+          35,
+          60,
+          34,
+          268,
+          254,
+          56,
+          61
+        ],
+        "block_types": {
+          "paragraph": 8,
+          "code": 3,
+          "table": 4,
+          "list": 9
+        }
+      }
+    }
+  },
+  "kb_FAQ_hezk": {
+    "total": 2,
+    "docs": {
+      "faq.md": {
+        "chunks": 2,
+        "sections": {
+          "年假怎么算": 1,
+          "报销找谁": 1
+        },
+        "chunk_lens": [
+          51,
+          33
+        ],
+        "block_types": {
+          "paragraph": 2
+        }
+      }
+    }
+  },
+  "kb_clarify_demo": {
+    "total": 6,
+    "docs": {
+      "上海住宿标准-构造样本.md": {
+        "chunks": 3,
+        "sections": {
+          "正文": 1,
+          "差旅住宿标准（上海）— 构造样本": 2
+        },
+        "chunk_lens": [
+          14,
+          60,
+          73
+        ],
+        "block_types": {
+          "paragraph": 2,
+          "list": 1
+        }
+      },
+      "北京住宿标准-构造样本.md": {
+        "chunks": 3,
+        "sections": {
+          "正文": 1,
+          "差旅住宿标准（北京）— 构造样本": 2
+        },
+        "chunk_lens": [
+          14,
+          60,
+          73
+        ],
+        "block_types": {
+          "paragraph": 2,
+          "list": 1
+        }
+      }
+    }
+  }
+}

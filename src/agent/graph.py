@@ -79,6 +79,7 @@ from guard.refuse import (
 )
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from qa.generator import stream_answer_safe
+from document.structured_splitter import expand_to_parent
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.rewrite import rewrite_query
 from retrieval.hybrid import (build_hybrid_ctx, build_hybrid_ctx_multi,
@@ -665,7 +666,12 @@ def build_graph(config: Config, user: dict | None = None,
         降级（FR-026）：空 context（分类降级进入）→ 「暂不可用」兜底；
         生成中断 → stream_answer_safe 保留已生成部分 + 中断标记。
         """
-        docs = [doc for doc, _ in state["context"]]
+        # v1.23.0（FR-044）：子块用于检索，喂模型前按顺序扩展为父块正文；
+        # 条数与顺序不变，引用编号仍与 state["context"] 一一对应。
+        docs = [
+            expand_to_parent(doc, config.parent_expansion_enabled)
+            for doc, _ in state["context"]
+        ]
         if not docs and not attachment_docs:
             logger.warning("知识库分支无检索结果（分类降级兜底：暂不可用提示）")
             return {"answer": UNAVAILABLE_MESSAGE, "degraded": True,

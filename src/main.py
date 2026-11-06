@@ -64,6 +64,10 @@ def cmd_build(cfg, args, user: dict | None = None) -> None:
     from document.indexer import build_index, reset_collection
     from document.loader import load_directory
     from document.splitter import build_splitter, split_documents
+    from document.structured_splitter import (
+        split_documents_structured,
+        structured_params,
+    )
 
     logger = get_logger("main", cfg.log_file_abs)
     embedder = get_embedder(cfg)
@@ -110,11 +114,22 @@ def cmd_build(cfg, args, user: dict | None = None) -> None:
 
     docs = load_directory(cfg.data_dir_abs)
     logger.info("加载文档 %d 份（data/=%s）", len(docs), cfg.data_dir_abs)
-    chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
-    logger.info(
-        "切分完成：%d 块（chunk_size=%d, overlap=%d）",
-        len(chunks), cfg.chunk_size, cfg.chunk_overlap,
-    )
+    if cfg.structured_split_enabled:
+        chunks = split_documents_structured(
+            docs,
+            target_chars=cfg.split_child_target_chars,
+            max_chars=cfg.split_child_max_chars,
+            overlap_chars=cfg.split_child_overlap_chars,
+            min_child_chars=cfg.split_min_child_chars,
+            table_as_text=cfg.split_table_as_text,
+        )
+        logger.info("切分完成：%d 块（结构化切分 %s）", len(chunks), structured_params(cfg))
+    else:
+        chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+        logger.info(
+            "切分完成：%d 块（chunk_size=%d, overlap=%d）",
+            len(chunks), cfg.chunk_size, cfg.chunk_overlap,
+        )
     if args.add:
         from document.indexer import add_documents
         result = add_documents(chunks, embedder, cfg.collection_name, cfg.persist_dir_abs)

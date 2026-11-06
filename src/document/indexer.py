@@ -45,10 +45,23 @@ def _with_chunk_index(docs: list[Document]) -> tuple[list[Document], list[str]]:
     切片可溯源（引用 popover 取原文）与切片编辑（SQLite 双写真身）都
     依赖稳定的 (source, chunk_index) 定位；ID 取 f"{source}::{index}"，
     重入库同 id 覆盖，避免 Chroma 随机 ID 导致的真身漂移。
+
+    结构化切分器会自带源内 chunk_index（v1.23.0 FR-043），此处保留既有值；
+    旧切分器未提供时按 source 分组补号。ID 仍为 f"{source}::{chunk_index}"。
     """
-    for i, doc in enumerate(docs):
-        doc.metadata["chunk_index"] = i
-    ids = [f"{d.metadata.get('source', 'unknown')}::{i}" for i, d in enumerate(docs)]
+    counters: dict[str, int] = {}
+    used: set[str] = set()
+    ids: list[str] = []
+    for doc in docs:
+        source = str(doc.metadata.get("source", "unknown"))
+        index = doc.metadata.get("chunk_index")
+        index = counters.get(source, 0) if index is None else int(index)
+        while f"{source}::{index}" in used:
+            index += 1
+        doc.metadata["chunk_index"] = index
+        used.add(f"{source}::{index}")
+        counters[source] = max(counters.get(source, 0), index + 1)
+        ids.append(f"{source}::{index}")
     return docs, ids
 
 

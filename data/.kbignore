@@ -1,0 +1,5 @@
+# 默认知识库 kb_collection 的收录排除规则（glob，每行一条）
+# 测试夹具：仅用于离线/单测，不属于业务语料
+_test_seed_*.md
+# FAQ 专用源：由独立知识库 kb_FAQ_hezk 管理，避免默认库重复收录
+faq.md

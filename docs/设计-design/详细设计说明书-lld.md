@@ -2653,3 +2653,116 @@ _ORG_DATA_STORAGE = re.compile(
 
 - 新增 `tests/test_eval_completeness.py`（7 条）与 `tests/test_v1203_audit_fixes.py` 中 2 条（V-01 新规则 + v2 正向题零误伤）；
 - 真实库实测覆盖率 87.50%（4 题）；全量数字见测试计划说明书 §17。
+
+### 6.14 v1.23.0 FR-043/044/045 结构化切分与父子块（2026-11-06）
+
+#### 6.14.1 问题与目标
+
+固定字数切分（`RecursiveCharacterTextSplitter`，600/100）在真实语料上暴露三类同源问题：
+
+1. **块内多主题稀释**：`拒答机制` 232 字单段包含“定义 / 八个字原则 / 阈值 / 调优”四个主题，问题只问“八个字”，rerank 分被其余主题拉低（实测 0.2903）；
+2. **表格竖线碎片化**：`格式规范` 表格整块 274 字，行间以 `|` 分隔，问题“文件命名 / 几页”与表格行字面重合但语义被管道符稀释（实测 0.2247 / 0.5883）；
+3. **跨节完整性缺口**：61 号题需要 ATS 与格式规范两块，固定切分把两节各自压成一块，Top-4 只进一块（覆盖率 0.5）。
+
+目标：以**标题层级 + 块类型**驱动的结构化切分替换固定字数切分；子块检索、父块喂模型；原始 `data/` 文档零改动。
+
+#### 6.14.2 块解析（`src/document/structured_splitter.py`）
+
+按行扫描 Markdown，产出原子块：
+
+| 块类型 | 识别规则 | 切分策略 |
+|---|---|---|
+| `heading` | `^(#{1,6})\s+(.+)$` | section 边界，不产出子块 |
+| `code` | 行首 ``` 至闭合 ```（或 EOF） | 整块保留 |
+| `table` | 连续 `\|` 行且包含分隔行 `---` | 整块保留；可转结构化文本 |
+| `list` | 连续 `-` / `*` / `+` / `1.` 行（含缩进续行与空行） | 整块保留 |
+| `paragraph` | 其余连续非空行 | 超 `split_child_max_chars` 才语义细切 |
+| `hr` | `---` / `***` | 丢弃 |
+
+#### 6.14.3 section 树与父块
+
+- 标题栈维护 `(level, title)`；任意块的 `section` = 栈顶标题原文，`section_path` = 祖先链 `A > B > C`；
+- 首个标题之前的内容归 `正文`；
+- 每个**非空** section 生成一个父块：`parent_index` 按源文档顺序递增，`parent_id = f"{source}::{parent_index}"`，`parent_content` = section 原始 Markdown 全文（含表格/代码原貌）；
+- 空 section（标题下直接跟子标题）不生成父块，不产生空切片。
+
+#### 6.14.4 子块生成与元数据
+
+- 每个原子块生成一个子块（不跨 section 合并）；
+- 段落超长时按 `。！？；` 切句，按 `split_child_target_chars` 装箱；单句超 `split_child_max_chars` 再按 `，` 降级；重叠由 `split_child_overlap_chars` 控制（默认 0，避免把相邻主题重新拼回导致二次稀释）；
+- 子块正文前缀 `【section】\n`（沿用 v0.4 主题锚点，避免短问题与长块主题漂移）；
+- 元数据：`source`、`section`、`section_path`、`chunk_index`（源内递增）、`parent_id`、`parent_index`、`parent_content`、`block_type`、`line_start`、`line_end`；表格另存 `raw_content`（原始 Markdown 表）；
+- `chunk_index` 由切分器直接产出；`indexer._with_chunk_index` 改为**按 source 分组**编号并保留既有 `chunk_index`，ID 仍为 `f"{source}::{chunk_index}"`，保证引用 popover 可按 (source, chunk_index) 精确取回子块。
+
+#### 6.14.5 表格结构化文本
+
+```
+【格式规范】
+表格：要素 | 规范
+- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial
+- 字号：正文 10-11pt，标题 14-16pt
+- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）
+- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页
+```
+
+- 表头作为列名，逐行输出 `- 列名：值；列名：值`；空单元格跳过；
+- 表格仍是一个子块，**不会**按行拆成多个竖线片段；
+- `raw_content` 保留原始表，引用核对时以原文为准。
+
+#### 6.14.6 父块扩展（生成侧）
+
+`expand_to_parent(doc)`：若 `parent_expansion_enabled` 且 `parent_content` 非空，返回 `page_content=parent_content` 的副本（metadata 不变）；否则原样返回。
+
+`kb_node` 在 `format_docs` 前逐条扩展：
+
+```python
+docs = [expand_to_parent(d, config.parent_expansion_enabled) for d in docs]
+```
+
+- 不合并、不去重 → `format_docs` 的 `[n]` 与 `cite_sources` 使用的 `state["context"]` 下标仍一一对应；
+- 引用卡仍显示子块 `section/chunk_index/line_start/line_end`，父块是子块超集，可溯源；
+- 附件伪文档无 `parent_content`，行为不变。
+
+#### 6.14.7 配置项（`Config`）
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `structured_split_enabled` | `True` | 关闭回退旧递归切分 |
+| `split_child_target_chars` | `150` | 段落装箱目标长度（问题句 + 定义句同块） |
+| `split_child_max_chars` | `200` | 段落超过此值才细切；依据：语料 9 个多主题段落 225–289 字，其余 ≤179 字 |
+| `split_child_overlap_chars` | `0` | 子块重叠字符数（默认不重叠） |
+| `split_min_child_chars` | `100` | 小于此值的段落可与同节相邻段落合并（仅段落，不含表格/列表/代码） |
+| `split_table_as_text` | `True` | 表格转结构化文本；关闭则保留 Markdown 表 |
+| `parent_expansion_enabled` | `True` | 生成时用父块正文替换子块正文 |
+
+#### 6.14.8 集成点
+
+| 入口 | 变更 |
+|---|---|
+| `main.py cmd_build` | `structured_split_enabled` 时走 `split_documents_structured`，日志输出块数与参数 |
+| `api/docs.py _split_and_add` | 上传/重索引统一结构化切分（多知识库仍记录原 `chunk_size` 字段，仅作展示） |
+| `api/docs.py preview_split` | 预览走结构化切分，响应 `params` 增加新参数 |
+| `tests/fixtures/clarify/build_demo_kb.py` | 演示库用结构化切分重建 |
+| `agent/graph.py kb_node` | 父块扩展后再 `format_docs` |
+
+#### 6.14.9 引用溯源边界
+
+- 子块是真身：`chunk_index`、`line_start/line_end`、`section` 均来自源文件实际行；
+- 表格子块的 `page_content` 是结构化文本，`raw_content` 是原表；`/api/docs/chunk` 返回 `page_content`，管理员可据 `line_start/line_end` 回源核对；
+- 父块仅用于生成上下文，不写入 `state["context"]`，不产生“父块编号”这类不可核对的引用。
+
+#### 6.14.10 验证
+
+- 新增 `tests/test_structured_splitter.py`（标题边界 / 表格整块 / 列表代码整块 / 长段语义细切 / 父子块元数据 / 父块扩展 / 配置生效）；
+- 指标与片段数见测试计划 §18、测试用例 §42、交接文档 §52。
+
+#### 6.14.11 v1.23.0 阈值重标
+
+| 参数 | 改前 | 改后 | 依据（89 题实测） |
+|---|---|---|---|
+| `rerank_refuse_threshold` | 0.50 | **0.39** | 负样本主体上界 0.3335（77 号 QPS 上限）、正样本低尾 0.4356（62 号），中点 0.385；区间 (0.3335, 0.4356) 内结果等价。0.50 与 0.39 拒答正确率同为 21/22（81 号 0.7924 只能靠能力边界，不靠阈值），但 0.50 多误伤 28/62 |
+| `citation_min_score_ratio` | 1.0 | 1.0 | ratio=1.0 时正向题 67/67 保留正确 section；放宽只增加引用条数，不增加覆盖率；`prune_low_score` 的 `min(r,1.0)` 也保证 ratio 只能放宽不能收紧 |
+| `hybrid_candidate_k` | 16 | 16 | 候选池召回在 12 已饱和（67/67），16 留余量；24/32 不增加召回，只增加重排噪声与成本 |
+| `rrf_k` | 60 | 60 | 在 candidate_k=16 档，rrf_k=20/40/60/80 的池召回与 top4 召回完全相同 |
+
+> 说明：0.39 不是为让 28/62 通过而选——该区间内任意取值结果一致；47（0.2764）若要过需降到 ≤0.28，会放行 0.3335 的负样本，违背“宁可少答、不可错答”，因此不降。

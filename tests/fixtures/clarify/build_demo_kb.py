@@ -26,6 +26,7 @@ from db import DEFAULT_USER_ID, create_kb, get_conn, list_kbs  # noqa: E402
 from document.indexer import _chroma_class, add_documents, reset_collection  # noqa: E402
 from document.loader import load_document  # noqa: E402
 from document.splitter import build_splitter, split_documents  # noqa: E402
+from document.structured_splitter import split_documents_structured  # noqa: E402
 
 DEMO_KB_NAME = "演示库-FR013澄清（构造样本）"
 DEMO_COLLECTION = "kb_clarify_demo"
@@ -82,7 +83,17 @@ def build() -> dict:
     docs = []
     for path in sorted(FIXTURE_DIR.glob("*.md")):
         docs.extend(load_document(str(path)))
-    chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+    if cfg.structured_split_enabled:
+        chunks = split_documents_structured(
+            docs,
+            target_chars=cfg.split_child_target_chars,
+            max_chars=cfg.split_child_max_chars,
+            overlap_chars=cfg.split_child_overlap_chars,
+            min_child_chars=cfg.split_min_child_chars,
+            table_as_text=cfg.split_table_as_text,
+        )
+    else:
+        chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
     result = add_documents(
         chunks, embedder, DEMO_COLLECTION, cfg.persist_dir_abs
     )

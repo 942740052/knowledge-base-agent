@@ -6,6 +6,7 @@
 （page_content = 正文，metadata.source = 文件路径）。
 """
 
+import fnmatch
 from pathlib import Path
 
 from langchain_core.documents import Document
@@ -67,12 +68,33 @@ def load_directory(data_dir: str) -> list[Document]:
 
     递归扫描目录下全部支持格式的文档并逐个加载，非文档文件自动跳过
     （如 data/ 下的评测集 eval_dataset.json）。
+
+    支持根目录 `.kbignore`（每行一个 glob，`#` 注释）：用于把测试夹具、
+    其他知识库专用源排除在默认库之外，保证 rebuild 语料可复现。
     """
     root = Path(data_dir)
     if not root.exists():
         raise ValueError(f"数据目录不存在：{data_dir}")
+    patterns = _read_kbignore(root)
     all_docs: list[Document] = []
     for fp in sorted(root.rglob("*")):
-        if fp.is_file() and is_supported(str(fp)):
-            all_docs.extend(load_document(str(fp)))
+        if not (fp.is_file() and is_supported(str(fp))):
+            continue
+        rel = fp.relative_to(root).as_posix()
+        if any(fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(fp.name, p) for p in patterns):
+            continue
+        all_docs.extend(load_document(str(fp)))
     return all_docs
+
+
+def _read_kbignore(root: Path) -> list[str]:
+    """读取 `.kbignore`；不存在或为空则返回空列表（不影响既有调用）。"""
+    path = root / ".kbignore"
+    if not path.exists():
+        return []
+    patterns = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            patterns.append(line)
+    return patterns

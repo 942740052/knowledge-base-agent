@@ -66,6 +66,10 @@ from document.indexer import (
 )
 from document.loader import is_supported, load_document
 from document.splitter import build_splitter, split_documents
+from document.structured_splitter import (
+    split_documents_structured,
+    structured_params,
+)
 from utils.logger import get_logger
 
 logger = get_logger("api.docs")
@@ -179,8 +183,19 @@ def _split_and_add(cfg, source: str, stages: list, kb: dict | None = None) -> li
     chunk_size = kb["chunk_size"] if kb else cfg.chunk_size
     chunk_overlap = kb["chunk_overlap"] if kb else cfg.chunk_overlap
     collection_name = kb["collection_name"] if kb else cfg.collection_name
-    chunks = split_documents(docs, build_splitter(chunk_size, chunk_overlap))
-    stages.append({"stage": "split", "at": _now(), "chunks": len(chunks)})
+    if cfg.structured_split_enabled:
+        chunks = split_documents_structured(
+            docs,
+            target_chars=cfg.split_child_target_chars,
+            max_chars=cfg.split_child_max_chars,
+            overlap_chars=cfg.split_child_overlap_chars,
+            min_child_chars=cfg.split_min_child_chars,
+            table_as_text=cfg.split_table_as_text,
+        )
+    else:
+        chunks = split_documents(docs, build_splitter(chunk_size, chunk_overlap))
+    stages.append({"stage": "split", "at": _now(), "chunks": len(chunks),
+                   "params": structured_params(cfg)})
     if kb:
         stages[-1]["kb"] = kb["name"]
     embeddings = None
@@ -383,7 +398,17 @@ async def preview_split(file: UploadFile, user: dict = Depends(require_admin)):
         tmp.write_bytes(await file.read())
         try:
             docs = load_document(str(tmp))
-            chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
+            if cfg.structured_split_enabled:
+                chunks = split_documents_structured(
+                    docs,
+                    target_chars=cfg.split_child_target_chars,
+                    max_chars=cfg.split_child_max_chars,
+                    overlap_chars=cfg.split_child_overlap_chars,
+                    min_child_chars=cfg.split_min_child_chars,
+                    table_as_text=cfg.split_table_as_text,
+                )
+            else:
+                chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
         except Exception as e:  # noqa: BLE001 —— 解析失败原样提示
             raise HTTPException(400, f"文档解析失败：{e}") from e
     return {
@@ -392,10 +417,11 @@ async def preview_split(file: UploadFile, user: dict = Depends(require_admin)):
             "chunk_size": cfg.chunk_size,
             "chunk_overlap": cfg.chunk_overlap,
             "question_enhanced": bool(not cfg.offline and cfg.chunk_questions),
+            **structured_params(cfg),
         },
         "chunks": [
             {
-                "chunk_index": i,
+                "chunk_index": c.metadata.get("chunk_index", i),
                 "section": c.metadata.get("section", ""),
                 "preview": c.page_content[:PREVIEW_SNIPPET_LEN],
             }
