@@ -591,6 +591,15 @@
 
 ---
 
+## 版本记录 v1.25.0（2026-11-06）：61 号根因诊断 + 拒答去词表化可行性
+
+- [x] 61 号逐层取证（向量/BM25/RRF/rerank/同节块/逐词/问法敏感性）→ 判定 **(d) reranker 措辞校准边界**，不修代码
+- [x] 构造 67 正向 + 22 原负向 + 12 词表外远域 + 10 词表外近域测试面
+- [x] 三套判据对比（现状 / 纯通用覆盖率 / 词表∪通用信号）→ **零误伤点召回 0/10，硬门槛不达标**
+- [x] 结论：**无法去词表化**，不改 `src/guard/refuse.py`，能力边界写入 README
+- [x] 报告落盘：`docs/审查-review/v1.25.0-issue61/report.md`、`docs/审查-review/v1.25.0-refuse-generic/report.md`
+- [x] 回归：pytest 421 passed / 18 skipped（198.65s）；`npm run build` 1.15s；E2E 18 passed（38.06s）
+
 ## 经验沉淀
 
 - [x] RAG 检索调优 → `经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md`（含 v0.4.0 战后记）

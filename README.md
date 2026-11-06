@@ -54,6 +54,15 @@
 | **对齐 WeKnora 企业级形态**（v1.6） | 应用壳改「**无顶栏纯侧栏 260px**」：品牌行（收起钮）+ 主导航 5 项 + admin 管理分组 + **侧栏会话区**（点击续聊 + `zhiku:sessions-updated` 事件刷新）+ 底部用户卡，可收起 72px、<960px 自适应；登录页改「**左右分栏 + 纯 CSS 品牌轮播**」（深绿渐变品牌区 4 帧 16s + 右表单原生校验）；**新增三页**——智能体（4 预设一键发起 `?agent=` 预填）/ 产物（问答引用知识产物自动聚合沉淀，citations 派生**不建新表** + 扩展名类型推断）/ 工具箱（工具注册表 + MCP 状态只读一览）；新建 **PageHeader 统一页头**（图标徽标 + 标题 + actions 插槽）覆盖 8 个存量页；圆角令牌三档 4/8/14 | `MainLayout.vue` / `LoginView.vue` / `ChatView.vue` 重写 + `AgentsView` / `ArtifactsView` / `ToolboxView` 新增 + `components/PageHeader.vue` + `api/artifacts.py`、`api/tools.py` + `db.list_artifacts`（`_artifact_type` 推断） |
 | **全面对齐 WeKnora 第二期**（v1.7） | **四 Stage 并行深化**：① 问答体验——SSE 三通道 stage 事件（`event: stage`）驱动「改写/检索/生成」三步指示条 + 引用角标点击弹**切片原文浮层**（`chunk_index` 定位，旧索引降级提示）+ **重新生成**（前端 pop 最后一轮重发）+ 问题大纲锚点条；② 知识库管理——**文件夹树**（CRUD + 文档归类 move）+ **切片抽屉**（浏览 / 编辑内容触发重嵌入，`chunk` 表 SQLite 双写 + Chroma 同 `chroma_id` 覆盖）+ **重索引**（原路径优先回退 data_dir）+ **任务中心**（阶段时间线 stages JSON）；③ 平台能力——**长期记忆**（kb/casual 轮次后抽取 pending → 个人中心确认/忽略/编辑/删除 → confirmed 注入 prompt 条款「与资料冲突以资料为准」）+ **模型目录**（chat/embed/rerank + 检索参数只读，不回显密钥）+ **⌘K 命令面板**（全局导航/新建会话）；④ **Wiki**——LLM 按资料生成含 `[[页面标题]]` 互链的 Wiki 页（admin 触发异步任务，generating→ready/failed 轮询）+ **知识图谱**（wiki_edge 建边 + 自绘 SVG 力导向：斥力/弹簧/向心 200 步收敛，度数决定半径） | `api/chat.py` 三通道 stage + `document/indexer.py` `_with_chunk_index` + `guard/citation.py` chunk_index 透传 + `api/docs.py` 三路由组（docs/chunks/tasks/folders）+ `db.py` 五新表（doc_meta/chunk/folder/ingest_task/memory/wiki_page/wiki_edge）+ `agent/graph.py` memory_node + `api/memories.py`、`api/models.py`、`api/wiki.py` + `wiki/generator.py` + 前端 `ChatView.vue` / `DocsView.vue` / `FolderTree.vue` / `TasksView.vue` / `ProfileView.vue` / `ModelsView.vue` / `CommandPalette.vue` / `WikiView.vue` / `WikiGraph.vue` |
 
+### 能力边界（v1.25.0 实测记录）
+
+- **近域拒答依赖可配置维度词表**：`refuse_scope_attributes`（语言/租户/并发/私有化/价格等）由 22 道负向题取证枚举。词表外、且 rerank 分落在 `[0.39, 0.95)` 的「属性缺失型」问题会被作答。
+- **词表外漏检三类**（10 条难近域实测 0/10 拒答）：①数量/参数未写（幻觉率降幅 0.9139、网格步长 0.9119、文档字数 0.8139）；②名称未写（算法名 0.7488、解析器名 0.9606、规划策略 0.4755）；③关系未写（Chroma 持久化路径 0.6624、导出格式 0.5329、制定方 0.4285）。
+- **通用查询词覆盖率无法替代词表**：0 误伤点对上述 10 条召回 **0/10**；要召回 7/10 需把阈值设到 0.80，代价是 **14 条正向误伤**（如「简历要写几页？」「RAG 的中文全称是什么？」）。覆盖率只判断「词是否出现」，不判断「答案是否存在」——3 条漏检题的覆盖率仍为 1.00。详见 [可行性实验报告](docs/审查-review/v1.25.0-refuse-generic/report.md)。
+- **高置信带豁免**：Top-1 ≥ 0.95 不做规则拒答（H10 0.9606 因此漏检），该豁免为保护正向题而保留。
+- **词表外「远域」问题仍由基础阈值覆盖**：12 条词表外远域题（数据源/办公软件/操作系统/浏览器/移动端/SSO/并发/上下文窗口/推理成本/二次开发/备份/训练数据）Top-1 均 < 0.24，全部被 0.39 阈值拒答，不受上述边界影响。
+- **61 号属 reranker 措辞校准边界**：正确块 `ATS#10` 已是 rerank 第 1 名，但该问句措辞下仅 0.0824；同一块换问法可达 0.9495–0.9784，整节父块全文也仅 0.2477。属模型能力边界，**不通过下调阈值规避**。详见 [61 号诊断报告](docs/审查-review/v1.25.0-issue61/report.md)。
+
 ## 三、技术栈
 
 - **对话模型**：DeepSeek（deepseek-chat，OpenAI 兼容）

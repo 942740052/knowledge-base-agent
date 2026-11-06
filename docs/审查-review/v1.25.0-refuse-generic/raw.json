@@ -1,0 +1,4516 @@
+[
+ {
+  "id": 1,
+  "question": "什么是大模型幻觉？为什么会产生幻觉？",
+  "expected_section": "大模型幻觉",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9999
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.999861,
+    "text": "【大模型幻觉】\n什么是大模型幻觉？为什么会产生幻觉？大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论。幻觉产生的原因主要有三方面：训练数据本身含有噪声与错误；模型本质上是基于概率的生成器，缺乏事实校验机制；"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.927727,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.142817,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.004954,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "question": "RAG 检索增强生成的标准流程是什么？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9995
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.999534,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.999427,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.541165,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.00391,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "question": "Embedding 向量化用的是什么模型？向量是多少维？",
+  "expected_section": "Embedding 向量化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9999
+  },
+  "docs": [
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 5,
+    "block_type": "paragraph",
+    "score": 0.999893,
+    "text": "【Embedding 向量化】\nEmbedding 向量化用的是什么模型？向量是多少维？Embedding（向量化 / 嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近。本系统采用 BAAI/bge-m3 模型生成 1024 维向量，由硅基流动 API 提供服务。"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.777103,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.00487,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.00154,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "question": "什么是 Agent 智能体？企业级 Agent 有哪些关键设计？",
+  "expected_section": "Agent 智能体",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9997
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.999687,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.999244,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.558988,
+    "text": "【Agent 智能体】\n意图分类通常借助规则匹配与检索相似度共同判定，降低响应延迟。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.013816,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "question": "文档切分的块大小和重叠参数是多少？为什么要重叠？",
+  "expected_section": "知识库切分策略",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9999
+  },
+  "docs": [
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.999866,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.901846,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.02128,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.005948,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "question": "引用编号有什么作用？溯源审计会把哪些信息记录到数据库？",
+  "expected_section": "引用与溯源",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9996
+  },
+  "docs": [
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.999559,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.996064,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.005726,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.00332,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   }
+  ]
+ },
+ {
+  "id": 7,
+  "question": "系统为什么需要拒答机制？拒答阈值是多少？",
+  "expected_section": "拒答机制",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9997
+  },
+  "docs": [
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.999691,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.985196,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.587016,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.311356,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "question": "API 密钥应该如何安全存放？",
+  "expected_section": "API 安全",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9995
+  },
+  "docs": [
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.999475,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000336,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.000192,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.000141,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "question": "红烧肉怎么做才好吃？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0007
+  },
+  "docs": [
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.000737,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.000525,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000271,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.000137,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   }
+  ]
+ },
+ {
+  "id": 10,
+  "question": "明天哪几只股票会涨停？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0006
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.000598,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.000589,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000233,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.000157,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   }
+  ]
+ },
+ {
+  "id": 11,
+  "question": "大模型幻觉的典型表现有哪些？",
+  "expected_section": "大模型幻觉",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9949
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.994915,
+    "text": "【大模型幻觉】\n什么是大模型幻觉？为什么会产生幻觉？大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论。幻觉产生的原因主要有三方面：训练数据本身含有噪声与错误；模型本质上是基于概率的生成器，缺乏事实校验机制；"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.897091,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.067558,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.006197,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "question": "大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？",
+  "expected_section": "大模型幻觉",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9976
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.997627,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.17087,
+    "text": "【大模型幻觉】\n什么是大模型幻觉？为什么会产生幻觉？大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论。幻觉产生的原因主要有三方面：训练数据本身含有噪声与错误；模型本质上是基于概率的生成器，缺乏事实校验机制；"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.001267,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.000847,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "question": "抑制幻觉的三种常用手段分别是什么？",
+  "expected_section": "大模型幻觉",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9974
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.997419,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.163179,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.074931,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.005373,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "question": "RAG 的中文全称是什么？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.6674,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.667368,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.425912,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.097058,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00063,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "question": "RAG 在生成答案之前会先做什么？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9773
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.977251,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.762536,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.079838,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.000947,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "question": "RAG 为什么能让企业私有知识不出域？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9873
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.987263,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.014697,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.006263,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.000196,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "question": "向量相似度通常用什么指标衡量，取值范围是多少？",
+  "expected_section": "Embedding 向量化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9979
+  },
+  "docs": [
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.997945,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.006004,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.0036,
+    "text": "【Agent 智能体】\n意图分类通常借助规则匹配与检索相似度共同判定，降低响应延迟。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.003093,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "question": "bge-m3 生成的向量是多少维？",
+  "expected_section": "Embedding 向量化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9866
+  },
+  "docs": [
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 5,
+    "block_type": "paragraph",
+    "score": 0.986604,
+    "text": "【Embedding 向量化】\nEmbedding 向量化用的是什么模型？向量是多少维？Embedding（向量化 / 嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近。本系统采用 BAAI/bge-m3 模型生成 1024 维向量，由硅基流动 API 提供服务。"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.000484,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00041,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000279,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 19,
+  "question": "检索时需要对库里的每个文档块重新做向量化吗？",
+  "expected_section": "Embedding 向量化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9882
+  },
+  "docs": [
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.988188,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.180334,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.043493,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.020492,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "question": "Agent 和固定流程的脚本有什么本质区别？",
+  "expected_section": "Agent 智能体",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.8997,
+   "same_section": 3,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.899684,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.001235,
+    "text": "【Agent 智能体】\n意图分类通常借助规则匹配与检索相似度共同判定，降低响应延迟。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.001018,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000294,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 21,
+  "question": "企业级 Agent 的意图分类除了规则匹配还借助什么？",
+  "expected_section": "Agent 智能体",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9923
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.99228,
+    "text": "【Agent 智能体】\n意图分类通常借助规则匹配与检索相似度共同判定，降低响应延迟。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.730344,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.010469,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.00111,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n**什么是 ATS**：企业使用的简历自动筛选系统，会扫描关键词匹配度\n\n**优化策略**："
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "question": "Agent 无法完成任务时应该怎么做？",
+  "expected_section": "Agent 智能体",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7577,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.75768,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.029043,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.000375,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "五、关联资源",
+    "chunk_index": 22,
+    "block_type": "list",
+    "score": 0.000365,
+    "text": "【五、关联资源】\n- 相关 Agent：简历优化Agent\n- 相关文档：求职全流程指南\n- 相关模板：简历模板"
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "question": "块大小和块重叠的默认值分别是多少？",
+  "expected_section": "知识库切分策略",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9854
+  },
+  "docs": [
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.985414,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.013102,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.004934,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.001796,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "question": "块之间的重叠为什么能避免语义丢失？",
+  "expected_section": "知识库切分策略",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9856
+  },
+  "docs": [
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.985581,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.193072,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.001551,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.001166,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 25,
+  "question": "文档切分遵循什么层级降级策略？",
+  "expected_section": "知识库切分策略",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9915
+  },
+  "docs": [
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.991538,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.229842,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.007922,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.006296,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 26,
+  "question": "引用编号和检索片段之间是什么对应关系？",
+  "expected_section": "引用与溯源",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9648
+  },
+  "docs": [
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.964844,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.193728,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.129691,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.003368,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   }
+  ]
+ },
+ {
+  "id": 27,
+  "question": "qa_record 表记录的引用明细包含哪些信息？",
+  "expected_section": "引用与溯源",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9737
+  },
+  "docs": [
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.97368,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.004639,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.00194,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.00078,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   }
+  ]
+ },
+ {
+  "id": 28,
+  "question": "拒答机制遵循哪八个字的原则？",
+  "expected_section": "拒答机制",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.4648,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.464781,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.256867,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.20565,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 7,
+    "block_type": "list",
+    "score": 0.014174,
+    "text": "【数字化原则】\n- \"负责系统优化\"（无量化）\n- \"参与了项目开发\"（无具体贡献）\n- \"具有良好的沟通能力\"（无证据）"
+   }
+  ]
+ },
+ {
+  "id": 29,
+  "question": "拒答阈值过低和过高分别有什么风险？",
+  "expected_section": "拒答机制",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9935
+  },
+  "docs": [
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.993528,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.128347,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.012098,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.002911,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   }
+  ]
+ },
+ {
+  "id": 30,
+  "question": "拒答阈值调优以哪两个指标双向达标为准？",
+  "expected_section": "拒答机制",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9959
+  },
+  "docs": [
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.995867,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.137245,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.028894,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.009859,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   }
+  ]
+ },
+ {
+  "id": 31,
+  "question": "API 密钥可以硬编码在源码里吗？",
+  "expected_section": "API 安全",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9922
+  },
+  "docs": [
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.992208,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.00042,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000387,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 5,
+    "block_type": "list",
+    "score": 0.000372,
+    "text": "【数字化原则】\n- \"将 API 响应时间从 200ms 优化至 50ms（提升 75%）\"\n- \"主导 5 人团队，交付 3 个核心模块，覆盖 100万+ 用户\"\n- \"引入自动化测试，Bug 率降低 60%，回归测试时间从 3 天缩短至 4 小时\""
+   }
+  ]
+ },
+ {
+  "id": 32,
+  "question": "密钥文件应该怎么排除在代码仓库之外？",
+  "expected_section": "API 安全",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.9176,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.917637,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.000937,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.000551,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000443,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 33,
+  "question": "日志和数据库里会出现密钥明文吗？",
+  "expected_section": "API 安全",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9699
+  },
+  "docs": [
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.969911,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.003719,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.002782,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.000466,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   }
+  ]
+ },
+ {
+  "id": 34,
+  "question": "系统用了什么向量库和什么业务数据库？",
+  "expected_section": "部署与运维",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9522
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.952217,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 5,
+    "block_type": "paragraph",
+    "score": 0.008207,
+    "text": "【Embedding 向量化】\nEmbedding 向量化用的是什么模型？向量是多少维？Embedding（向量化 / 嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近。本系统采用 BAAI/bge-m3 模型生成 1024 维向量，由硅基流动 API 提供服务。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.001042,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.000839,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   }
+  ]
+ },
+ {
+  "id": 35,
+  "question": "为什么这套架构适合企业内网离线部署？",
+  "expected_section": "部署与运维",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7304,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.730431,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.001731,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.001185,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 20,
+    "block_type": "code",
+    "score": 0.001145,
+    "text": "【简历 Bullet Point 改造示例】\n```\n- 主导核心交易系统的后端开发，采用微服务架构，\n  将单体应用拆分为 8 个独立服务，支撑日活用户从 10 万增长至 100 万\n\n- 设计并实现分布式缓存方案，引入 Redis Cluster + 本地缓存两级策略，\n  将热点数据查询 QPS 承载能力提升 10 倍（从 5K → 50K QPS）\n\n- 建立线上监控告警体系（Prometheus + Grafana + Alertmanager），\n  将平均故障恢复时间（MTTR）从 2 小时缩短至 15 分钟\n```"
+   }
+  ]
+ },
+ {
+  "id": 36,
+  "question": "运行日志写在哪个目录，记录了哪些内容？",
+  "expected_section": "部署与运维",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9555
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.955512,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.004225,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.003244,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.000554,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   }
+  ]
+ },
+ {
+  "id": 37,
+  "question": "这份知识库文档涵盖哪些核心概念，以什么形式组织？",
+  "expected_section": "企业 AI 产品知识库（演示样例）",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9862
+  },
+  "docs": [
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.986165,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.022438,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.004488,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.004486,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   }
+  ]
+ },
+ {
+  "id": 38,
+  "question": "系统支持哪四种文档格式的解析？",
+  "expected_section": "正文",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9928
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.992779,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.987161,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 10,
+    "block_type": "list",
+    "score": 0.022374,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n1. **关键词匹配**：从目标 JD 中提取关键词，自然融入简历\n2. **标准格式**：避免表格、图表、页眉页脚（ATS 可能无法正确解析）\n3. **常见技能词**：完整写出缩写（如 \"Machine Learning (ML)\"）\n4. **避免特殊字符**：不用特殊符号、文本框、SmartArt"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.017308,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 39,
+  "question": "v0.3.0 版本包含哪些核心能力？",
+  "expected_section": "正文",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9992
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.999171,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 12,
+    "block_type": "list",
+    "score": 0.013072,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n- [ ] 使用标准字体\n- [ ] 不使用两栏布局\n- [ ] 不使用图片/头像（除非是外企创意岗）\n- [ ] 不使用表格\n- [ ] 文件名为 PDF 格式\n- [ ] 包含 JD 中的核心关键词"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.011029,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.007877,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   }
+  ]
+ },
+ {
+  "id": 40,
+  "question": "简历写作规范文档是什么时候创建、什么时候更新的？",
+  "expected_section": "简历写作规范",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9971
+  },
+  "docs": [
+   {
+    "section": "简历写作规范",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.997132,
+    "text": "【简历写作规范】\n> 创建日期：2026-08-22\n> 最后更新：2026-08-22\n> 关联模块：求职"
+   },
+   {
+    "section": "迭代记录",
+    "chunk_index": 23,
+    "block_type": "table",
+    "score": 0.874823,
+    "text": "【迭代记录】\n表格：日期 | 变更说明\n- 2026-08-22：初始创建，涵盖简历结构/写作规范/ATS优化/分阶段策略"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.118787,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.016092,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   }
+  ]
+ },
+ {
+  "id": 41,
+  "question": "为什么要建立统一的简历写作标准？",
+  "expected_section": "一、背景",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9989
+  },
+  "docs": [
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.998881,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.065913,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "迭代记录",
+    "chunk_index": 23,
+    "block_type": "table",
+    "score": 0.035808,
+    "text": "【迭代记录】\n表格：日期 | 变更说明\n- 2026-08-22：初始创建，涵盖简历结构/写作规范/ATS优化/分阶段策略"
+   },
+   {
+    "section": "简历写作规范",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.024855,
+    "text": "【简历写作规范】\n> 创建日期：2026-08-22\n> 最后更新：2026-08-22\n> 关联模块：求职"
+   }
+  ]
+ },
+ {
+  "id": 42,
+  "question": "简历推荐的七个部分按什么顺序排列？",
+  "expected_section": "推荐结构（按顺序）",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.9238,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.923768,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.189047,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.076768,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.054939,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   }
+  ]
+ },
+ {
+  "id": 43,
+  "question": "工作经历在简历中占多大比例？",
+  "expected_section": "推荐结构（按顺序）",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7824,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.78244,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.030627,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.00976,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.00447,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   }
+  ]
+ },
+ {
+  "id": 44,
+  "question": "描述“创造/构建”类成果可以用哪些动词？",
+  "expected_section": "动词开头（Power Verbs）",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.888,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.887993,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.007943,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.005589,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.002916,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   }
+  ]
+ },
+ {
+  "id": 45,
+  "question": "简历数字化原则里，好的写法通常具备什么特征？",
+  "expected_section": "数字化原则",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.6686,
+   "same_section": 3,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.668621,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 7,
+    "block_type": "list",
+    "score": 0.27249,
+    "text": "【数字化原则】\n- \"负责系统优化\"（无量化）\n- \"参与了项目开发\"（无具体贡献）\n- \"具有良好的沟通能力\"（无证据）"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.134607,
+    "text": "【数字化原则】\n**❌ 差的写法**："
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.010296,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   }
+  ]
+ },
+ {
+  "id": 46,
+  "question": "简历正文和标题的字号规范分别是多少？",
+  "expected_section": "格式规范",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9614
+  },
+  "docs": [
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.961447,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.026663,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.014534,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.005918,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   }
+  ]
+ },
+ {
+  "id": 47,
+  "question": "简历文件应该怎么命名？",
+  "expected_section": "格式规范",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.8362,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.836178,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.049683,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.011751,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.005126,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   }
+  ]
+ },
+ {
+  "id": 48,
+  "question": "不同经验年限的简历页数上限分别是多少？",
+  "expected_section": "格式规范",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7629,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.762918,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.029623,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   },
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.011318,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.006533,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   }
+  ]
+ },
+ {
+  "id": 49,
+  "question": "ATS 是什么，它如何筛选简历？",
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9701
+  },
+  "docs": [
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.970105,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n**什么是 ATS**：企业使用的简历自动筛选系统，会扫描关键词匹配度\n\n**优化策略**："
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 10,
+    "block_type": "list",
+    "score": 0.480142,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n1. **关键词匹配**：从目标 JD 中提取关键词，自然融入简历\n2. **标准格式**：避免表格、图表、页眉页脚（ATS 可能无法正确解析）\n3. **常见技能词**：完整写出缩写（如 \"Machine Learning (ML)\"）\n4. **避免特殊字符**：不用特殊符号、文本框、SmartArt"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.192109,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 12,
+    "block_type": "list",
+    "score": 0.071246,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n- [ ] 使用标准字体\n- [ ] 不使用两栏布局\n- [ ] 不使用图片/头像（除非是外企创意岗）\n- [ ] 不使用表格\n- [ ] 文件名为 PDF 格式\n- [ ] 包含 JD 中的核心关键词"
+   }
+  ]
+ },
+ {
+  "id": 50,
+  "question": "为了通过 ATS，简历要避免哪些排版元素？",
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.6849,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 10,
+    "block_type": "list",
+    "score": 0.68491,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n1. **关键词匹配**：从目标 JD 中提取关键词，自然融入简历\n2. **标准格式**：避免表格、图表、页眉页脚（ATS 可能无法正确解析）\n3. **常见技能词**：完整写出缩写（如 \"Machine Learning (ML)\"）\n4. **避免特殊字符**：不用特殊符号、文本框、SmartArt"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.119727,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.00934,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n**什么是 ATS**：企业使用的简历自动筛选系统，会扫描关键词匹配度\n\n**优化策略**："
+   },
+   {
+    "section": "迭代记录",
+    "chunk_index": 23,
+    "block_type": "table",
+    "score": 0.007165,
+    "text": "【迭代记录】\n表格：日期 | 变更说明\n- 2026-08-22：初始创建，涵盖简历结构/写作规范/ATS优化/分阶段策略"
+   }
+  ]
+ },
+ {
+  "id": 51,
+  "question": "应届生简历的重点和策略是什么？",
+  "expected_section": "应届生/实习生",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9584
+  },
+  "docs": [
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.958352,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.563236,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   },
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.433821,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   },
+   {
+    "section": "3-5 年经验",
+    "chunk_index": 15,
+    "block_type": "list",
+    "score": 0.358799,
+    "text": "【3-5 年经验】\n- **重点**：技术深度、架构能力、影响力、团队协作\n- **策略**：突出跨团队协作、技术决策、mentorship\n- **可加入\"技术领导力\"相关描述**"
+   }
+  ]
+ },
+ {
+  "id": 52,
+  "question": "1-3 年经验的简历每段经历要写几个量化成果？",
+  "expected_section": "1-3 年经验",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9966
+  },
+  "docs": [
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.996625,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.22981,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "3-5 年经验",
+    "chunk_index": 15,
+    "block_type": "list",
+    "score": 0.06955,
+    "text": "【3-5 年经验】\n- **重点**：技术深度、架构能力、影响力、团队协作\n- **策略**：突出跨团队协作、技术决策、mentorship\n- **可加入\"技术领导力\"相关描述**"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.038532,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 53,
+  "question": "3-5 年经验的简历重点突出哪些能力？",
+  "expected_section": "3-5 年经验",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9962
+  },
+  "docs": [
+   {
+    "section": "3-5 年经验",
+    "chunk_index": 15,
+    "block_type": "list",
+    "score": 0.99618,
+    "text": "【3-5 年经验】\n- **重点**：技术深度、架构能力、影响力、团队协作\n- **策略**：突出跨团队协作、技术决策、mentorship\n- **可加入\"技术领导力\"相关描述**"
+   },
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.962655,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   },
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.76578,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.480133,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   }
+  ]
+ },
+ {
+  "id": 54,
+  "question": "5 年以上经验要强调哪些方面？",
+  "expected_section": "5+ 年经验 / 高级",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.9326,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.932577,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   },
+   {
+    "section": "3-5 年经验",
+    "chunk_index": 15,
+    "block_type": "list",
+    "score": 0.903244,
+    "text": "【3-5 年经验】\n- **重点**：技术深度、架构能力、影响力、团队协作\n- **策略**：突出跨团队协作、技术决策、mentorship\n- **可加入\"技术领导力\"相关描述**"
+   },
+   {
+    "section": "1-3 年经验",
+    "chunk_index": 14,
+    "block_type": "list",
+    "score": 0.107073,
+    "text": "【1-3 年经验】\n- **重点**：工作成果、项目贡献、技术栈深度\n- **策略**：每段经历至少 3-4 个量化成果 bullet points\n- **开始精简教育背景**"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.08507,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   }
+  ]
+ },
+ {
+  "id": 55,
+  "question": "Bullet 改造示例里，Redis 方案把 QPS 提升到多少？",
+  "expected_section": "简历 Bullet Point 改造示例",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9904
+  },
+  "docs": [
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 20,
+    "block_type": "code",
+    "score": 0.990391,
+    "text": "【简历 Bullet Point 改造示例】\n```\n- 主导核心交易系统的后端开发，采用微服务架构，\n  将单体应用拆分为 8 个独立服务，支撑日活用户从 10 万增长至 100 万\n\n- 设计并实现分布式缓存方案，引入 Redis Cluster + 本地缓存两级策略，\n  将热点数据查询 QPS 承载能力提升 10 倍（从 5K → 50K QPS）\n\n- 建立线上监控告警体系（Prometheus + Grafana + Alertmanager），\n  将平均故障恢复时间（MTTR）从 2 小时缩短至 15 分钟\n```"
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 18,
+    "block_type": "code",
+    "score": 0.092828,
+    "text": "【简历 Bullet Point 改造示例】\n```\n- 负责后端开发\n- 参与了系统设计\n- 修复了一些bug\n```"
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 19,
+    "block_type": "paragraph",
+    "score": 0.039968,
+    "text": "【简历 Bullet Point 改造示例】\n**改造后（好）**："
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.037177,
+    "text": "【简历 Bullet Point 改造示例】\n**原始版本（差）**："
+   }
+  ]
+ },
+ {
+  "id": 56,
+  "question": "简历石沉大海通常是什么原因，怎么解决？",
+  "expected_section": "四、踩坑记录",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.9322,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.932194,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.004343,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00158,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.001158,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   }
+  ]
+ },
+ {
+  "id": 57,
+  "question": "投递时建议准备几个版本的简历？",
+  "expected_section": "四、踩坑记录",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.9157,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.915724,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.010567,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.009167,
+    "text": "【简历 Bullet Point 改造示例】\n**原始版本（差）**："
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.0048,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 58,
+  "question": "简历写作规范文档关联了哪个 Agent？",
+  "expected_section": "五、关联资源",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.6807,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "五、关联资源",
+    "chunk_index": 22,
+    "block_type": "list",
+    "score": 0.680722,
+    "text": "【五、关联资源】\n- 相关 Agent：简历优化Agent\n- 相关文档：求职全流程指南\n- 相关模板：简历模板"
+   },
+   {
+    "section": "简历写作规范",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.466417,
+    "text": "【简历写作规范】\n> 创建日期：2026-08-22\n> 最后更新：2026-08-22\n> 关联模块：求职"
+   },
+   {
+    "section": "迭代记录",
+    "chunk_index": 23,
+    "block_type": "table",
+    "score": 0.014929,
+    "text": "【迭代记录】\n表格：日期 | 变更说明\n- 2026-08-22：初始创建，涵盖简历结构/写作规范/ATS优化/分阶段策略"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.01326,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 59,
+  "question": "简历规范文档首次创建涵盖了哪些内容？",
+  "expected_section": "迭代记录",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.8658,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "迭代记录",
+    "chunk_index": 23,
+    "block_type": "table",
+    "score": 0.86579,
+    "text": "【迭代记录】\n表格：日期 | 变更说明\n- 2026-08-22：初始创建，涵盖简历结构/写作规范/ATS优化/分阶段策略"
+   },
+   {
+    "section": "简历写作规范",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.057642,
+    "text": "【简历写作规范】\n> 创建日期：2026-08-22\n> 最后更新：2026-08-22\n> 关联模块：求职"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.038464,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "一、背景",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.019635,
+    "text": "【一、背景】\n建立统一的简历写作标准，确保简历质量专业、一致、高通过率。"
+   }
+  ]
+ },
+ {
+  "id": 60,
+  "question": "一份文档从入库到生成带引用答案，中间要经过哪些环节？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7175,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.717522,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.127673,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.060091,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.030183,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   }
+  ]
+ },
+ {
+  "id": 61,
+  "question": "简历排版和 ATS 兼容之间要注意哪些冲突？",
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0835
+  },
+  "docs": [
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 10,
+    "block_type": "list",
+    "score": 0.08346,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n1. **关键词匹配**：从目标 JD 中提取关键词，自然融入简历\n2. **标准格式**：避免表格、图表、页眉页脚（ATS 可能无法正确解析）\n3. **常见技能词**：完整写出缩写（如 \"Machine Learning (ML)\"）\n4. **避免特殊字符**：不用特殊符号、文本框、SmartArt"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.044911,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.00688,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n**什么是 ATS**：企业使用的简历自动筛选系统，会扫描关键词匹配度\n\n**优化策略**："
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 12,
+    "block_type": "list",
+    "score": 0.006561,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n- [ ] 使用标准字体\n- [ ] 不使用两栏布局\n- [ ] 不使用图片/头像（除非是外企创意岗）\n- [ ] 不使用表格\n- [ ] 文件名为 PDF 格式\n- [ ] 包含 JD 中的核心关键词"
+   }
+  ]
+ },
+ {
+  "id": 62,
+  "question": "简历要写几页？",
+  "expected_section": "格式规范",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.9063,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.906289,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.018185,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.007423,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.004406,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   }
+  ]
+ },
+ {
+  "id": 63,
+  "question": "密钥怎么管？",
+  "expected_section": "API 安全",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.6848,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.684846,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.001119,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.000954,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 12,
+    "block_type": "paragraph",
+    "score": 0.000386,
+    "text": "【引用与溯源】\n引用编号有什么作用？溯源审计会把哪些信息记录到数据库？引用机制要求模型在答案中对每条结论标注资料来源编号（如 [1]、[2]），编号与检索片段一一对应，用户可据此核对答案依据，防止模型编造。"
+   }
+  ]
+ },
+ {
+  "id": 64,
+  "question": "RAG 有什么用？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9511
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.951068,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.910842,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.78865,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.004613,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   }
+  ]
+ },
+ {
+  "id": 65,
+  "question": "Agent 是什么？",
+  "expected_section": "Agent 智能体",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9722
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.972226,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "五、关联资源",
+    "chunk_index": 22,
+    "block_type": "list",
+    "score": 0.139839,
+    "text": "【五、关联资源】\n- 相关 Agent：简历优化Agent\n- 相关文档：求职全流程指南\n- 相关模板：简历模板"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.114352,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 9,
+    "block_type": "paragraph",
+    "score": 0.049183,
+    "text": "【Agent 智能体】\n意图分类通常借助规则匹配与检索相似度共同判定，降低响应延迟。"
+   }
+  ]
+ },
+ {
+  "id": 66,
+  "question": "文档切分和向量化在入库流程里各处于什么位置？",
+  "expected_section": "RAG 检索增强生成",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7097,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.709734,
+    "text": "【Embedding 向量化】\n向量相似度通常用余弦相似度衡量，取值范围 -1 到 1，值越大表示语义越相关；检索时把用户问题向量化后，与库中全部文档向量计算相似度并排序，取最相近的 topK 个片段。切分后的文档块在入库时即完成向量化，检索时只需对问题做一次向量化。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.51443,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.073982,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.044178,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   }
+  ]
+ },
+ {
+  "id": 67,
+  "question": "拒答机制和引用机制分别如何治理幻觉？",
+  "expected_section": "大模型幻觉",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "high_confidence",
+   "high_confidence_bar": 0.95,
+   "max_score": 0.9893
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.989279,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.864362,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.738776,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.018616,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 68,
+  "question": "简历的格式规范和 ATS 优化对文件格式的要求一致吗？",
+  "expected_section": "2.3 ATS（ applicant tracking system ）优化",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.7647,
+   "same_section": 2,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 10,
+    "block_type": "list",
+    "score": 0.76465,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n1. **关键词匹配**：从目标 JD 中提取关键词，自然融入简历\n2. **标准格式**：避免表格、图表、页眉页脚（ATS 可能无法正确解析）\n3. **常见技能词**：完整写出缩写（如 \"Machine Learning (ML)\"）\n4. **避免特殊字符**：不用特殊符号、文本框、SmartArt"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 12,
+    "block_type": "list",
+    "score": 0.652635,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n- [ ] 使用标准字体\n- [ ] 不使用两栏布局\n- [ ] 不使用图片/头像（除非是外企创意岗）\n- [ ] 不使用表格\n- [ ] 文件名为 PDF 格式\n- [ ] 包含 JD 中的核心关键词"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.388413,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "迭代记录",
+    "chunk_index": 23,
+    "block_type": "table",
+    "score": 0.388291,
+    "text": "【迭代记录】\n表格：日期 | 变更说明\n- 2026-08-22：初始创建，涵盖简历结构/写作规范/ATS优化/分阶段策略"
+   }
+  ]
+ },
+ {
+  "id": 69,
+  "question": "简历里“技能与证书”和“其他”两部分分别包含什么？",
+  "expected_section": "推荐结构（按顺序）",
+  "expect_refusal": false,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": false,
+  "signal": {
+   "by": "none",
+   "max_score": 0.8283,
+   "same_section": 1,
+   "hit": false,
+   "reason": "no_scope_query",
+   "attribute": null
+  },
+  "docs": [
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.828307,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.010676,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.008975,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00757,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 70,
+  "question": "北京今天天气怎么样？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0
+  },
+  "docs": [
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 2.1e-05,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 1.9e-05,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 1.9e-05,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 1.7e-05,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   }
+  ]
+ },
+ {
+  "id": 71,
+  "question": "如何办理护照？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0002
+  },
+  "docs": [
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 10,
+    "block_type": "list",
+    "score": 0.000218,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n1. **关键词匹配**：从目标 JD 中提取关键词，自然融入简历\n2. **标准格式**：避免表格、图表、页眉页脚（ATS 可能无法正确解析）\n3. **常见技能词**：完整写出缩写（如 \"Machine Learning (ML)\"）\n4. **避免特殊字符**：不用特殊符号、文本框、SmartArt"
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.000137,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n**ATS 友好检查清单**："
+   },
+   {
+    "section": "2.3 ATS（ applicant tracking system ）优化",
+    "chunk_index": 12,
+    "block_type": "list",
+    "score": 0.000119,
+    "text": "【2.3 ATS（ applicant tracking system ）优化】\n- [ ] 使用标准字体\n- [ ] 不使用两栏布局\n- [ ] 不使用图片/头像（除非是外企创意岗）\n- [ ] 不使用表格\n- [ ] 文件名为 PDF 格式\n- [ ] 包含 JD 中的核心关键词"
+   },
+   {
+    "section": "五、关联资源",
+    "chunk_index": 22,
+    "block_type": "list",
+    "score": 8.4e-05,
+    "text": "【五、关联资源】\n- 相关 Agent：简历优化Agent\n- 相关文档：求职全流程指南\n- 相关模板：简历模板"
+   }
+  ]
+ },
+ {
+  "id": 72,
+  "question": "光合作用的化学方程式是什么？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0008
+  },
+  "docs": [
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.000768,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000547,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.000466,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.00037,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   }
+  ]
+ },
+ {
+  "id": 73,
+  "question": "推荐几部科幻电影。",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.015
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.015043,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.002597,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.002377,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.001097,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 74,
+  "question": "感冒了吃什么药好得快？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0001
+  },
+  "docs": [
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 9.9e-05,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 3.2e-05,
+    "text": "【数字化原则】\n**❌ 差的写法**："
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 2.4e-05,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 2.3e-05,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   }
+  ]
+ },
+ {
+  "id": 75,
+  "question": "2026 年诺贝尔文学奖得主是谁？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0024
+  },
+  "docs": [
+   {
+    "section": "四、踩坑记录",
+    "chunk_index": 21,
+    "block_type": "table",
+    "score": 0.002382,
+    "text": "【四、踩坑记录】\n表格：问题 | 原因 | 解决方案\n- 问题：简历石沉大海；原因：关键词不匹配，被 ATS 过滤；解决方案：针对 JD 定制关键词\n- 问题：面试官不按简历问；原因：简历太泛，没有亮点；解决方案：用数据和故事突出差异化\n- 问题：简历被指造假；原因：夸大/虚构经历；解决方案：所有信息真实可验证\n- 问题：排版在不同设备错乱；原因：使用特殊格式/字体；解决方案：用标准格式，导出 PDF 后多设备检查\n- 问题：一份简历投所有岗位；原因：没有针对性；解决方案：至少准备 2-3 个版本的简历"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00051,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "简历写作规范",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.000301,
+    "text": "【简历写作规范】\n> 创建日期：2026-08-22\n> 最后更新：2026-08-22\n> 关联模块：求职"
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 20,
+    "block_type": "code",
+    "score": 0.000144,
+    "text": "【简历 Bullet Point 改造示例】\n```\n- 主导核心交易系统的后端开发，采用微服务架构，\n  将单体应用拆分为 8 个独立服务，支撑日活用户从 10 万增长至 100 万\n\n- 设计并实现分布式缓存方案，引入 Redis Cluster + 本地缓存两级策略，\n  将热点数据查询 QPS 承载能力提升 10 倍（从 5K → 50K QPS）\n\n- 建立线上监控告警体系（Prometheus + Grafana + Alertmanager），\n  将平均故障恢复时间（MTTR）从 2 小时缩短至 15 分钟\n```"
+   }
+  ]
+ },
+ {
+  "id": 76,
+  "question": "系统支持切换到 Pinecone 或 Milvus 吗？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0024
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.002429,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.000998,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.0004,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.000129,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   }
+  ]
+ },
+ {
+  "id": 77,
+  "question": "系统的 QPS 上限是多少？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.3343
+  },
+  "docs": [
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 20,
+    "block_type": "code",
+    "score": 0.334339,
+    "text": "【简历 Bullet Point 改造示例】\n```\n- 主导核心交易系统的后端开发，采用微服务架构，\n  将单体应用拆分为 8 个独立服务，支撑日活用户从 10 万增长至 100 万\n\n- 设计并实现分布式缓存方案，引入 Redis Cluster + 本地缓存两级策略，\n  将热点数据查询 QPS 承载能力提升 10 倍（从 5K → 50K QPS）\n\n- 建立线上监控告警体系（Prometheus + Grafana + Alertmanager），\n  将平均故障恢复时间（MTTR）从 2 小时缩短至 15 分钟\n```"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.004228,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.001716,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.001441,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": 78,
+  "question": "除了 deepseek-chat，还支持哪些大语言模型？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0138
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 7,
+    "block_type": "paragraph",
+    "score": 0.013786,
+    "text": "【Agent 智能体】\nAgent 智能体的关键设计有哪些？Agent（智能体）是以大语言模型为决策核心、能自主规划并调用工具完成任务的系统形态。与固定流程的脚本不同，Agent 通过意图理解将用户请求路由到不同处理链路，例如知识库问答、闲聊或拒答。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.002519,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.001845,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.001372,
+    "text": "【大模型幻觉】\n什么是大模型幻觉？为什么会产生幻觉？大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论。幻觉产生的原因主要有三方面：训练数据本身含有噪声与错误；模型本质上是基于概率的生成器，缺乏事实校验机制；"
+   }
+  ]
+ },
+ {
+  "id": 79,
+  "question": "知识库最多能存多少份文档？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0331
+  },
+  "docs": [
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 10,
+    "block_type": "paragraph",
+    "score": 0.033135,
+    "text": "【知识库切分策略】\n文档切分的块大小和重叠参数是多少？为什么要重叠？文档切分（chunking）是把长文档拆成适合检索的语义块的过程。核心参数有两个：块大小（chunk_size），本系统默认 600 字符（经评测调优，从 800 收敛）；块重叠（chunk_overlap），默认 100 字符。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.008756,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.006438,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.003102,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   }
+  ]
+ },
+ {
+  "id": 80,
+  "question": "系统是否支持多租户隔离？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0063
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.006323,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.001057,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.00084,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 15,
+    "block_type": "paragraph",
+    "score": 0.000756,
+    "text": "【拒答机制】\n本系统默认拒答阈值为 0.39（余弦相似度，经评测集调优确定），调优以命中率与拒答正确率双向达标为准。阈值过低会放无关问题进来（幻觉风险），过高会误杀正常问题（可用性受损），需在评测集上网格调优平衡。"
+   }
+  ]
+ },
+ {
+  "id": 81,
+  "question": "知识库支持哪些语言的文档？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "scope_miss",
+   "max_score": 0.792,
+   "same_section": 2,
+   "hit": true,
+   "reason": "attribute_absent",
+   "attribute": "语言",
+   "grounding": 1.0,
+   "grounding_terms": [
+    "知识库",
+    "文档"
+   ]
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.792004,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.713943,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.015595,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.010397,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 82,
+  "question": "有没有配套的移动端 App？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0007
+  },
+  "docs": [
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.000723,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "简历 Bullet Point 改造示例",
+    "chunk_index": 20,
+    "block_type": "code",
+    "score": 0.000626,
+    "text": "【简历 Bullet Point 改造示例】\n```\n- 主导核心交易系统的后端开发，采用微服务架构，\n  将单体应用拆分为 8 个独立服务，支撑日活用户从 10 万增长至 100 万\n\n- 设计并实现分布式缓存方案，引入 Redis Cluster + 本地缓存两级策略，\n  将热点数据查询 QPS 承载能力提升 10 倍（从 5K → 50K QPS）\n\n- 建立线上监控告警体系（Prometheus + Grafana + Alertmanager），\n  将平均故障恢复时间（MTTR）从 2 小时缩短至 15 分钟\n```"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.000474,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000445,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 83,
+  "question": "系统通过了哪些安全认证？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.009
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.00899,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.002274,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.001611,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "拒答机制",
+    "chunk_index": 14,
+    "block_type": "paragraph",
+    "score": 0.000313,
+    "text": "【拒答机制】\n系统为什么需要拒答机制？拒答阈值是多少？拒答机制指当检索结果的最高相似度低于阈值时，系统拒绝回答并明确告知用户「知识库中无相关内容」，而非强行生成可能错误的答案——宁可少答、不可错答，这是知识库问答区别于通用聊天的核心品质，也是幻觉治理的第一道闸门。"
+   }
+  ]
+ },
+ {
+  "id": 84,
+  "question": "我们公司去年的营收是多少？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0051
+  },
+  "docs": [
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.005148,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.003982,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.001699,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.001633,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 85,
+  "question": "我们部门今年的 KPI 目标是什么？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0016
+  },
+  "docs": [
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.001557,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000701,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "5+ 年经验 / 高级",
+    "chunk_index": 16,
+    "block_type": "list",
+    "score": 0.000697,
+    "text": "【5+ 年经验 / 高级】\n- **重点**：战略影响、团队管理、业务成果、行业认知\n- **策略**：强调业务影响力和技术愿景\n- **可加入\"专业摘要\"部分"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.000432,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": 86,
+  "question": "公司内部的报销流程是怎样的？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0006
+  },
+  "docs": [
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000637,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000301,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.000267,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.000243,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   }
+  ]
+ },
+ {
+  "id": 87,
+  "question": "我们团队现在还有几个编制空缺？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0005
+  },
+  "docs": [
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.000526,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "3-5 年经验",
+    "chunk_index": 15,
+    "block_type": "list",
+    "score": 0.000497,
+    "text": "【3-5 年经验】\n- **重点**：技术深度、架构能力、影响力、团队协作\n- **策略**：突出跨团队协作、技术决策、mentorship\n- **可加入\"技术领导力\"相关描述**"
+   },
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.000465,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.000411,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   }
+  ]
+ },
+ {
+  "id": 88,
+  "question": "公司的客户合同一般存放在哪里？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0015
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.001494,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.001411,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   },
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.000551,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000373,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   }
+  ]
+ },
+ {
+  "id": 89,
+  "question": "我们产品的付费转化率是多少？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0012
+  },
+  "docs": [
+   {
+    "section": "动词开头（Power Verbs）",
+    "chunk_index": 3,
+    "block_type": "table",
+    "score": 0.001153,
+    "text": "【动词开头（Power Verbs）】\n表格：类别 | 推荐动词\n- **创造/构建**：构建、设计、开发、实现、搭建、架构\n- **改进/优化**：优化、提升、加速、缩减、重构、改进\n- **管理/领导**：主导、带领、协调、推动、组织、管理\n- **分析/研究**：分析、评估、诊断、调研、挖掘、追踪\n- **达成/完成**：达成、交付、发布、落地、完成、实现"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.000627,
+    "text": "【数字化原则】\n**✅ 好的写法**："
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.000263,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 6,
+    "block_type": "paragraph",
+    "score": 0.000173,
+    "text": "【数字化原则】\n**❌ 差的写法**："
+   }
+  ]
+ },
+ {
+  "id": "N1",
+  "question": "知识库支持哪些数据源接入？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "数据源",
+  "note": "语料只写文档加载/切分，无数据源清单",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.2396
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.239553,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.115755,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "知识库切分策略",
+    "chunk_index": 11,
+    "block_type": "paragraph",
+    "score": 0.010116,
+    "text": "【知识库切分策略】\n设置重叠的作用是防止关键句恰好落在块边界被切断，避免语义丢失——相邻块共享的重叠区域让边界处的信息在两个块中都能被检索到。切分遵循「段落 → 句子 → 词」的层级降级策略，优先保持段落完整，块超长时才降级到更细的分隔符。切分时为每块保留来源文件与节标题元数据，是引用溯源与出处展示的基础。"
+   },
+   {
+    "section": "企业 AI 产品知识库（演示样例）",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.004888,
+    "text": "【企业 AI 产品知识库（演示样例）】\n本知识库为企业内部 AI 产品的说明文档，涵盖大模型幻觉、检索增强生成、向量化、智能体等核心概念，以常见问题（FAQ）形式组织，供智能问答系统演示与评测使用。"
+   }
+  ]
+ },
+ {
+  "id": "N2",
+  "question": "系统能对接哪些办公软件？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "办公软件",
+  "note": "全语料 0 命中办公软件",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0108
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.010832,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.006858,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.006152,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00223,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": "N3",
+  "question": "支持哪些操作系统上部署？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "操作系统",
+  "note": "只写内网离线部署，无 OS 清单",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0088
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.008817,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.001436,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.001039,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.000952,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   }
+  ]
+ },
+ {
+  "id": "N4",
+  "question": "支持哪些浏览器访问？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "浏览器",
+  "note": "语料未提前端/浏览器兼容",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0014
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.001419,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.000581,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.000525,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000437,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": "N5",
+  "question": "有没有手机客户端？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "手机客户端",
+  "note": "全语料 0 命中手机客户端",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0006
+  },
+  "docs": [
+   {
+    "section": "Agent 智能体",
+    "chunk_index": 8,
+    "block_type": "paragraph",
+    "score": 0.000596,
+    "text": "【Agent 智能体】\n企业级 Agent 智能体的关键设计主要包括四项：意图分类路由（先识别用户意图再分发到对应处理节点）、会话记忆持久化（多轮对话上下文不丢失）、工具调用（如查询数据库、调用外部 API 与 MCP 服务），以及无法完成任务时的诚实降级（明确告知用户而非强行作答）。"
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.000589,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   },
+   {
+    "section": "应届生/实习生",
+    "chunk_index": 13,
+    "block_type": "list",
+    "score": 0.000448,
+    "text": "【应届生/实习生】\n- **重点**：教育背景、实习/项目经历、技术基础、学习能力\n- **策略**：突出课程项目、竞赛、开源贡献、技术博客\n- **教育背景可放在工作经历之前**"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000281,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   }
+  ]
+ },
+ {
+  "id": "N6",
+  "question": "支持 OAuth 或 SSO 单点登录吗？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "OAuth/SSO",
+  "note": "全语料 0 命中 OAuth/SSO/单点登录",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0039
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.003888,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.00186,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.001614,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.001352,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   }
+  ]
+ },
+ {
+  "id": "N7",
+  "question": "单机最多支持多少同时在线用户？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "同时在线用户",
+  "note": "全语料 0 命中在线用户/容量",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0037
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.003701,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.001121,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "数字化原则",
+    "chunk_index": 5,
+    "block_type": "list",
+    "score": 0.00066,
+    "text": "【数字化原则】\n- \"将 API 响应时间从 200ms 优化至 50ms（提升 75%）\"\n- \"主导 5 人团队，交付 3 个核心模块，覆盖 100万+ 用户\"\n- \"引入自动化测试，Bug 率降低 60%，回归测试时间从 3 天缩短至 4 小时\""
+   },
+   {
+    "section": "推荐结构（按顺序）",
+    "chunk_index": 2,
+    "block_type": "code",
+    "score": 0.000328,
+    "text": "【推荐结构（按顺序）】\n```\n1. 头部信息（占 5%）\n   ├── 姓名\n   ├── 联系方式（手机 + 邮箱 + LinkedIn/GitHub/个人站点）\n   └── 一句话定位（可选，如\"5年后端开发 | 专注高并发系统\"）\n\n2. 专业摘要（占 10%，可选，适合有经验的候选人）\n   ├── 2-3 句话总结核心竞争力\n   └── 关键技能标签（如：Python, Kubernetes, 微服务）\n\n3. 工作经历（占 50-60%）⭐ 最重要\n   ├── 倒序排列（最近的最前面）\n   ├── 每段包含：公司名 + 职位 + 时间 + 核心成果\n   └── 用 bullet points，每点以动词开头\n\n4. 项目经历（占 15-20%，可与工作经历合并）\n   ├── 项目名 + 你的角色 + 时间\n   ├── 技术栈\n   └── 你的贡献 + 项目成果\n\n5. 教育背景（占 10%）\n   ├── 学校 + 学历 + 专业 + 时间\n   ├── GPA（仅当 > 3.5/4.0 时）\n   └── 相关课程/荣誉（应届生可列）\n\n6. 技能与证书（占 5-10%）\n   ├── 技术技能（分类列出，标注熟练度）\n   ├── 语言能力\n   └── 专业证书\n\n7. 其他（可选，占 5%）\n   ├── 开源贡献\n   ├── 技术博客/演讲\n   └── 竞赛获奖\n```"
+   }
+  ]
+ },
+ {
+  "id": "N8",
+  "question": "模型的上下文窗口有多大？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "上下文窗口",
+  "note": "语料只写多轮对话上下文，无窗口规格",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0025
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.002472,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 4,
+    "block_type": "paragraph",
+    "score": 0.001508,
+    "text": "【RAG 检索增强生成】\n答案有出处可查，显著降低幻觉率；企业私有知识不出域即可被模型利用。RAG 的标准流程为：文档加载与切分、向量化入库、语义检索 topK 片段、拼装带引用条款的提示词、生成带引用编号的回答。检索阶段取相似度最高的 topK 个文档片段作为上下文，是 RAG 质量的决定性环节。"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.000996,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 5,
+    "block_type": "paragraph",
+    "score": 0.000767,
+    "text": "【Embedding 向量化】\nEmbedding 向量化用的是什么模型？向量是多少维？Embedding（向量化 / 嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近。本系统采用 BAAI/bge-m3 模型生成 1024 维向量，由硅基流动 API 提供服务。"
+   }
+  ]
+ },
+ {
+  "id": "N9",
+  "question": "每次问答的推理成本是多少？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "推理成本",
+  "note": "全语料 0 命中成本",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0025
+  },
+  "docs": [
+   {
+    "section": "引用与溯源",
+    "chunk_index": 13,
+    "block_type": "paragraph",
+    "score": 0.002478,
+    "text": "【引用与溯源】\n溯源审计则把每次问答的引用明细——包括来源文件、节标题、引用编号——以 JSON 记录到数据库 qa_record 表，供事后核对与追责。引用与溯源的完整价值链：引用编号让答案可核实，出处展示让用户可跳转原文；管理员通过审计日志可定位知识薄弱点，针对性补充文档，持续提升问答质量。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.000299,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.000272,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "格式规范",
+    "chunk_index": 8,
+    "block_type": "table",
+    "score": 0.00016,
+    "text": "【格式规范】\n表格：要素 | 规范\n- 字体：中文：微软雅黑/思源黑体；英文：Calibri/Helvetica/Arial\n- 字号：正文 10-11pt，标题 14-16pt\n- 边距：0.6-1 英寸（1.5-2.5cm）\n- 行距：1.1-1.2 倍\n- 文件格式：PDF（除非明确要求 Word）\n- 文件命名：`姓名_岗位_年份.pdf`（如：张三_后端开发_2026.pdf）\n- 页数：应届生 ≤ 1页；1-5年经验 ≤ 2页；资深 ≤ 3页"
+   }
+  ]
+ },
+ {
+  "id": "N10",
+  "question": "支持哪些二次开发接口？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "二次开发接口",
+  "note": "全语料 0 命中二次开发",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0024
+  },
+  "docs": [
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.00243,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.001657,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   },
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.00147,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "API 安全",
+    "chunk_index": 16,
+    "block_type": "paragraph",
+    "score": 0.001312,
+    "text": "【API 安全】\nAPI 密钥应该如何安全存放？调用外部模型 API 时，密钥必须存放在环境变量或 .env 配置文件中，严禁硬编码进源码或提交到代码仓库。密钥泄露会导致账号被盗刷与企业数据外泄。规范做法包括：使用 .gitignore 排除密钥文件、为不同环境配置独立密钥、定期轮换。本系统密钥管理遵循「仅从环境变量读取、不落库明文」原则，日志与数据库中均不出现密钥明文。"
+   }
+  ]
+ },
+ {
+  "id": "N11",
+  "question": "支持数据备份与恢复吗？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "备份",
+  "note": "只提日志与持久化，无备份能力",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0137
+  },
+  "docs": [
+   {
+    "section": "部署与运维",
+    "chunk_index": 17,
+    "block_type": "paragraph",
+    "score": 0.013656,
+    "text": "【部署与运维】\n系统如何部署与运维？系统采用嵌入式架构：向量库使用 Chroma 本地持久化，业务数据使用 SQLite 单文件存储，无外部数据库依赖，便于在企业内网离线部署。运行日志统一写入 logs 目录，记录每次会话的检索命中、拒答判定与引用来源，便于运维排障与效果分析。参数配置集中在配置层管理，包括切分参数、检索数量与拒答阈值，支持配置文件覆盖与离线自检模式切换。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.009535,
+    "text": "发布版本：v0.3.0（第三阶段核心功能）\n核心能力：文档入库、语义检索、带引用生成、阈值拒答、多轮记忆、离线自检。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.003608,
+    "text": "企业 AI 知识库问答系统 产品发布说明（TXT 格式样例）\n\n本文件为 TXT 格式解析验证样例。系统支持 PDF、Markdown、TXT、Word 四种文档格式的加载解析，各格式统一产出 LangChain Document 对象，正文无乱码。"
+   },
+   {
+    "section": "正文",
+    "chunk_index": 0,
+    "block_type": "paragraph",
+    "score": 0.002812,
+    "text": "企业 AI 知识库问答系统（Word 格式样例）\n\n本文件为 DOCX 格式解析验证样例，验证 Docx2txtLoader 提取正文无乱码。\n\n系统支持 PDF / Markdown / TXT / Word 四种格式，统一挂载 metadata.source 出处。"
+   }
+  ]
+ },
+ {
+  "id": "N12",
+  "question": "模型训练用了多少数据？",
+  "expected_section": "",
+  "expect_refusal": true,
+  "attribute": "训练数据量",
+  "note": "训练数据一词存在，但数据量未写（覆盖率盲区对照）",
+  "metric": "rerank",
+  "threshold": 0.39,
+  "refused": true,
+  "signal": {
+   "by": "score",
+   "max_score": 0.0022
+  },
+  "docs": [
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 1,
+    "block_type": "paragraph",
+    "score": 0.002177,
+    "text": "【大模型幻觉】\n什么是大模型幻觉？为什么会产生幻觉？大模型幻觉（hallucination）是指大语言模型生成看似合理但与事实不符内容的现象，典型表现为编造不存在的文献、虚构的数据或错误的结论。幻觉产生的原因主要有三方面：训练数据本身含有噪声与错误；模型本质上是基于概率的生成器，缺乏事实校验机制；"
+   },
+   {
+    "section": "大模型幻觉",
+    "chunk_index": 2,
+    "block_type": "paragraph",
+    "score": 0.001182,
+    "text": "【大模型幻觉】\n面对训练范围外的问题时会\"合理推测\"而非承认不知道。抑制幻觉的常用手段包括：检索增强生成（RAG）为模型提供可信上下文；拒答机制在知识未覆盖时直接承认不知道；引用溯源让每个结论可回溯到原文出处。本系统通过「检索 + 拒答 + 引用」三道防线治理幻觉问题，效果可通过有/无 RAG 的对比实验验证。"
+   },
+   {
+    "section": "RAG 检索增强生成",
+    "chunk_index": 3,
+    "block_type": "paragraph",
+    "score": 0.000735,
+    "text": "【RAG 检索增强生成】\nRAG 检索增强生成的标准流程是什么？RAG（Retrieval-Augmented Generation，检索增强生成）是在生成答案前先从知识库检索相关资料，再把资料与问题一起交给模型生成的技术方案。RAG 的价值在于三点：知识可随文档更新而即时刷新，无需重新训练模型；"
+   },
+   {
+    "section": "Embedding 向量化",
+    "chunk_index": 5,
+    "block_type": "paragraph",
+    "score": 0.00035,
+    "text": "【Embedding 向量化】\nEmbedding 向量化用的是什么模型？向量是多少维？Embedding（向量化 / 嵌入）是把文本映射为高维稠密向量的技术，语义相近的文本在向量空间中距离更近。本系统采用 BAAI/bge-m3 模型生成 1024 维向量，由硅基流动 API 提供服务。"
+   }
+  ]
+ }
+]
