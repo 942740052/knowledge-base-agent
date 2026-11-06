@@ -883,7 +883,7 @@ TOOL_REGISTRY: dict[str, BaseTool] = {
 
 TOOL_CATALOG = [
     {"id": "get_current_time", "name": "当前时间", "desc": "查询日期、时间与星期"},
-    {"id": "get_weather", "name": "城市天气", "desc": "查询内置演示城市的天气"},
+    {"id": "get_weather", "name": "城市天气", "desc": "查询全国任意省市/区县当前天气（Open-Meteo 实况）"},
     {"id": "query_employee", "name": "员工查询", "desc": "按姓名查部门、职务、分机"},
     {"id": "get_doc_stats", "name": "文档统计",
      "desc": "统计知识库文档数量与分块数（按文件夹 / 类型 / 索引状态）"},
