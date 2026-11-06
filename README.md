@@ -156,6 +156,7 @@ python -m pytest tests/ -v
 # 8. 前后端分离（v1.1——见《前后端分离演进方案-architecture-evolution.md》；v1.2 起唯一 Web 形态）
 # 8a. 后端 API 服务（FastAPI 网关）
 uvicorn src.api.app:app --port 8000
+#     （可选）计算器 MCP：python mcp_calc_server.py  # SSE :8327，数据分析师智能体已装载
 #     /api/health 健康检查；/docs 自动 OpenAPI 文档；无密钥自动降级离线
 # 8b. 前端 Vue SPA
 cd frontend && npm install && npm run dev      # 开发：http://localhost:5173（/api 代理到 8000）
@@ -210,6 +211,17 @@ cd frontend && npm run build                   # 生产：构建到 frontend/dis
 详见 [长期计划](docs/计划-plan/长期计划-long-plan.md)、[毕设周期](docs/计划-plan/毕设周期-schedule.md)、[TodoList](docs/计划-plan/TodoList.md)。
 
 ## 版本历史
+
+### v1.23.3 —— 工具完整性补齐（现有修复 + 三新工具，2026-11-06）
+
+- **背景**：工具清点确认 `query_employee` 为静态 4 人演示表、计算器 MCP 未被默认智能体装载；对照主流 AI 产品标准工具集缺日期运算/汇率/单位换算三类，用户拍板四项全做
+- **query_employee 真实化**：新表 `employee`（v1.23.3 建表 + 种子 4 人迁移）；工具改读库（含 mobile/email 字段），库异常/表空回退静态演示表（FR-026）；管理端 CRUD 留待后续拍板
+- **计算器 MCP 启用**：种子 `seed_version=8`——数据分析师 `mcp_servers` 追加 `{"service_id": 3}`（SSE 计算器），只追加不清空
+- **三新工具**：`date_calc`（today/diff/add/weekday，纯离线，支持 YYYY-MM-DD/YYYYMMDD/YYYY年M月D日）、`exchange_rate`（open.er-api.com 免密钥 160+ 币种，失败如实报错**不编数**）、`unit_convert`（长度/重量/面积/数据/温度五族离线换算，含 -40C=-40F 边界）
+- **注册与路由**：`TOOL_REGISTRY`/`TOOL_CATALOG` 各 +3；意图正则含「N天后/还剩多少天」数字形态；`is_tool_intent` 仍按智能体勾选过滤
+- **测试**：新增 `tests/test_v1233_tool_completion.py` 23 条（employee 读库/降级、日期四 op、汇率成功/未知币种/网络失败、五族换算、意图命中/不误伤、种子 v8 幂等）；全量 pytest **458 passed**（257.68s）
+- **实跑**：李娜查库命中（分机 8032）；2026-11-06+100天=2027-02-14 星期日；100 USD=668.25 CNY；100 磅=45.36 公斤；详见 LLD §6.17
+
 
 ### v1.23.2 —— get_weather 全国地区支持（2026-11-06）
 

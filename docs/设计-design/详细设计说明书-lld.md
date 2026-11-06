@@ -2964,3 +2964,45 @@ def _resolve_region(city: str) -> tuple[str, float, float] | None: ...
 - 全量 pytest 回归；实跑：成都 / 九龙坡区 / 乌鲁木齐 / 哈尔滨四地实况。
 
 > 签名：ZCode（AI 会话）· 用户拍板记录：「工具不能查询中国所有地区的天气，请优化」→ 全量离线坐标表方案（不用需密钥的高德/百度，不用误配率高的 Open-Meteo 中文地理编码），2026-11-06。
+
+### 6.17 v1.23.3 工具完整性补齐（现有修复 + 三新工具，2026-11-06）
+
+**背景**：工具清点（§55 后用户问询）确认——现有 7 注册工具中 `query_employee` 为静态 4 人演示表、计算器 MCP 未被默认智能体装载；对照主流 AI 产品标准工具集，缺**日期运算 / 汇率查询 / 单位换算**三类常见能力。用户拍板四项全做。
+
+#### 6.17.1 query_employee 真实化（演示表 → SQLite）
+
+```python
+def _load_employees() -> list[dict]  # 读 employee 表（cfg.db_path_abs），异常回退 _EMPLOYEES
+```
+
+- 新表 `employee`（v1.23.3 迁移，`PRAGMA user_version` 不动、用 `CREATE TABLE IF NOT EXISTS`）：`id / name UNIQUE / department / title / extension / mobile / email / created_at`；
+- 种子：原 4 人（张伟/李娜/王强/赵敏）迁入 + 静态表保留作离线降级；
+- 工具逻辑：读库 → 命中返回（含 mobile/email 字段，演示表没有的如实「资料未给出」）→ 未命中列出现有成员；**表空/库异常 → 回退静态表**（FR-026）；
+- 维护口径：本轮不加管理端 CRUD 页（避免扩需求），后续拍板可做。
+
+#### 6.17.2 计算器 MCP 启用（不新增代码）
+
+- 种子 `seed_version=8`：数据分析师 `mcp_servers` 追加 `{"service_id": 3}`（SSE 计算器服务已在注册表且 enabled=1）；
+- 仅追加不清空（对齐 v1.20.1 口径）；用户改过的智能体不动；
+- 服务进程 `mcp_calc_server.py` 需手动启动（README 补一行说明）。
+
+#### 6.17.3 三新工具（`src/agent/tools.py`）
+
+| 工具 | 签名 | 数据源 | 关键口径 |
+|---|---|---|---|
+| `date_calc` | `(op: str, date: str = "", days: int = 0)` | 纯离线 `datetime` | op ∈ `today / diff / add / weekday`；date 支持 `YYYY-MM-DD` / `YYYYMMDD` / `YYYY年M月D日`；diff 返回天数；add 返回新日期+星期；全部离线可测 |
+| `exchange_rate` | `(base: str = "USD", target: str = "CNY", amount: float = 1.0)` | open.er-api.com（免密钥，每日更新） | 在线直取 `rates[target]` × amount；网络失败**如实报错不编数**（FR-026 口径，无演示降级——汇率给错比不给更糟）；支持 160+ 币种代码，非法代码由 API 报错透传 |
+| `unit_convert` | `(value: float, from_unit: str, to_unit: str)` | 纯离线换算表 | 长度（mm/cm/m/km/inch/ft/mile/里）/ 重量（mg/g/kg/t/oz/lb/斤）/ 温度（C/F/K 三向公式）/ 面积（㎡/km²/亩/hectare）/ 数据（B/KB/MB/GB/TB 1024 进制）；未知单位返回支持清单 |
+
+#### 6.17.4 注册与路由同步
+
+- `TOOL_REGISTRY` / `TOOL_CATALOG` 各 +3；意图正则：`date_calc ← (日期|几号|星期|多少天|几天后|相差)`、`exchange_rate ← (汇率|换算成美元|换多少人民币|外汇)`、`unit_convert ← (换算|等于多少|公斤|磅|英寸|英尺|华氏|摄氏)`；
+- `get_weather` 目录描述已同步全国口径（上轮补丁）；
+- 回归保护：`is_tool_intent` 按可用工具集过滤（未勾选不触发）——三新工具默认只装配给数据分析师种子 + 用户可勾选。
+
+#### 6.17.5 验证
+
+- 新增 `tests/test_v1233_tool_completion.py`：employee 读库/降级、date_calc 四 op 全覆盖（含非法输入）、exchange_rate mock 成功/失败、unit_convert 五族换算（温度三向边界 -40C=F）、意图正则命中/不误伤；
+- 全量 pytest 回归 + 实跑：员工查询（真实库）、日期差、汇率 USD→CNY、100 磅=公斤、计算器 MCP 经数据分析师路由。
+
+> 签名：ZCode（AI 会话）· 用户拍板记录：四项全选（修复现有 + 日期运算 + 汇率 + 单位换算），2026-11-06。

@@ -296,6 +296,17 @@ CREATE TABLE IF NOT EXISTS eval_set (
     created_at  TEXT    NOT NULL,
     updated_at  TEXT    NOT NULL
 );
+-- ===== v1.23.3 员工花名册（工具真实化：query_employee 从静态演示表迁库）=====
+CREATE TABLE IF NOT EXISTS employee (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT    NOT NULL UNIQUE,
+    department  TEXT    NOT NULL DEFAULT '',
+    title       TEXT    NOT NULL DEFAULT '',
+    extension   TEXT    NOT NULL DEFAULT '',
+    mobile      TEXT    NOT NULL DEFAULT '',
+    email       TEXT    NOT NULL DEFAULT '',
+    created_at  TEXT    NOT NULL
+);
 """
 
 
@@ -396,6 +407,20 @@ def init_db(db_path: str) -> None:
             # v1.22.0：评测集表为空时播种默认评测集（文件缺失/解析失败则跳过）
             if conn.execute("SELECT COUNT(*) FROM eval_set").fetchone()[0] == 0:
                 _seed_default_eval_set(conn, now)
+            # v1.23.3：员工表为空时播种花名册（query_employee 真实化，幂等）
+            if conn.execute("SELECT COUNT(*) FROM employee").fetchone()[0] == 0:
+                _SEED_EMPLOYEES = [
+                    ("张伟", "算法部", "算法工程师", "8021"),
+                    ("李娜", "产品部", "产品经理", "8032"),
+                    ("王强", "运维部", "运维工程师", "8045"),
+                    ("赵敏", "人力资源部", "HRBP", "8018"),
+                ]
+                for name, dept, title, ext in _SEED_EMPLOYEES:
+                    conn.execute(
+                        "INSERT INTO employee"
+                        " (name, department, title, extension, created_at)"
+                        " VALUES (?,?,?,?,?)", (name, dept, title, ext, now),
+                    )
     finally:
         conn.close()
 
@@ -2057,7 +2082,9 @@ _BUILTIN_AGENTS = [
         "welcome_message": "我是数据分析师，可以帮你查数据、做统计、给结论。",
         "recommended_questions": ["统计一下知识库里各类文档的数量", "把结果整理成表格"],
         "tools": ["get_current_time", "get_weather", "query_employee",
-                  "get_doc_stats", "query_db"],
+                  "get_doc_stats", "query_db",
+                  "date_calc", "exchange_rate", "unit_convert"],
+        "mcp_servers": [{"service_id": 3}],
         "skills": ["table"], "temperature": 0.1, "max_tokens": 2048,
     },
 ]
@@ -2085,7 +2112,7 @@ def seed_builtin_agents(db_path: str) -> None:
         with conn:
             for a in _BUILTIN_AGENTS:
                 row = conn.execute(
-                    "SELECT id, seed_version, tools FROM agent "
+                    "SELECT id, seed_version, tools, mcp_servers FROM agent "
                     "WHERE name = ? AND is_builtin = 1", (a["name"],),
                 ).fetchone()
                 if row is None:
@@ -2094,9 +2121,9 @@ def seed_builtin_agents(db_path: str) -> None:
                            (name, description, icon, prompt, bindings,
                             mode, agent_type, temperature, max_tokens,
                             welcome_message, recommended_questions, tools,
-                            skills, strict_kb, web_search, is_builtin,
+                            skills, strict_kb, web_search, mcp_servers, is_builtin,
                             seed_version, created_at)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,7,?)""",
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1,8,?)""",
                         (a["name"], a["description"], a["icon"], a["prompt"],
                          "[]", a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -2107,6 +2134,7 @@ def seed_builtin_agents(db_path: str) -> None:
                          json.dumps(a.get("skills") or [], ensure_ascii=False),
                          1 if a.get("strict_kb") else 0,
                          1 if a.get("web_search") else 0,
+                         json.dumps(a.get("mcp_servers") or [], ensure_ascii=False),
                          now),
                     )
                 elif (row["seed_version"] or 0) < 3:
@@ -2115,7 +2143,7 @@ def seed_builtin_agents(db_path: str) -> None:
                                temperature = ?, max_tokens = ?,
                                welcome_message = ?, recommended_questions = ?,
                                tools = ?, skills = ?, strict_kb = ?,
-                               web_search = ?, seed_version = 7
+                               web_search = ?, mcp_servers = ?, seed_version = 8
                            WHERE id = ?""",
                         (a.get("mode", "fast"), a.get("agent_type", "rag"),
                          a.get("temperature"), a.get("max_tokens"),
@@ -2126,6 +2154,7 @@ def seed_builtin_agents(db_path: str) -> None:
                          json.dumps(a.get("skills") or [], ensure_ascii=False),
                          1 if a.get("strict_kb") else 0,
                          1 if a.get("web_search") else 0,
+                         json.dumps(a.get("mcp_servers") or [], ensure_ascii=False),
                          row["id"]),
                     )
                 elif (row["seed_version"] or 0) < 4:
@@ -2184,6 +2213,39 @@ def seed_builtin_agents(db_path: str) -> None:
                     else:
                         conn.execute(
                             "UPDATE agent SET seed_version = 7 WHERE id = ?",
+                            (row["id"],),
+                        )
+                elif (row["seed_version"] or 0) < 8:
+                    # v1.23.3：数据分析师追加三新工具（date_calc / exchange_rate /
+                    # unit_convert）+ 计算器 MCP（service_id=3）；只追加不清空；
+                    # 其余智能体只推进版本号
+                    if a["name"] == "数据分析师":
+                        current = json.loads(row["tools"] or "[]")
+                        added = False
+                        for t in ("date_calc", "exchange_rate", "unit_convert"):
+                            if t not in current:
+                                current.append(t)
+                                added = True
+                        current_mcp = json.loads(row["mcp_servers"] or "[]")
+                        if not any(m.get("service_id") == 3 for m in current_mcp):
+                            current_mcp.append({"service_id": 3})
+                            added = True
+                        if added:
+                            conn.execute(
+                                """UPDATE agent SET tools = ?, mcp_servers = ?,
+                                       seed_version = 8 WHERE id = ?""",
+                                (json.dumps(current, ensure_ascii=False),
+                                 json.dumps(current_mcp, ensure_ascii=False),
+                                 row["id"]),
+                            )
+                        else:
+                            conn.execute(
+                                "UPDATE agent SET seed_version = 8 WHERE id = ?",
+                                (row["id"],),
+                            )
+                    else:
+                        conn.execute(
+                            "UPDATE agent SET seed_version = 8 WHERE id = ?",
                             (row["id"],),
                         )
     finally:

@@ -693,3 +693,17 @@ URL 实测方式：对每条 `kind=web` 引用先 HEAD（失败/405 回退 GET�
 
 - `data/cn_geo.json` 为静态快照（AreaCity 2025.251231.260403），行政区划变更需重新生成；
 - Open-Meteo Geocoding 中文 API 经实测**不采用**（区县缺失 + 同名误配），结论留痕 LLD §6.16。
+
+## 22 v1.23.3 工具完整性补齐（2026-11-06）
+
+| 层 | 用例文件 | 覆盖 |
+|---|---|---|
+| employee | `tests/test_v1233_tool_completion.py::TestEmployee` | 读库含 mobile/email；库异常回退静态表；未命中列花名册 |
+| date_calc | `::TestParseDate` / `::TestDateCalc` | 三种日期格式；today/weekday/diff/add；非法日期与非法 op |
+| exchange_rate | `::TestExchangeRate` | 换算正确；未知币种列常见币种；**网络失败如实报错不编数** |
+| unit_convert | `::TestUnitConvert` | 长度/重量/面积/数据；温度三向含 -40C=-40F、0C=273.15K；未知单位列清单 |
+| 注册/路由 | `::TestRegistryAndIntent` | REGISTRY/CATALOG 同步；意图命中三组问法；不误伤知识库题 |
+| 种子 | `::TestSeedV8` | 数据分析师三工具 + service_id=3；seed_version=8；**幂等跑两遍一致**；employee 播种 4 人 |
+| 全量 | `pytest tests --ignore=tests/e2e` | **458 passed**（257.68s） |
+
+实跑：李娜查库命中；+100 天=2027-02-14 星期日；100 USD=668.2525 CNY；100 磅=45.3592 公斤。

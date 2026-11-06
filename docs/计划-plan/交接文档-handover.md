@@ -2711,3 +2711,31 @@ LLD §6.15（签名 + 口径 + 拍板记录）/ 测试计划 §19 / 测试用例
 - 词表外近域问题仍会作答（能力边界，非缺陷修复项）；
 - 未动 `data/`、v1.20.4 脏源过滤、v1.21.0 clarify、v1.22.0 评测集接口；
 - 未动并行会话域：`src/agent/tools.py`、`data/cn_geo.json`、weather 测试、LLD、开题报告。
+
+## 56. v1.23.3 工具完整性补齐（2026-11-06）
+
+### 56.1 背景与拍板
+
+工具清点（§55 后）确认两处不完整：`query_employee` 静态演示表、计算器 MCP 未被默认智能体装载；对照主流 AI 产品缺日期运算/汇率/单位换算。用户四项全选拍板（修复现有 + 三新工具）。
+
+### 56.2 变更明细
+
+| 项 | 内容 |
+|---|---|
+| `employee` 表 | v1.23.3 建表（name UNIQUE + 部门/职务/分机/手机/邮箱）+ 空表播种 4 人；工具读库、库异常回退静态 `_EMPLOYEES`（FR-026）；管理端 CRUD 留待拍板 |
+| 种子 v8 | 数据分析师：tools 追加 date_calc/exchange_rate/unit_convert + mcp_servers 追加 {"service_id":3}（SSE 计算器）；INSERT 直接落 v8（含 mcp_servers 列）；只追加不清空；`SELECT` 补 mcp_servers 列（曾漏致 IndexError，已修） |
+| `date_calc` | today/diff/add/weekday；`_DATE_INPUT_RE` 兼容 YYYY-MM-DD / YYYYMMDD / 中文日期（分隔符可选，曾漏紧凑形态，已修）；纯离线 |
+| `exchange_rate` | open.er-api.com 免密钥；失败**如实报错不编数**（汇率错答比不答更糟，无演示降级） |
+| `unit_convert` | 五族换算表 + 温度三向公式（-40C=-40F 边界）；未知单位列支持清单 |
+| 意图正则 | date_calc 含 `\d+天(后|前)` 数字形态（「1000天后是哪天」，曾漏，已修）；exchange_rate 配币种词防「换算」误吞；unit_convert 需单位词或「等于多少」 |
+| 工具描述 | get_weather 目录描述同步全国口径（上轮遗留） |
+
+### 56.3 测试与实跑
+
+新增 23 条全过；全量 **458 passed**（257.68s）。实跑：李娜（分机 8032）、+100 天=2027-02-14 星期日、100 USD=668.2525 CNY、100 磅=45.3592 公斤。
+
+### 56.4 风险与未动
+
+- 计算器 MCP 需手动 `python mcp_calc_server.py`（README 运行方式已补）；未启动时该智能体 MCP 装载失败自动降级（v1.19.2 隔离口径）；
+- 汇率数据为每日更新免费源（非实时分钟级），如实标注更新时间；
+- 未动：检索/评测链路（v1.24.0 并行会话域）、employee 管理端界面（待拍板）。

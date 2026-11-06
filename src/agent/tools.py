@@ -151,6 +151,22 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
     "calc": re.compile(r"(计算|算一下|帮我算)"),
     # v1.8.2 网络搜索：显式搜索诉求（资讯/新闻/最新），与知识库检索区分
     "web_search": re.compile(r"(搜索|搜一下|搜搜|联网|网上|新闻|最新|实时资讯)"),
+    # v1.23.3 日期运算：日期差 / 加减天数 / 星期几（「今天几号」由 get_current_time
+    # 承接；`\d+\s*天(后|前)` 承接「1000天后是哪天」类数字形态）
+    "date_calc": re.compile(
+        r"(相差|间隔|\d+\s*天(后|前)|几天后|多少天后|多少天前|几天前|"
+        r"加\s*\d+\s*天|减\s*\d+\s*天|还剩多少天|多少天)"),
+    # v1.23.3 汇率：换汇诉求（「换算」与单位换算重叠，故配币种词限定）
+    "exchange_rate": re.compile(
+        r"(汇率|美元|人民币|欧元|日元|港币|英镑|外汇)", re.IGNORECASE),
+    # v1.23.3 单位换算：单位词出现即指向换算（「换算」单独出现可能问汇率，
+    # 故必须带单位词或「等于多少」）
+    "unit_convert": re.compile(
+        r"((公斤|千克|磅|盎司|斤|克|吨|英寸|英尺|英里|公里|千米|亩|公顷|华氏|摄氏|"
+        r"MB|GB|TB|KB)\s*(是|等于|换算|合)?\s*(多少|几)?|"
+        r"(多少|几)\s*(公斤|磅|斤|英寸|英尺|英里|亩|公顷|华氏度|摄氏度)|"
+        r"(换算|换算成|转化为).{0,6}(公斤|磅|斤|英寸|英尺|英里|公里|亩|公顷|华氏|摄氏))",
+        re.IGNORECASE),
 }
 
 
@@ -327,12 +343,44 @@ def _resolve_region(city: str) -> tuple[str, float, float] | None:
 
 @tool
 def query_employee(name: str) -> str:
-    """按姓名查询员工信息（部门、职务、分机，演示花名册）。"""
-    if name in _EMPLOYEES:
-        info = _EMPLOYEES[name]
-        return f"{name}：{info['部门']} {info['职务']}，分机 {info['分机']}。"
-    roster = "、".join(_EMPLOYEES)
+    """按姓名查询员工信息（部门、职务、分机、手机、邮箱，读 employee 表）。"""
+    rows = _load_employee_rows()
+    hit = next((r for r in rows if r.get("name") == name), None)
+    if hit:
+        parts = [f"{name}：{hit.get('department', '')} {hit.get('title', '')}"]
+        if hit.get("extension"):
+            parts.append(f"分机 {hit['extension']}")
+        if hit.get("mobile"):
+            parts.append(f"手机 {hit['mobile']}")
+        if hit.get("email"):
+            parts.append(f"邮箱 {hit['email']}")
+        return "，".join(parts) + "。"
+    roster = "、".join(r.get("name", "") for r in rows)
     return f"花名册中未找到「{name}」，现有成员：{roster}。"
+
+
+def _load_employee_rows() -> list[dict]:
+    """读 employee 表（cfg.db_path_abs）；表空/库异常回退静态演示表（FR-026）。"""
+    try:
+        import sqlite3
+
+        import config as config_mod
+        conn = sqlite3.connect(config_mod.load_config().db_path_abs)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute(
+                "SELECT name, department, title, extension, mobile, email"
+                " FROM employee ORDER BY name"
+            ).fetchall()
+            if rows:
+                return [dict(r) for r in rows]
+        finally:
+            conn.close()
+    except Exception as e:  # noqa: BLE001 —— 库不可达降级静态表，不阻断
+        logger.warning("读取 employee 表失败（回退演示花名册）：%s", e)
+    return [{"name": n, "department": v["部门"], "title": v["职务"],
+             "extension": v["分机"], "mobile": "", "email": ""}
+            for n, v in _EMPLOYEES.items()]
 
 
 def _doc_stats_db_path() -> str:
@@ -864,6 +912,119 @@ def web_search(query: str) -> str:
     return "\n".join(lines) or "网络搜索没有返回结果。"
 
 
+# ---------------- v1.23.3 工具完整性补齐：日期运算 / 汇率 / 单位换算 ----------------
+
+_DATE_INPUT_RE = re.compile(r"(\d{4})[-/年.]?(\d{1,2})[-/月.]?(\d{1,2})日?")
+_WEEKDAY_NAMES = "一二三四五六日"
+
+
+def _parse_date(date: str) -> datetime:
+    """解析 YYYY-MM-DD / YYYYMMDD / YYYY年M月D日；非法抛 ValueError。"""
+    s = (date or "").strip()
+    if not s:
+        raise ValueError("日期为空")
+    m = _DATE_INPUT_RE.search(s)
+    if not m:
+        raise ValueError(f"无法解析日期「{date}」（支持 YYYY-MM-DD / YYYYMMDD / YYYY年M月D日）")
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    return datetime(y, mo, d)  # 越界抛 ValueError，由调用方捕获
+
+
+@tool
+def date_calc(op: str, date: str = "", days: int = 0) -> str:
+    """日期运算：op=today（今天）/ diff（相差天数，需 date）/ add（加 days 天，需 date）/ weekday（星期几，需 date）。"""
+    op = (op or "").strip().lower()
+    if op == "today":
+        now = datetime.now()
+        return now.strftime(f"%Y-%m-%d 星期{_WEEKDAY_NAMES[now.weekday()]}")
+    try:
+        base = _parse_date(date)
+    except ValueError as e:
+        return str(e)
+    if op == "weekday":
+        return f"{base.strftime('%Y-%m-%d')} 是星期{_WEEKDAY_NAMES[base.weekday()]}"
+    if op == "diff":
+        delta = base - datetime.now()
+        return f"{base.strftime('%Y-%m-%d')} 距今相差 {delta.days} 天。"
+    if op == "add":
+        target = base.toordinal() + int(days)
+        t = datetime.fromordinal(target)
+        return (f"{base.strftime('%Y-%m-%d')} 加 {days} 天是 "
+                f"{t.strftime('%Y-%m-%d')} 星期{_WEEKDAY_NAMES[t.weekday()]}。")
+    return f"不支持的操作「{op}」，可用：today / diff / add / weekday。"
+
+
+@tool
+def exchange_rate(base: str = "USD", target: str = "CNY", amount: float = 1.0) -> str:
+    """查询实时汇率并换算（open.er-api.com 免费接口，每日更新，支持 160+ 币种代码如 USD/CNY/EUR/JPY/HKP）。"""
+    import json as _json
+    import urllib.request
+
+    base = (base or "USD").strip().upper()
+    target = (target or "CNY").strip().upper()
+    url = f"https://open.er-api.com/v6/latest/{base}"
+    try:
+        req = urllib.request.Request(url)
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = _json.loads(resp.read().decode("utf-8"))
+        if data.get("result") != "success":
+            return f"汇率服务返回异常：{data.get('error-type', 'unknown')}"
+        rate = (data.get("rates") or {}).get(target)
+        if rate is None:
+            supported = "、".join(sorted((data.get("rates") or {}).keys())[:20])
+            return f"不支持的币种「{target}」（基准 {base}）。常见币种：{supported}…"
+        value = float(amount) * rate
+        return (f"{amount:g} {base} = {value:.4f} {target}"
+                f"（1 {base} = {rate:.4f} {target}，"
+                f"数据更新于 {data.get('time_last_update_utc', '')}，来源 exchangerate-api.com）。")
+    except Exception as e:  # noqa: BLE001 —— 汇率失败如实报错，不编数不降级演示
+        logger.warning("汇率查询失败：%s", e)
+        return f"汇率查询失败：{e}。请稍后重试。"
+
+
+# 单位换算表（纯离线）：值均为「1 单位 = 多少基准单位」
+_UNIT_FAMILIES: dict[str, dict[str, float]] = {
+    "长度": {"毫米": 0.001, "厘米": 0.01, "米": 1.0, "千米": 1000.0, "公里": 1000.0,
+             "英寸": 0.0254, "英尺": 0.3048, "英里": 1609.344, "里": 500.0},
+    "重量": {"毫克": 1e-6, "克": 0.001, "千克": 1.0, "公斤": 1.0, "吨": 1000.0,
+             "盎司": 0.0283495, "磅": 0.453592, "斤": 0.5},
+    "面积": {"平方米": 1.0, "平方千米": 1e6, "平方公里": 1e6, "公顷": 10000.0, "亩": 666.667},
+    "数据": {"B": 1.0, "KB": 1024.0, "MB": 1024.0 ** 2, "GB": 1024.0 ** 3, "TB": 1024.0 ** 4},
+}
+
+
+def _temp_convert(value: float, from_u: str, to_u: str) -> float | None:
+    """温度三向公式换算（C/F/K）；非法组合返回 None。"""
+    f, t = from_u.upper(), to_u.upper()
+    if f == t:
+        return value
+    c = {"C": value, "F": (value - 32) * 5 / 9, "K": value - 273.15}.get(f)
+    if c is None:
+        return None
+    return {"C": c, "F": c * 9 / 5 + 32, "K": c + 273.15}.get(t)
+
+
+@tool
+def unit_convert(value: float, from_unit: str, to_unit: str) -> str:
+    """单位换算：长度（米/公里/英寸/英尺/英里/里…）、重量（公斤/磅/斤/盎司…）、面积（平方米/亩/公顷）、数据（KB/MB/GB）、温度（C/F/K）。"""
+    f, t = (from_unit or "").strip(), (to_unit or "").strip()
+    if not f or not t:
+        return "请提供 from_unit 与 to_unit。"
+    # 温度特殊处理（非比例单位，无公共基准）
+    if {f.upper(), t.upper()} & {"C", "F", "K"}:
+        out = _temp_convert(float(value), f, t)
+        if out is None:
+            return f"不支持的温度单位组合 {f}→{t}（支持 C / F / K）。"
+        return f"{value:g} {f} = {out:g} {t}。"
+    for family, table in _UNIT_FAMILIES.items():
+        if f in table and t in table:
+            out = float(value) * table[f] / table[t]
+            return f"{value:g} {f} = {out:g} {t}（{family}）。"
+    known = "、".join(sorted({u for tab in _UNIT_FAMILIES.values() for u in tab}))
+    return (f"暂不支持 {f}→{t} 的换算。支持的单位：{known}，"
+            "温度支持 C / F / K。")
+
+
 def get_local_tools() -> list[BaseTool]:
     """本地演示工具集（在线绑定与离线规则选择共用，FR-024）。"""
     return [get_current_time, get_weather, query_employee]
@@ -879,6 +1040,9 @@ TOOL_REGISTRY: dict[str, BaseTool] = {
     "list_docs": list_docs,
     "query_db": query_db,
     "web_search": web_search,
+    "date_calc": date_calc,
+    "exchange_rate": exchange_rate,
+    "unit_convert": unit_convert,
 }
 
 TOOL_CATALOG = [
@@ -892,6 +1056,12 @@ TOOL_CATALOG = [
     {"id": "query_db", "name": "数据库查询",
      "desc": "执行只读 SQL（SELECT-only + 表白名单 + 自动 LIMIT 100）"},
     {"id": "web_search", "name": "网络搜索", "desc": "联网检索最新资讯（需 TAVILY_API_KEY）"},
+    {"id": "date_calc", "name": "日期运算",
+     "desc": "今天日期 / 两日期相差天数 / 日期加减天数 / 星期几（离线计算）"},
+    {"id": "exchange_rate", "name": "汇率换算",
+     "desc": "实时汇率查询与换算（exchangerate-api 免费接口，160+ 币种）"},
+    {"id": "unit_convert", "name": "单位换算",
+     "desc": "长度 / 重量 / 面积 / 数据大小 / 温度五族单位换算（离线）"},
 ]
 
 
