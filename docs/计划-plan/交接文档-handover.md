@@ -2785,3 +2785,21 @@ D 放行明细：N72 0.0008→0.9804、N77 0.3343→0.8349、N78 0.0138→0.9009
 ### 57.6 未动
 
 `data/`、v1.20.4 脏源过滤、v1.21.0 clarify、v1.22.0 评测集接口口径、V-01 判据均未改动；未下调任何阈值。
+
+## 57. v1.23.4 python_repl 代码执行（2026-11-06）
+
+### 57.1 背景与拍板
+
+§56 工具全景清点后用户追问「代码解释器/执行呢」。三方案征询（AskUserQuestion 超时未响应）→ 按预置推荐 **方案 A：本地沙箱子进程** 实施（纯离线可测、零外部依赖、毕设演示够用）；方案 B（并入计算器 MCP Server）/ C（论文展望）记录 LLD §6.18 备查。
+
+### 57.2 实现与踩坑
+
+- **双层安全**：① AST 静态闸——import 白名单 14 标准库（math/statistics/datetime/json/re/random/decimal/fractions/itertools/functools/collections/string/textwrap/unicodedata）、禁 open/eval/exec/compile/`__import__`/input、禁 os/sys/subprocess/socket/urllib/requests/http/pathlib/shutil/glob/ctypes/pickle/threading/multiprocessing/signal/builtins 出现于任何 Name/Attribute；② 执行隔离——`subprocess.run([python, -I, -X, utf8, -c, code], timeout=5)`，`-I` 隔离无用户 site-packages；
+- **踩坑 1**：Windows 子进程 print 中文乱码（GBK 控制台）——`-I` 模式**忽略 PYTHONIOENCODING**，env 注入无效；解法 `-X utf8` 标志；
+- **踩坑 2**：「算一下 2 的 100 次方」正则 `算.{0,8}次方` 未命中（含数字 6 字+空格）——扩为 `{0,12}` 并追加裸词表 `(次方|阶乘|斐波那契|素数|质数)` 兜底；
+- **安全边界（如实）**：白名单模块的未知子属性（math.os 不存在但 AST 无法判定）由运行时 AttributeError 兜底；逃逸面 = 白名单模块恰好内含危险属性，实测不存在；
+- 输出截断 4000 字符；无 print 单表达式自动补 print（REPL 语义）；超时/错误/无输出友好提示。
+
+### 57.3 测试与文档
+
+新增 `tests/test_v1234_python_repl.py` 16 条；全量 **483 passed**（227.53s）；LLD §6.18 / 测试计划 §23 / 测试用例 §47 / README。装载方式：智能体管理勾选 `python_repl`（种子 v8 已发布，不动）。

@@ -1738,3 +1738,25 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-048-19 评测同口径 | 89 题在线评测 | 正向 100%、拒答 100%，与 chat 链路一致 | 通过 |
 
 > 执行汇总（2026-11-06，v1.26.0）：新增 `tests/test_v1260_query_expand.py` **14 passed**；全量 `pytest tests --ignore=tests/e2e` = **458 passed, 0 failed in 256.07s**；`npm run build` 1.13s；E2E **18 passed**（41.14s）。
+
+## 47 v1.23.4 python_repl 代码执行（TC-046）
+
+| 用例 | 输入 | 预期 | 结果 |
+|---|---|---|---|
+| TC-046-01 数学执行 | math.factorial(10) | 3628800 | 通过 |
+| TC-046-02 中文与列表 | '企业知识库'[::-1] + 平方列表 | 中文正确（-X utf8） | 通过 |
+| TC-046-03 statistics | mean([2,4,6,8]) | 5 | 通过 |
+| TC-046-04 表达式兜底 | `2**100` 无 print | 自动补 print 输出大整数 | 通过 |
+| TC-046-05 危险 import | os / socket / urllib | 白名单拒绝并提示 | 通过 |
+| TC-046-06 危险调用 | open / eval / exec | 拒绝 | 通过 |
+| TC-046-07 危险名 | print(os.sep) | 「安全限制」 | 通过 |
+| TC-046-08 白名单子属性 | math.os | 运行时 AttributeError 兜底 | 通过 |
+| TC-046-09 运行错误 | 1/0 | ZeroDivisionError 尾部透传 | 通过 |
+| TC-046-10 超时 | while True | 「超时已终止」 | 通过 |
+| TC-046-11 输出截断 | 'A'*999999 | 截断标记，返回 <5000 字 | 通过 |
+| TC-046-12 无输出 | x=1 y=2 | 提示用 print | 通过 |
+| TC-046-13 注册同步 | REGISTRY/CATALOG | python_repl 齐备 | 通过 |
+| TC-046-14 意图命中 | 写代码/运行代码/用python/次方/阶乘/斐波那契 | 6 组全中 | 通过 |
+| TC-046-15 意图不误伤 | 知识库题 2 条 | 不命中 | 通过 |
+
+> 执行汇总（2026-11-06，v1.23.4）：新增 **16 passed**（6.22s）；全量 = **483 passed, 2 warnings in 227.53s**。

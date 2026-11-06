@@ -767,3 +767,13 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 1. 同义问法 S6（0.0385）、S8（0.2816）改写后仍未跨阈；C 可修 S8 但延迟不可接受；
 2. H1–H10 虽 0/10 被作答，但 v1.25.0 记录的词表外近域漏检边界依旧存在（本轮不处理）；
 3. 单条扩展请求延迟 +103%，超过 50% 上限，仅因触发面窄与主指标收益采纳。
+
+## 23 v1.23.4 python_repl 代码执行（2026-11-06）
+
+| 层 | 用例 | 覆盖 |
+|---|---|---|
+| 合法执行 | math.factorial / 中文字符串反转+列表推导 / statistics.mean | 全部正确（含 -X utf8 中文口径） |
+| 静态闸 | import os·socket·urllib / open·eval·exec / os.sep Name / math.os 白名单子属性 | 前四拒绝；math.os 运行时 AttributeError 兜底（LLD §6.18.3 口径） |
+| 运行时 | 1/0 错误透传 / while True 超时 / 空代码 / 10^6 字符截断 / 单表达式自动 print | 全部符合 |
+| 注册/意图 | REGISTRY/CATALOG 同步；6 组命中 + 2 组不误伤 | 通过 |
+| 全量 | `pytest tests --ignore=tests/e2e` | **483 passed**（227.53s） |

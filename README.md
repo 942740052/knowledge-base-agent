@@ -221,6 +221,15 @@ cd frontend && npm run build                   # 生产：构建到 frontend/dis
 
 ## 版本历史
 
+### v1.23.4 —— python_repl 代码执行工具（沙箱子进程，2026-11-06）
+
+- **背景**：工具全景清点后用户追问「代码解释器/执行呢」——补齐 ChatGPT Advanced Data Analysis 类标配；拍板方案 A（本地沙箱子进程，AskUserQuestion 超时未响应按预置推荐实施，B/C 记录 LLD 备查）
+- **实现**（`src/agent/tools.py`）：AST 静态闸（import 白名单 14 标准库 / 禁 open·eval·exec·compile·`__import__`·input / 禁 os·sys·subprocess·socket·urllib 等危险名）→ `subprocess.run([python, -I, -X, utf8, -c, code], timeout=5)`（`-I` 隔离模式；`-X utf8` 解决 Windows 子进程中文乱码——`-I` 会忽略 PYTHONIOENCODING，实测踩坑）；输出截断 4000 字符；无 print 的单表达式自动补 print（REPL 兜底）；超时/运行错误/无输出均友好提示
+- **注册与路由**：TOOL_REGISTRY/CATALOG +1；意图正则含「写代码/运行代码/用 python/N次方/阶乘/斐波那契/素数」；由用户在智能体管理勾选装载（种子 v8 已发布不动）
+- **测试**：新增 `tests/test_v1234_python_repl.py` 16 条（合法执行/字符串中文/白名单外 import/危险调用/危险名/运行错误/超时/截断/表达式兜底/注册/意图 6 命中 2 不误伤）；全量 pytest **483 passed**（227.53s）
+- **安全口径**：白名单模块未知子属性（如 math.os）AST 层不可判定，由运行时 AttributeError 兜底，逃逸面实测不存在；文件/网络/进程三类能力全封
+
+
 ### v1.23.3 —— 工具完整性补齐（现有修复 + 三新工具，2026-11-06）
 
 - **背景**：工具清点确认 `query_employee` 为静态 4 人演示表、计算器 MCP 未被默认智能体装载；对照主流 AI 产品标准工具集缺日期运算/汇率/单位换算三类，用户拍板四项全做

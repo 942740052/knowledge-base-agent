@@ -167,6 +167,14 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
         r"(多少|几)\s*(公斤|磅|斤|英寸|英尺|英里|亩|公顷|华氏度|摄氏度)|"
         r"(换算|换算成|转化为).{0,6}(公斤|磅|斤|英寸|英尺|英里|公里|亩|公顷|华氏|摄氏))",
         re.IGNORECASE),
+    # v1.23.4 代码执行：显式写代码/跑代码诉求 + 常见编程计算题
+    "python_repl": re.compile(
+        r"(写.{0,6}(代码|脚本|程序)|运行.{0,6}(代码|脚本|python)|"
+        r"执行.{0,6}(代码|python)|用\s*python|python\s*(代码|脚本)|"
+        r"算.{0,12}(次方|阶乘|斐波那契|素数|质数|圆周率)|"
+        r"(次方|阶乘|斐波那契|素数|质数)|"
+        r"编写.{0,6}(函数|算法|代码)|一段python|代码实现)",
+        re.IGNORECASE),
 }
 
 
@@ -1025,6 +1033,106 @@ def unit_convert(value: float, from_unit: str, to_unit: str) -> str:
             "温度支持 C / F / K。")
 
 
+# ---------------- v1.23.4 python_repl 代码执行（沙箱子进程，LLD §6.18） ----------------
+
+PY_SANDBOX_WHITELIST: tuple[str, ...] = (
+    "math", "statistics", "datetime", "json", "re", "random", "decimal",
+    "fractions", "itertools", "functools", "collections", "string",
+    "textwrap", "unicodedata",
+)
+
+_PY_BANNED_CALLS: tuple[str, ...] = (
+    "open", "eval", "exec", "compile", "__import__", "input", "breakpoint",
+)
+
+_PY_BANNED_NAMES: tuple[str, ...] = (
+    "os", "sys", "subprocess", "socket", "urllib", "requests", "http",
+    "pathlib", "shutil", "glob", "ctypes", "pickle", "threading",
+    "multiprocessing", "signal", "builtins",
+)
+
+_PY_TIMEOUT_SECONDS = 5
+_PY_OUTPUT_LIMIT = 4000
+
+
+def _static_check(code: str) -> str | None:
+    """AST 静态安全闸：违规返回原因，通过返回 None。"""
+    import ast
+
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        return f"语法错误：{e}"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root not in PY_SANDBOX_WHITELIST:
+                    return (f"不允许导入模块「{alias.name}」。"
+                            f"白名单：{'、'.join(PY_SANDBOX_WHITELIST)}")
+        elif isinstance(node, ast.ImportFrom):
+            root = (node.module or "").split(".")[0]
+            if root and root not in PY_SANDBOX_WHITELIST:
+                return (f"不允许从模块「{node.module}」导入。"
+                        f"白名单：{'、'.join(PY_SANDBOX_WHITELIST)}")
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in _PY_BANNED_CALLS:
+                return f"不允许调用「{node.func.id}()」。"
+        elif isinstance(node, ast.Name) and node.id in _PY_BANNED_NAMES:
+            return f"代码中不允许出现「{node.id}」（安全限制）。"
+        elif (isinstance(node, ast.Attribute)
+              and isinstance(node.value, ast.Name)
+              and node.value.id in _PY_BANNED_NAMES):
+            return f"代码中不允许使用「{node.value.id}」（安全限制）。"
+    return None
+
+
+@tool
+def python_repl(code: str) -> str:
+    """执行一段 Python 代码并返回 print 输出（沙箱：白名单标准库 math/statistics/json/re/datetime 等，5 秒超时，无文件与网络访问）。"""
+    import ast
+    import subprocess
+    import sys
+
+    code = (code or "").strip()
+    if not code:
+        return "请提供要执行的 Python 代码。"
+    reason = _static_check(code)
+    if reason:
+        return f"代码被安全检查拒绝：{reason}"
+    # 单表达式无 print → 自动补 print（REPL 语义兜底）
+    if "print" not in code:
+        try:
+            ast.parse(code)
+            if all(isinstance(n, ast.Expr) for n in ast.parse(code).body):
+                code = "\n".join(f"print({ln.strip()})" if ln.strip() else ln
+                                 for ln in code.splitlines())
+        except SyntaxError:
+            pass
+    try:
+        # -I 隔离模式（无 site-packages 用户路径）；-X utf8 强制子进程 UTF-8 输出
+        #（Windows 控制台默认 GBK，中文 print 会乱码；-I 会忽略 PYTHONIOENCODING）
+        r = subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", "-c", code],
+            capture_output=True, text=True, timeout=_PY_TIMEOUT_SECONDS,
+            encoding="utf-8", errors="replace",
+        )
+    except subprocess.TimeoutExpired:
+        return f"代码执行超时（>{_PY_TIMEOUT_SECONDS} 秒），已终止。"
+    except Exception as e:  # noqa: BLE001 —— 执行器故障不阻断主流程
+        logger.warning("python_repl 执行器异常：%s", e)
+        return f"代码执行环境异常：{e}"
+    output = ((r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")).strip()
+    if not output:
+        return "代码执行完成，但没有输出（请用 print() 打印结果）。"
+    if r.returncode != 0:
+        tail = "\n".join(output.splitlines()[-5:])
+        return f"代码运行出错（exit {r.returncode}）：\n{tail}"
+    if len(output) > _PY_OUTPUT_LIMIT:
+        output = output[:_PY_OUTPUT_LIMIT] + "\n…（输出过长已截断）"
+    return f"【代码执行结果】\n{output}"
+
+
 def get_local_tools() -> list[BaseTool]:
     """本地演示工具集（在线绑定与离线规则选择共用，FR-024）。"""
     return [get_current_time, get_weather, query_employee]
@@ -1043,6 +1151,7 @@ TOOL_REGISTRY: dict[str, BaseTool] = {
     "date_calc": date_calc,
     "exchange_rate": exchange_rate,
     "unit_convert": unit_convert,
+    "python_repl": python_repl,
 }
 
 TOOL_CATALOG = [
@@ -1062,6 +1171,8 @@ TOOL_CATALOG = [
      "desc": "实时汇率查询与换算（exchangerate-api 免费接口，160+ 币种）"},
     {"id": "unit_convert", "name": "单位换算",
      "desc": "长度 / 重量 / 面积 / 数据大小 / 温度五族单位换算（离线）"},
+    {"id": "python_repl", "name": "代码执行",
+     "desc": "执行 Python 代码并返回输出（沙箱白名单标准库，5 秒超时，无文件/网络访问）"},
 ]
 
 

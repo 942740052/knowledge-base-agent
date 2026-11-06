@@ -3071,3 +3071,39 @@ expand_and_retrieve(question: str, retrieve, cfg, model=None)
 - `tests/test_v1260_query_expand.py` 14 条（开关/离线/异常/清洗/超长/等价/参数透传/图路由抬升/关闭回退）；
 - 109 题 × A/B/C/D 实验与 89 题在线评测数据落 `docs/审查-review/v1.26.0-query-rewrite/`；
 - 全量回归：pytest 458 passed、build 1.13s、E2E 18 passed。
+
+### 6.18 v1.23.4 python_repl 代码执行工具（沙箱子进程，2026-11-06）
+
+**背景**：工具全景清点（§56）后用户追问「代码解释器/执行呢」——对照 ChatGPT Advanced Data Analysis 等产品的标配能力，当前仅有四则 calc（MCP）。拍板记录：AskUserQuestion 超时未响应，按推荐方案 A（本地沙箱子进程）实施——毕设演示够用、纯离线可测、无需额外服务进程；方案 B（并入计算器 MCP）与 C（论文展望）记入本文档备查。
+
+#### 6.18.1 签名与安全闸（`src/agent/tools.py`）
+
+```python
+PY_SANDBOX_WHITELIST: tuple[str, ...] = ("math", "statistics", "datetime",
+    "json", "re", "random", "decimal", "fractions", "itertools",
+    "functools", "collections", "string", "textwrap", "unicodedata")
+
+def python_repl(code: str) -> str
+```
+
+| 闸 | 口径 |
+|---|---|
+| 静态检查 | `ast.parse` 后遍历：禁止 `import` 白名单外模块（含 `import a.b` 与 `from a import b`）、禁止 `open/eval/exec/compile/__import__/input/input` 调用、禁止 `os/system/subprocess/ socket/urllib/requests/pathlib/shutil` 等危险名出现于任何 Name/Attribute；违规返回原因不执行 |
+| 执行隔离 | `subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, timeout=5)`——`-I` 隔离模式（无 site-packages 用户路径、无环境注入）；stdout+stderr 合并返回，截断 4000 字符 |
+| 超时 | 5 秒（`subprocess.TimeoutExpired` → 友好提示） |
+| 网络 | 无网络禁用需求——白名单模块全离线；`urllib` 等已被静态闸 + `-I` 双重拦 |
+| stdout | 代码末尾必须有 `print(...)` 才有输出；无输出时提示（对齐 ChatGPT REPL 语义：REPL 的值需显式打印） |
+| 表达式兜底 | 代码无 print 且整体是单个表达式时自动补 `print`（用户问「2**100 是多少」直接出结果） |
+| 返回格式 | `【代码执行结果】\n{output}`；异常带 stderr 末 5 行 |
+
+#### 6.18.2 注册与路由
+
+- `TOOL_REGISTRY` / `TOOL_CATALOG` + `python_repl`；意图正则 `"(写.{0,6}(代码|脚本|程序)|运行.{0,6}(代码|脚本|python)|执行.{0,6}(代码|python)|用\s*python|python\s*(代码|脚本)|算.{0,8}(次方|阶乘|斐波那契|素数|质数)|编写.{0,6}(函数|算法))"`（IGNORECASE）；
+- 种子 v8 已装数据分析师——`python_repl` 由用户在智能体管理勾选装载（本轮不再动种子，v8 已发布）。
+
+#### 6.18.3 验证
+
+- 新增 `tests/test_v1234_python_repl.py`：合法执行（math/字符串/列表）、白名单外 import 拒绝、危险调用拒绝（open/os/socket）、超时、无 print 单表达式兜底、输出截断、意图命中/不误伤、注册同步；全部离线（子进程执行本地代码）；
+- 全量 pytest 回归 + 实跑：阶乘/素数/字符串反转三例。
+
+> 签名：ZCode（AI 会话）· 用户拍板记录：AskUserQuestion 未响应，按预置推荐方案 A 实施，2026-11-06。
