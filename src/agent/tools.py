@@ -164,24 +164,34 @@ def get_current_time() -> str:
 
 @tool
 def get_weather(city: str) -> str:
-    """查询指定城市的天气（在线走 Open-Meteo 实况，离线/失败降级演示数据）。"""
-    if city not in _WEATHER_GEO:
-        cities = "、".join(_WEATHER_GEO)
-        return f"暂无「{city}」的天气数据，目前支持的城市：{cities}。"
-    # v1.23.1：离线模式（FR-038 口径）直接走演示表，不发起网络请求
+    """查询中国任意省/市/区县当前天气（Open-Meteo 实况，离线降级演示数据）。"""
+    from config import load_config
+    # v1.23.2：离线模式（FR-038 口径）直接走演示表，不发起网络请求
     try:
-        from config import load_config
         if load_config().offline:
-            raise RuntimeError("offline mode")
-    except RuntimeError:
-        return _weather_demo_text(city)
+            return _weather_demo_text(city)
     except Exception:  # noqa: BLE001 —— 配置读取失败按在线处理，交由后续降级兜底
         pass
-    lat, lon = _WEATHER_GEO[city]
+    resolved = _resolve_region(city)
+    if resolved is None:
+        return (
+            f"暂未找到「{city}」的坐标（港澳台地区暂未收录）。"
+            "可尝试：省/市/区县全名（如「四川省成都市」「深圳市南山区」"
+            "「重庆两江新区」），或示例：北京、上海、广州、深圳、杭州、成都、武汉。"
+        )
+    region, lat, lon = resolved
     live = _fetch_open_meteo(lat, lon)
     if live:
-        return f"{city}今日天气：{live}（数据源：Open-Meteo 实况）。"
-    return _weather_demo_text(city)  # 降级链：网络异常/超时/缺字段回落演示表
+        return f"{region}今日天气：{live}（数据源：Open-Meteo 实况）。"
+    # 降级链：演示表有该城市则回演示串，否则如实说明服务不可用
+    # （「北京市北京市」按路径末段剥「市/区/县」后缀匹配演示表键）
+    base = region.split("省")[-1].split("市")[-1] or region
+    stripped = _REGION_SUFFIX_RE.sub("", base) or base
+    demo_key = next((k for k in _WEATHER_DEMO
+                     if base == k or stripped == k or stripped.startswith(k)), None)
+    if demo_key:
+        return _weather_demo_text(demo_key)
+    return f"{region}的天气服务暂时不可用，请稍后重试。"
 
 
 def _weather_demo_text(city: str) -> str:
@@ -190,6 +200,129 @@ def _weather_demo_text(city: str) -> str:
         return f"{city}今日天气：{_WEATHER_DEMO[city]}。"
     cities = "、".join(_WEATHER_DEMO)
     return f"暂无「{city}」的天气数据，目前支持的城市：{cities}。"
+
+
+# v1.23.2：全国省市区坐标表（懒加载缓存）——来源 data/cn_geo.json（LLD §6.16）
+_GEO_TABLE: list[dict] | None = None
+
+
+def _load_geo_table() -> list[dict] | None:
+    """加载 data/cn_geo.json（路径限定 cfg.data_dir_abs，缺失/损坏返回 None）。"""
+    global _GEO_TABLE
+    if _GEO_TABLE is not None:
+        return _GEO_TABLE
+    try:
+        import json as _json
+
+        from config import load_config
+        path = os.path.join(load_config().data_dir_abs, "cn_geo.json")
+        with open(path, encoding="utf-8") as f:
+            table = _json.load(f)
+        if not isinstance(table, list) or not table:
+            logger.warning("cn_geo.json 格式异常（非空列表预期），天气全国表未启用")
+            return None
+        _GEO_TABLE = [row for row in table
+                      if isinstance(row, dict) and "n" in row and "lat" in row]
+        return _GEO_TABLE
+    except Exception as e:  # noqa: BLE001 —— 文件缺失/损坏降级 7 键表，不阻断
+        logger.warning("读取 cn_geo.json 失败（get_weather 退回演示城市表）：%s", e)
+        return None
+
+
+_REGION_SUFFIX_RE = re.compile(r"(特别行政区|自治区|自治州|地区|盟|市辖区|[省市县区旗镇])$")
+
+# v1.23.2 同名消歧：命中多条时按「显著性」排序——直辖市/大城市在路径中
+# 出现优先（「南山区」默认深圳不是鹤岗），其次地级市（d=1）优先于区县。
+_MAJOR_CITIES = (
+    "北京", "上海", "天津", "重庆", "深圳", "广州", "杭州", "成都",
+    "武汉", "南京", "西安", "苏州", "郑州", "长沙", "青岛", "沈阳",
+    "大连", "厦门", "宁波", "无锡", "济南", "合肥", "福州", "昆明",
+)
+
+
+def _region_significance(row: dict) -> tuple:
+    path = row.get("p") or ""
+    major = 0 if any(c in path for c in _MAJOR_CITIES) else 1
+    return (major, 0 if row.get("d") == 1 else 1)
+
+
+def _normalize_region_name(city: str) -> list[str]:
+    """地区名归一化候选序列：「重庆市」→ [重庆市, 重庆]；「深圳」→ [深圳, 深圳市]。"""
+    name = (city or "").strip()
+    if not name:
+        return []
+    out = [name]
+    stripped = _REGION_SUFFIX_RE.sub("", name)
+    if stripped and stripped != name:
+        out.append(stripped)          # 剥后缀：「重庆市」→「重庆」
+    else:
+        out.extend(name + suf for suf in ("市", "县", "区"))  # 补后缀：「深圳」→「深圳市」
+    return out
+
+
+def _resolve_region(city: str) -> tuple[str, float, float] | None:
+    """地区名 → (全路径, 纬度, 经度)。
+
+    查找顺序：精确名（含剥后缀重试）→ 全路径包含 → 名称前缀。
+    同名消歧：地级市（d=1）优先于区县（d=2），同层级取首条；
+    返回全路径（如「广东省深圳市南山区」）让用户可辨别。
+    """
+    table = _load_geo_table()
+    if not table:
+        # 表不可用：退回 v1.23.1 固定 7 键
+        name = (city or "").strip()
+        if name in _WEATHER_GEO:
+            lat, lon = _WEATHER_GEO[name]
+            return name, lat, lon
+        return None
+    candidates = _normalize_region_name(city)
+    if not candidates:
+        return None
+    # ① 精确名匹配（同名时 d=1 地级市优先，其次保持数据序）
+    for cand in candidates:
+        hits = [row for row in table if row.get("n") == cand]
+        if hits:
+            hits.sort(key=_region_significance)
+            top = hits[0]
+            return top["p"], float(top["lat"]), float(top["lon"])
+    # ② 全路径包含（「重庆市南岸区」）
+    for cand in candidates:
+        hits = [row for row in table
+                if len(cand) >= 2 and cand in (row.get("p") or "")]
+        if hits:
+            hits.sort(key=_region_significance)
+            top = hits[0]
+            return top["p"], float(top["lat"]), float(top["lon"])
+    # ②b 组合拆分：「深圳南山区」「上海浦东新区」（市名+区名粘连，中间隔着
+    # 源数据的「市/县」后缀）——先解析前缀为地级市（含「市」后缀与剥后缀
+    # 两种形态），再用剩余部分在该市的下级里找
+    for cand in candidates:
+        if len(cand) < 3:
+            continue
+        head_variants = {cand} | set(_normalize_region_name(cand))
+        for cut in range(2, len(cand) - 1):
+            head, tail = cand[:cut], cand[cut:]
+            for h in ({head} | set(_normalize_region_name(head))):
+                head_hits = [row for row in table
+                             if row.get("n") == h and row.get("d") in (0, 1)]
+                if not head_hits:
+                    continue
+                tail_hits = [row for row in table
+                             if row.get("n") == tail and h in (row.get("p") or "")]
+                if tail_hits:
+                    top = tail_hits[0]
+                    return top["p"], float(top["lat"]), float(top["lon"])
+    # ③ 名称前缀（用户少打字：「两江」→ 两江新区）
+    for cand in candidates:
+        if len(cand) < 2:
+            continue
+        hits = [row for row in table
+                if (row.get("n") or "").startswith(cand)]
+        if hits:
+            hits.sort(key=_region_significance)
+            top = hits[0]
+            return top["p"], float(top["lat"]), float(top["lon"])
+    return None
 
 
 @tool

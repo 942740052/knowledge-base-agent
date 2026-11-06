@@ -112,11 +112,11 @@ class TestWebSearchTopicSplit:
 
 class TestGetWeatherLive:
     def test_chongqing_live_via_mock(self, monkeypatch):
-        """重庆两江新区可查（v1.23.1 前不在城市表）。"""
+        """重庆两江新区可查（v1.23.1 前不在城市表；v1.23.2 回答带全路径）。"""
         monkeypatch.setattr(tools, "_fetch_open_meteo",
                             lambda lat, lon, timeout=5.0: "阴，气温 16.8℃")
         out = get_weather.invoke({"city": "重庆两江新区"})
-        assert "重庆两江新区" in out and "16.8" in out and "Open-Meteo" in out
+        assert "重庆城区两江新区" in out and "16.8" in out and "Open-Meteo" in out
 
     def test_passes_city_coords(self, monkeypatch):
         seen: dict = {}
@@ -130,13 +130,15 @@ class TestGetWeatherLive:
         assert 28 < seen["lat"] < 30 and 105 < seen["lon"] < 108
 
     def test_network_failure_falls_back_to_demo(self, monkeypatch):
+        """v1.23.2：北京解析为「北京市北京市」，演示降级按基名匹配。"""
         monkeypatch.setattr(tools, "_fetch_open_meteo", lambda *a, **k: None)
         out = get_weather.invoke({"city": "北京"})
-        assert out == f"北京今日天气：{_WEATHER_DEMO['北京']}。"
+        assert "北京" in out and "今日天气" in out and "晴" in out
 
     def test_unknown_city_guidance_includes_chongqing(self):
+        """v1.23.2：引导文案改示例清单，仍含重庆。"""
         out = get_weather.invoke({"city": "火星"})
-        assert "支持的城市" in out and "重庆" in out
+        assert "暂未找到" in out and "重庆" in out
 
     def test_offline_mode_uses_demo_directly(self, monkeypatch):
         """FR-038：离线模式不发网络请求，直接演示表。"""

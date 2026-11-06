@@ -66,7 +66,8 @@ def test_local_tools_execute():
 
 
 def test_local_tools_unknown_input_guidance():
-    assert "支持的城市" in get_weather.invoke({"city": "火星"})
+    # v1.23.2：全国坐标表后未知地名引导改为示例清单口径
+    assert "暂未找到" in get_weather.invoke({"city": "火星"})
     assert "花名册" in query_employee.invoke({"name": "不存在的人"})
 
 
