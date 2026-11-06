@@ -2,6 +2,7 @@
 
 > 采集时间：2026-11-06 | 采集脚本：`_tmp_profile.py`（评测口径）、`_tmp_chat_profile.py`（真实问答口径）、`_tmp_rewrite_profile.py`（多轮改写）、`_tmp_expand_bench.py`（扩展单次延迟对照）
 > 原始数据：同目录 `profile.json` / `chat_profile.json` / `rewrite_profile.json` / `expand_latency.json` 与对应 `*.jsonl`
+> 临时采集脚本已按交付要求清理，复现方式见 §6 与各文件字段说明
 > 口径：分段耗时来自 `src/obs/timing.py` 的进程内 `perf_counter` 计时，同一请求内**同名段累加**（扩展路径会跑两遍检索，故 retrieve/rerank 是两遍之和）。
 
 ## 0. 结论先行

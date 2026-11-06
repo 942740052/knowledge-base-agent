@@ -1,7 +1,7 @@
 # v1.28.0 评测异步化：实现与同步/异步一致性对照（实测）
 
 > 原始数据：`async_consistency.json`、`kept_boundary_probe.txt`
-> 脚本：`_tmp_async_consistency.py`（三跑对照）、`_tmp_kept_probe.py`（边界抖动探针）
+> 脚本：`_tmp_async_consistency.py`（三跑对照）、`_tmp_kept_probe.py`（边界抖动探针）——已按交付要求清理，原始输出见同目录 json
 > 评测集：`v1.28.0-async-consistency`（89 题，源 `data/eval_dataset_v2.json`，与正式评测集同题同顺序）
 
 ## 1. 结论先行

@@ -1,0 +1,101 @@
+﻿== [1/2] backend: pytest ==
+ssssssssssssssssss...................................................... [ 14%]
+........................................................................ [ 28%]
+........................................................................ [ 42%]
+........................................................................ [ 57%]
+........................................................................ [ 71%]
+........................................................................ [ 85%]
+........................................................................ [100%]
+============================== warnings summary ===============================
+tests/test_agent_tools.py::test_graph_tools_route_offline
+  D:\学习\企业知识库Agent-knowledge-base-agent\src\document\loader.py:46: DeprecationWarning: `langchain-community` is being sunset and is no longer actively maintained. See https://github.com/langchain-ai/langchain-community/issues/674 for details and migration guidance toward standalone integration packages.
+    from langchain_community.document_loaders import (
+
+tests/test_agent_tools.py::test_graph_tools_route_offline
+  D:\学习\企业知识库Agent-knowledge-base-agent\.venv\Lib\site-packages\chromadb\telemetry\opentelemetry\__init__.py:128: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    if asyncio.iscoroutinefunction(f):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+486 passed, 18 skipped, 2 warnings in 209.53s (0:03:29)
+== [2/2] frontend: npm run build ==
+
+> frontend@0.0.0 build
+> vue-tsc -b && vite build
+
+[36mvite v8.3.5 [32mbuilding client environment for production...[36m[39m
+transforming...
+✓ 1742 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                 0.64 kB │ gzip:   0.40 kB
+dist/assets/trae-bots-C72Pbqyl.glb            415.18 kB
+dist/assets/AppIcon-BgBfjzaP.css                0.05 kB │ gzip:   0.07 kB
+dist/assets/PageHeader-C9_Tm036.css             0.73 kB │ gzip:   0.33 kB
+dist/assets/SpacesView-C6pIgpCf.css             2.60 kB │ gzip:   0.79 kB
+dist/assets/LogsView-BroN2EuU.css               2.65 kB │ gzip:   0.73 kB
+dist/assets/TasksView-C0DiNgm3.css              2.74 kB │ gzip:   0.83 kB
+dist/assets/ArtifactsView-DB5xuFAb.css          2.84 kB │ gzip:   0.82 kB
+dist/assets/KnowledgeSearchView-CbSQwuN7.css    3.71 kB │ gzip:   1.01 kB
+dist/assets/UsersView-f8uvyZP9.css              4.73 kB │ gzip:   1.12 kB
+dist/assets/AdminDashboardView-BQp2aBam.css     4.74 kB │ gzip:   1.07 kB
+dist/assets/SessionsView-CfBIfv3W.css           4.79 kB │ gzip:   1.15 kB
+dist/assets/ProfileView-DhenkxXf.css            5.75 kB │ gzip:   1.28 kB
+dist/assets/AutomationsView-yEx1W1lm.css        5.84 kB │ gzip:   1.41 kB
+dist/assets/IntegrationsView-BULOooMA.css       6.06 kB │ gzip:   1.38 kB
+dist/assets/SpaceDetailView-Btru6tNa.css        6.40 kB │ gzip:   1.42 kB
+dist/assets/TraeOfficeView-B2cqNBM2.css         7.22 kB │ gzip:   1.69 kB
+dist/assets/ModelsView-DuGwRjNd.css             7.58 kB │ gzip:   1.61 kB
+dist/assets/ToolboxView-BPcewdMT.css            8.15 kB │ gzip:   1.69 kB
+dist/assets/LoginView-BUcJd64L.css              9.25 kB │ gzip:   2.25 kB
+dist/assets/KbOverviewView-BV13a9qs.css         9.52 kB │ gzip:   1.97 kB
+dist/assets/WikiView-Ct3EMvXx.css               9.82 kB │ gzip:   2.05 kB
+dist/assets/DocsView-CnMWkIrW.css              12.49 kB │ gzip:   2.21 kB
+dist/assets/MainLayout-CVKhhv8d.css            13.53 kB │ gzip:   2.56 kB
+dist/assets/AgentsView-B6qhgRPR.css            14.28 kB │ gzip:   2.57 kB
+dist/assets/ChatView-M5BFTLbM.css              26.07 kB │ gzip:   4.19 kB
+dist/assets/index-eai2td9_.css                362.67 kB │ gzip:  48.84 kB
+dist/assets/auth-BCqwS8On.js                    0.51 kB │ gzip:   0.28 kB
+dist/assets/PageHeader-Bl_S4eIi.js              0.74 kB │ gzip:   0.45 kB
+dist/assets/useApi-CUWMwLLw-kD0NCk3F.js         0.86 kB │ gzip:   0.47 kB
+dist/assets/chat-Bffr0YFE.js                    1.51 kB │ gzip:   0.88 kB
+dist/assets/LogsView-Wl4Wx1Of.js                1.70 kB │ gzip:   1.02 kB
+dist/assets/TasksView-C3rT3IT9.js               2.15 kB │ gzip:   1.23 kB
+dist/assets/SpacesView-CJcf7u9h.js              2.25 kB │ gzip:   1.26 kB
+dist/assets/ArtifactsView-B9hDC_jh.js           2.86 kB │ gzip:   1.68 kB
+dist/assets/KnowledgeSearchView-HV0a9eBG.js     2.99 kB │ gzip:   1.66 kB
+dist/assets/UsersView-DtXJuRG5.js               5.58 kB │ gzip:   2.34 kB
+dist/assets/ProfileView-CFqLAZN_.js             6.02 kB │ gzip:   2.72 kB
+dist/assets/AdminDashboardView-BTvi8lyo.js      6.14 kB │ gzip:   2.40 kB
+dist/assets/AutomationsView-B6uKdovp.js         7.62 kB │ gzip:   3.21 kB
+dist/assets/SpaceDetailView-CistlAFC.js         8.13 kB │ gzip:   3.51 kB
+dist/assets/SessionsView-Cts8UV47.js            8.36 kB │ gzip:   3.43 kB
+dist/assets/LoginView-BokymNYY.js               9.89 kB │ gzip:   3.19 kB
+dist/assets/WikiView-Dq1anTMW.js                9.96 kB │ gzip:   4.58 kB
+dist/assets/ModelsView-DHdlmmo7.js             10.48 kB │ gzip:   4.15 kB
+dist/assets/AppIcon-Dnbq9VWY.js                10.51 kB │ gzip:   3.56 kB
+dist/assets/KbOverviewView-Wf1EGmFU.js         12.32 kB │ gzip:   4.68 kB
+dist/assets/IntegrationsView-DlAzS2UU.js       12.39 kB │ gzip:   4.13 kB
+dist/assets/MainLayout-DezCdUFC.js             14.12 kB │ gzip:   5.61 kB
+dist/assets/DocsView-3vt6OrOQ.js               14.12 kB │ gzip:   5.23 kB
+dist/assets/ToolboxView-CyCJNtxz.js            15.02 kB │ gzip:   5.23 kB
+dist/assets/AgentsView-BRWZkT6I.js             24.40 kB │ gzip:   8.25 kB
+dist/assets/ChatView-Dz8HAEPp.js               34.50 kB │ gzip:  11.70 kB
+dist/assets/client-BMQOChdz.js                 50.42 kB │ gzip:  18.98 kB
+dist/assets/message-S48t_m0n.js               152.49 kB │ gzip:  56.09 kB
+dist/assets/TraeOfficeView-rVIU2ROs.js        761.67 kB │ gzip: 203.23 kB
+dist/assets/index-C3JGjRlr.js                 873.58 kB │ gzip: 278.57 kB
+
+[32m✓ built in 1.07s[39m
+powershell.exe : [33m[plugin builtin:vite-reporter] 
+所在位置 行:15 字符: 1439
++ ... ASE_URL=''; & powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([33m[plugin builtin:vite-reporter] :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeS
+plitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+== CI OK ==
