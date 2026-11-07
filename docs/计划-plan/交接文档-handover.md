@@ -3144,3 +3144,64 @@ $env:E2E_BASE_URL='http://127.0.0.1:5173'
 # 容器：先 build 再 up，勿 down（数据卷在宿主目录）
 docker compose build; docker compose up -d; docker compose ps
 ```
+
+## 62. v1.30.0 登录态迁至 sessionStorage（2026-11-07）
+
+### 62.1 一句话结论
+
+v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题：`zhiku_token`/`zhiku_user` 存在同源共享的 localStorage，且 axios 拦截器每次请求都从 localStorage 取 token。迁到 `sessionStorage` 后，同配置双标签可各持一个身份：员工登录不再顶掉管理员，管理员刷新仍是 `/admin/docs` + 管理 10 项 + 会话区 0。
+
+### 62.2 改动文件（前端存储层 + 既有 token/user 直读点）
+
+| 文件 | 改动 |
+|---|---|
+| `frontend/src/stores/auth.ts` | state 初始化 / `setAuth` / `logout` 改 `sessionStorage`；模块顶层幂等清理 `localStorage.zhiku_token`、`localStorage.zhiku_user` |
+| `frontend/src/api/client.ts` | 请求拦截器读 `sessionStorage`；401 清 `sessionStorage` 并跳 `/login` |
+| `frontend/src/router/index.ts` | `beforeEach` 读 `sessionStorage`（token/user 一处不落） |
+| `frontend/src/api/chat.ts` | 附件上传、流式请求两处 token 改 `sessionStorage` |
+| `frontend/src/views/TraeOfficeView.vue` | token 读取改 `sessionStorage` |
+| `frontend/src/views/admin/SpaceDetailView.vue` | token 读取改 `sessionStorage` |
+| `frontend/src/views/admin/UsersView.vue` | 当前用户 id 读取改 `sessionStorage` |
+| `frontend/src/views/ModelsView.vue`、`AgentsView.vue` | 角色判断改读 `sessionStorage.zhiku_user` |
+| `docker-compose.yml`、`Dockerfile`、`frontend/Dockerfile` | 镜像 tag 升 1.30.0 |
+| `README.md`、LLD、功能规格、测试用例、本文件 | 同步说明与用例 |
+
+> 排查方式：全仓 `grep zhiku_token|zhiku_user`，确认再无 localStorage 读写点；`zhiku_onboarding_done_v1`、`zhiku_sidebar_w`、`zhiku_thread` 等非认证键保持原存储不动。
+
+### 62.3 失效与清理口径
+
+1. 迁移后首次访问：`sessionStorage` 无 token → 守卫回 `/login`，登录表单正常渲染（不白屏）。
+2. 无效/过期 token：401 → 拦截器清 sessionStorage → `/login`。
+3. 旧 localStorage 键：启动即清（幂等），实测访问后 `localStorage.zhiku_token` / `zhiku_user` 均为 `null`。
+
+### 62.4 实测（真实 Playwright，dev 5173 与生产构建 8080 各一遍）
+
+| 场景 | 结果 |
+|---|---|
+| 同 context 双标签：admin 登录 → emp 登录 → admin 刷新 | `/admin/docs`、管理 10 项、员工 0 项、会话区 0、引导 0；`/admin/users` 可访问 |
+| 同标签刷新保持 | emp 仍 `/` + 7 项；admin 仍 `/admin/docs` |
+| 隔离 context 并发 | admin reload/切页与 emp 提问互不影响；emp 答完侧栏 13→14、active=1、URL 带 `thread` |
+| 越权 | admin 8 条员工路由全 → `/admin/docs`；emp 3 条管理路由全 → `/`；同时越权无放行/错判 |
+| 遗留 localStorage 假 token | 落 `/login`，两旧键被清空 |
+| 无效 session token | 落 `/login`，sessionStorage 被清空 |
+| 员工新会话 | 5173：12→13；8080：13→14；`data-active` 唯一 |
+
+### 62.5 Docker 状态（如实记录）
+
+- `docker ps` 连不上 `dockerDesktopLinuxEngine`；`com.docker.service` 为 Stopped，`Start-Service` 报权限不足（当前 shell 非管理员）。
+- 尝试 `Start-Process Docker Desktop`、`docker desktop start`：进程未驻留、引擎未起。
+- **容器未起，镜像未重建**。替代：`npm run build` 产物 `frontend/dist` 由临时静态服务器托管在 **8080**，`/api` 反代到 **18000**（uvicorn），双开脚本在该套环境全量复测通过；验证后服务保持运行。
+
+### 62.6 回归数字
+
+- pytest：**488 passed / 1 failed / 29 skipped**（234.21s）。失败项 `tests/test_agent_tools.py::test_local_tools_execute` — 实况天气断言 `"晴" in weather`，当日 Open-Meteo 返回「小雨」，属环境依赖、与本次改动无关（未放宽断言）。
+- 前端 build：`vue-tsc -b && vite build` 成功。
+- E2E：**29 passed**（56.63s）。
+- 行为硬指标：未改检索/判定/参数/判据，67/67、22/22、9/10、13/15 不受影响。
+
+### 62.7 已知边界
+
+- 复制标签页会继承 sessionStorage，两个复制页仍是同一身份；两个不同身份请在新标签分别登录，或用独立上下文/隐身窗口。
+- 关闭标签页即丢失登录态，需重新登录（换取双开不互斥）。
+- 登出只清当前标签页，不做跨标签同步登出。
+- 既有登录态迁移后全部失效，用户需重新登录一次。

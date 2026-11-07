@@ -80,7 +80,7 @@ export async function fetchRetrievalDefaults(): Promise<RetrievalDefaults> {
 export async function uploadChatAttachment(file: File): Promise<ChatAttachment> {
   const fd = new FormData()
   fd.append('file', file)
-  const token = localStorage.getItem('zhiku_token')
+  const token = sessionStorage.getItem('zhiku_token')
   const resp = await fetch('/api/chat/attachments', {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -107,7 +107,7 @@ export function chatStream(
   onSuggest?: (data: { questions?: string[] }) => void,
 ): AbortController {
   const controller = new AbortController()
-  const token = localStorage.getItem('zhiku_token')
+  const token = sessionStorage.getItem('zhiku_token')
 
   void (async () => {
     try {

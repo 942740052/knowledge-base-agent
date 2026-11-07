@@ -259,7 +259,7 @@ async function toggleVisibility(r: SpaceDoc) {
 // 下载走 fetch 带 Bearer（<a> 直链不会带 Authorization 头）
 async function download(r: SpaceDoc) {
   try {
-    const token = localStorage.getItem('zhiku_token') || ''
+    const token = sessionStorage.getItem('zhiku_token') || ''
     const resp = await fetch(`/api/docs/${encodeURIComponent(r.source)}/file`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })

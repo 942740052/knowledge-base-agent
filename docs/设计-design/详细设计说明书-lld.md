@@ -3427,3 +3427,37 @@ router.push({ name: 'chat' })
 
 **边界口径**：从已有会话发问——URL 已带 `thread`，`final` 只刷新列表，不重复回写；「新建会话但未发问」——后端会话记录由 `audit_node` 在问答时创建，未提问本就不该有条目，属设计如此。
 
+## 10 v1.30.0 登录态存储迁移：localStorage → sessionStorage（2026-11-07）
+
+> 只动前端存储层与既有 token 读取点。后端接口、检索链路、判定参数、判据、评测集口径零改动。
+
+### 10.1 问题与根因
+
+| # | 位置 | 事实 |
+|---|---|---|
+| 1 | `stores/auth.ts` | `setAuth` 把 `zhiku_token` / `zhiku_user` 写入 **localStorage**（同源多标签共享） |
+| 2 | `api/client.ts` 请求拦截器 | **每个请求**都从 localStorage 取 token，而非从 Pinia 取 |
+| 3 | 结果 | 同配置双标签下，后登录者覆盖前者；管理员标签页内存态短暂不变，但下一次请求已带员工 token，刷新即变成员工（`/admin/docs` → `/`，管理 10 项 → 员工 7 项） |
+
+### 10.2 设计
+
+| 位置 | 设计 | 说明 |
+|---|---|---|
+| `stores/auth.ts` | state 初始化、`setAuth`、`logout` 全部改用 `sessionStorage` | 标签页级隔离：同源不同标签各持一份登录态，刷新保留、关标签即失效 |
+| `api/client.ts` | 请求拦截器读 `sessionStorage`；401 清理 `sessionStorage` | 与 store 读同一存储，不存在一处 localStorage 一处 sessionStorage |
+| `router/index.ts` | `beforeEach` 读 `sessionStorage` | 无 token → `/login`（迁移后旧登录态自然失效，不白屏） |
+| `api/chat.ts`、`TraeOfficeView.vue`、`admin/SpaceDetailView.vue`、`admin/UsersView.vue`、`ModelsView.vue`、`AgentsView.vue` | 同步改读 `sessionStorage` | 既有 token/user 直读点，逐处收口，避免漏读旧存储 |
+| `stores/auth.ts` 模块顶层 | `localStorage.removeItem('zhiku_token' / 'zhiku_user')`，`try/catch` 包裹 | 启动即幂等清理遗留旧键；任何路径都不再读到 localStorage 里的旧 token |
+
+**失效路径**：
+
+1. 迁移后首次访问：`sessionStorage` 无 token → 守卫重定向 `/login`，登录表单正常渲染（非白屏）。
+2. 无效/过期 token：管理页首次接口 401 → 拦截器清 `sessionStorage` 并 `location.href='/login'`。
+3. 被清理的旧键：`localStorage` 中 `zhiku_token` / `zhiku_user` 为 `null`；`zhiku_onboarding_done_v1` 等非认证键保留（引导标记不属于登录态）。
+
+### 10.3 已知边界
+
+- **复制标签页**会继承 sessionStorage，两个复制页仍是同一身份；需要两个不同身份时请用「新标签页各自登录」或独立浏览器上下文/隐身窗口。
+- 关闭标签页即丢失登录态，需重新登录——这是标签页级隔离的直接代价，换取双开互不顶号。
+- 前端无「跨标签同步登出」：登出只清当前标签页。
+

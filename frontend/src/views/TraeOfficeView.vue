@@ -649,7 +649,7 @@ async function fetchStats() {
     const arr = Array.isArray(d) ? d : (d?.items || d?.data || d?.list)
     return Array.isArray(arr) ? arr.length : 0
   }
-  const token = localStorage.getItem('zhiku_token')
+  const token = sessionStorage.getItem('zhiku_token')
   const get = async (url: string) => {
     try {
       const r = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} })

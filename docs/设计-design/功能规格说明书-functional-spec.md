@@ -1328,4 +1328,34 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 - 员工：导航 7 项、默认页 `/` 不变；访问 `/admin/docs`、`/admin/users`、`/toolbox` 均回 `/`。
 - E2E `tests/e2e/test_frontend_roles.py` 11 条全绿；全量 E2E 29 passed。
 
+## 18 v1.30.0 双开登录态隔离（2026-11-07）
+
+> 定位：只改前端登录态存储与既有读取点，不改后端与问答链路。
+
+### 18.1 需求
+
+1. 同一浏览器配置下打开两个标签页，一个登管理员、一个登员工，两端可**同时在线且互不干扰**。
+2. 员工标签页登录后，管理员标签页刷新**不得**被顶成员工；管理员仍落在 `/admin/docs`、管理导航 10 项、会话区 0。
+3. 同标签刷新保持登录：员工刷新仍在 `/`（员工 7 项），管理员刷新仍在 `/admin/docs`。
+4. 既有 localStorage 旧登录态清理后失效，用户重新登录；失效时必须落到登录页，不得白屏或静默失败。
+5. 角色可见范围、越权拦截、会话入列高亮等 v1.29.0 行为全部保持。
+
+### 18.2 规格
+
+| 项 | 规格 |
+|---|---|
+| 存储介质 | `sessionStorage`（`zhiku_token` / `zhiku_user`），与 `localStorage` 不混用 |
+| 旧键清理 | 应用启动时幂等移除 `localStorage.zhiku_token` / `localStorage.zhiku_user` |
+| 无 token | 守卫重定向 `/login` |
+| 401 | 清 `sessionStorage` 登录态并跳 `/login` |
+| 生命周期 | 刷新保留；关闭标签页失效；复制标签页继承（同一身份） |
+| 非认证键 | `zhiku_onboarding_done_v1`、`zhiku_sidebar_w`、`zhiku_thread` 等保持原存储，不迁移 |
+
+### 18.3 验收
+
+- 双标签（同一 context）：员工登录后管理员刷新 → `/admin/docs` + 管理 10 项 + 会话区 0 + `/admin/users` 可访问；员工刷新 → `/` + 员工 7 项。
+- 隔离上下文：并发操作互不污染；越权双向拦截结果与 v1.29.0 一致。
+- 遗留 `localStorage` 假 token 启动 → `/login` 且两个旧键被清空。
+- 无效 session token → 401 → `/login` 且 sessionStorage 登录态被清空。
+
 

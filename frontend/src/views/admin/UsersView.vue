@@ -103,7 +103,7 @@ import AppIcon from '../../components/AppIcon.vue'
 import PageHeader from '../../components/PageHeader.vue'
 
 const users = ref<any[]>([])
-const meId = Number(JSON.parse(localStorage.getItem('zhiku_user') || '{}')?.id || 0)
+const meId = Number(JSON.parse(sessionStorage.getItem('zhiku_user') || '{}')?.id || 0)
 
 const adminCount = computed(() => users.value.filter((u) => u.role === 'admin').length)
 const employeeCount = computed(() => users.value.filter((u) => u.role !== 'admin').length)

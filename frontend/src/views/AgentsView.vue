@@ -490,7 +490,7 @@ const docs = ref<any[]>([])
 const models = ref<any[]>([])
 const catalog = ref<any>({ modes: [], agent_types: [], tools: [], skills: [] })
 const isAdmin = (() => {
-  try { return JSON.parse(localStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
+  try { return JSON.parse(sessionStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
   catch { return false }
 })()
 

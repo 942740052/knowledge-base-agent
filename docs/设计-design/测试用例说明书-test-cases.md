@@ -1841,3 +1841,24 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-053-09 行为硬指标不变 | main 89 + H 10 + L 15（未重跑，链路未触及） | 67/67、22/22、9/10、13/15 | 未受影响（本轮未改检索/判定/参数/判据，依据见 LLD §9 改动文件清单） |
 
 > 执行汇总（2026-11-06，v1.29.0）：全量 **489 passed / 29 skipped**（252.14s）；`npm run build` 成功；E2E **29 passed**（57.29s，其中角色/会话新增 11 条）。E2E 账号：`e2e_emp` 覆盖员工侧全部用例；`e2e_admin` 仅用于 11 条管理侧用例（管理员落地页 1、员工路由拦截 8、工具箱归位 1、评测集管理页 1）。
+
+## 52 v1.30.0 双开登录态隔离（TC-054）
+
+> 层级选择：登录态共享是浏览器存储语义问题，静态推断不可信，必须用真实浏览器多标签/多上下文驱动验证；同一套脚本在 dev（5173）与生产构建（8080 + API 18000）各跑一遍，确认不是只在 dev 成立。
+
+| 用例 | 输入 / 操作 | 预期 | 结果 |
+|---|---|---|---|
+| TC-054-01 双标签管理员不被顶号 | 同一 context 标签 1 登 `e2e_admin` → 标签 2 登 `e2e_emp` → 标签 1 刷新 | 标签 1 仍 `/admin/docs`；管理导航 10 项、员工导航 0 项、会话区 0、引导 0 | 通过（A4 快照：`path=/admin/docs`、admin_nav=10、emp_nav=0、sess_area=0、guide=0） |
+| TC-054-02 双标签管理员管理页可访问 | 上一步后标签 1 `goto /admin/users` | 最终 pathname `/admin/users`，`.pg-stats` 渲染 | 通过（`A5`：`/admin/users`） |
+| TC-054-03 员工侧刷新保持 | 标签 2 刷新 | 仍 `/`、员工导航 7 项、管理组 0、会话区 1 | 通过（`A.emp_after_reload`：`/`、7、0） |
+| TC-054-04 员工新会话入列高亮 | 双开状态下员工提问 | 答完 URL 带 `thread`、侧栏 +1、`data-active` 唯一 | 通过（5173：12→13；8080：13→14；active=1） |
+| TC-054-05 隔离上下文并发无污染 | 两 context 分别登录；员工提问期间管理员刷新并切 `/admin/users` | 管理员 `path`/导航/会话区不变；员工计数与 `thread` 不受影响 | 通过（管理员 reload 后 `/admin/docs`、10 项、sess_area=0；员工 13→14） |
+| TC-054-06 管理员越权 8 条 | admin 依次 `goto` 员工 8 条路由 | 全部重定向 `/admin/docs` | 通过（8/8） |
+| TC-054-07 员工越权 3 条 | emp 依次 `goto` `/admin/docs`、`/admin/users`、`/toolbox` | 全部重定向 `/` | 通过（3/3） |
+| TC-054-08 同时越权 | admin→`/agents` 与 emp→`/admin/docs` 并发 | 各自回落到 `/admin/docs` / `/`，角色不串 | 通过 |
+| TC-054-09 遗留 localStorage 旧键 | 预置 `localStorage.zhiku_token/zhiku_user` 后访问 `/admin/docs` | 落 `/login`（表单可见），两个旧键被清空 | 通过（`landed_login=true`、`ls_token=null`、`ls_user=null`） |
+| TC-054-10 无效/过期 token | 预置无效 `sessionStorage` token 后访问 `/admin/docs` | 401 → `/login`（非白屏），sessionStorage 登录态被清空 | 通过（`path=/login`、`ss_token=null`） |
+| TC-054-11 全量回归 | `pytest -q` / `npm run build` / `run_e2e.ps1` | pytest 与 build 与 E2E 全绿 | pytest **488 passed / 1 failed / 29 skipped**（234.21s，失败项 `test_local_tools_execute` 为实况天气断言「晴」当日返回「小雨」，环境依赖、与本轮改动无关）；build 成功；E2E **29 passed**（56.63s） |
+| TC-054-12 生产构建同场景 | 8080（`frontend/dist` + `/api` 反代 18000）重跑 TC-054-01~10 | 与 dev 一致 | 通过（Docker 引擎不可用，生产构建替代；容器未起） |
+
+> 执行汇总（2026-11-07，v1.30.0）：dev 5173 与生产构建 8080 两套双开脚本各 1 次全通过；pytest 488 passed / 1 failed（实况天气环境依赖）/ 29 skipped；build 成功；E2E 29 passed。账号：`e2e_admin` / `e2e_emp`，密码取自 `tests/e2e/e2e_helpers.py` 的 `USERS`，未重置任何密码。

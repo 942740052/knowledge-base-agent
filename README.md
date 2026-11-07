@@ -233,6 +233,7 @@ docker compose down                            # 停止并移除容器（数据�
 - **藏 + 拦**：员工侧路由（`/`、`/agents`、`/artifacts`、`/kb-overview`、`/knowledge-search`、`/wiki`、`/office`、`/sessions`）均带 `meta.employee`，管理员直接输入 URL 会被 `router.beforeEach` 重定向到 `/admin/docs`；管理侧路由带 `meta.admin`，员工访问回 `/`。
 - **无后门**：不提供「去员工端」入口，也不做预览式聊天；管理员要体验问答须用员工账号登录。
 - **落地页理由**：文档管理是知识入库运维的起点（文档不入库，问答/知识库空间/评测都无从谈起），也是管理员最高频动作。
+- **登录态存储（v1.30.0）**：`zhiku_token` / `zhiku_user` 存 `sessionStorage`（标签页级隔离），同浏览器两个标签可各持一个身份；localStorage 旧键在启动时幂等清理。
 - 实现位置：`frontend/src/router/index.ts`（`ADMIN_HOME` + 守卫）、`frontend/src/layouts/MainLayout.vue`（条件渲染）、`frontend/src/views/LoginView.vue`（登录跳转）、`frontend/src/components/CommandPalette.vue`（命令分流）。
 
 ## 六、当前成果（截至 v0.8.0）
@@ -282,6 +283,14 @@ docker compose down                            # 停止并移除容器（数据�
 详见 [长期计划](docs/计划-plan/长期计划-long-plan.md)、[毕设周期](docs/计划-plan/毕设周期-schedule.md)、[TodoList](docs/计划-plan/TodoList.md)。
 
 ## 版本历史
+
+### v1.30.0 —— 登录态迁至 sessionStorage（同浏览器双标签可双身份在线）（2026-11-07）
+
+- **问题**：v1.29.0 双端双开实测发现同配置双标签会话互斥——`zhiku_token`/`zhiku_user` 存 localStorage，且 axios 每个请求都从 localStorage 取 token，后登录者覆盖前者；管理员标签一刷新即被顶成员工（`/admin/docs` → `/`，管理 10 项 → 员工 7 项）
+- **改动**：`stores/auth.ts`、`api/client.ts`、`router/index.ts`、`api/chat.ts`、`TraeOfficeView.vue`、`admin/SpaceDetailView.vue`、`admin/UsersView.vue`、`ModelsView.vue`、`AgentsView.vue` 统一改读写 `sessionStorage`；`auth.ts` 启动时幂等清理 localStorage 旧键；无效/过期 token 由 401 清登录态并跳 `/login`（不白屏）
+- **实测（dev 5173 + 生产构建 8080/API 18000 两套）**：同配置双标签管理员刷新仍 `/admin/docs` + 管理 10 项 + 会话区 0，`/admin/users` 可访问；员工刷新仍 `/` + 员工 7 项；隔离上下文并发互不污染；越权双向逐条拦截；员工新会话答完入列且唯一高亮
+- **回归**：pytest **488 passed / 1 failed / 29 skipped**（234.21s，失败项为实况天气断言「晴」当日返回「小雨」，环境依赖、与本次改动无关）、`npm run build` 成功、E2E **29 passed**（56.63s）
+- **环境说明**：本机 Docker Desktop 服务无法启动（需管理员权限），8080/18000 用生产构建 + `/api` 反代复测，容器未起
 
 ### v1.29.0 —— 角色信息架构分离 + 侧栏会话刷新修复（2026-11-06）
 

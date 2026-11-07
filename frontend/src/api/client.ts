@@ -4,9 +4,9 @@ import { ElMessage } from 'element-plus'
 
 const api = axios.create({ baseURL: '/api', timeout: 60000 })
 
-// 请求拦截器：带 token
+// 请求拦截器：带 token（v1.30.0：与 auth store 同为 sessionStorage）
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('zhiku_token')
+  const token = sessionStorage.getItem('zhiku_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -17,8 +17,8 @@ api.interceptors.response.use(
   (err) => {
     const status = err.response?.status
     if (status === 401) {
-      localStorage.removeItem('zhiku_token')
-      localStorage.removeItem('zhiku_user')
+      sessionStorage.removeItem('zhiku_token')
+      sessionStorage.removeItem('zhiku_user')
       if (!location.pathname.startsWith('/login')) location.href = '/login'
     } else {
       ElMessage.error(err.response?.data?.detail || err.message || '请求失败')

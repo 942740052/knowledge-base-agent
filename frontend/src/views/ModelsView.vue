@@ -194,7 +194,7 @@ const effectiveSource = computed(() => {
   return ''
 })
 const isAdmin = (() => {
-  try { return JSON.parse(localStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
+  try { return JSON.parse(sessionStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
   catch { return false }
 })()
 

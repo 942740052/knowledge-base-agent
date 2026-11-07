@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: kb-agent-backend:1.29.0
+    image: kb-agent-backend:1.30.0
     ports:
       - "18000:8000"
     # 密钥与模型配置只在运行时注入，不写进镜像
@@ -29,7 +29,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    image: kb-agent-frontend:1.29.0
+    image: kb-agent-frontend:1.30.0
     ports:
       - "8080:80"
     depends_on:

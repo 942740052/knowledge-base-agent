@@ -1,4 +1,4 @@
-# 企业知识库 Agent —— 前端镜像（v1.29.0）
+# 企业知识库 Agent —— 前端镜像（v1.30.0）
 # 多阶段：Node 构建静态资源 → nginx 托管并反代 /api 到 backend。
 FROM node:20-alpine AS build
 
