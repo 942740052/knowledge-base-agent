@@ -188,7 +188,8 @@ route: h.refused ? 'refuse'
 ## 9. 版本与 Git
 
 - 版本：**v1.36.0**（本轮有前端代码改动 + 报告 + 文档同步）。
-- 三重备份：commit / `backup/v1.36.0` / annotated tag `v1.36.0`，均推 Gitee 并 `ls-remote` 核对（哈希见提交记录）。
+- 主提交：`23992e9`（`fix(frontend): 历史回放不再把无引用回答标为知识库依据，附联网兜底审计报告 (v1.36.0)`）。
+- 三重备份：commit / `backup/v1.36.0` / annotated tag `v1.36.0`，均推 Gitee 并 `ls-remote` 核对；tag 指向包含本报告中哈希补充的最终提交。
 
 ---
 
