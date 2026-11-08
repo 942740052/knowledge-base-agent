@@ -1426,5 +1426,45 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 - 证据：`docs/审查-review/v1.32.0-ttft/report.md`、`logs/ttft_ab1_run.log`、`logs/ttft_rerankab_run.log`、`logs/ttft_paralab_run.log`、`logs/ttft_cacheab_run.log`、`logs/embed_probe.log`、`logs/skip_rule_check.log`。
 - 未验证：生产端到端 TTFT（基准复用固定图，不含每请求约 1.19 s 的 BM25 语料重建）；生产流量下的缓存命中率；并发下跳过比例。
 
+## 21 v1.33.0 BM25 索引缓存（FR-056，2026-11-08）
+
+### 21.1 目标与边界
+
+把「每请求重建 BM25 索引」改为**进程内缓存**，只动检索层与索引写入后的失效点；**不改**拒答阈值 / 判据口径、不缩题、不换数据集、不动 rerank 候选数。`load_corpus` 复用、图实例复用、`embed_query` LRU、rerank 候选数调参**均不在本轮范围**。
+
+### 21.2 缓存对象与键
+
+| 缓存对象 | 说明 | 重建耗时（2532 块实测） |
+| --- | --- | --- |
+| BM25 主索引 | 长/短问法共用 | 2742 ms |
+| 短问法标题索引 | ≤12 字时使用（文件名 + 章节路径 + 正文） | 2818 ms |
+| 术语对照表 | 「英文（中文）」括注 | 104 ms |
+
+键 = `(kind, collection 名, 文档数, sorted(visible), top_k, 分词配置签名, 语料内容指纹)`。语料指纹为 blake2b-128，覆盖全部 metadata + 正文 + 分词配置；**不使用 `id()`**。
+
+### 21.3 失效策略
+
+- **主动清理**：全量重建、入库、删除文档、重置集合、切片编辑后调用 `invalidate_bm25_cache(reason)` 清空；
+- **键天然变化**：切换知识库、`@mention` 可见范围变化、跨进程写入、未走上述路径的改动，由 collection 名 / visible / 内容指纹变化自然换键，不会命中旧索引。
+
+### 21.4 开关与容量
+
+| 环境变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `BM25_CACHE_ENABLED` | `1` | `0/false/off/no` 关闭；关闭后每次重建，与 v1.32.0 行为**逐字节等价** |
+| `BM25_CACHE_MAX_ENTRIES` | `6` | LRU 上限，最小 1；6 项 ≈ 2 套「知识库 + 可见范围」组合 |
+
+### 21.5 实测结论
+
+- 真实 HTTP/SSE TTFT（N=12/组，预热 1 次，开/关交替，无剔除）：短问法 p50 **3794.6 → 8131.8 ms**（开启 vs 关闭，**−4337.2 ms**）；长问法 p50 **3660.6 → 5249.1 ms**（**−1588.5 ms**）。
+- 四条基线开启 / 关闭一致：正向 **67/67**、负向 **22/22**、H **9/10**、L **14/15**。
+- 内存：单套 heap 约 29.6 MB（主 12.6 + 标题 17.0）；服务器 RSS +72.6 MB；LRU 上限 6 项。
+- 新增 `tests/test_bm25_cache.py` 6 条：冷启动、入库可见、删除不可见、切库/visible 不串库、开关输出等价、并发交错。
+
+### 21.6 证据与未验证项
+
+- 证据：`docs/审查-review/v1.33.0-bm25-cache/report.md`、`logs/_bm25_cache_bench.out.txt`、`logs/_bm25_mem_probe.out.txt`、`logs/_ttft_http_bench.out.txt`、`logs/eval_*_v1330_{on,off}.log`。
+- 未验证：多 worker / 多副本部署下的内存与收益；空语料（`_build_bm25([])`）报错为既有行为，未在本轮处理。
+
 
 

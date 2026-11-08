@@ -15,6 +15,10 @@ import sys
 
 from langchain_core.documents import Document
 
+# v1.33.0：向量库变更后主动清理 BM25 缓存（入库/删除/重建均经过本模块）。
+# hybrid 不反向依赖 document，顶层导入无循环。
+from retrieval.hybrid import invalidate_bm25_cache
+
 
 def _chroma_class():
     """惰性导入 langchain-chroma，避免包未装时其他模块受牵连。"""
@@ -119,6 +123,7 @@ def build_index(
         persist_directory=persist_dir,
         collection_metadata=HNSW_METADATA,
     )
+    invalidate_bm25_cache("build_index")
 
 
 def add_documents(
@@ -189,6 +194,7 @@ def add_documents(
                 persist_directory=persist_dir,
                 collection_metadata=HNSW_METADATA,
             )
+    invalidate_bm25_cache("add_documents")
     return {"added": len(chunks), "updated": updated, "created": created}
 
 
@@ -230,6 +236,7 @@ def delete_by_source(source: str, collection_name: str, persist_dir: str, embedd
     ids = got.get("ids", [])
     if ids:
         collection.delete(ids)
+        invalidate_bm25_cache("delete_by_source")
     return len(ids)
 
 
@@ -266,3 +273,4 @@ def reset_collection(collection_name: str, persist_dir: str) -> None:
         collection_name=collection_name,
         persist_directory=persist_dir,
     ).delete_collection()  # langchain-chroma 1.x 顶层方法；不存在时静默
+    invalidate_bm25_cache("reset_collection")

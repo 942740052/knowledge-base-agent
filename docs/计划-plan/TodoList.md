@@ -658,6 +658,20 @@
 - [x] 文档同步：功能规格 §20、LLD §12、测试用例 §55、交接 §65、README 版本历史、数据库设计 §6.5、审查报告 `docs/审查-review/v1.32.0-ttft/`、本 TodoList
 - [x] 临时脚本与临时数据集清理（`logs/_tmp_*.py`），证据日志保留且被 `logs/` 整体 gitignore
 
+## 版本记录 v1.33.0（2026-11-08）：BM25 索引缓存（TTFT 优化第二步）
+
+- [x] 问题证据复核：短问法每请求 `_build_bm25` 2 次（主 2742 ms + 标题 2818 ms）；旧键 `(id(docs), len(docs))` 3 次同路径请求**零命中**，且存在 `id()` 地址复用误命中旧语料风险
+- [x] 实现：`src/retrieval/hybrid.py` 新增 `bm25_main` / `bm25_title` / `glossary` 进程内缓存；键 = `(kind, collection 名, 文档数, sorted(visible), top_k, 分词签名, blake2b-128 语料指纹)`，**彻底移除 `id()`**
+- [x] 开关与上限：`BM25_CACHE_ENABLED`（默认 1）、`BM25_CACHE_MAX_ENTRIES`（默认 6，最小 1，LRU）；关闭后与 v1.32.0 行为逐字节等价
+- [x] 失效：`build_index` / `add_documents` / `delete_by_source` / `reset_collection` / `update_chunk` 主动 `invalidate_bm25_cache`；切库 / visible / 跨进程写入靠键天然变化
+- [x] 新增 `tests/test_bm25_cache.py` 6 条：冷启动命中、入库可见、删除不可见、切库/visible 不串库、开关输出等价、2 查询 + 1 入库并发交错 → **6 passed**
+- [x] 真实 HTTP/SSE TTFT（N=12/组，预热 1，开/关交替，无剔除）：短问法 p50 **3794.6 vs 8131.8 ms（−4337.2）**；长问法 p50 **3660.6 vs 5249.1 ms（−1588.5）**
+- [x] 四条基线开/关一致：正向 67/67、负向 22/22、H 9/10、L 14/15
+- [x] 内存：`tracemalloc` 主 12.6 MB + 标题 17.0 MB；服务器 RSS **525.0 vs 452.4 MB**（+72.6）；指纹 52–61 ms/次
+- [x] 全量回归：pytest **498 passed / 29 skipped**（401.27 s）、前端 build 退出码 0、E2E **29 passed**（81.53 s，跑完停服务）
+- [x] 文档同步：功能规格 §21、LLD §13、测试用例 §56、交接 §66、README 版本历史、审查报告 `docs/审查-review/v1.33.0-bm25-cache/report.md`、本 TodoList；数据库设计不涉及
+- [x] 未做（授权边界）：`load_corpus` 复用、图实例复用、`embed_query` LRU、rerank 候选数调参；拒答阈值 / 判据 / 题集 / 数据集未改
+
 
 ## 经验沉淀
 

@@ -13,8 +13,12 @@
 调用方按口径选择拒答阈值（rerank_refuse_threshold / effective_refuse_threshold）。
 """
 
+import hashlib
+import os
 import re
+import threading
 import time
+from collections import OrderedDict
 
 import requests
 from langchain_core.documents import Document
@@ -73,6 +77,140 @@ def _build_bm25(docs: list[Document], top_k: int):
     )
 
 
+# ===== BM25 索引缓存（v1.33.0）=====
+# 背景：BM25 主索引（2532 块约 0.84s/次）与短问法标题索引（约 1.2s/次）原先
+# 按请求重建；旧标题缓存以 (id(docs), len(docs)) 作键——语料列表每请求新建，
+# 地址不可能复用，实测命中率恒 0（且 Python 地址复用可能误命中旧语料）。
+# 现改为「collection 名 + 文档数 + 语料内容指纹 + visible 范围 + 分词配置」稳定键，
+# 入库/删除/切库/重建后「键天然变化」+ indexer 侧主动清理双保险。
+BM25_CACHE_ENABLED_ENV = "BM25_CACHE_ENABLED"
+BM25_CACHE_MAX_ENTRIES_ENV = "BM25_CACHE_MAX_ENTRIES"
+# 默认容量 6：单语料最多占 3 项（主索引 / 标题索引 / 术语表），
+# 即约两套「知识库 + 可见范围」组合常驻；超出按 LRU 淘汰，不会无限增长。
+_DEFAULT_CACHE_MAX_ENTRIES = 6
+# 分词/停用词配置变化必须让旧索引失效——配置口径升级版本号即可。
+_TOKENIZER_SIGNATURE = "jieba-default-dict|filter-space|v1"
+
+_CACHE_LOCK = threading.Lock()
+_BM25_CACHE: "OrderedDict[tuple, object]" = OrderedDict()
+_CACHE_STATS = {"hit": 0, "miss": 0, "evict": 0, "invalidate": 0}
+
+
+def bm25_cache_enabled() -> bool:
+    """环境变量开关（默认开）；关掉后每次重建，输出与旧实现逐字节一致。"""
+    return os.getenv(BM25_CACHE_ENABLED_ENV, "1").strip().lower() not in (
+        "0", "false", "off", "no",
+    )
+
+
+def _cache_capacity() -> int:
+    try:
+        return max(1, int(os.getenv(
+            BM25_CACHE_MAX_ENTRIES_ENV, _DEFAULT_CACHE_MAX_ENTRIES)))
+    except (TypeError, ValueError):
+        return _DEFAULT_CACHE_MAX_ENTRIES
+
+
+def bm25_cache_stats() -> dict:
+    """缓存计数快照（测试与诊断用；不含命中内容）。"""
+    with _CACHE_LOCK:
+        return {**_CACHE_STATS, "entries": len(_BM25_CACHE),
+                "capacity": _cache_capacity()}
+
+
+def reset_bm25_cache_stats() -> None:
+    with _CACHE_LOCK:
+        for key in _CACHE_STATS:
+            _CACHE_STATS[key] = 0
+
+
+def invalidate_bm25_cache(reason: str = "") -> int:
+    """主动清理（入库/删除/切片编辑/重建索引后调用）。返回清理条数。"""
+    with _CACHE_LOCK:
+        removed = len(_BM25_CACHE)
+        _BM25_CACHE.clear()
+        _CACHE_STATS["invalidate"] += 1
+    if removed:
+        logger.info("BM25 缓存已清理（%s）：%d 项", reason or "manual", removed)
+    return removed
+
+
+def _collection_names(collections) -> tuple:
+    """collection 名签名（区分知识库来源；取不到名时用 anonymous 占位）。"""
+    names = []
+    for coll in collections or []:
+        inner = getattr(coll, "_collection", None)
+        name = getattr(inner, "name", None) or getattr(coll, "name", None)
+        names.append(str(name) if name else "anonymous")
+    return tuple(names)
+
+
+def corpus_fingerprint(docs: list[Document]) -> str:
+    """语料内容指纹：全部 metadata + 正文 + 分词配置。
+
+    用内容摘要而非 mtime/size：Chroma 文档不带文件 mtime，且内容哈希能
+    识别「同大小同时间」的编辑；内容或元数据任何字节变化必然换键。
+    """
+    h = hashlib.blake2b(digest_size=16)
+    h.update(_TOKENIZER_SIGNATURE.encode("utf-8"))
+    for doc in docs:
+        meta = doc.metadata or {}
+        for k in sorted(meta):
+            h.update(str(k).encode("utf-8", "replace"))
+            h.update(b"=")
+            h.update(str(meta[k]).encode("utf-8", "replace"))
+            h.update(b"\x1f")
+        body = doc.page_content.encode("utf-8", "replace")
+        h.update(str(len(body)).encode("ascii"))
+        h.update(b"\x1f")
+        h.update(body)
+        h.update(b"\x1e")
+    return h.hexdigest()
+
+
+def _cache_key(kind: str, docs: list[Document], top_k: int, collections=None,
+               visible=None, fingerprint: str | None = None) -> tuple:
+    return (
+        kind,
+        _collection_names(collections),
+        len(docs),
+        tuple(sorted(visible)) if visible is not None else None,
+        top_k,
+        _TOKENIZER_SIGNATURE,
+        fingerprint or corpus_fingerprint(docs),
+    )
+
+
+def _cache_get_or_build(key: tuple, builder):
+    """命中返回缓存；未命中锁外构建后写入，超容量按 LRU 淘汰。"""
+    if not bm25_cache_enabled():
+        return builder()
+    with _CACHE_LOCK:
+        cached = _BM25_CACHE.get(key)
+        if cached is not None:
+            _BM25_CACHE.move_to_end(key)
+            _CACHE_STATS["hit"] += 1
+            return cached
+        _CACHE_STATS["miss"] += 1
+    value = builder()  # 锁外构建：建索引秒级，持锁会串行化并发请求
+    with _CACHE_LOCK:
+        _BM25_CACHE[key] = value
+        _BM25_CACHE.move_to_end(key)
+        while len(_BM25_CACHE) > _cache_capacity():
+            _BM25_CACHE.popitem(last=False)
+            _CACHE_STATS["evict"] += 1
+    return value
+
+
+def _bm25_index(docs: list[Document], top_k: int, collections=None,
+                visible=None, fingerprint: str | None = None):
+    """BM25 主索引（稳定键缓存；开关关闭时等价旧实现：每次重建）。"""
+    if not bm25_cache_enabled():
+        return _build_bm25(docs, top_k)
+    key = _cache_key("bm25_main", docs, top_k, collections, visible, fingerprint)
+    return _cache_get_or_build(key, lambda: _build_bm25(docs, top_k))
+
+
 # 短问法查询扩展（v1.31.1，只动检索层）
 # 背景：语料扩容（45 → 2532 块）后，两条正向题掉分——正确答案块的重排裸分很高
 # （「简历文件应该怎么命名？」0.836、「Agent 是什么？」0.973），却因单通道只排到
@@ -90,8 +228,6 @@ _LATIN_TERM_RE = re.compile(r"[A-Za-z][A-Za-z0-9+._-]{1,}")
 _GLOSS_RE = re.compile(
     r"([A-Za-z][A-Za-z0-9+._-]{1,20})\s*[（(]([\u4e00-\u9fa5]{2,10})[)）]"
 )
-_TITLE_INDEX_CACHE: dict[tuple[int, int], object] = {}
-_GLOSSARY_CACHE: dict[tuple[int, int], dict[str, str]] = {}
 
 
 def _keyword_query(query: str) -> str:
@@ -115,40 +251,41 @@ def _title_augmented(docs: list[Document]) -> list[Document]:
     return augmented
 
 
-def _title_index(docs: list[Document], top_k: int, cache: bool = True):
-    """标题通道 BM25（按语料对象缓存，避免逐题重建）。"""
-    key = (id(docs), len(docs))
-    if cache:
-        cached = _TITLE_INDEX_CACHE.get(key)
-        if cached is not None:
-            return cached
-    retriever = _build_bm25(_title_augmented(docs), top_k)
-    if cache:
-        _TITLE_INDEX_CACHE[key] = retriever
-    return retriever
+def _title_index(docs: list[Document], top_k: int, cache: bool = True,
+                 collections=None, visible=None,
+                 fingerprint: str | None = None):
+    """标题通道 BM25（稳定键缓存，避免逐题重建 ~1.2s）。"""
+    if not cache or not bm25_cache_enabled():
+        return _build_bm25(_title_augmented(docs), top_k)
+    key = _cache_key("bm25_title", docs, top_k, collections, visible, fingerprint)
+    return _cache_get_or_build(
+        key, lambda: _build_bm25(_title_augmented(docs), top_k))
 
 
-def _glossary(docs: list[Document], cache: bool = True) -> dict[str, str]:
-    """从语料「英文（中文）」括注提取术语对照表（默认按语料对象缓存）。"""
-    key = (id(docs), len(docs))
-    if cache:
-        cached = _GLOSSARY_CACHE.get(key)
-        if cached is not None:
-            return cached
+def _glossary(docs: list[Document], cache: bool = True, collections=None,
+              visible=None, fingerprint: str | None = None) -> dict[str, str]:
+    """从语料「英文（中文）」括注提取术语对照表（稳定键缓存）。"""
+    if not cache or not bm25_cache_enabled():
+        return _build_glossary(docs)
+    key = _cache_key("glossary", docs, 0, collections, visible, fingerprint)
+    return _cache_get_or_build(key, lambda: _build_glossary(docs))
+
+
+def _build_glossary(docs: list[Document]) -> dict[str, str]:
     table: dict[str, str] = {}
     for doc in docs:
         for latin, chinese in _GLOSS_RE.findall(doc.page_content):
             table.setdefault(latin.lower(), chinese)
-    if cache:
-        _GLOSSARY_CACHE[key] = table
     return table
 
 
 def _glossary_extended_queries(
-    query: str, docs: list[Document], cache: bool = True
+    query: str, docs: list[Document], cache: bool = True, collections=None,
+    visible=None, fingerprint: str | None = None,
 ) -> list[str]:
     """按语料术语对照扩展短问法（如「Agent 是什么？」→「Agent 是什么？ 智能体」）。"""
-    glossary = _glossary(docs, cache=cache)
+    glossary = _glossary(docs, cache=cache, collections=collections,
+                         visible=visible, fingerprint=fingerprint)
     extras = []
     for term in dict.fromkeys(_LATIN_TERM_RE.findall(query)):
         chinese = glossary.get(term.lower())
@@ -167,7 +304,9 @@ def build_hybrid_ctx(collection, cfg):
         return None, None
     corpus = load_corpus(collection)
     logger.info("混合检索上下文就绪：BM25 语料 %d 块", len(corpus))
-    return corpus, _build_bm25(corpus, cfg.hybrid_candidate_k)
+    # v1.33.0：主索引走稳定键缓存（同一语料跨请求复用，节省约 0.84s/请求）
+    return corpus, _bm25_index(
+        corpus, cfg.hybrid_candidate_k, collections=[collection])
 
 
 def bm25_search(query: str, docs: list[Document], top_k: int) -> list[Document]:
@@ -353,25 +492,44 @@ def hybrid_retrieve(query, collection, cfg,
                 doc for doc, _ in search_with_score(
                     query, collection, cfg.hybrid_candidate_k, visible)
             ]
-        # BM25 通道：语料按 visible 预过滤，避免未授权块进入 RRF 融合
+        # BM25 通道：语料按 visible 预过滤，避免未授权块进入 RRF 融合。
+        # v1.33.0：主索引/标题索引/术语表统一走稳定键缓存；visible 范围进键，
+        # 不同可见范围不会串库（键天然不同）。
         if visible is not None:
             corpus = [d for d in all_docs if d.metadata.get("source") in visible]
-            retriever = _build_bm25(corpus, cfg.hybrid_candidate_k)
         else:
             corpus = all_docs
-            retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
+        coll_scope = collections or ([collection] if collection is not None else [])
+        # 指纹只算一次：主索引需要（visible 过滤 / 无预构建索引）或短问法扩展需要。
+        # 单库长问法的预构建索引已在 build_hybrid_ctx 算过键，这里不重复哈希。
+        is_short = len(query.strip()) <= SHORT_QUERY_MAX_CHARS
+        need_fp = bm25_cache_enabled() and (
+            visible is not None or bm25_retriever is None or is_short)
+        corpus_fp = corpus_fingerprint(corpus) if need_fp else None
+        if visible is not None:
+            retriever = _bm25_index(
+                corpus, cfg.hybrid_candidate_k, collections=coll_scope,
+                visible=visible, fingerprint=corpus_fp)
+        else:
+            retriever = bm25_retriever or _bm25_index(
+                corpus, cfg.hybrid_candidate_k, collections=coll_scope,
+                visible=None, fingerprint=corpus_fp)
         bm25_hits = retriever.invoke(query)
         # 短问法扩展通道（v1.31.1，仅检索层）：标题通道 + 术语对照扩展。
         # 候选池上限不变（仍按 hybrid_candidate_k × 2 截断），只是让被 16 名
         # 门槛挡住的正确块有机会进入重排。
         extra_channels: list[list[Document]] = []
-        if len(query.strip()) <= SHORT_QUERY_MAX_CHARS:
+        if is_short:
             extra_channels.append(
-                _title_index(corpus, cfg.hybrid_candidate_k, cache=visible is None)
-                .invoke(_keyword_query(query))
+                _title_index(
+                    corpus, cfg.hybrid_candidate_k, cache=True,
+                    collections=coll_scope, visible=visible,
+                    fingerprint=corpus_fp,
+                ).invoke(_keyword_query(query))
             )
             for extra_query in _glossary_extended_queries(
-                query, corpus, cache=visible is None
+                query, corpus, cache=True, collections=coll_scope,
+                visible=visible, fingerprint=corpus_fp,
             ):
                 if collections:
                     extra_channels.append([doc for doc, _ in vector_search_multi(

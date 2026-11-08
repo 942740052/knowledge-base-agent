@@ -3486,12 +3486,12 @@ query ──┬─ 向量通道（原）
 | --- | --- |
 | `_keyword_query` | 去掉「是什么 / 怎么 / 如何 / 应该…」，保留检索词 |
 | `_title_augmented` | 把 `source` 文件名与 `section_path` 拼进正文 |
-| `_title_index` | 标题通道 BM25，按 `(id(docs), len(docs))` 缓存 |
-| `_glossary` | 正则 `英文（中文）` 提取术语表，按语料缓存 |
+| `_title_index` | 标题通道 BM25，v1.33.0 起按稳定键缓存（见 §13） |
+| `_glossary` | 正则 `英文（中文）` 提取术语表，v1.33.0 起按稳定键缓存（见 §13） |
 | `_glossary_extended_queries` | 拉丁词命中术语表时返回扩展查询 |
 | `rrf_fuse(..., *extra_channels)` | 每通道按排名计票，公式不变（`1/(k+rank)`） |
 
-**约束**：新增通道只扩大候选，不改变 RRF 公式、候选上限、重排条数与任何拒答阈值；语料对象更换时 `id/len` 变化自然失效缓存。
+**约束**：新增通道只扩大候选，不改变 RRF 公式、候选上限、重排条数与任何拒答阈值；语料对象更换时 `id/len` 变化自然失效缓存。**v1.33.0 起 `id/len` 键已被内容指纹键取代**（§13.2）。
 
 ### 11.2 索引层：HNSW 持久化绕行与启动回放（`src/document/indexer.py`）
 
@@ -3561,5 +3561,71 @@ retrieval → answerability_node
 ### 12.5 已知边界（未改）
 
 `src/api/chat.py` 每请求 `build_graph` → `build_hybrid_ctx`，其中 `load_corpus` 约 143 ms、`_build_bm25` 约 1043 ms（合计约 1.19 s），位于首 token 之前；本轮三项未覆盖，未改。后续若按 `(collection, 块数)` 缓存语料与索引，可见性过滤仍须在检索时按 `visible` 执行。
+
+## 13 v1.33.0 BM25 索引缓存（2026-11-08）
+
+### 13.1 背景与证据
+
+v1.32.0 诊断实测：短问法每请求 `_build_bm25` 调用 2 次（主索引 + 标题索引，合计约 2.0–2.1 s），长问法 1 次；旧标题缓存键 `(id(docs), len(docs))` 在 3 次同路径请求中**零命中**（`docs` 每请求新建 list，地址不可能复用）。`id()` 还存在地址复用后误命中旧语料的串库风险。详见 `docs/审查-review/v1.32.0-ttft/DIAGNOSIS-fixed-overhead.md` §2。
+
+### 13.2 数据与键（`src/retrieval/hybrid.py`）
+
+```python
+BM25_CACHE_ENABLED_ENV = "BM25_CACHE_ENABLED"        # 默认 1
+BM25_CACHE_MAX_ENTRIES_ENV = "BM25_CACHE_MAX_ENTRIES"  # 默认 6，最小 1
+_TOKENIZER_SIGNATURE = "jieba-default-dict|filter-space|v1"
+
+_CACHE_LOCK = threading.Lock()
+_BM25_CACHE: OrderedDict[tuple, object] = OrderedDict()
+_CACHE_STATS = {"hit": 0, "miss": 0, "evict": 0, "invalidate": 0}
+```
+
+| 函数 | 签名 | 职责 |
+| --- | --- | --- |
+| `bm25_cache_enabled()` | `-> bool` | 环境变量开关，`0/false/off/no` 关闭 |
+| `_cache_capacity()` | `-> int` | 容量，非法值回落 6 |
+| `corpus_fingerprint(docs)` | `-> str` | blake2b-128：分词签名 + 全部 metadata（key 排序）+ 正文长度 + 正文 |
+| `_collection_names(collections)` | `-> tuple` | 取 `coll._collection.name`，取不到用 `"anonymous"` |
+| `_cache_key(kind, docs, top_k, collections, visible, fingerprint)` | `-> tuple` | 见下 |
+| `_cache_get_or_build(key, builder)` | `-> object` | 命中 `move_to_end`；未命中**锁外构建**后写入并按 LRU 淘汰 |
+| `_bm25_index(docs, top_k, collections, visible, fingerprint)` | `-> BM25Retriever` | 主索引 |
+| `_title_index(docs, top_k, cache, collections, visible, fingerprint)` | `-> BM25Retriever` | 标题索引（kind=`bm25_title`） |
+| `_glossary(docs, cache, collections, visible, fingerprint)` | `-> dict` | 术语表（kind=`glossary`，top_k=0） |
+| `invalidate_bm25_cache(reason)` | `-> int` | 加锁清空并计数，返回清理条数 |
+| `bm25_cache_stats()` / `reset_bm25_cache_stats()` | `-> dict` / `None` | 诊断与测试 |
+
+键结构：
+
+```python
+(kind, collection_names, len(docs), sorted(visible) or None,
+ top_k, _TOKENIZER_SIGNATURE, fingerprint)
+```
+
+### 13.3 调用点
+
+- `build_hybrid_ctx` 单库：`return corpus, _bm25_index(corpus, cfg.hybrid_candidate_k, collections=[collection])`；
+- `hybrid_retrieve`：`need_fp = 开启 && (visible 非空 || bm25_retriever is None || is_short)`，指纹只算一次并共享给主 / 标题 / 术语表；单库长问法复用 `bm25_retriever`，不重复哈希；
+- `build_hybrid_ctx_multi` 仍返回 `(corpus, None)`，多库主索引在检索期惰性缓存。
+
+### 13.4 失效（双保险）
+
+| 触发 | 方式 |
+| --- | --- |
+| `build_index` / `add_documents` / `delete_by_source` / `reset_collection`（`src/document/indexer.py`） | 主动 `invalidate_bm25_cache(...)` |
+| `update_chunk`（`src/api/docs.py`） | 主动 `invalidate_bm25_cache("update_chunk")` |
+| 切库 / visible 变化 / 跨进程写入 | 键天然变化（collection 名 / visible / 指纹） |
+
+### 13.5 并发与内存
+
+- 锁只保护 `OrderedDict` 与统计；**构建在锁外**，允许并发重复构建但不串数据；
+- LRU 上限默认 6（≈2 套「知识库 + 可见范围」），不会无限增长；
+- `tracemalloc`（2532 块）：主索引 12.6 MB / 标题索引 17.0 MB / 术语表 ~0；服务器 RSS 开启 525.0 MB vs 关闭 452.4 MB（+72.6 MB）。
+
+### 13.6 验收
+
+- 真实 HTTP/SSE TTFT（N=12/组，预热 1，开/关交替，无剔除）：短问法 p50 **3794.6 vs 8131.8 ms**（−4337.2）、长问法 **3660.6 vs 5249.1 ms**（−1588.5）；
+- 四条基线开/关一致：67/67、22/22、9/10、14/15；
+- 新增 `tests/test_bm25_cache.py` 6 条；全量 pytest **498 passed / 29 skipped**、build 通过、E2E **29 passed**；
+- 细节见 `docs/审查-review/v1.33.0-bm25-cache/report.md`。
 
 

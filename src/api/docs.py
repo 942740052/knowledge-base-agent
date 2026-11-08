@@ -65,6 +65,7 @@ from document.indexer import (
     list_sources,
 )
 from document.loader import is_supported, load_document, resolve_source
+from retrieval.hybrid import invalidate_bm25_cache
 from document.splitter import build_splitter, split_documents
 from document.structured_splitter import (
     split_documents_structured,
@@ -681,4 +682,5 @@ def update_chunk(chunk_id: int, body: ChunkBody, user: dict = Depends(require_ad
             )],
             ids=[loc["chroma_id"]],
         )
+        invalidate_bm25_cache("update_chunk")  # v1.33.0：切片编辑后失效
     return {"updated": True, "changed": True}

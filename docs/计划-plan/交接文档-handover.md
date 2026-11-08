@@ -3314,3 +3314,36 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 4. **已知未优化**：每请求 `build_graph` → `build_hybrid_ctx` 约 1.19 s（`load_corpus` 143 ms + `_build_bm25` 1043 ms），计入生产 TTFT，本轮未改。
 5. 证据与未验证项见 `docs/审查-review/v1.32.0-ttft/report.md`。
 
+## 66 v1.33.0 BM25 索引缓存（2026-11-08）
+
+### 66.1 交付
+
+- **新增**：`src/retrieval/hybrid.py` 进程内 BM25 缓存（主索引 `bm25_main` / 标题索引 `bm25_title` / 术语表 `glossary`），LRU 上限默认 6。
+- **缓存键**：`(kind, collection 名, 文档数, sorted(visible), top_k, 分词签名, blake2b-128 语料指纹)`；**不再使用 `id()`**。
+- **失效**：`src/document/indexer.py` 的 `build_index` / `add_documents` / `delete_by_source` / `reset_collection`，以及 `src/api/docs.py` 的 `update_chunk` 主动调用 `invalidate_bm25_cache(reason)`；切库 / visible / 跨进程写入靠键天然变化。
+- **新增测试**：`tests/test_bm25_cache.py`（6 条）。
+- **配置**：`BM25_CACHE_ENABLED`（默认 1，`0/false/off/no` 关闭 → 与 v1.32.0 行为逐字节等价）、`BM25_CACHE_MAX_ENTRIES`（默认 6，最小 1）。
+- **未做**：`load_corpus` 复用、图实例复用、`embed_query` LRU、rerank 候选数调参。
+
+### 66.2 数字
+
+| 项 | 结果 |
+| --- | --- |
+| 短问法 TTFT（HTTP/SSE，n=12） | p50 **3794.6 ms**（开）vs **8131.8 ms**（关），**−4337.2 ms** |
+| 长问法 TTFT（HTTP/SSE，n=12） | p50 **3660.6 ms**（开）vs **5249.1 ms**（关），**−1588.5 ms** |
+| 重建 → 命中 | 主 2742.3 → 53.5 ms；标题 2818.1 → 54.9 ms；术语表 104.3 → 55.6 ms |
+| 四条基线（开/关一致） | 67/67、22/22、9/10、14/15 |
+| 新增缓存测试 | 6 passed |
+| 内存 | heap 主 12.6 MB + 标题 17.0 MB；RSS 525.0 vs 452.4 MB（+72.6） |
+| 全量 pytest | 498 passed / 29 skipped（401.27 s） |
+| 前端构建 / E2E | build 退出码 0；E2E 29 passed（81.53 s），服务已停 |
+
+### 66.3 接手注意
+
+1. **新增任何重建索引的写路径**（新的入库 / 删除 / 切片编辑 API）必须调用 `invalidate_bm25_cache(...)`；只靠指纹兜底会让本进程多付一次重建成本。
+2. **不要改回 `id()` 作键**：它既不命中（每请求新建 list），又可能因地址复用误命中旧语料。
+3. **缓存是进程内的**：多 worker / 多副本各自一份，内存按副本数线性增长；多租户场景下调 `BM25_CACHE_MAX_ENTRIES`。
+4. **空语料**：`_build_bm25([])` 报错为既有行为，删到 0 文档仍可能触发，本轮未处理。
+5. **指纹成本**：单次 52–61 ms；非 admin（visible 非空）每请求算 1 次，属已知代价。
+6. 证据与未验证项见 `docs/审查-review/v1.33.0-bm25-cache/report.md`。
+
