@@ -1,0 +1,3290 @@
+[
+  {
+    "label": "kb",
+    "question": "什么是大模型幻觉？为什么会产生幻觉？",
+    "event_count": 206,
+    "event_type_counts": {
+      "final": 1,
+      "meta": 1,
+      "stage": 6,
+      "suggest": 1,
+      "token": 197
+    },
+    "route": "kb",
+    "stream_len": 368,
+    "answer_len": 368,
+    "stream_equals_answer": true,
+    "extra_tail": "",
+    "mem_hint_events": [],
+    "events_without_event_line": 0,
+    "events": [
+      {
+        "event": "stage",
+        "content_len": 41,
+        "preview": "{\"stage\": \"rewrite\", \"status\": \"running\"",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 38,
+        "preview": "{\"stage\": \"rewrite\", \"status\": \"done\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 42,
+        "preview": "{\"stage\": \"retrieve\", \"status\": \"running",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 74,
+        "preview": "{\"stage\": \"retrieve\", \"status\": \"done\", ",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 42,
+        "preview": "{\"stage\": \"generate\", \"status\": \"running",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "结论",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": " ",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "大",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "幻觉",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "是指",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "大",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "语言",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "生成",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "看似",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "合理",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "但与",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "事实",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "不符",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "内容",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "的现象",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "其",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "产生",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "主要有",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "三",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "方面",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "原因",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "]。\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "一",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "什么是",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "大",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "幻觉",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "**\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "大",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "幻觉",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "hall",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "uc",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 7,
+        "preview": "ination",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "）",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "是指",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "大",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "语言",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "生成",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "看似",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "合理",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "但与",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "事实",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "不符",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "内容",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "的现象",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "典型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "表现为",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "编",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "造",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "不",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "存在的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "文献",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "虚构",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "的数据",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "或",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "错误的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "结论",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "]。\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "二",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "为什么",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "会产生",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "幻觉",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "**\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "幻觉",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "产生",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "的原因",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "主要有",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "三",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "方面",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "：\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "训练",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "数据",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "本身",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "含有",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "噪声",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "与",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "错误",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "；\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "本质",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "上是",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "基于",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "概率",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "生成",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "器",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "缺乏",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "事实",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "校验",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "机制",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "；\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "3",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "面对",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "训练",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "范围",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "外",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "的问题",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "时会",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "\"",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "合理",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "推测",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "\"",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "而非",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "承认",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "不知道",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "。\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "补充",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": " ",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "抑制",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "幻觉",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "常用",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "手段",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "包括",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "检索",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "增强",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "生成",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "R",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "AG",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "）",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "为",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "提供",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "可信",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "上下文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "拒",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "答",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "机制",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "在",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "知识",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "未",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "覆盖",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "时",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "直接",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "承认",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "不知道",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "引用",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "溯源",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "让",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "每个",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "结论",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "可",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "回溯",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "到",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "原文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "出处",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "]。",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 39,
+        "preview": "{\"stage\": \"generate\", \"status\": \"done\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "final",
+        "content_len": 368,
+        "preview": "**结论：** 大模型幻觉是指大语言模型生成看似合理但与事实不符内容的现象，其产",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "meta",
+        "content_len": 29,
+        "preview": "{\"session_title\": \"大模型幻觉的成因\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "suggest",
+        "content_len": 73,
+        "preview": "{\"questions\": [\"检索增强生成如何抑制大模型幻觉？\", \"拒答机制",
+        "mem_hint_hits": []
+      }
+    ]
+  },
+  {
+    "label": "web",
+    "question": "多轮对话的上下文是如何保存的？",
+    "event_count": 322,
+    "event_type_counts": {
+      "final": 1,
+      "meta": 1,
+      "stage": 6,
+      "suggest": 1,
+      "token": 313
+    },
+    "route": "web",
+    "stream_len": 552,
+    "answer_len": 552,
+    "stream_equals_answer": true,
+    "extra_tail": "",
+    "mem_hint_events": [
+      {
+        "event": "final",
+        "content_len": 552,
+        "preview": "多轮对话的上下文保存主要依靠应用层实现，因为大模型单次调用本身是无状态的，所谓“",
+        "mem_hint_hits": [
+          "历史摘要"
+        ]
+      }
+    ],
+    "events_without_event_line": 0,
+    "events": [
+      {
+        "event": "stage",
+        "content_len": 41,
+        "preview": "{\"stage\": \"rewrite\", \"status\": \"running\"",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 38,
+        "preview": "{\"stage\": \"rewrite\", \"status\": \"done\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 42,
+        "preview": "{\"stage\": \"retrieve\", \"status\": \"running",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 61,
+        "preview": "{\"stage\": \"retrieve\", \"status\": \"done\", ",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 42,
+        "preview": "{\"stage\": \"generate\", \"status\": \"running",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "多",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "轮",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "对话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "上下文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保存",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "主要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "依靠",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "应用",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "层",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "实现",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "因为",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "大",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "单",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "次",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "调用",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "本身",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "是无",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "状态的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "所谓",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "“",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "记忆",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "”",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "是",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "每",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "轮",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "把",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "历史",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "重新",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "传给",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "形成的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "8",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "]。",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "常见",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "做法",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "包括",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "：\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "上下文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "管理与",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "输入",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "拼接",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "将",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "每",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "轮",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "用户",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "输入",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "和",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "回复",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "存入",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "对话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "历史",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "列表",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "下次",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "请求",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "时",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "把",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "历史",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "与",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "当前",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "输入",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "拼接",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "后",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "一起",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "送入",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "模型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "。\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "会话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "状态",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "跟踪",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "与",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "记忆",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "机制",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "通过",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "会话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "状态",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "跟踪",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "记忆",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "机制",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "或",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "递归",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "神经网络",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "等技术",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "记住",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "之前",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "内容",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保证",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "连贯",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "性",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "。\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "3",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "分层",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "缓冲",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "核心",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "缓冲区",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保存",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "最近",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "2",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "-",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "3",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "轮",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "对话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "重要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "信息",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "缓冲区",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保存",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "关键",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "实体",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "意图",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "和",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "偏好",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "历史",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "摘要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "缓冲区",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保存",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "早期",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "对话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "压缩",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "摘要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "长期",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "记忆",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "存储",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "将",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "非",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "活跃",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "信息",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "转移到",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "外部",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "存储",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "3",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "。\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "4",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "上下文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "长度",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "控制",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "历史",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "过长",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "时",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "采用",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "截",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "断",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "如",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "滑动",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "窗口",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保留",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "最近",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "N",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "轮",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "）、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "关键",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "信息",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "提取",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "结构化",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "保存",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "核心",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "要素",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "）、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "滚动",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "摘要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "定期",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "对",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "早期",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "对话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "生成",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "摘要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "替代",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "原文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "）、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "向量",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "化",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "召回",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "存入",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "向量",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "数据库",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "按",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "需",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "检索",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "）",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "等方法",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "4",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "。\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "5",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "会话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "状态",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "持久",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "化",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "生产",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "环境",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "需",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "考虑",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "持久",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "化",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "介质",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "（",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "关系",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "型",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "数据库",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 5,
+        "preview": "Redis",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "文档",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "数据库",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "）、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "会话",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "ID",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "设计",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "过期",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "策略",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "及",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "分布式",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "状态",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "一致性",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "5",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "。\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "6",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": ".",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": " **",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "企业",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "级",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "实践",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "**",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "：",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "企业",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "多",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "轮",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "问答",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "系统",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "采用",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "实体",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "跟踪",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "、",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "上下文",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "管理和",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "带",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "回",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "滚",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "能力",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 3,
+        "preview": "的状态",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "快",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "照",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "，",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "确保",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "高效",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "连贯",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "的",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "交互",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": " [",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "摘要",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "]。\n\n",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 4,
+        "preview": "资料来源",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "：[",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "1",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "3",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "4",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "5",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 2,
+        "preview": "][",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "8",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "token",
+        "content_len": 1,
+        "preview": "]",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 39,
+        "preview": "{\"stage\": \"generate\", \"status\": \"done\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "final",
+        "content_len": 552,
+        "preview": "多轮对话的上下文保存主要依靠应用层实现，因为大模型单次调用本身是无状态的，所谓“",
+        "mem_hint_hits": [
+          "历史摘要"
+        ]
+      },
+      {
+        "event": "meta",
+        "content_len": 32,
+        "preview": "{\"session_title\": \"多轮对话上下文保存机制\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "suggest",
+        "content_len": 98,
+        "preview": "{\"questions\": [\"多轮对话中滑动窗口截断具体保留最近几轮对话？\",",
+        "mem_hint_hits": []
+      }
+    ]
+  },
+  {
+    "label": "clarify",
+    "question": "RAG 检索增强生成的标准流程是什么？",
+    "event_count": 8,
+    "event_type_counts": {
+      "final": 1,
+      "meta": 1,
+      "stage": 6
+    },
+    "route": "clarify",
+    "stream_len": 0,
+    "answer_len": 63,
+    "stream_equals_answer": false,
+    "extra_tail": "",
+    "mem_hint_events": [],
+    "events_without_event_line": 0,
+    "events": [
+      {
+        "event": "stage",
+        "content_len": 41,
+        "preview": "{\"stage\": \"rewrite\", \"status\": \"running\"",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 38,
+        "preview": "{\"stage\": \"rewrite\", \"status\": \"done\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 42,
+        "preview": "{\"stage\": \"retrieve\", \"status\": \"running",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 61,
+        "preview": "{\"stage\": \"retrieve\", \"status\": \"done\", ",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 42,
+        "preview": "{\"stage\": \"generate\", \"status\": \"running",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "stage",
+        "content_len": 39,
+        "preview": "{\"stage\": \"generate\", \"status\": \"done\"}",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "final",
+        "content_len": 63,
+        "preview": "请问你要问的具体范围是什么？「标准」缺少限定条件（如城市 / 职级 / 年度 /",
+        "mem_hint_hits": []
+      },
+      {
+        "event": "meta",
+        "content_len": 32,
+        "preview": "{\"session_title\": \"RAG 标准流程是什么\"}",
+        "mem_hint_hits": []
+      }
+    ]
+  }
+]
