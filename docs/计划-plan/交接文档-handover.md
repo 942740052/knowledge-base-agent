@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.35.0（2026-11-09，**移除 Docker 部署形态**，改用 `scripts/start-local.ps1` 本地一键启动；6 个容器部署文件已删、CI 仍只做 pytest + build、`src` 零改动；见 §71。前序 v1.34.1 窄规则默认开启见 §69/§70）
+> 交接版本：v1.36.0（2026-11-09，**联网兜底行为审计 + 历史回放来源标注修复**：结论「自动联网属设计预期、不是缺陷」，只改前端历史回放反推 route 的逻辑，`src` 零改动；见 §72。前序 v1.35.0 移除 Docker 部署形态见 §71，v1.34.1 窄规则默认开启见 §69/§70）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -3541,6 +3541,53 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop     # 停
 4. **历史报告不要改**：`docs/审查-review/**` 的容器记录是当时留痕；如需追溯文件内容，用 `git show v1.34.1:Dockerfile` / `git show v1.34.1:docker-compose.yml`。
 5. **语料里的 Docker 文档不是部署配置**：`data/经验仓库/**` 含大量 Docker 技术文档，改动会改变检索语料与四条基线，禁止清理。
 6. **CI 无 docker 步骤**：`.github/workflows/ci.yml` / `scripts/ci.ps1` 只做 pytest + build，删文件后无需改动，仍有效。
+
+## 72 v1.36.0 联网兜底行为审计：结论「设计预期」+ 历史回放来源标注修复（2026-11-09）
+
+### 72.1 一句话结论
+
+知识库最高分低于拒答阈值 `0.39` 时自动转联网是**设计预期，不是缺陷**；但历史会话回放拿不到 `route`、无引用时一律反推成「知识库依据」，实测「闲聊」刷新后错标——已只改前端修复。
+
+### 72.2 触发链（默认链路，在线）
+
+1. 默认 `agent_type="hybrid"`（离线强制 `rag`）、`kb_enabled=True`、`strict_kb=False`。
+2. `web_enabled = web_search 勾选 or agent_type ∈ {web, hybrid}`；离线不装载 `web_search`。
+3. `classify_node`：工具意图 → 闲聊 → `agent_type=web`（无条件 web）→ `not kb_enabled`（web/direct）→ FAQ → 阈值判定。
+4. 低于阈值（`should_refuse`）依次：附件→kb / `@`→kb / **V-01 内部组织问题→拒答** / `strict_kb`→拒答 / **`hybrid and web_enabled`→web** / 检索恒空→拒答 / clarify / 查询改写 / fallback。
+5. `kb` 之后还有 `answerability_node`（v1.27.0）可答性判定，判不可答→拒答。
+6. **默认在线链路没有配置项可关闭「失败即联网」**，只能改用 `rag` 智能体、关 `web_search` 或整体离线。
+
+### 72.3 取证（真实 HTTP/SSE，8 题）
+
+| 题 | 身份 | route | 来源 |
+|---|---|---|---|
+| H3 简历写作规范文档多少字 | admin | web（4 引用） | 外部域名；正文「资料未给出总字数」 |
+| H3 同题 | emp | refuse（answerability） | — |
+| C1 太阳系最大行星 | admin | web（4 引用） | cnsa.gov.cn / wikipedia 等 |
+| C2 2024 诺贝尔物理学奖 | admin | web（3 引用） | news.cn / 上海科技等 |
+| P1 大模型幻觉 | admin | kb | 库内 3 条 |
+| P2 RAG 标准流程 | admin | clarify | 「标准」缺限定（既有 FR-013，未动） |
+| P2b Embedding 模型/维度 | admin | kb | 库内 2 条 |
+| P3 切分块大小/重叠 | admin | kb | 库内 2 条 |
+| I1 我们公司今年营收目标 | admin | refuse | V-01 生效，零 token |
+
+前端 DOM：`route=web` 是蓝色「联网检索」徽标（`is-web`）+「网页」引用卡 + 外链域名；`route=kb` 是品牌绿「知识库依据」。实时问答**不误导**。
+
+### 72.4 已修（仅前端）
+
+[`frontend/src/views/ChatView.vue#L1065-L1069`](file:///d:/学习/企业知识库Agent-knowledge-base-agent/frontend/src/views/ChatView.vue#L1065-L1069)：历史回放反推 route 时，**无引用不再默认 `kb`**，改为不显示来源徽标。修复前后：casual「你好」实时「闲聊」→ 刷新后由「知识库依据」变为**无徽标**。
+
+### 72.5 未修（须先问）
+
+1. 是否允许默认自动联网（产品策略）。
+2. `qa_record` 增加 `route` 列并让历史接口返回（彻底修法，动 `src` + DB schema，需重跑四条基线）。
+3. H3 同题因权限不同路由不同（检索可见范围/阈值口径，禁改）。
+4. clarify 误拦正向题（FR-013 既有行为）。
+5. 非第一人称的内部事实问题不在 V-01 覆盖内。
+
+### 72.6 验证
+
+`git diff -- src` 为空；前端 build 退出码 0；E2E dist **29 passed** / dev **29 passed**；四条基线按规则免跑（默认态口径沿用 v1.35.0：67/67、22/22、10/10、L 14–15/15）；8000/5173 已释放。详见 `docs/审查-review/v1.36.0-web-fallback-audit/report.md`。
 
 
 

@@ -1061,9 +1061,12 @@ async function loadHistory(id: string) {
     merged.push({
       role: 'assistant', content: h.answer,
       html: renderAnswer(h.answer), citations: h.citations || [],
-      // v1.20.3（V-03）：历史记录未存 route，按引用类型反推网页来源
+      // v1.20.3（V-03）：历史记录未存 route，按引用类型反推网页来源。
+      // v1.36.0：无引用时不再一律标「知识库依据」——闲聊/工具调用/通用知识
+      // 兜底、以及联网检索 0 条引用的回答都没有知识库依据，误标来源会误导用户。
       route: h.refused ? 'refuse'
-        : (h.citations || []).some((c: Citation) => c.kind === 'web') ? 'web' : 'kb',
+        : (h.citations || []).some((c: Citation) => c.kind === 'web') ? 'web'
+        : (h.citations || []).length ? 'kb' : '',
       question: h.question,  // v1.18.1：反馈定位
       feedback: h.feedback,  // v1.18.1：历史回填反馈态
     })

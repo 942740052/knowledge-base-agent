@@ -1000,6 +1000,8 @@ INSERT 语句同步新增 `web_search` 列并写入 `seed_version=4`（幂等键
 
 实现：`SOURCE_META` 常量 + `sourceMeta(route)` 取默认 `direct`；模板 `.ma-source` 徽标（`margin-top: 8px`，胶囊描边），CSS 按 `is-kb / is-web / is-fallback / is-refuse` 分色（品牌绿 / `#2563EB` / `#B45309` / 中性灰）。
 
+> **v1.36.0 补充（历史回放口径）**：`qa_record` 不存 `route`，历史回放只能反推——有 `kind=web` 引用 → `web`；有引用 → `kb`；`refused` → `refuse`；**无引用不再默认 `kb`，改为不显示来源徽标**（闲聊 / 工具调用 / 通用知识兜底、以及联网检索 0 条引用的回答都没有知识库依据，误标会误导来源）。彻底修法是 `qa_record` 增加 `route` 列并由历史接口返回，需动 `src` + DB schema，待批准。
+
 **4）密钥与运行前置**
 
 `TAVILY_API_KEY` 走用户环境变量（不入 Git、不入 `.env`）；未配置时 `web_node` 如实返回「网络搜索未启用：服务端未配置 TAVILY_API_KEY」，**不再假装作答**。配置后必须重启后端进程（环境变量只在启动时读取）。
