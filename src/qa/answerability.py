@@ -67,6 +67,32 @@ C 指认型：问「哪个/谁/哪一份」，答案是一个在证据中出现�
 _JSON_RE = re.compile(r"\{[^{}]*\}")
 
 
+# v1.34.0（判据收紧实验，默认关闭）：两类窄规则，仅在
+# `answerability_narrow_rules` 打开时插到「取舍」段之前。
+# 目标只有两题：H3「简历写作规范文档一共有多少字？」（把 5.9 KB / 分块数当字数）
+# 与 L11「块大小 800→600 依据的指标是什么？」（把「经评测调优」当指标）。
+# 关闭时 `judge_system_prompt()` 返回原字符串本身，与 v1.33.2 逐字节等价。
+NARROW_RULES = """- 文档字数总量题（问「某文档/材料一共有多少字」「总字数/篇幅是多少」）：
+  证据必须有一处明确的总量陈述（如「全文共 3200 字」「总计约 1.2 万字」）。
+  文件大小（KB/MB/字节）、分块数/条数/条目数、证据文本自身的长度，都不算字数
+  或总量 → 不可答。注意：问「哪八个字」「哪几个字」这类引用计数题仍走上面的
+  计数题规则，不受本条影响。
+- 「依据的指标是什么」题（问「依据/根据哪个指标定的」「用什么指标确定/衡量」）：
+  证据必须写出具体指标的名称（如命中率、覆盖率、召回率）；只写「经评测调优」
+  「优化后收敛」这类过程描述，或只给「长块稀释主题密度」这类机制解释 → 不可答。
+- 问某个指标/数量的具体取值（「达到多少」「取值范围是多少」「多少个」）：
+  证据必须给出明确数值；只出现指标名称、过程描述或文件大小，都不算写出数值 → 不可答。"""
+
+
+def judge_system_prompt(cfg) -> str:
+    """判定提示词（v1.34.0 开关）：关闭时逐字节等于 v1.33.2 的原文。"""
+    if not getattr(cfg, "answerability_narrow_rules", False):
+        return JUDGE_SYSTEM_PROMPT
+    anchor = "取舍（先写死）"
+    idx = JUDGE_SYSTEM_PROMPT.index(anchor)
+    return JUDGE_SYSTEM_PROMPT[:idx] + NARROW_RULES + "\n\n" + JUDGE_SYSTEM_PROMPT[idx:]
+
+
 # 高置信 B 类跳过规则（v1.32.0，TTFT 优化 1）
 # 依据：判定器的 B 类定义是「问是什么/为什么/有哪些注意事项/具备什么特征/
 # 包含什么内容」，这类问题只要证据相关即判可答（JUDGE_SYSTEM_PROMPT 第 55 行），
@@ -245,7 +271,7 @@ def judge_answerability(question: str, scored, cfg, model=None) -> dict | None:
         if model is None:
             model = _build_model(cfg)
         resp = model.invoke([
-            {"role": "system", "content": JUDGE_SYSTEM_PROMPT},
+            {"role": "system", "content": judge_system_prompt(cfg)},
             {"role": "user", "content": f"问题：{text}\n证据：\n{evidence}"},
         ])
         dt_ms = int((time.perf_counter() - t0) * 1000)

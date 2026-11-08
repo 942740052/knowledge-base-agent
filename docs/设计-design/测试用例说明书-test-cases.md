@@ -1951,3 +1951,22 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 > 执行汇总（2026-11-08，v1.33.1）：以上 10 条全部执行；TC-059-06 的 L 基线为 **13/15**（v1.33.0 为 14/15），已用同一证据连续判定 5 次取证（True/False/False/True/True），确认是 `qa.answerability` 判定模型输出抖动，检索分数与 v1.33.0 逐位一致；按纪律未调阈值/判据。证据见 `docs/审查-review/v1.33.1-fixup/report.md` 与 `logs/{_pytest_full_v1331,_pytest_bm25_cache_v1331,_frontend_build_v1331,_e2e_v1331_dist,_e2e_v1331_dev,_empty_kb_probe,_judge_probe,_smoke_v1331_{on,off},eval_*_v1331_{on,off}}`。
 
+---
+
+## 58 v1.34.0 判据收紧窄规则（TC-060，2026-11-09）
+
+> 前置：`BM25_CACHE_ENABLED=1`；开关 `ANSWERABILITY_NARROW_RULES`（默认关闭）。
+
+| 用例 | 场景 | 输入 / 步骤 | 预期 | 实测 |
+| --- | --- | --- | --- | --- |
+| TC-060-01 | 开关关闭态等价性 | `judge_system_prompt(Config()) is JUDGE_SYSTEM_PROMPT` | 为 True，提示词零拼接 | True；off_len=759 |
+| TC-060-02 | 开关开启拼接 | `answerability_narrow_rules=True` 后取提示词 | 含 `NARROW_RULES`，插在「取舍」段前 | 通过；on_len=1068 |
+| TC-060-03 | L11 正确拒答 | 「知识库切分时块大小从 800 收敛到 600，依据的指标是什么？」走 `judge_answerability` 5 次（开关开） | 5/5 `answerable=false` | 5/5 false，missing=具体指标名称 |
+| TC-060-04 | H3 正确拒答 | 「简历写作规范文档一共有多少字？」（改写路径）判定 5 次（开关开） | 5/5 `answerable=false` | 5/5 false，missing=字数总量陈述 |
+| TC-060-05 | H3 问法变体 | 原问法 /「简历写作规范这份文档的字数是多少？」/「《简历写作规范》全文总共有多少个字？」 | 三种问法均拒答 | 开启态均 5/5 false；关闭态原问法 5/5 true、另两种 5/5 false |
+| TC-060-06 | L12 不被误伤 | 「拒答阈值调优要求命中率达到多少？」判定 5 次（开关开/关） | 两态均 5/5 拒答 | 开/关均 5/5 false |
+| TC-060-07 | 四条基线开/关逐题 | v2（67+22）/ H（10）/ L（15），`ANSWERABILITY_NARROW_RULES=0/1` 各一轮，逐题比对 | 仅 H3、L11 FAIL→PASS，其余 112 题零变化 | 关闭 67/67、22/22、9/10、14/15；开启 67/67、22/22、10/10、15/15；变化 2 题 |
+| TC-060-08 | 全量回归 | `pytest -q`；`npm run build`；E2E dist（8000）/ dev（5173） | 0 failed；build 0；E2E 全通过 | 500 passed / 29 skipped；build 0；dist 29 / dev 29 passed |
+
+> 执行汇总（2026-11-09，v1.34.0）：以上 8 条全部执行并全部通过。L 的 15/15 为单轮实测，L9 判定抖动仍在，跨轮口径仍为 14–15/15。证据见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`、同目录 `probe_v1340_narrow.py` 与 `logs/{_v1340_narrow_probe3.out.txt,_diff_v1340.out.txt,_pytest_full_v1340.out.txt,_frontend_build_v1340.out.txt,_e2e_v1340_dist.out.txt,_e2e_v1340_dev.out.txt,eval_*_v1340_{off,on2}.log}`。
+

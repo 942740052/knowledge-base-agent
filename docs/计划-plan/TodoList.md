@@ -1,7 +1,7 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-11-08（v1.31.0：语料切换方案 C + 索引元数据相对路径 + 全量重建 + 四条基线复核——入库 124 份（原有 4 + 经验仓库 120），`kb_collection` **2532 块** / `kb_FAQ_hezk` 2 块 / `kb_clarify_demo` 6 块；chunk `source` 统一相对路径，绝对路径残留 **0**，引用卡不再出现 `/app/...` 或 `D:\...`；修复结构化切分器孤立 `|` 行死循环（`_parse_blocks`），切分单测 19 项通过；H/L 固化为 `data/eval_dataset_h_v1.json` / `data/eval_dataset_l_v1.json`；天气用例改结构性断言；四条基线（未调参）正向 **65/67**、原负向 **22/22**、H **9/10**、L **14/15**，未过题号与原因见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §5）
+> 最后更新：2026-11-09（v1.34.0：可答性判据窄规则实验——H3/L11 窄规则 + 开关 `ANSWERABILITY_NARROW_RULES`（默认关闭）；四条基线 开/关：67/67、22/22、9/10→10/10、14/15→15/15，逐题仅 H3/L11 两处 FAIL→PASS；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`）。前序 v1.31.0：语料切换方案 C + 索引元数据相对路径 + 全量重建 + 四条基线复核——入库 124 份（原有 4 + 经验仓库 120），`kb_collection` **2532 块** / `kb_FAQ_hezk` 2 块 / `kb_clarify_demo` 6 块；chunk `source` 统一相对路径，绝对路径残留 **0**，引用卡不再出现 `/app/...` 或 `D:\...`；修复结构化切分器孤立 `|` 行死循环（`_parse_blocks`），切分单测 19 项通过；H/L 固化为 `data/eval_dataset_h_v1.json` / `data/eval_dataset_l_v1.json`；天气用例改结构性断言；四条基线（未调参）正向 **65/67**、原负向 **22/22**、H **9/10**、L **14/15**，未过题号与原因见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §5）
 > 上一版：2026-11-06（v1.26.0：FR-048 知识库查询改写门禁——先做 A/B/C/D 四组对照实验（A 不改写 / B 单次改写 / C 多查询 RRF / D 关键词扩展），硬门槛「负向 22 零新增放行 + 正向零新增误伤」；D 负向 15/22 翻车（N72/N77/N78/N79/N81 越阈）淘汰，C 门槛同 B 但 p95 +293% 不采纳，最终落地 B+门禁：61 号 0.0843→0.8198、89 题正向 100%、负向 22/22、同义问法跨阈 4/10→8/10；`query_expand_enabled` 可完全回退，插入点在 V-01/clarify 之后、@mention 与附件豁免；pytest 458 passed、build 通过、E2E 18/18；功能规格/LLD/测试计划/用例/README/交接均已同步）
 > 前次更新：2026-11-06（v1.25.0：61 号根因诊断 + 拒答判据去词表化三期验证——A 词表 10/22、B 通用覆盖 0/22、C 通用覆盖+兜底 0/22 且 14 条正向误伤；结论「词表不可替代、覆盖率不等于答案存在」，保留词表并写入能力边界；pytest 421 passed / 18 skipped）
 > 更早更新：2026-11-06（v1.22.0：FR-039 评测集管理界面化——8 接口全部 `require_admin` / SQLite `eval_set` 表 + 默认集播种 / 前端工具箱第三页签「评测集」 / 新增 20 单测 + 2 E2E；`pytest` 344 passed / 16 skipped，`npm run build` 通过，E2E 18/18；需求规格、功能规格、接口设计、LLD、测试计划/用例、README、交接均已同步）
@@ -687,6 +687,21 @@
 - [x] 全量回归：pytest **500 passed / 29 skipped / 0 failed**（418.97 s）、前端 build 退出码 0、E2E dist/dev 各 29 passed；跑完 8000/8001/5173 全停、端口已释放
 - [x] 文档同步：功能规格 §22、LLD §14、测试用例 §57、交接 §67、README 版本历史、审查报告 `docs/审查-review/v1.33.1-fixup/report.md`、本 TodoList；数据库设计不涉及
 - [x] 未验证：多 worker / 多副本部署下的空语料路径（本轮不碰 Docker、不动部署）；可答性判定稳定性治理（不在授权范围）
+
+
+## 版本记录 v1.34.0（2026-11-09）：判据收紧窄规则（H3 / L11，默认关闭）
+
+- [x] 新增 `NARROW_RULES`（3 条）+ `judge_system_prompt(cfg)`：文档字数总量题必须有明确总量陈述（文件大小/分块数/条目数不算）；「依据的指标是什么」题必须写出具体指标名称（「经评测调优」/机制解释不算）；问某指标取值必须给出明确数值（仅出现名称不算）
+- [x] 开关 `ANSWERABILITY_NARROW_RULES`（`Config.answerability_narrow_rules`，默认 `False`）；关闭时提示词对象与 v1.33.2 相同，逐字节等价
+- [x] 未改 `rerank_refuse_threshold=0.39`、未加投票、未改题面/标注/检索参数、未动高置信跳过分支
+- [x] 四条基线开/关逐题比对：仅 **H3、L11** 两题 FAIL→PASS；v2 89 题零变化
+  - 关闭：正向 67/67、负向 22/22、H 9/10、L 14/15
+  - 开启：正向 67/67、负向 22/22、H **10/10**、L **15/15**（单轮；L9 抖动仍在，稳定口径 14–15/15）
+- [x] 专项取证：L11 关闭 5/5 可答 → 开启 5/5 不可答（missing=具体指标名称）；H3 关闭 5/5 可答 → 开启 5/5 不可答（missing=字数总量陈述）；H3 三种问法开启后全部拒答
+- [x] 回归记录：初版规则「指标名称或数值」曾把 L12 从 5/5 拒答翻成 5/5 放行，补第 3 条后恢复 5/5 拒答
+- [x] 全量回归：pytest **500 passed / 29 skipped**、前端 build 退出码 0、E2E dist 29 / dev 29 passed；跑完端口已释放
+- [x] 文档同步：功能规格 §23、LLD §15、测试用例 §58、交接 §69、README 版本历史、审查报告 `docs/审查-review/v1.34.0-answerability-narrow/report.md`、本 TodoList
+- [x] 未验证：L9 抖动未治理；仅 Qwen2.5-14B 实测；H3 只测 3 种问法；线上 TTFT 未统计；语料侧「字数」元数据未补
 
 
 ## 经验沉淀

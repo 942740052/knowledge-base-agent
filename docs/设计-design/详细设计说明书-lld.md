@@ -3677,4 +3677,57 @@ assert _hex6(tokens["cardBg"]) == "#FFFFFF"
 - 全量 pytest **500 passed / 29 skipped**、build 退出码 0、E2E **dist 29 passed / dev 29 passed**；
 - 四条基线：67/67、22/22、9/10、**13/15**（L 红灯为判定模型抖动，见 `docs/审查-review/v1.33.1-fixup/report.md` §5）。
 
+---
+
+## 15 v1.34.0 可答性判定窄规则（FR-058，默认关闭）
+
+### 15.1 改动位置
+
+| 文件 | 改动 |
+| --- | --- |
+| `src/qa/answerability.py` | 新增常量 `NARROW_RULES`（3 条规则）；新增 `judge_system_prompt(cfg)`；`judge_answerability()` 的 system 消息由 `JUDGE_SYSTEM_PROMPT` 改为 `judge_system_prompt(cfg)` |
+| `src/config.py` | `Config.answerability_narrow_rules: bool = False`；`load_config()` 读取 env `ANSWERABILITY_NARROW_RULES` |
+
+未改：`JUDGE_SYSTEM_PROMPT` 原文、`build_evidence`（k=3 / cap=650）、`is_high_confidence_answerable`、`parse_verdict`、`rerank_refuse_threshold`、检索链路、高置信跳过分支、降级语义。
+
+### 15.2 拼接方式
+
+```python
+NARROW_RULES = """- 文档字数总量题……→ 不可答。
+- 「依据的指标是什么」题……→ 不可答。
+- 问某个指标/数量的具体取值……→ 不可答。"""
+
+def judge_system_prompt(cfg) -> str:
+    if not getattr(cfg, "answerability_narrow_rules", False):
+        return JUDGE_SYSTEM_PROMPT          # 关闭态：返回原对象，逐字节等价
+    anchor = "取舍（先写死）"
+    idx = JUDGE_SYSTEM_PROMPT.index(anchor)
+    return JUDGE_SYSTEM_PROMPT[:idx] + NARROW_RULES + "\n\n" + JUDGE_SYSTEM_PROMPT[idx:]
+```
+
+规则插在「取舍（先写死）：边界模糊时偏可答」之前，使两条窄规则优先于原有的宽松取舍；其余 A/B/C 分类、计数题、「同义改写/合并多句算写出」规则保持原样。
+
+### 15.3 判定链路（不变）
+
+```
+retrieve → should_refuse_multi → (改写重检索) → is_high_confidence_answerable?
+  ├─ 是 → 直接作答
+  └─ 否 → judge_answerability → judge_system_prompt(cfg) → parse_verdict
+```
+
+H3 与 L11 都含「多少 / 什么指标」，被 `_A_SLOT_RE` 拦截，不走跳过分支，因此只改判定提示词即可覆盖两题。
+
+### 15.4 不变量
+
+1. 开关关闭时提示词对象与 v1.33.2 相同（程序化校验 `is` 为 True），判定行为逐字节等价。
+2. 关闭 / 离线 / 超时 / 异常 / 解析失败 → `None`（调用方维持现状），与 v1.27.0 语义一致。
+3. 证据构建 `k=3 / cap=650`、max_tokens=48、temperature=0 均未改。
+
+### 15.5 实测与回归
+
+- 开/关逐题：v2 89 题零变化；H3、L11 两题 FAIL→PASS；H 9/10→10/10、L 14/15→15/15（单轮）。
+- 初版规则曾把 L12「命中率达到多少？」从 5/5 拒答翻成 5/5 放行；补第 3 条「问取值必须有明确数值」后恢复 5/5 拒答。
+- pytest 500 passed / 29 skipped；build 退出码 0；E2E dist/dev 各 29 passed。
+- 详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`。
+
 

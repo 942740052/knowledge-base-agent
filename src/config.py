@@ -143,6 +143,13 @@ class Config:
     answerability_skip_min_score: float = 0.80  # 跳过的 top1 分数下限
     answerability_skip_max_chars: int = 40      # 超过此长度的复合问题不跳过（保守）
 
+    # v1.34.0（判据收紧实验，默认关闭）：只在判定提示词里追加两类窄规则——
+    # ① 文档字数「总量」题必须有明确总量陈述，文件大小/分块数/条目数不算；
+    # ② 「依据的指标」题必须显式写出指标名称或数值，过程描述/机制解释不算。
+    # 关闭时提示词与 v1.33.2 完全一致（逐字节等价）；实验结论与开关名见
+    # docs/审查-review/v1.34.0-answerability-narrow/report.md。
+    answerability_narrow_rules: bool = False
+
     # --- 全链路分段计时（v1.28.0，观测） ---
     timing_enabled: bool = True             # 关闭后埋点全为空操作，行为完全一致
     timing_log_path: str = "logs/timing.jsonl"  # 结构化落盘（一行一请求）
@@ -285,6 +292,13 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
         cfg.web_url_check_enabled = True
     elif raw_check in ("0", "false", "no", "off"):
         cfg.web_url_check_enabled = False
+
+    # v1.34.0 判据收紧实验开关：环境变量 ANSWERABILITY_NARROW_RULES 覆盖默认值。
+    raw_narrow = os.environ.get("ANSWERABILITY_NARROW_RULES", "").strip().lower()
+    if raw_narrow in ("1", "true", "yes", "on"):
+        cfg.answerability_narrow_rules = True
+    elif raw_narrow in ("0", "false", "no", "off"):
+        cfg.answerability_narrow_rules = False
 
     # 离线自检（FR-038）空间隔离：假 embedding 的向量空间与真 bge-m3
     # 不兼容，混用同一库会导致检索分数失真。离线模式自动切换到独立的
