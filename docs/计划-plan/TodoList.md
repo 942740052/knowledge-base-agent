@@ -632,6 +632,19 @@
 - [x] 文档同步：功能规格 §15（FR-049~052）、LLD §7、测试计划 §24、测试用例 §48、README（部署/观测）、交接文档、经验仓库
 - [x] 证据落盘：`docs/审查-review/v1.28.0-timing/`（profile.md / async.md / *.json / *.jsonl / docker 日志）
 
+## 版本记录 v1.31.1（2026-11-08）：语料口径定稿 + 检索双通道 + HNSW 索引回放
+
+- [x] 语料口径书面化：`data/` 纳入 `.md/.txt/.docx`，排除 2 测试种子 + `faq.md` + 2 SHA256 重复 + 9 非文档后缀；实测 **124 sources / 2532 blocks**，不凑 133
+- [x] 排除清单路径级落档（数据库设计 §6.2，两对重复给出 SHA256）
+- [x] 重建索引步骤落档（数据库设计 §6.4，含 `HNSW_METADATA` 绕坑说明）
+- [x] `chromadb==1.5.9` 锁死 + 升级重测注释
+- [x] HNSW 根因定位：`max_seq_id=None` / `id_to_seq_id` 为空，非并发 / 非旧索引 / 非 embedder 时序；坏段无损重建 2532 块
+- [x] 检索双通道：#33 正确块 top1（0.8189）、#47 正确块 top1（0.9720）
+- [x] 四条基线：正向 **65/67 → 67/67**、负向 22/22、H 9/10、L 14/15
+- [x] 文档同步：功能规格 §19、LLD §11、测试用例 §54、交接 §64、README 版本历史、数据库设计 §6、README 语料说明、本 TodoList
+- [x] 审查报告：`docs/审查-review/v1.31.1-hnsw-replay/report.md`
+- [ ] 全量 pytest / build / E2E：随 v1.32.0 收口段执行
+
 ## 经验沉淀
 
 - [x] RAG 检索调优 → `经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md`（含 v0.4.0 战后记）

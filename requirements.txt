@@ -15,7 +15,12 @@ langgraph>=1.2.16,<2.0.0
 langchain-mcp-adapters>=0.3.2,<0.4.0
 
 # --- 向量库与文档解析 ---
-chromadb>=1.5.9,<2.0.0
+# 版本锁死（v1.31.1）：1.5.9 在 Windows 上存在 HNSW 持久化缺陷——越过默认同步
+# 阈值后只写 index_metadata.pickle、不写 HNSW 二进制，新进程首读报
+# 「Error creating hnsw segment reader」。当前以 HNSW_METADATA（见
+# src/document/indexer.py）绕开；升级任何版本前必须重跑「重建 + 四条基线 +
+# 冷启动重开」三项验证，通过后再改本行。不要放开为 >= 区间。
+chromadb==1.5.9
 pypdf>=6.21.1,<7.0.0                      # PyPDFLoader 依赖
 docx2txt>=0.9,<1.0                       # Docx2txtLoader 依赖（注意：不是 python-docx）
 

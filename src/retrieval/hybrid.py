@@ -13,6 +13,7 @@
 调用方按口径选择拒答阈值（rerank_refuse_threshold / effective_refuse_threshold）。
 """
 
+import re
 import time
 
 import requests
@@ -61,6 +62,90 @@ def _build_bm25(docs: list[Document], top_k: int):
     )
 
 
+# 短问法查询扩展（v1.31.1，只动检索层）
+# 背景：语料扩容（45 → 2532 块）后，两条正向题掉分——正确答案块的重排裸分很高
+# （「简历文件应该怎么命名？」0.836、「Agent 是什么？」0.973），却因单通道只排到
+# 第 20~31 名、被 hybrid_candidate_k=16 的候选池挡住，从未进入重排。
+# 仅对短问法（≤12 字）追加两条召回通道，候选池上限与拒答阈值均不变：
+#   1) 标题通道：source 文件名 + 章节路径 + 正文重建 BM25，查询用去掉疑问词的
+#      关键词（标题/文档级加权）；
+#   2) 术语对照通道：从语料「英文（中文）」括注提取译名扩展查询（Agent → 智能体），
+#      再跑向量 + BM25。
+SHORT_QUERY_MAX_CHARS = 12
+_QUESTION_STOP_PHRASES = (
+    "是什么", "什么", "怎么样", "怎么", "如何", "为什么", "哪些", "多少", "应该", "可以",
+)
+_LATIN_TERM_RE = re.compile(r"[A-Za-z][A-Za-z0-9+._-]{1,}")
+_GLOSS_RE = re.compile(
+    r"([A-Za-z][A-Za-z0-9+._-]{1,20})\s*[（(]([\u4e00-\u9fa5]{2,10})[)）]"
+)
+_TITLE_INDEX_CACHE: dict[tuple[int, int], object] = {}
+_GLOSSARY_CACHE: dict[tuple[int, int], dict[str, str]] = {}
+
+
+def _keyword_query(query: str) -> str:
+    """去掉疑问词/情态词，保留检索关键词（短问法扩展用）。"""
+    out = query
+    for phrase in _QUESTION_STOP_PHRASES:
+        out = out.replace(phrase, " ")
+    return " ".join(out.split()) or query
+
+
+def _title_augmented(docs: list[Document]) -> list[Document]:
+    """把「文件名 + 章节路径」拼进正文，供标题通道 BM25 使用。"""
+    augmented = []
+    for doc in docs:
+        meta = doc.metadata or {}
+        name = str(meta.get("source", "")).rsplit("/", 1)[-1].rsplit(".", 1)[0]
+        path = meta.get("section_path") or meta.get("section") or ""
+        augmented.append(
+            Document(page_content=f"{name} {path} {doc.page_content}", metadata=meta)
+        )
+    return augmented
+
+
+def _title_index(docs: list[Document], top_k: int, cache: bool = True):
+    """标题通道 BM25（按语料对象缓存，避免逐题重建）。"""
+    key = (id(docs), len(docs))
+    if cache:
+        cached = _TITLE_INDEX_CACHE.get(key)
+        if cached is not None:
+            return cached
+    retriever = _build_bm25(_title_augmented(docs), top_k)
+    if cache:
+        _TITLE_INDEX_CACHE[key] = retriever
+    return retriever
+
+
+def _glossary(docs: list[Document], cache: bool = True) -> dict[str, str]:
+    """从语料「英文（中文）」括注提取术语对照表（默认按语料对象缓存）。"""
+    key = (id(docs), len(docs))
+    if cache:
+        cached = _GLOSSARY_CACHE.get(key)
+        if cached is not None:
+            return cached
+    table: dict[str, str] = {}
+    for doc in docs:
+        for latin, chinese in _GLOSS_RE.findall(doc.page_content):
+            table.setdefault(latin.lower(), chinese)
+    if cache:
+        _GLOSSARY_CACHE[key] = table
+    return table
+
+
+def _glossary_extended_queries(
+    query: str, docs: list[Document], cache: bool = True
+) -> list[str]:
+    """按语料术语对照扩展短问法（如「Agent 是什么？」→「Agent 是什么？ 智能体」）。"""
+    glossary = _glossary(docs, cache=cache)
+    extras = []
+    for term in dict.fromkeys(_LATIN_TERM_RE.findall(query)):
+        chinese = glossary.get(term.lower())
+        if chinese:
+            extras.append(f"{query} {chinese}")
+    return extras
+
+
 def build_hybrid_ctx(collection, cfg):
     """预构建混合检索上下文：(all_docs, bm25_retriever)。
 
@@ -80,15 +165,17 @@ def bm25_search(query: str, docs: list[Document], top_k: int) -> list[Document]:
 
 
 def rrf_fuse(vec_hits: list[Document], bm25_hits: list[Document],
-             k: int = 60) -> list[Document]:
+             *extra_channels: list[Document], k: int = 60) -> list[Document]:
     """RRF 倒数排名融合（FR-016）：score(d) = Σ_通道 1/(k + rank)。
 
     按排名（而非原始分数）融合，规避向量相似度与 BM25 分数量纲差异；
     同块（page_content 一致）去重累加，返回按融合分降序的文档列表。
+    extra_channels（v1.31.1）：短问法扩展通道（标题通道 / 术语扩展通道），
+    每个通道各自按排名计票，不改变融合公式。
     """
     scores: dict[str, float] = {}
     docs: dict[str, Document] = {}
-    for hits in (vec_hits, bm25_hits):
+    for hits in (vec_hits, bm25_hits, *extra_channels):
         for rank, doc in enumerate(hits, start=1):
             key = doc.page_content
             scores[key] = scores.get(key, 0.0) + 1.0 / (k + rank)
@@ -260,12 +347,32 @@ def hybrid_retrieve(query, collection, cfg,
             corpus = [d for d in all_docs if d.metadata.get("source") in visible]
             retriever = _build_bm25(corpus, cfg.hybrid_candidate_k)
         else:
+            corpus = all_docs
             retriever = bm25_retriever or _build_bm25(all_docs, cfg.hybrid_candidate_k)
         bm25_hits = retriever.invoke(query)
+        # 短问法扩展通道（v1.31.1，仅检索层）：标题通道 + 术语对照扩展。
+        # 候选池上限不变（仍按 hybrid_candidate_k × 2 截断），只是让被 16 名
+        # 门槛挡住的正确块有机会进入重排。
+        extra_channels: list[list[Document]] = []
+        if len(query.strip()) <= SHORT_QUERY_MAX_CHARS:
+            extra_channels.append(
+                _title_index(corpus, cfg.hybrid_candidate_k, cache=visible is None)
+                .invoke(_keyword_query(query))
+            )
+            for extra_query in _glossary_extended_queries(
+                query, corpus, cache=visible is None
+            ):
+                if collections:
+                    extra_channels.append([doc for doc, _ in vector_search_multi(
+                        extra_query, collections, cfg.hybrid_candidate_k, visible)])
+                else:
+                    extra_channels.append([doc for doc, _ in search_with_score(
+                        extra_query, collection, cfg.hybrid_candidate_k, visible)])
+                extra_channels.append(retriever.invoke(extra_query))
         if _trace is not None:
             _trace.add("retrieve", (time.perf_counter() - _t_seg) * 1000)
         _t_seg = time.perf_counter()
-        fused = rrf_fuse(vec_hits, bm25_hits, k=cfg.rrf_k)[
+        fused = rrf_fuse(vec_hits, bm25_hits, *extra_channels, k=cfg.rrf_k)[
             :cfg.hybrid_candidate_k * RERANK_CANDIDATE_FACTOR]
         if _trace is not None:
             _trace.add("fuse", (time.perf_counter() - _t_seg) * 1000)

@@ -258,3 +258,110 @@ v1.20.0 之后至 v1.28.1 **无新增数据库表或列**——该阶段的可�
 - **评测任务为进程内存储**（FR-051 已知边界）：`eval_task_max_workers=2` 线程池、TTL 24h 惰性清理、重启即丢失；评测集本体（`eval_set` 表）持久化不受影响
 
 > DDL 权威仍以 `src/db.py` 为准；本文档 §3/§4 的表结构与建表语句覆盖全部业务表。
+
+---
+
+## 6 语料口径与索引重建（v1.31.1 书面定稿）
+
+> 本节把默认知识库 `kb_collection` 的**语料范围**从「按文件数推断」改为**书面定义**：哪些文件入库、哪些不入库、依据是什么，并给出可复核的路径级排除清单与可复制的重建步骤。口径结论：**124 个来源 / 2532 个分块**，不为凑「133 篇」而加入任何不该入库的文件。
+
+### 6.1 语料范围定义
+
+**纳入范围**：`data/` 目录下**递归**扫描，且满足以下全部条件——
+
+1. 文件后缀属于 loader 支持的文档类型：`.md` / `.txt` / `.pdf` / `.docx`（当前语料实际出现 `.md` / `.txt` / `.docx`）；
+2. 未被 `data/.kbignore` 的 glob 规则命中（见 6.2）；
+3. 不属于独立知识库的专用源（`faq.md` 归 `kb_FAQ_hezk`）。
+
+**排除范围**：
+
+1. 非文档后缀（`.json` / `.db` / `.kbignore` / `.gitkeep`）——loader 本就不解析；
+2. 测试夹具 `_test_seed_*.md`——仅用于离线 / 单测，不是业务语料；
+3. FAQ 专用源 `faq.md`——由独立知识库 `kb_FAQ_hezk` 管理，避免默认库重复收录；
+4. 与已收录文件 **SHA256 完全相同**的重复文件——同内容双份会造成重复召回与融合计票偏差。
+
+**元数据口径**：`source` 统一为相对 `data/` 根目录的 posix 路径（如 `经验仓库/01-文档-docs/...md`），容器内 `/app/data` 与宿主机 `data/` 解析同一逻辑路径；FAQ 库相对 `data/` 根，演示库相对项目根（夹具不在 `data/` 下）。
+
+### 6.2 排除清单（路径级，可复核）
+
+统计基准：`data/` 当前共 138 个文件 = 129 个文档后缀文件 + 9 个非文档后缀文件；文档后缀文件再排除 5 个（2 测试种子 + 1 FAQ + 2 重复）= **124 个来源**。
+
+**A. 非文档后缀（9 个，loader 不解析）**
+
+| 文件路径 | 后缀 | 说明 |
+|---|---|---|
+| `data/.gitkeep` | —（无后缀） | 目录占位 |
+| `data/.kbignore` | `.kbignore` | 收录排除规则本身 |
+| `data/app_offline.db` | `.db` | 离线自检 SQLite |
+| `data/cn_geo.json` | `.json` | 地图 / 地区静态数据 |
+| `data/eval_dataset.json` | `.json` | 评测集 |
+| `data/eval_dataset_v2.json` | `.json` | 评测集（89 题口径） |
+| `data/eval_dataset_h_v1.json` | `.json` | H1–H10 近域集 |
+| `data/eval_dataset_l_v1.json` | `.json` | L1–L15 留出集 |
+| `data/hallucination_dataset.json` | `.json` | 幻觉治理实验集 |
+
+**B. 测试种子（2 个，`data/.kbignore` 第 3 行 `_test_seed_*.md`）**
+
+| 文件路径 | 依据 |
+|---|---|
+| `data/_test_seed_0.md` | 单测 / 离线夹具，不属业务语料 |
+| `data/_test_seed_1.md` | 同上 |
+
+**C. FAQ 单独立集（1 个，`data/.kbignore` 第 5 行 `faq.md`）**
+
+| 文件路径 | 依据 |
+|---|---|
+| `data/faq.md` | 由独立 collection `kb_FAQ_hezk` 收录（2 块），默认库重复收录会破坏 FAQ 直答的分数口径 |
+
+**D. 重复文件（2 个，SHA256 实测相同，只保留一份）**
+
+| 被排除文件 | 保留文件 | SHA256（两者一致） |
+|---|---|---|
+| `data/经验仓库/01-文档-docs/求职-job-hunting/简历写作规范-resume-writing-standard.md` | `data/简历写作规范-resume-writing-standard.md` | `1AAA7347A8430A84CAE837B67BD939B9F6A2EC3C886B549CE0BC8F7575F65B7B` |
+| `data/经验仓库/开发提示词经验总结文档.txt` | `data/经验仓库/开发提示词经验总结文档.md` | `F8304EA3E6A3A58945B5FEA4FF10B675CE15BC45A03F7F029E9434088A0638C7` |
+
+> 反例（**未排除**）：`data/产品发布说明.txt` 与 `data/产品发布说明.docx` 内容相近但 SHA256 不同（`F3C4CA56…` vs `21074B96…`），属两种格式的真实交付件，**两份都入库**。
+
+### 6.3 口径结论：不凑 133
+
+- **写实口径**：`kb_collection` = **124 个来源 / 2532 个分块**（2026-11-08 用 `get_collection().get(include=["metadatas"])` 实测：`blocks 2532 / sources 124`）。
+- **「133 篇」不可复现的原因**：该数字来自经验仓库目录的 `md120 + py10 + mjs3`；`.py` / `.mjs` 不在 loader 支持范围，且这 133 未计入 `data/` 根目录的 4 份文档与已排除的重复 / 测试 / FAQ 文件。按当前规则逐文件复核后只能得到 124，**不为数字好看而把 `.py` / `.mjs` 或重复文件加进库**。
+- **如后续判断某文件应入库**：先改 `data/.kbignore`（或补 loader 支持），再按 6.4 重建，并在本节与审查报告中记录「收进来 + 依据」，保持口径可追溯。
+
+### 6.4 如何重建索引（可复制步骤）
+
+前置：项目根有 `.env`（`DEEPSEEK_API_KEY` / `SILICONFLOW_API_KEY`）；使用项目 venv；PowerShell 5.1 用 `;` 不用 `&&`。
+
+```powershell
+# 0) 进入项目根，设置模块路径（src 布局，必须）
+cd d:\学习\企业知识库Agent-knowledge-base-agent
+$env:PYTHONPATH='src'
+
+# 1)（可选）备份现有索引，便于回滚
+Copy-Item chroma_db chroma_db.bak_before_rebuild -Recurse
+
+# 2) 全量重建默认库（会先删 collection 再按 data/ 重新切分入库）
+.\.venv\Scripts\python.exe src\main.py build --rebuild 2>&1 | Tee-Object logs\rebuild.log
+
+# 3) 核对块数与来源数（应输出 blocks 2532 / sources 124）
+.\.venv\Scripts\python.exe src\main.py build --list-sources | Out-File -Encoding utf8 logs\sources.log
+
+# 4) FAQ 库（kb_FAQ_hezk，源 data/faq.md）与演示库（kb_clarify_demo，源 tests/fixtures/clarify/）
+#    分别用各自入口重建；三处 Chroma 构造统一传 HNSW_METADATA（见下）
+```
+
+**`HNSW_METADATA` 绕坑设置（必须保留）**
+
+`src/document/indexer.py` 顶部的 `HNSW_METADATA` 向 collection 传入：
+
+```python
+HNSW_METADATA = {
+    "hnsw:space": "cosine",
+    "hnsw:sync_threshold": 100000000,
+    "hnsw:batch_size": 100000000,
+}
+```
+
+- `hnsw:space=cosine`：拒答阈值公式依赖余弦距离，**不可改**（见 §1）。
+- `sync_threshold` / `batch_size` 抬到 `1e8`：chromadb **1.5.9** 在 Windows 上存在持久化缺陷——写入量越过默认同步阈值后，`index_metadata.pickle` 落成 `max_seq_id=None`、`id_to_seq_id` 为空（而 `total_elements_added` 与 HNSW 二进制仍为 2532），新进程构造 segment reader 时无法回放/校验，即报 `chromadb.errors.InternalError: Error creating hnsw segment reader: Error loading hnsw index`。抬阈值后索引始终保留在 `embeddings_queue` 日志中，进程启动时回放重建（2532 块约 1 s），读写均正常。
+- **版本约束**：`requirements.txt` 已将 `chromadb` 锁死为 `==1.5.9`；**升级 chromadb 前必须重跑重建 + 四条基线 + HNSW 冷启动重开**，全部通过后再改版本号，不得直接放开为 `>=` 区间。证据链见 `docs/审查-review/v1.31.1-hnsw-replay/report.md` 与 `logs/v1311_progress.md` 段 3。

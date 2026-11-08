@@ -20,6 +20,8 @@ config.local.json
 # 向量库数据（本地生成，不入库；_offline 为 FR-038 离线自检独立库）
 chroma_db/
 chroma_db_offline/
+# 向量库备份（回滚用，体积大，不入库）
+chroma_db.bak_*/
 *.sqlite3
 *.db
 # SQLite WAL 副产物（app.db-shm / app.db-wal）

@@ -3461,3 +3461,65 @@ router.push({ name: 'chat' })
 - 关闭标签页即丢失登录态，需重新登录——这是标签页级隔离的直接代价，换取双开互不顶号。
 - 前端无「跨标签同步登出」：登出只清当前标签页。
 
+## 11 v1.31.1 检索双通道扩展与 HNSW 索引回放（2026-11-08）
+
+### 11.1 召回层：短问法额外通道（`src/retrieval/hybrid.py`）
+
+**问题链路**：语料扩容后 #33 / #47 的正确块 rerank 裸分很高（0.8189 / 0.9720），但单通道召回排名落在第 16 名之外，`hybrid_candidate_k=16` 的候选池根本装不进去——**不是打分问题，是召回问题**。
+
+**流程**（仅 `len(query) <= 12`）：
+
+```
+query ──┬─ 向量通道（原）
+        ├─ BM25 通道（原）
+        ├─ 标题通道：BM25(文件名 + section_path + 正文, 去疑问词查询)
+        └─ 术语通道：向量/BM25(query + 中文译名)
+                    ↓
+        rrf_fuse(vec, bm25, *extra_channels, k=60)
+                    ↓
+        前 hybrid_candidate_k×2 进 rerank
+```
+
+**函数边界**：
+
+| 函数 | 职责 |
+| --- | --- |
+| `_keyword_query` | 去掉「是什么 / 怎么 / 如何 / 应该…」，保留检索词 |
+| `_title_augmented` | 把 `source` 文件名与 `section_path` 拼进正文 |
+| `_title_index` | 标题通道 BM25，按 `(id(docs), len(docs))` 缓存 |
+| `_glossary` | 正则 `英文（中文）` 提取术语表，按语料缓存 |
+| `_glossary_extended_queries` | 拉丁词命中术语表时返回扩展查询 |
+| `rrf_fuse(..., *extra_channels)` | 每通道按排名计票，公式不变（`1/(k+rank)`） |
+
+**约束**：新增通道只扩大候选，不改变 RRF 公式、候选上限、重排条数与任何拒答阈值；语料对象更换时 `id/len` 变化自然失效缓存。
+
+### 11.2 索引层：HNSW 持久化绕行与启动回放（`src/document/indexer.py`）
+
+**根因证据链**：坏段 `header.bin` / `data_level0.bin` / `length.bin` / `link_lists.bin` 齐全，但 `index_metadata.pickle` 为 `max_seq_id=None`、`id_to_seq_id={}`、`total_elements_added=2532`；新进程构造 segment reader 时无法回放，异常链 `backfill → constructing hnsw segment reader → creating hnsw segment reader → loading hnsw index`。复现覆盖 3000 条写入（失败）与 50 条写入（正常），且 `raw/sleep/import_only/embedder/offline_embedder` 六种时序均 0.1 s 内同一异常——排除并发、旧索引残留、embedder 时序。
+
+**设计**：
+
+```python
+HNSW_METADATA = {
+    "hnsw:space": "cosine",
+    "hnsw:sync_threshold": 100_000_000,
+    "hnsw:batch_size": 100_000_000,
+}
+```
+
+- `get_collection` / `build_index` / `add_documents` 三处构造统一传入；
+- 索引不越过同步落盘路径，常驻 `embeddings_queue`；进程首次打开时回放重建；
+- 代价：冷启动约 1 s（2532 块），常驻服务只发生一次；CLI 单命令可见；
+- `chromadb==1.5.9` 锁死，升级须重跑「重建 + 四条基线 + 新进程重开」。
+
+### 11.3 验收对照
+
+| 基线 | 改前 | 改后 |
+| --- | --- | --- |
+| 正向 67 | 65/67 | **67/67** |
+| 负向 22 | 22/22 | 22/22 |
+| H 10 | 9/10 | 9/10 |
+| L 15 | 14/15 | 14/15 |
+
+证据：`docs/审查-review/v1.31.1-hnsw-replay/report.md`、`logs/eval_*_v1311_after.log`、`logs/_tmp_hnsw_*.log`。
+

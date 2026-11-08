@@ -1879,3 +1879,21 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-055-10 H/L 固化 | 两套题落正式数据集文件 | UTF-8 无 BOM、字段完整 | 通过（`data/eval_dataset_h_v1.json`、`data/eval_dataset_l_v1.json`） |
 
 > 执行汇总（2026-11-08，v1.31.0）：以上 10 条全部执行；切分单测 19 passed；本轮未重跑全量 pytest / build / E2E，未验证项见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §6.3。
+
+## 54 v1.31.1 检索双通道 + HNSW 索引回放 + 语料口径定稿（TC-056）
+
+| 用例 | 步骤 | 期望 | 实测 |
+| --- | --- | --- | --- |
+| TC-056-01 HNSW 缺陷复现 | 单进程写入 3000 条随机向量 → 新进程重开 | 复现 `Error creating hnsw segment reader` | 通过（复现；50 条对照正常） |
+| TC-056-02 六种时序排除 | `raw/sleep/import_only/embedder/offline_embedder/get_then_embedder` ×3 | 与 embedder/导入时序无关 | 通过（均 0.1 s 内同一异常） |
+| TC-056-03 坏段取证 | 解析 `index_metadata.pickle` 与段文件 | `max_seq_id=None`、`id_to_seq_id={}`、二进制齐全 | 通过（`total_elements_added=2532`） |
+| TC-056-04 无损重建 | 从坏段解析 2532 条向量与元数据重建 | `count=2532`，自查询 distance≈0 | 通过 |
+| TC-056-05 冷启动回放 | 新进程连续两次打开 `kb_collection` | 正常，回放约 1 s | 通过 |
+| TC-056-06 #33 短问法标题通道 | 「简历文件应该怎么命名？」 | 正确块 top1，rerank 0.8189 | 通过 |
+| TC-056-07 #47 术语对照通道 | 「Agent 是什么？」 | 正确块 top1，rerank 0.9720 | 通过 |
+| TC-056-08 四条基线 | v2 67 正 / 22 负 / H 10 / L 15 | 不调参、不换数据集 | 正向 **67/67**、负向 22/22、H 9/10、L 14/15 |
+| TC-056-09 chromadb 锁版本 | 检查 `requirements.txt` | `chromadb==1.5.9` + 升级重测注释 | 通过 |
+| TC-056-10 语料口径实测 | `get_collection().get(include=["metadatas"])` | 124 sources / 2532 blocks | 通过（`blocks 2532 / sources 124`） |
+| TC-056-11 排除清单复核 | `data/` 全量文件按后缀与 SHA256 分组 | 5 文档 + 9 非文档排除可从路径复核 | 通过（两对重复 SHA256 一致） |
+
+> 执行汇总（2026-11-08，v1.31.1）：以上 11 条全部执行；证据见 `docs/审查-review/v1.31.1-hnsw-replay/report.md`、`logs/_tmp_hnsw_*.log`、`logs/eval_*_v1311_after.log`。全量 pytest / build / E2E 在 v1.32.0 收口段统一执行。

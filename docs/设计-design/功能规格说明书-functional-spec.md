@@ -1358,4 +1358,36 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 - 遗留 `localStorage` 假 token 启动 → `/login` 且两个旧键被清空。
 - 无效 session token → 401 → `/login` 且 sessionStorage 登录态被清空。
 
+## 19 v1.31.1 语料口径定稿 + 检索双通道 + 索引回放（FR-054，2026-11-08）
+
+> 定位：**语料口径书面化 + 检索层召回补齐 + 索引持久化绕行**。不改拒答阈值（`0.39`）、不改判据口径、不缩题、不换数据集；四条基线只允许上升或持平。
+
+### 19.1 语料口径（书面定义）
+
+1. **纳入**：`data/` 递归扫描的 `.md` / `.txt` / `.pdf` / `.docx`，且未被 `data/.kbignore` 排除、不属于独立知识库专用源。
+2. **排除（5 个文档文件）**：`_test_seed_0.md`、`_test_seed_1.md`（测试夹具）；`faq.md`（独立库 `kb_FAQ_hezk`）；2 个 SHA256 相同的重复文件（`经验仓库/.../简历写作规范-resume-writing-standard.md`、`经验仓库/开发提示词经验总结文档.txt`）。
+3. **排除（9 个非文档后缀）**：`.gitkeep`、`.kbignore`、`app_offline.db`、`cn_geo.json`、5 个评测 / 幻觉实验 `.json`。
+4. **结论**：`kb_collection` = **124 个来源 / 2532 个分块**；「133 篇」来自经验仓库 `md120 + py10 + mjs3`，`.py` / `.mjs` 非文档后缀，不纳入，**不为凑数加文件**。路径级清单见《数据库设计说明书》§6。
+
+### 19.2 检索双通道（短问法扩展）
+
+1. **触发条件**：`len(query) <= 12`（`SHORT_QUERY_MAX_CHARS`）；长问法零额外开销。
+2. **标题通道**：用 `source 文件名 + section_path + 正文` 重建 BM25，查询去掉疑问词 / 情态词，解决「标题含答案、正文不含关键词」的短问法召回丢失。
+3. **术语对照通道**：从语料「英文（中文）」括注提取术语表，把拉丁词扩展出中文译名后再跑向量 + BM25，解决「Agent ↔ 智能体」类跨语言措辞差异。
+4. **融合口径不变**：`rrf_fuse` 新增 `*extra_channels`，每通道按排名计票；`rrf_k=60`、`hybrid_candidate_k=16`、`top_k=4`、双拒答阈值全部不变。
+5. **缓存**：标题索引与术语表按语料对象 `(id(docs), len(docs))` 缓存，逐题复用。
+
+### 19.3 索引回放（HNSW 持久化绕行）
+
+1. **根因**：chromadb 1.5.9 Windows 持久化缺陷——越过默认同步阈值后 `index_metadata.pickle` 落成 `max_seq_id=None`、`id_to_seq_id` 为空，新进程报 `Error creating hnsw segment reader`。
+2. **修复**：三处 Chroma 构造统一传 `HNSW_METADATA`（`hnsw:space=cosine`、`sync_threshold/batch_size=1e8`），索引常驻 `embeddings_queue`，启动回放重建（2532 块约 1 s）。
+3. **版本约束**：`requirements.txt` 锁死 `chromadb==1.5.9`，升级前必须重跑重建 + 四条基线 + 冷启动重开。
+
+### 19.4 验收
+
+- 正向 **65/67 → 67/67**；负向 22/22；H 9/10；L 14/15（后两者为既有未过题，未因本轮变化）。
+- #33「简历文件应该怎么命名？」正确块 top1（rerank 0.8189）；#47「Agent 是什么？」正确块 top1（rerank 0.9720）。
+- 坏索引从 `chroma_db.bak_v1311_broken` 无损重建 2532 块；新进程连续两次重开正常。
+- 证据见 `docs/审查-review/v1.31.1-hnsw-replay/report.md`。
+
 

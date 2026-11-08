@@ -22,6 +22,22 @@ def _chroma_class():
     return Chroma
 
 
+# 集合级 HNSW 配置（v1.31.1）
+# - hnsw:space=cosine：拒答阈值公式依赖余弦距离（数据库设计说明书 §1）。
+# - sync_threshold/batch_size 调到极大：chromadb 1.5.9 在本机（Windows）存在
+#   持久化缺陷——写入量越过默认同步阈值后，index_metadata.pickle 落成
+#   max_seq_id=None、id_to_seq_id 为空（与 total_elements_added / HNSW 二进制
+#   不一致）；新进程打开即报「Error creating hnsw segment reader: Error
+#   loading hnsw index」。
+#   把阈值抬到 1e8 后索引始终保存在 embeddings_queue 日志中，进程启动时回放
+#   重建（2532 块约 1s），读写均正常。证据见 logs/v1311_progress.md 段3。
+HNSW_METADATA = {
+    "hnsw:space": "cosine",
+    "hnsw:sync_threshold": 100000000,
+    "hnsw:batch_size": 100000000,
+}
+
+
 def get_collection(collection_name: str, persist_dir: str, embedder) -> "object":
     """连接（不重建）已有 collection（检索 / 评测入口）。
 
@@ -36,6 +52,7 @@ def get_collection(collection_name: str, persist_dir: str, embedder) -> "object"
         collection_name=collection_name,
         persist_directory=persist_dir,
         embedding_function=embedder,
+        collection_metadata=HNSW_METADATA,
     )
 
 
@@ -82,7 +99,7 @@ def build_index(
         collection_name=collection_name,
         persist_directory=persist_dir,
         embedding_function=embedder,
-        collection_metadata={"hnsw:space": "cosine"},  # 余弦距离（拒答公式依赖）
+        collection_metadata=HNSW_METADATA,  # 余弦距离 + 规避 1.5.9 落盘缺陷
     )
     # langchain-chroma 1.x：计数经底层 chromadb collection（Chroma.count 已移除）
     existing = collection._collection.count()
@@ -100,7 +117,7 @@ def build_index(
         ids=ids,
         collection_name=collection_name,
         persist_directory=persist_dir,
-        collection_metadata={"hnsw:space": "cosine"},
+        collection_metadata=HNSW_METADATA,
     )
 
 
@@ -170,6 +187,7 @@ def add_documents(
                 ids=ids,
                 collection_name=collection_name,
                 persist_directory=persist_dir,
+                collection_metadata=HNSW_METADATA,
             )
     return {"added": len(chunks), "updated": updated, "created": created}
 

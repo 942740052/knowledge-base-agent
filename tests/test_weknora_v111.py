@@ -216,9 +216,9 @@ class TestOfflineIngestNoQuestions:
                            files={"file": (md.name, md.read_bytes(), "text/markdown")},
                            headers=headers)
         assert resp.status_code == 200
+        # v1.31.0：source 为相对 data/ 的 posix 路径，上传文件位于 data/ 根
         rows = [d for d in client.get("/api/docs", headers=headers).json()
-                if Path(d["source"]).name == md.name
-                and d["source"].startswith(str(Path(api_cfg.data_dir_abs)))]  # 上传的那份
+                if d["source"] == md.name]
         assert rows and rows[0]["tags"] == [] and rows[0]["summary"] is None
         # 切片真身无 questions（离线跳过），任务阶段无 questions 步
         chunks = get_chunks(api_cfg.db_path_abs, rows[0]["source"])
@@ -240,9 +240,9 @@ class TestOfflineIngestNoQuestions:
                            files={"file": (md.name, md.read_bytes(), "text/markdown")},
                            headers=headers)
         assert resp.status_code == 200
+        # v1.31.0：source 为相对 data/ 的 posix 路径（上传文件在 data/ 根）
         src = next(d["source"] for d in client.get("/api/docs", headers=headers).json()
-                   if Path(d["source"]).name == md.name
-                   and d["source"].startswith(str(Path(api_cfg.data_dir_abs))))
+                   if d["source"] == md.name)
         assert set_doc_enrich(api_cfg.db_path_abs, src, "测试摘要", ["标签A"]) is True
         detail = client.get(f"/api/docs/{src}/detail", headers=headers).json()
         assert detail["summary"] == "测试摘要"

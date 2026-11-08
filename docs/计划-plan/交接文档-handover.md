@@ -3261,3 +3261,28 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 - 「方案 C」口径为推断（现有 `data/` ∪ 经验仓库），仓库内无书面定义，待拍板。
 - 宿主机直接调 graph 间歇报 `chromadb.errors.InternalError: Error creating hnsw segment reader`，未定位；宿主侧验证改走真实 API 完成。
 - 本轮未跑全量 pytest / build / E2E；数字口径仅覆盖切分单测与四条基线。
+
+## 64. v1.31.1 语料口径定稿 + 检索双通道 + HNSW 索引回放（2026-11-08）
+
+### 64.1 本轮改了什么
+
+| 文件 | 改动 | 目的 |
+| --- | --- | --- |
+| `src/retrieval/hybrid.py` | 短问法（≤12 字）标题通道 + 术语对照通道；`rrf_fuse` 支持 `*extra_channels` | 修 #33 / #47 召回丢失，正向 65/67 → 67/67 |
+| `src/document/indexer.py` | `HNSW_METADATA`（cosine + `sync_threshold/batch_size=1e8`），三处 Chroma 构造统一传入 | 绕开 chromadb 1.5.9 Windows HNSW 持久化缺陷 |
+| `tests/test_weknora_v111.py` | 两处 source 断言改为相对路径 `d["source"] == md.name` | 与新语料路径口径一致 |
+| `requirements.txt` | `chromadb==1.5.9` + 升级重测注释 | 锁死缺陷版本，防误升级 |
+
+### 64.2 关键结论
+
+- hnsw 报错根因：`index_metadata.pickle` 的 `max_seq_id=None`、`id_to_seq_id` 为空（二进制齐全），新进程无法回放；**非并发、非旧索引残留、非 embedder 时序**。
+- 修复后坏段无损重建 2532 块，新进程冷启动回放约 1 s。
+- 四条基线：正向 **67/67**、负向 **22/22**、H 9/10、L 14/15；后两项为既有未过题，本轮未改判据。
+- 语料口径书面化为 **124 sources / 2532 blocks**，不凑 133；路径级排除清单见数据库设计 §6。
+
+### 64.3 接手注意
+
+1. **不要删除 `HNSW_METADATA`**，也不要把 `chromadb` 改成 `>=` 区间；升级前必须重跑「重建 + 四条基线 + 新进程重开」。
+2. 短问法通道只在 `len(query) <= 12` 生效，改阈值会改变召回行为，需重跑四条基线。
+3. 重建索引步骤见《数据库设计说明书》§6.4（含备份、`build --rebuild`、来源核对）。
+4. 证据与未验证项见 `docs/审查-review/v1.31.1-hnsw-replay/report.md` §8。
