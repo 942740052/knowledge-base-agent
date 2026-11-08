@@ -57,6 +57,14 @@ _NODE_STAGES = {
 
 # v1.28.1：只有这些节点产出的是「给用户看的答案增量」，其余节点的模型
 # 输出（记忆抽取等）不得进入 token 事件，否则会污染答案并扭曲 TTFT/末 token。
+#
+# 【唯一防线】这张白名单是「非答案模型输出不得进入 token 通道」的唯一防线：
+# LangGraph 的 messages 流会同时吐出所有节点的模型输出（连非流式 invoke 也会
+# 在 on_chat_model_end 补一条完整消息），这里按 langgraph_node 元数据做最后
+# 一次过滤。新增任何调用 chat_model 的图节点时，必须先评估它是否属于「答案
+# 增量」——不属于就**不要**加进来，否则记忆抽取 / 澄清润色 / 查询改写等文本
+# 会混进答案（v1.28.0 真实事故），并让 TTFT / 末 token 指标失真。
+# 回归用例：tests/test_api.py::TestTokenChannelMatchesFinal
 _ANSWER_NODES = {
     "kb_node", "casual_node", "fallback_node", "tools_node",
     "web_node", "direct_node",

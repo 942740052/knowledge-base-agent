@@ -58,10 +58,16 @@ def _build_kb(offline_cfg, sample_data_dir):
 
 # ---------- TC-026：本地工具与意图路由（FR-024） ----------
 
-def test_local_tools_execute():
+def test_local_tools_execute(monkeypatch):
+    # v1.31.0：天气只断言结构（城市名/温度/数据源），不依赖实况天气
+    # （原断言「晴」会随真实天气变化而偶发失败）。固定在线返回串，
+    # 避免离线演示分支（演示串不含数据源）与网络波动影响用例。
+    monkeypatch.setattr("agent.tools._fetch_open_meteo", lambda lat, lon: "晴，气温 12~22℃")
     assert "星期" in get_current_time.invoke({})
     weather = get_weather.invoke({"city": "北京"})
-    assert "北京" in weather and "晴" in weather
+    assert "北京" in weather
+    assert "℃" in weather
+    assert "数据源" in weather
     assert "算法部" in query_employee.invoke({"name": "张伟"})
 
 

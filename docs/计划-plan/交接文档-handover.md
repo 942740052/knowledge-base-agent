@@ -3205,3 +3205,59 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 - 关闭标签页即丢失登录态，需重新登录（换取双开不互斥）。
 - 登出只清当前标签页，不做跨标签同步登出。
 - 既有登录态迁移后全部失效，用户需重新登录一次。
+
+---
+
+## 63. v1.31.0 语料切换（方案 C）+ 索引路径相对化 + 全量重建（2026-11-08）
+
+### 63.1 变更范围
+
+- `src/document/structured_splitter.py`：修复 `_parse_blocks` 对「孤立 `|` 开头且不在表格内」的行 `j == start` 不前进导致的死循环，兜底消费该行；切分参数未改。
+- `src/document/loader.py`：`load_document(path, rel_base)` 产出相对路径 `source`；新增 `resolve_source(source, data_dir)`。
+- `src/api/docs.py` / `src/api/spaces.py`：`_source_key(cfg, path)` 统一键口径，上传/重索引/详情/下载改走相对路径解析。
+- `tests/fixtures/clarify/build_demo_kb.py`：演示库 `rel_base=ROOT`（项目根）。
+- `tests/test_agent_tools.py`：天气用例改结构性断言（含城市名、温度、数据源标识）。
+- `data/.kbignore`：忽略测试种子、`faq.md`、与根目录 SHA256 相同的重复文件。
+- 版本号：`Dockerfile` / `docker-compose.yml` / `frontend/Dockerfile` → 1.31.0。
+
+### 63.2 语料与入库统计
+
+- 入库 **124 份** = 原有 4 份 + `data/经验仓库/` 120 份。
+- 忽略 5 份：2 个测试种子、`faq.md`、2 个与根目录 SHA256 相同的重复文件。
+- 非文档后缀跳过 9 个。
+
+### 63.3 引用 source 口径
+
+- 默认库 `kb_collection` 基准 `data/`，演示库 `kb_clarify_demo` 基准项目根，均为 posix 相对路径。
+- 改前样例：`D:\学习\企业知识库Agent-knowledge-base-agent\data\AI产品知识库.md` / `/app/data/...`。
+- 改后样例：`AI产品知识库.md`、`经验仓库/README.md`、`tests/fixtures/clarify/sample.md`。
+- 实测全集合绝对路径残留 **0**；容器内与宿主机引用卡 source 一致。
+
+### 63.4 全量重建块数
+
+| 集合 | 块数 | sources | 绝对路径残留 |
+| --- | --- | --- | --- |
+| `kb_collection` | 2532 | 124 | 0 |
+| `kb_FAQ_hezk` | 2 | 1（`faq.md`） | 0 |
+| `kb_clarify_demo` | 6 | 演示夹具 | 0 |
+
+### 63.5 四条基线（容器内同一代码 + 同一索引，未调参）
+
+| 基线 | 切换前 | 切换后 | 未通过题号与原因 |
+| --- | --- | --- | --- |
+| 正向（67） | 67/67 | **65/67** | #33「简历文件应该怎么命名？」0.4695，被新增 `经验仓库/README.md#命名规范` 抢占；#47「Agent 是什么？」0.5343，未过 kb 路由阈值 → web |
+| 原负向（22） | 22/22 | **22/22** | — |
+| 近域 H（10） | 9/10 | **9/10** | H「简历写作规范文档一共有多少字？」0.4815 未拒答（与切换前同题） |
+| 留出 L（15） | 13/15 | **14/15** | L「知识库切分时块大小从 800 收敛到 600，依据的指标是什么？」0.9874 未拒答，属标注边界 |
+
+### 63.6 回归与证据
+
+- 切分单测 **19 passed**（`pytest -k split`）；切分 124 份毫秒级完成。本轮未重跑全量 pytest（见 63.7）。
+- 证据：`logs/rebuild_v1310_fix3.log`、`logs/eval_v2_v1310.log`、`logs/eval_h_v1310.log`、`logs/eval_l_v1310.log`、`logs/chat_host_v1310.txt`、`docs/审查-review/v1.31.0-corpus-switch/report.md`。
+- 备份：`chroma_db.bak_v130/`（改前 45 块，不纳入 Git）。
+
+### 63.7 已知边界 / 未验证项
+
+- 「方案 C」口径为推断（现有 `data/` ∪ 经验仓库），仓库内无书面定义，待拍板。
+- 宿主机直接调 graph 间歇报 `chromadb.errors.InternalError: Error creating hnsw segment reader`，未定位；宿主侧验证改走真实 API 完成。
+- 本轮未跑全量 pytest / build / E2E；数字口径仅覆盖切分单测与四条基线。

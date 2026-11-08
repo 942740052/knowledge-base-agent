@@ -1,0 +1,52 @@
+[
+  {
+    "question": "接入 RAG 后幻觉率降低了多少？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "拒答阈值网格调优时步长是多少？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "简历写作规范文档一共有多少字？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "RAG 支持哪些向量检索算法？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "Chroma 的持久化目录在哪里？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "简历支持哪些导出格式？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "向量维度 1024 是怎么选定的？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "简历写作规范是谁制定的？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "智能体支持哪些规划策略？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "知识库支持哪些文档解析器？",
+    "expected_section": "",
+    "expect_refusal": true
+  }
+]

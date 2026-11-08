@@ -1862,3 +1862,20 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-054-12 生产构建同场景 | 8080（`frontend/dist` + `/api` 反代 18000）重跑 TC-054-01~10 | 与 dev 一致 | 通过（Docker 引擎不可用，生产构建替代；容器未起） |
 
 > 执行汇总（2026-11-07，v1.30.0）：dev 5173 与生产构建 8080 两套双开脚本各 1 次全通过；pytest 488 passed / 1 failed（实况天气环境依赖）/ 29 skipped；build 成功；E2E 29 passed。账号：`e2e_admin` / `e2e_emp`，密码取自 `tests/e2e/e2e_helpers.py` 的 `USERS`，未重置任何密码。
+
+## 53 v1.31.0 语料切换 + 索引路径相对化（TC-055）
+
+| 用例 | 步骤 | 期望 | 实测 |
+| --- | --- | --- | --- |
+| TC-055-01 切分死循环修复 | 对含孤立 `\|` 行的文档跑结构化切分 | 正常返回、不悬挂 | 通过（单篇 + 124 份全量毫秒级完成） |
+| TC-055-02 切分单测 | `pytest -k split` | 全绿 | **19 passed** |
+| TC-055-03 语料入库统计 | 全量入库 `data/` | 124 份纳入、忽略/跳过有依据 | 通过（124 入库；忽略 5：2 测试种子 + `faq.md` + 2 重复；跳过 9 非文档） |
+| TC-055-04 source 相对路径 | 抽读三集合 chunk metadata | 无 `/app/...`、无 `D:\...` | 通过（`AI产品知识库.md`、`经验仓库/README.md`、`tests/fixtures/clarify/...`；残留 0） |
+| TC-055-05 三库重建块数 | 全量重建 | 块数可复现 | 通过（`kb_collection` 2532 / `kb_FAQ_hezk` 2 / `kb_clarify_demo` 6） |
+| TC-055-06 容器内问答引用 | 容器内 CLI kb 问答 | route=kb、引用 source 为相对路径 | 通过（`route=kb`、答案 367 字、引用 `AI产品知识库.md # 知识库切分策略`） |
+| TC-055-07 宿主机同题比对 | 经 `localhost:18000` 真实 API 同题 | 两侧 route 与 source 一致 | 通过（`route=kb`，citations source 均 `AI产品知识库.md`） |
+| TC-055-08 四条基线 | 正向 67 / 原负向 22 / H 10 / L 15 | 不调参、不换数据集 | 正向 65/67、负向 22/22、H 9/10、L 14/15；未过题号与原因见审查报告 §5 |
+| TC-055-09 天气结构性断言 | 断言含城市名、温度、数据源 | 三项均断言 | 通过（`tests/test_agent_tools.py`） |
+| TC-055-10 H/L 固化 | 两套题落正式数据集文件 | UTF-8 无 BOM、字段完整 | 通过（`data/eval_dataset_h_v1.json`、`data/eval_dataset_l_v1.json`） |
+
+> 执行汇总（2026-11-08，v1.31.0）：以上 10 条全部执行；切分单测 19 passed；本轮未重跑全量 pytest / build / E2E，未验证项见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §6.3。

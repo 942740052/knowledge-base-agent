@@ -3,3 +3,7 @@
 _test_seed_*.md
 # FAQ 专用源：由独立知识库 kb_FAQ_hezk 管理，避免默认库重复收录
 faq.md
+# v1.31.0 语料切换（方案 C）：以下文件与 data/ 根同名文件内容完全一致
+# （SHA256 实测相同），只保留根目录版本，避免同内容双份召回。
+经验仓库/01-文档-docs/求职-job-hunting/简历写作规范-resume-writing-standard.md
+开发提示词经验总结文档.txt

@@ -20,7 +20,7 @@ def is_supported(path: str) -> bool:
     return Path(path).suffix.lower() in SUPPORTED_SUFFIXES
 
 
-def load_document(path: str) -> list[Document]:
+def load_document(path: str, rel_base: str | None = None) -> list[Document]:
     """加载单个文档（FR-002）。
 
     按后缀分发 Loader：
@@ -28,8 +28,12 @@ def load_document(path: str) -> list[Document]:
     - .docx → Docx2txtLoader（docx2txt）
     - .md / .txt → TextLoader
 
+    Args:
+        rel_base: 索引元数据基准目录（v1.31.0）。传入时 metadata.source 存
+            相对该目录的 posix 路径（容器 /app/data 与宿主机 data 解析同一
+            逻辑路径）；不传（单文件上传/预览等外部路径）仍存绝对路径。
     Returns:
-        Document 列表，metadata.source 为文件绝对路径（出处展示 / 删除的过滤键）。
+        Document 列表，metadata.source 为出处键（相对 data/ 或绝对路径）。
     Raises:
         ValueError: 格式不支持或文件不存在。
     """
@@ -57,10 +61,27 @@ def load_document(path: str) -> list[Document]:
         loader = TextLoader(str(p), encoding="utf-8")
 
     docs = loader.load()
-    # 统一 source 为绝对路径：FR-020 出处展示与 FR-007 按源删除都以它为键
+    # 统一 source 键（v1.31.0）：优先相对 data/ 的 posix 路径，出处展示与
+    # FR-007 按源删除都以它为键；不在基准目录内时退回绝对路径。
+    src = str(p.resolve())
+    if rel_base:
+        try:
+            src = p.resolve().relative_to(Path(rel_base).resolve()).as_posix()
+        except ValueError:
+            pass
     for doc in docs:
-        doc.metadata["source"] = str(p.resolve())
+        doc.metadata["source"] = src
     return docs
+
+
+def resolve_source(source: str, data_dir: str) -> Path:
+    """source 元数据 → 实际文件路径（v1.31.0）。
+
+    新索引存相对 data/ 的 posix 路径，需拼 data_dir 才能落到文件；
+    旧索引 / 外部重索引仍可能是绝对路径，原样返回。
+    """
+    p = Path(source)
+    return p if p.is_absolute() else Path(data_dir) / p
 
 
 def load_directory(data_dir: str) -> list[Document]:
@@ -83,7 +104,7 @@ def load_directory(data_dir: str) -> list[Document]:
         rel = fp.relative_to(root).as_posix()
         if any(fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(fp.name, p) for p in patterns):
             continue
-        all_docs.extend(load_document(str(fp)))
+        all_docs.extend(load_document(str(fp), rel_base=str(root)))
     return all_docs
 
 

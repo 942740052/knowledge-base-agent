@@ -16,7 +16,7 @@ from pathlib import Path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 
 from api.deps import get_cfg, require_admin
-from api.docs import _enrich_doc_meta, _now, _split_and_add, _sync_chunks
+from api.docs import _enrich_doc_meta, _now, _source_key, _split_and_add, _sync_chunks
 from config import get_embedder
 from db import (
     create_task,
@@ -28,6 +28,7 @@ from db import (
     upsert_doc_meta,
 )
 from document.indexer import list_sources
+from document.loader import resolve_source
 
 router = APIRouter()
 
@@ -71,8 +72,8 @@ def _doc_items(cfg) -> list[dict]:
     for r in rows:
         src = r["source"]
         m = metas.get(src) or {}
-        path = Path(src)
-        if not path.is_file():  # source 为绝对路径；失效时回退 data_dir 内同名文件
+        path = resolve_source(src, cfg.data_dir_abs)
+        if not path.is_file():  # 相对 data/ 键（v1.31.0）或老绝对路径失效 → 同名兜底
             fallback = data_dir / path.name
             path = fallback if fallback.is_file() else path
         size = path.stat().st_size if path.is_file() else None
@@ -142,21 +143,22 @@ def upload_to_space(key: str, file: UploadFile, background: BackgroundTasks,
     name = Path(file.filename or "").name or "unnamed"
     dest = Path(cfg.data_dir_abs) / name
     dest.write_bytes(file.file.read())
-    task_id = create_task(cfg.db_path_abs, str(dest), "upload")
+    key_name = _source_key(cfg, dest)  # v1.31.0：相对 data/ 的统一 source 键
+    task_id = create_task(cfg.db_path_abs, key_name, "upload")
     stages = [{"stage": "load", "at": _now()}]
     try:
         chunks = _split_and_add(cfg, str(dest), stages)
         _sync_chunks(cfg, chunks)
-        upsert_doc_meta(cfg.db_path_abs, str(dest), "indexed", chunk_count=len(chunks))
+        upsert_doc_meta(cfg.db_path_abs, key_name, "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
     except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
-        upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
+        upsert_doc_meta(cfg.db_path_abs, key_name, "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         raise
     if not cfg.offline and cfg.doc_meta_enrich:
-        background.add_task(_enrich_doc_meta, cfg, str(dest))
-    visible = _apply_visibility(cfg, str(dest), key)
-    return {"added": len(chunks), "chunks": len(chunks), "source": str(dest),
+        background.add_task(_enrich_doc_meta, cfg, key_name)
+    visible = _apply_visibility(cfg, key_name, key)
+    return {"added": len(chunks), "chunks": len(chunks), "source": key_name,
             "visible": visible}
 
 

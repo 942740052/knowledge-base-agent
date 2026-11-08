@@ -15,6 +15,7 @@ import importlib
 import sys
 import uuid
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -1606,3 +1607,268 @@ class TestRetrievalParams:
         assert client.post("/api/chat", json={"question": "什么是大模型幻觉？"},
                            headers=h).status_code == 200
         assert seen["top_k"] == api_cfg.top_k
+
+
+# ---------- v1.30.0 回归：token 事件拼接必须等于 final.answer ----------
+#
+# 背景（v1.28.0 真实事故）：LangGraph messages 流会吐出所有节点的模型输出，
+# 非流式 invoke 也会在 on_chat_model_end 补一条完整消息。记忆抽取 / 澄清润色
+# 这类「非答案模型输出」一旦漏进 token 通道，前端会先看到一段无关文本，
+# 再看到真正答案（答案被污染），TTFT / 末 token 指标也随之失真。
+# 防线是 src/api/chat.py 的 _ANSWER_NODES 白名单（见该处注释）。
+#
+# 本组用例真实驱动 /api/chat 的 SSE 并解析事件流，不 mock 拼装逻辑；
+# 只用假模型替换网络模型，并可区分「答案文本」与「非答案文本」。
+
+
+from utils.offline import OfflineChatModel as _OfflineChatModel  # noqa: E402
+
+
+class _RecordingChatModel(_OfflineChatModel):
+    """离线假模型替身：按提示词类型返回可区分文本，并记录 invoke / stream。"""
+
+    MEMORY_TEXT: ClassVar[str] = "用户关注知识库答案的引用格式"
+    ANSWER_TEXT: ClassVar[str] = "这是知识库生成的答案。[1]"
+    WEB_TEXT: ClassVar[str] = "这是联网检索生成的答案。"
+    POLISH_TEXT: ClassVar[str] = "请问您问的是哪个城市的住宿标准？\n第二行绝不应当进入 token 通道"
+    OTHER_TEXT: ClassVar[str] = "其他模型输出"
+
+    # pydantic 模型不允许未声明字段，calls 显式声明为可写字段
+    calls: list = []
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.calls = []
+
+    @staticmethod
+    def _kind(messages) -> str:
+        system = "\n".join(
+            str(m.content) for m in messages if getattr(m, "type", "") == "system"
+        )
+        joined = "\n".join(str(m.content) for m in messages)
+        if "你是记忆提炼助手" in system:
+            return "memory"
+        if "澄清反问" in joined:
+            return "clarify_polish"
+        if "联网检索结果" in system:
+            return "web_answer"
+        if "【参考资料】" in joined:
+            return "kb_answer"
+        return "other"
+
+    def _render(self, messages) -> str:
+        kind = self._kind(messages)
+        return {
+            "memory": self.MEMORY_TEXT,
+            "clarify_polish": self.POLISH_TEXT,
+            "web_answer": self.WEB_TEXT,
+            "kb_answer": self.ANSWER_TEXT,
+        }.get(kind, self.OTHER_TEXT)
+
+    def _stream(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls.append(("stream", self._kind(messages)))
+        yield from super()._stream(
+            messages, stop=stop, run_manager=run_manager, **kwargs
+        )
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls.append(("invoke", self._kind(messages)))
+        return super()._generate(
+            messages, stop=stop, run_manager=run_manager, **kwargs
+        )
+
+
+def _sse_pairs(body: str) -> list[tuple[str, dict]]:
+    """把 SSE 文本解析成 [(event, data), ...]（只处理本项目单行 data 格式）。"""
+    import json as _json
+
+    out: list[tuple[str, dict]] = []
+    for block in body.split("\n\n"):
+        block = block.strip()
+        if not block:
+            continue
+        event, data = None, None
+        for line in block.splitlines():
+            if line.startswith("event: "):
+                event = line[len("event: "):].strip()
+            elif line.startswith("data: "):
+                data = _json.loads(line[len("data: "):])
+        if event is not None:
+            out.append((event, data or {}))
+    return out
+
+
+def _assert_token_channel_matches(events, expected: str) -> None:
+    """断言 token 拼接 == final.answer；失败时打印多余/缺失文本及长度。"""
+    tokens = "".join(
+        d.get("delta", "") for ev, d in events if ev == "token"
+    )
+    final = next(d for ev, d in events if ev == "final")
+    answer = final.get("answer", "")
+    if tokens != answer:
+        extra = tokens[len(answer):] if tokens.startswith(answer) else ""
+        if answer.startswith(tokens):
+            extra = answer[len(tokens):]
+        raise AssertionError(
+            "token 通道与 final.answer 不一致："
+            f"token={tokens!r}（{len(tokens)} 字） "
+            f"answer={answer!r}（{len(answer)} 字）；"
+            f"多余/缺失文本={extra!r}（{len(extra)} 字）；"
+            f"event 序列={[ev for ev, _ in events]}"
+        )
+    assert tokens == expected, (
+        f"答案内容不是假模型预期文本：{tokens!r}（{len(tokens)} 字）"
+    )
+
+
+_DOCS = [
+    (
+        "幻觉治理-构造样本.md",
+        "# 幻觉治理\n"
+        "大模型幻觉是指大语言模型生成看似合理但与事实不符内容的现象。\n"
+        "引入检索增强生成（RAG）与拒答阈值后，编造率由 25% 降到 0%。\n",
+    ),
+    (
+        "北京住宿标准-构造样本.md",
+        "# 北京差旅规范\n"
+        "出差住宿标准：住宿标准为每晚 650 元，凭发票报销。\n",
+    ),
+    (
+        "上海住宿标准-构造样本.md",
+        "# 上海差旅规范\n"
+        "出差住宿标准：住宿标准为每晚 900 元，凭发票报销。\n",
+    ),
+]
+
+
+@pytest.fixture()
+def token_channel_env(api_cfg, client, monkeypatch):
+    """非离线配置 + 可控假模型 + 构造语料（只服务本组回归用例）。"""
+    import config as C
+    from agent.graph import build_graph as _real_build_graph
+    from auth import register
+    from db import init_db, set_visibility
+    from document.indexer import build_index
+    from langchain_core.documents import Document
+    from utils.offline import HashEmbeddings
+
+    cfg = api_cfg
+    # offline=False：只有非离线才会触发记忆抽取 / 澄清润色这两条「非答案模型
+    # 输出」路径；检索侧仍用哈希 embedding + 纯向量，保证不触网。
+    cfg.offline = False
+    cfg.retrieval_mode = "vector"
+    cfg.top_k = 4
+    cfg.refuse_threshold = 0.0
+    cfg.rerank_refuse_threshold = 0.0
+    cfg.refuse_multi_signal_enabled = False
+    cfg.answerability_enabled = False
+    cfg.query_expand_enabled = False
+    cfg.faq_priority_enabled = False
+    cfg.clarify_enabled = True
+    cfg.clarify_mode = "blocking"
+    cfg.clarify_llm_polish = True   # 让 clarify_node 真的调用一次模型（非答案输出）
+
+    emb = HashEmbeddings(1024)
+    monkeypatch.setattr(C, "get_embedder", lambda _cfg=None: emb)
+    fake = _RecordingChatModel()
+    monkeypatch.setattr(C, "get_chat_model", lambda *args, **kwargs: fake)
+
+    docs = [Document(page_content=text, metadata={"source": src})
+            for src, text in _DOCS]
+    build_index(docs, emb, cfg.collection_name, cfg.persist_dir)
+    init_db(cfg.db_path_abs)
+    register(cfg.db_path_abs, "token_user", "pw123456")
+    for src, _ in _DOCS:
+        set_visibility(cfg.db_path_abs, src, "employee")
+
+    token = _token(client, "token_user", "pw123456")
+    return cfg, fake, {"Authorization": f"Bearer {token}"}, _real_build_graph
+
+
+class TestTokenChannelMatchesFinal:
+    """逐路径验证：token 事件拼接 == final.answer（clarify 为「零 token」）。"""
+
+    def test_kb_path_with_in_graph_memory(self, token_channel_env, client,
+                                          monkeypatch):
+        """kb 路径 + 图内记忆抽取：答案之外的记忆文本不得进入 token 通道。
+
+        生产 API 把记忆抽取 defer 到 final 之后（v1.28.1）；为了在 /api/chat
+        上真实复现「记忆抽取在图内执行」的原缺陷，这里仅把 defer_memory 置
+        False（测试注入，不改运行时默认），SSE 拼装链路保持真实。
+        """
+        import api.chat as CH
+
+        cfg, fake, headers, real_build = token_channel_env
+
+        def _build_in_graph_memory(*args, **kwargs):
+            kwargs["defer_memory"] = False
+            return real_build(*args, **kwargs)
+
+        monkeypatch.setattr(CH, "build_graph", _build_in_graph_memory)
+
+        resp = client.post("/api/chat", json={
+            "question": "什么是大模型幻觉？",
+            "thread_id": f"token-kb-{uuid.uuid4()}",
+        }, headers=headers)
+        assert resp.status_code == 200, resp.text
+        events = _sse_pairs(resp.text)
+
+        final = next(d for ev, d in events if ev == "final")
+        assert final["route"] == "kb", final
+        # 证明确实触发了记忆抽取（提示词是记忆提炼）。
+        # 注意：图内 invoke 在 messages 流里会走 _stream（LangGraph 挂了流式
+        # 回调，BaseChatModel 内部把 invoke 转为流式产出后再拼回整条消息），
+        # 所以这里只校验「记忆提炼提示词确实被调用过」，不区分 stream/invoke——
+        # 无论哪种形态，它的输出都会进 messages 流，这正是原缺陷的机制。
+        assert any(kind == "memory" for _, kind in fake.calls), fake.calls
+        _assert_token_channel_matches(events, _RecordingChatModel.ANSWER_TEXT)
+        leaked = "".join(d.get("delta", "") for ev, d in events if ev == "token")
+        assert _RecordingChatModel.MEMORY_TEXT not in leaked, (
+            f"记忆抽取文本混入 token 通道：{leaked!r}（{len(leaked)} 字）"
+        )
+
+    def test_web_path(self, token_channel_env, client, monkeypatch):
+        """web 路径：token 拼接 == final.answer。"""
+        import agent.graph as G
+
+        cfg, fake, headers, _ = token_channel_env
+        cfg.refuse_threshold = 0.99   # 知识库必然不达阈值 → 走 web
+        monkeypatch.setattr(
+            G, "invoke_tool",
+            lambda tool, args: "1. 红烧肉做法（https://example.com/hongshaorou）\n   五花肉切块焯水。",
+        )
+
+        resp = client.post("/api/chat", json={
+            "question": "红烧肉怎么做好吃？",
+            "thread_id": f"token-web-{uuid.uuid4()}",
+        }, headers=headers)
+        assert resp.status_code == 200, resp.text
+        events = _sse_pairs(resp.text)
+        final = next(d for ev, d in events if ev == "final")
+        assert final["route"] == "web", final
+        _assert_token_channel_matches(events, _RecordingChatModel.WEB_TEXT)
+
+    def test_clarify_path_has_no_token(self, token_channel_env, client):
+        """clarify 路径：答案由服务端模板构造，token 通道必须为空。
+
+        clarify 的 final.answer 不是模型增量（模板 + 可选润色首行），所以
+        这里断言「零 token」，比等式更严格；润色输出（含第二行）不得漏出。
+        """
+        cfg, fake, headers, _ = token_channel_env
+        resp = client.post("/api/chat", json={
+            "question": "出差住宿标准是多少？",
+            "thread_id": f"token-clarify-{uuid.uuid4()}",
+        }, headers=headers)
+        assert resp.status_code == 200, resp.text
+        events = _sse_pairs(resp.text)
+        final = next(d for ev, d in events if ev == "final")
+        assert final["route"] == "clarify", final
+        # 润色确实调用过模型（否则本用例测不到「非答案输出」漏出）。
+        # 与记忆抽取同理：图内 invoke 在 messages 流里表现为 _stream。
+        assert any(kind == "clarify_polish" for _, kind in fake.calls), fake.calls
+        tokens = "".join(d.get("delta", "") for ev, d in events if ev == "token")
+        assert tokens == "", (
+            f"clarify 路径不应产出 token，实际={tokens!r}（{len(tokens)} 字）；"
+            f"answer={final['answer']!r}（{len(final['answer'])} 字）"
+        )
+        assert final["answer"], "clarify 答案不应为空"

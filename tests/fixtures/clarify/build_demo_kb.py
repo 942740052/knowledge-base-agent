@@ -82,7 +82,8 @@ def build() -> dict:
 
     docs = []
     for path in sorted(FIXTURE_DIR.glob("*.md")):
-        docs.extend(load_document(str(path)))
+        # v1.31.0：source 存相对项目根的 posix 路径，容器/宿主机口径一致
+        docs.extend(load_document(str(path), rel_base=str(ROOT)))
     if cfg.structured_split_enabled:
         chunks = split_documents_structured(
             docs,

@@ -64,7 +64,7 @@ from document.indexer import (
     get_collection,
     list_sources,
 )
-from document.loader import is_supported, load_document
+from document.loader import is_supported, load_document, resolve_source
 from document.splitter import build_splitter, split_documents
 from document.structured_splitter import (
     split_documents_structured,
@@ -116,6 +116,19 @@ class MoveBody(BaseModel):
 
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+def _source_key(cfg, path: Path) -> str:
+    """文件 → 索引 source 键（v1.31.0：相对 data/ 的 posix 路径）。
+
+    与 loader.load_document(rel_base=data_dir) 的口径一致，保证 Chroma
+    元数据、SQLite chunk/doc_meta、任务记录用同一个键；不在 data/ 内的
+    外部路径保持绝对（不伪造相对键）。
+    """
+    try:
+        return path.resolve().relative_to(Path(cfg.data_dir_abs).resolve()).as_posix()
+    except ValueError:
+        return str(path.resolve())
 
 
 def _parse_tags(raw) -> list[str]:
@@ -178,7 +191,7 @@ def _split_and_add(cfg, source: str, stages: list, kb: dict | None = None) -> li
     问题」→「原文 + 问题」联合向量化（存储内容保持原文）→ 问题随
     metadata 双写 SQLite。任何一步失败降级普通嵌入，不阻塞入库。
     """
-    docs = load_document(source)
+    docs = load_document(source, rel_base=cfg.data_dir_abs)
     # v1.17.0 多知识库：kb 行非空时使用该库的 collection_name 与分块参数
     chunk_size = kb["chunk_size"] if kb else cfg.chunk_size
     chunk_overlap = kb["chunk_overlap"] if kb else cfg.chunk_overlap
@@ -286,31 +299,32 @@ def _enrich_doc_meta(cfg, source: str) -> None:
 def _reindex_one(cfg, req_source: str, task_id: int, kb: dict | None = None) -> None:
     """单文档重索引（BackgroundTasks 线程池执行，v1.7）。
 
-    优先取原始 source 路径（上传与 build 的 source 元数据均为文件绝对路径），
-    不存在时回退 data_dir/<文件名>；source 键保持不漂移。
+    优先按 source 键解析（相对 data/ 的 posix 路径，v1.31.0；老数据为绝对
+    路径），不存在时回退 data_dir/<文件名>；source 键保持不漂移。
     """
     stages = [{"stage": "load", "at": _now()}]
-    path = Path(req_source)
+    path = resolve_source(req_source, cfg.data_dir_abs)
     if not path.exists():
         path = Path(cfg.data_dir_abs) / Path(req_source).name
+    key = _source_key(cfg, path)
     try:
         if not path.exists():
             raise FileNotFoundError(f"源文件不存在：{path}")
         chunks = _split_and_add(cfg, str(path), stages, kb=kb)
         _sync_chunks(cfg, chunks)
-        upsert_doc_meta(cfg.db_path_abs, str(path), "indexed", chunk_count=len(chunks))
+        upsert_doc_meta(cfg.db_path_abs, key, "indexed", chunk_count=len(chunks))
         if kb:
             from db import set_doc_kb
-            set_doc_kb(cfg.db_path_abs, str(path), kb["id"])
+            set_doc_kb(cfg.db_path_abs, key, kb["id"])
         finish_task(cfg.db_path_abs, task_id, "done", stages)
         # v1.12.0：任务收口通知（管理员）
         _notify_admins(cfg, f"重索引完成：{path.name}", f"共 {len(chunks)} 个切片")
         # v1.11.0：重索引成功后同步生成摘要标签（本就在后台线程，可承受
         # 一次 LLM 调用；失败内部只 WARN，不影响任务状态）
         if not cfg.offline and cfg.doc_meta_enrich:
-            _enrich_doc_meta(cfg, str(path))
+            _enrich_doc_meta(cfg, key)
     except Exception as e:  # noqa: BLE001 —— 后台任务失败落任务与元数据，不炸进程
-        upsert_doc_meta(cfg.db_path_abs, str(path), "failed", error=str(e))
+        upsert_doc_meta(cfg.db_path_abs, key, "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         _notify_admins(cfg, f"重索引失败：{path.name}", str(e)[:200])
 
@@ -358,26 +372,27 @@ def upload(file: UploadFile, background: BackgroundTasks,
     name = Path(file.filename or "").name or "unnamed"
     dest = Path(cfg.data_dir_abs) / name
     dest.write_bytes(file.file.read())
-    task_id = create_task(cfg.db_path_abs, str(dest), "upload")
+    key = _source_key(cfg, dest)  # v1.31.0：全局统一相对 data/ 的 source 键
+    task_id = create_task(cfg.db_path_abs, key, "upload")
     stages = [{"stage": "load", "at": _now()}]
     try:
         chunks = _split_and_add(cfg, str(dest), stages, kb=kb)
         _sync_chunks(cfg, chunks)
-        upsert_doc_meta(cfg.db_path_abs, str(dest), "indexed", chunk_count=len(chunks))
+        upsert_doc_meta(cfg.db_path_abs, key, "indexed", chunk_count=len(chunks))
         if kb:
-            set_doc_kb(cfg.db_path_abs, str(dest), kb["id"])
+            set_doc_kb(cfg.db_path_abs, key, kb["id"])
         finish_task(cfg.db_path_abs, task_id, "done", stages)
         # v1.12.0：任务收口通知（管理员）
         _notify_admins(cfg, f"文档入库完成：{name}", f"共 {len(chunks)} 个切片")
     except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
-        upsert_doc_meta(cfg.db_path_abs, str(dest), "failed", error=str(e))
+        upsert_doc_meta(cfg.db_path_abs, key, "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         _notify_admins(cfg, f"文档入库失败：{name}", str(e)[:200])
         raise
     # v1.11.0：摘要标签后台生成（不阻塞上传响应；TestClient 同步执行
     # BackgroundTasks，响应返回时已收口）
     if not cfg.offline and cfg.doc_meta_enrich:
-        background.add_task(_enrich_doc_meta, cfg, str(dest))
+        background.add_task(_enrich_doc_meta, cfg, key)
     return {"added": len(chunks), "chunks": len(chunks)}
 
 
@@ -530,7 +545,7 @@ def doc_detail(source: str, user: dict = Depends(get_current_user)):
     if row is None:
         raise HTTPException(404, "文档不在索引中")
     meta = list_doc_meta(cfg.db_path_abs).get(source) or {}
-    path = Path(source)
+    path = resolve_source(source, cfg.data_dir_abs)
     if not path.is_file():
         fallback = Path(cfg.data_dir_abs) / path.name
         path = fallback if fallback.is_file() else path
@@ -563,10 +578,11 @@ def doc_detail(source: str, user: dict = Depends(get_current_user)):
 def doc_file(source: str, user: dict = Depends(require_admin)):
     """原文下载（v1.9）：仅 `data_dir` 内文件，防任意路径读取。
 
-    source 通常为绝对路径；文件已移动/删除时回退 `data_dir/<文件名>`。
+    source 键通常为相对 data/ 的路径（v1.31.0，老数据为绝对路径）；
+    文件已移动/删除时回退 `data_dir/<文件名>`。
     """
     cfg = get_cfg()
-    path = Path(source)
+    path = resolve_source(source, cfg.data_dir_abs)
     if not path.is_file():
         path = Path(cfg.data_dir_abs) / path.name
     data_dir = Path(cfg.data_dir_abs).resolve()
@@ -605,7 +621,7 @@ def delete(source: str, user: dict = Depends(require_admin)):
     # 源文件同步清理（仅 data/ 内，避免误删外部目录文件）：否则删除后
     # 残留文件会被 CLI 批量入库重新扫回，且占用磁盘（E2E 实测发现）
     try:
-        src = Path(source).resolve()
+        src = resolve_source(source, cfg.data_dir_abs).resolve()
         data_dir = Path(cfg.data_dir_abs).resolve()
         if src.is_file() and data_dir in src.parents:
             src.unlink()

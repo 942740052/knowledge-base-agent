@@ -124,6 +124,11 @@ def _parse_blocks(text: str) -> list[Block]:
                and not lines[j].lstrip().startswith("|")
                and not _LIST_ITEM.match(lines[j])):
             j += 1
+        if j == start:
+            # 孤立「|」开头行（不在表格内，如表行续行）会同时命中上面所有排除
+            # 条件，导致 j 不前进、while 外层死循环。此处兜底消费该行，保证
+            # 解析必然前进；内容按段落保留，不丢原文、不改切分参数。
+            j = start + 1
         blocks.append(Block("paragraph", "\n".join(lines[start:j]).strip(),
                             start + 1, j))
         i = j
