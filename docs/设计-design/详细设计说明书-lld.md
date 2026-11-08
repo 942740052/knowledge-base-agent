@@ -3523,3 +3523,43 @@ HNSW_METADATA = {
 
 证据：`docs/审查-review/v1.31.1-hnsw-replay/report.md`、`logs/eval_*_v1311_after.log`、`logs/_tmp_hnsw_*.log`。
 
+## 12 v1.32.0 可答性判定跳过（TTFT 优化 1，2026-11-08）
+
+### 12.1 插入点与调用链
+
+```
+retrieval → answerability_node
+              ├─ clarify 判定（命中 → 反问，直接返回）
+              ├─ is_high_confidence_answerable(...)  ← v1.32.0 新增
+              │      True  → return {}（跳过判定，直接生成）
+              │      False → judge_answerability(...)（原逻辑不变）
+```
+
+`is_high_confidence_answerable` 是纯函数（无网络、无状态），只读 `query`、`scored`（重排后的 `[(Document, score)]`）与 `Config` 三个入参；返回 `True` 才跳过，其余情况完全走原链路。
+
+### 12.2 规则实现
+
+| 条件 | 实现 |
+| --- | --- |
+| 开关 + 长度 | `cfg.answerability_skip_high_confidence` 且 `len(query) <= cfg.answerability_skip_max_chars`（40） |
+| B 类问法 | `_B_TYPE_PATTERNS` 子串命中（是什么/什么是/为什么/含义/有哪些表现/包含什么内容/有哪些手段/如何避免…） |
+| A/C 类槽位排除 | `_A_SLOT_RE.search(text)` 命中即不跳过（多少/几个/哪一年/在哪里/谁/什么名称/什么格式/什么参数/什么指标/哪些字段…，并已并入指标/名称/字段/阈值/数值/版本号/文件名/路径/格式/参数/配置/算法/步骤/数量/位置等元信息名词） |
+| 证据分数 | `scored[0][1] >= cfg.answerability_skip_min_score`（0.80） |
+| 实体校验 | `_entity_anchor(query)`（jieba 最长实词，≥2 字，去停用词）出现在 `scored[0][0].page_content`；无实词时不校验 |
+
+### 12.3 评测镜像（必须）
+
+`src/eval/metrics.py::_judge` 与 chat 链路同口径调用判定：v1.32.0 起在调用 `judge_answerability` 之前加同一段跳过判断，否则评测仍逐题调用判定，四条基线测不出「跳过」对拒答正确率的真实影响（会给出偏乐观的结论）。
+
+### 12.4 实测与撤回记录
+
+- 交错 A/B（`logs/ttft_ab1_run.log`，48 请求 / 每变体 n=22）：判定调用 14/22（跳过 8 次）；TTFT p50 4353.9 vs 4449.2 ms、p95 4898.1 vs 5780.1 ms；被跳过题预生成段 Δ −525 ms（均值）/ −742 ms（中位）。
+- 四条基线：v2 67/67 + 22/22、H 9/10、L 14/15，与 v1.31.1 一致。
+- 撤回项：`RERANK_CANDIDATE_FACTOR` 2 → 1 虽省约 175 ms，但正向 64/67、L 13/15，已回退；「向量化与 BM25 并行 + 查询向量缓存」探针显示 BM25 召回 4.5 ms、向量化 136 ms，A/B 收益为噪声级（TTFT p50 分别 −235 ms 但 p95 +218 ms、−1.7 ms），代码已移除。
+- 细节与统计口径见 `docs/审查-review/v1.32.0-ttft/report.md`。
+
+### 12.5 已知边界（未改）
+
+`src/api/chat.py` 每请求 `build_graph` → `build_hybrid_ctx`，其中 `load_corpus` 约 143 ms、`_build_bm25` 约 1043 ms（合计约 1.19 s），位于首 token 之前；本轮三项未覆盖，未改。后续若按 `(collection, 块数)` 缓存语料与索引，可见性过滤仍须在检索时按 `visible` 执行。
+
+

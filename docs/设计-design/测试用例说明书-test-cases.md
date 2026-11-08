@@ -1897,3 +1897,20 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-056-11 排除清单复核 | `data/` 全量文件按后缀与 SHA256 分组 | 5 文档 + 9 非文档排除可从路径复核 | 通过（两对重复 SHA256 一致） |
 
 > 执行汇总（2026-11-08，v1.31.1）：以上 11 条全部执行；证据见 `docs/审查-review/v1.31.1-hnsw-replay/report.md`、`logs/_tmp_hnsw_*.log`、`logs/eval_*_v1311_after.log`。全量 pytest / build / E2E 在 v1.32.0 收口段统一执行。
+
+## 55 v1.32.0 TTFT 优化（TC-057）
+
+| 编号 | 用例 | 输入 / 方法 | 预期 | 实测 |
+| --- | --- | --- | --- | --- |
+| TC-057-01 | 高置信跳过规则命中 | 12 道固定正向题，用真实检索分数离线跑 `is_high_confidence_answerable` | 只跳过「短 B 类 + top1≥0.80 + 实体命中」 | 跳过 **6/12**（`logs/skip_rule_check.log`） |
+| TC-057-02 | 硬负例不被跳过 | H1–H10 / L1–L15 逐题跑同一规则 | 0 跳过 | **H 0/10、L 0/15**（收紧 A 类槽位后；收紧前 L 误跳 4 题） |
+| TC-057-03 | 四条基线不退化 | `eval_dataset_v2 / h_v1 / l_v1` | 67/67、22/22、9/10、14/15 | 通过（`logs/eval_*_item3.log`） |
+| TC-057-04 | 重排候选 32 → 16 的精度门槛 | `RERANK_CANDIDATE_FACTOR=1` 跑四条基线 | 任一掉分即回退 | **未通过**：正向 64/67、L 13/15 → 已回退为 2 |
+| TC-057-05 | 并行 / 查询向量缓存的收益门槛 | 环节探针 + 交错 A/B | 收益达到预估才保留 | **未通过**：并行 −34 ms、缓存 TTFT p50 −1.7 ms → 两项已移除 |
+| TC-057-06 | TTFT 前后对比 | 交错 A/B，12 题 × 2 轮，每变体 n=22 | p50/p95 有可解释变化 | skip p50/p95 **4353.9/4898.1** vs noskip **4449.2/5780.1** |
+| TC-057-07 | 全量 pytest | `pytest tests -q` | 0 failed | **492 passed / 29 skipped**（281.91 s） |
+| TC-057-08 | 前端构建 | `npm run build` | 退出码 0 | 通过（`built in 11.00s`） |
+| TC-057-09 | E2E 回归 | 后端 8000 + 前端 5173，`E2E_BASE_URL=http://127.0.0.1:5173` | 全通过，跑完停服务 | **29 passed**（60.71 s），8000/5173 监听均为 0 |
+
+> 执行汇总（2026-11-08，v1.32.0）：以上 9 条全部执行；证据见 `docs/审查-review/v1.32.0-ttft/report.md` 与 `logs/{ttft_*,embed_probe,skip_rule_check,pytest_v1320,frontend_build_v1320,e2e_v1320}.log`。
+

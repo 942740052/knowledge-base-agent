@@ -3286,3 +3286,31 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 2. 短问法通道只在 `len(query) <= 12` 生效，改阈值会改变召回行为，需重跑四条基线。
 3. 重建索引步骤见《数据库设计说明书》§6.4（含备份、`build --rebuild`、来源核对）。
 4. 证据与未验证项见 `docs/审查-review/v1.31.1-hnsw-replay/report.md` §8。
+
+## 65. v1.32.0 TTFT 优化：可答性判定跳过保留、重排候选与并行缓存撤回（2026-11-08）
+
+### 65.1 交付
+
+- **保留**：高置信 B 类题跳过可答性判定（`src/qa/answerability.py::is_high_confidence_answerable`，`src/agent/graph.py` 在 clarify 之后调用，`src/eval/metrics.py` 同口径镜像）。
+- **撤回**：`RERANK_CANDIDATE_FACTOR` 2 → 1（省约 175 ms，但正向 64/67、L 13/15）；「向量化与 BM25 并行 + 查询向量缓存」（收益为噪声级）。撤回后代码回到 v1.31.1 等价路径，只留注释记录实测依据。
+- **新增配置**：`answerability_skip_high_confidence`（默认 True）、`answerability_skip_min_score`（0.80）、`answerability_skip_max_chars`（40）。关开关即回到「每题都调判定」的旧行为。
+
+### 65.2 数字
+
+| 项 | 结果 |
+| --- | --- |
+| TTFT（交错 A/B，每变体 n=22） | skip p50/p95 **4353.9/4898.1 ms**；noskip **4449.2/5780.1 ms**（p50 −95.3、p95 −882.0） |
+| 判定调用 | 22 → 14（跳过 8 次）；被跳过题预生成段 Δ −525 ms（均值）/ −742 ms（中位） |
+| 四条基线 | v2 正向 67/67、负向 22/22、H 9/10、L 14/15（与 v1.31.1 一致） |
+| 全量 pytest | 492 passed / 29 skipped（281.91 s） |
+| 前端构建 | 通过（built in 11.00 s） |
+| E2E | 29 passed（60.71 s），临时服务已停（8000/5173 监听为 0） |
+
+### 65.3 接手注意
+
+1. **不要为了提高跳过率放宽 A/C 类槽位**：H/L 硬负例零跳过是这版的安全边界；改 `_A_SLOT_RE` 或 `answerability_skip_min_score` 必须重跑四条基线。
+2. **改判定提示词或 A/B/C 分类时**要同步 `_B_TYPE_PATTERNS` / `_A_SLOT_RE`，否则跳过规则会与判据脱节。
+3. **重排候选 32 → 16 不要直接改**：实测掉 3 题（`RAG 的中文全称是什么？`、`不同经验年限的简历页数上限分别是多少？`、`投递时建议准备几个版本的简历？`），重试前先看 `src/retrieval/hybrid.py` 的注释门槛。
+4. **已知未优化**：每请求 `build_graph` → `build_hybrid_ctx` 约 1.19 s（`load_corpus` 143 ms + `_build_bm25` 1043 ms），计入生产 TTFT，本轮未改。
+5. 证据与未验证项见 `docs/审查-review/v1.32.0-ttft/report.md`。
+

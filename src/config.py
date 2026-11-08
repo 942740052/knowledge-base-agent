@@ -135,6 +135,14 @@ class Config:
     answerability_evidence_k: int = 3      # 判定最多看前 3 条片段（控制输入 token；实测 3 条已覆盖全部正向答案）
     answerability_evidence_chars: int = 650  # 单条片段截断（覆盖父块 600 字，避免截断答案）
 
+    # 高置信 B 类跳过（v1.32.0，TTFT 优化 1）：只对「解释/归纳型 + 无具体事实槽 +
+    # top1 ≥ 阈值 + 实体锚点出现在证据」的请求跳过判定调用，直接按可答继续生成。
+    # 判据口径不变——只是「何时调用判定」变了；A/C 类事实题（多少/哪里/谁/哪些
+    # 名单…）与所有负向题仍走原判定。误判风险与实测见 v1.32.0-ttft 报告。
+    answerability_skip_high_confidence: bool = True
+    answerability_skip_min_score: float = 0.80  # 跳过的 top1 分数下限
+    answerability_skip_max_chars: int = 40      # 超过此长度的复合问题不跳过（保守）
+
     # --- 全链路分段计时（v1.28.0，观测） ---
     timing_enabled: bool = True             # 关闭后埋点全为空操作，行为完全一致
     timing_log_path: str = "logs/timing.jsonl"  # 结构化落盘（一行一请求）

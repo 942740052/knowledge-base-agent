@@ -26,16 +26,27 @@ from utils.retry import with_retry
 
 logger = get_logger("retrieval.hybrid")
 
-# RRF 融合去重后进入重排的候选倍数（v1.9.6）：上限 = hybrid_candidate_k × 2。
+# RRF 融合去重后进入重排的候选倍数（v1.9.6）：上限 = hybrid_candidate_k × 该倍数。
 # 不再固定取前 10——固定截断会把只在单通道靠前、双通道融合后排名 11+ 的
 # 正确块挡在重排之外，导致答案缺章漏节（实测：简历结构题只答出第 6/7 部分）。
+#
+# v1.32.0（TTFT 优化 2，实测后不采用）：曾尝试 2 → 1（进重排 32 → 16），
+# 交错 A/B 实测重排段仅省约 175ms（远小于预期的 400–500ms），且正向命中
+# 67/67 → 64/67、L 硬负例 14/15 → 13/15（三道题的正确块被 16 名门槛挡掉）。
+# 按「损精度即撤回」纪律保留 2。若要重试，必须重跑四条基线并确认 67/67。
 RERANK_CANDIDATE_FACTOR = 2
+
+# v1.32.0（TTFT 优化 3，实测后不采用）：曾实现「向量化与 BM25 并行 + 查询向量缓存」。
+# 探针实测（logs/embed_probe.log）：向量化 136ms、按向量检索 5ms、BM25 召回 4.5ms
+# ——BM25 只占 5ms，并行没有空间；缓存只在重复同一问句时省约 136ms，交错 A/B
+# 的 TTFT p50 仅差 1.7ms。收益远小于预期，按「收益不达预期即撤回」纪律移除。
 
 
 def _jieba_tokenize(text: str) -> list[str]:
     """BM25 中文分词（jieba 惰性加载：首次 import 构建词典较慢）。"""
     import jieba
     return [t for t in jieba.cut(text) if t.strip()]
+
 
 
 def load_corpus(collection) -> list[Document]:

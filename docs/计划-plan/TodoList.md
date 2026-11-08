@@ -643,7 +643,21 @@
 - [x] 四条基线：正向 **65/67 → 67/67**、负向 22/22、H 9/10、L 14/15
 - [x] 文档同步：功能规格 §19、LLD §11、测试用例 §54、交接 §64、README 版本历史、数据库设计 §6、README 语料说明、本 TodoList
 - [x] 审查报告：`docs/审查-review/v1.31.1-hnsw-replay/report.md`
-- [ ] 全量 pytest / build / E2E：随 v1.32.0 收口段执行
+- [x] 全量 pytest / build / E2E：随 v1.32.0 收口段执行（492 passed / 29 skipped、build 11.00 s、E2E 29 passed）
+
+## 版本记录 v1.32.0（2026-11-08）：TTFT 优化三项验证（1 保留 / 2 撤回）
+
+- [x] 优化 1 保留：高置信 B 类跳过可答性判定（clarify 之后、`judge_answerability` 之前），`src/eval/metrics.py` 同口径镜像
+- [x] 规则客观化：≤40 字 + B 类问法 + 无 A/C 类事实槽 + top1≥0.80 + 主实体命中证据
+- [x] 误判核验：12 基准题跳过 6/12；H 0/10、L 0/15 跳过（收紧 A 类槽位前 L 误跳 4 题）
+- [x] TTFT（交错 A/B，每变体 n=22）：skip p50/p95 **4353.9/4898.1 ms** vs noskip **4449.2/5780.1 ms**；判定调用 22 → 14
+- [x] 四条基线：v2 正向 67/67、负向 22/22、H 9/10、L 14/15（与 v1.31.1 一致）
+- [x] 优化 2 撤回：重排候选 32 → 16 省约 175 ms，但正向 64/67、L 13/15 → `RERANK_CANDIDATE_FACTOR` 保持 2
+- [x] 优化 3 撤回：探针 BM25 召回 4.5 ms / 向量化 136 ms，并行 A/B −34 ms、缓存 TTFT p50 −1.7 ms → 代码移除
+- [x] 全量回归：pytest 492 passed / 29 skipped（281.91 s）、前端 build 通过、E2E 29 passed（60.71 s，跑完停服务）
+- [x] 文档同步：功能规格 §20、LLD §12、测试用例 §55、交接 §65、README 版本历史、数据库设计 §6.5、审查报告 `docs/审查-review/v1.32.0-ttft/`、本 TodoList
+- [x] 临时脚本与临时数据集清理（`logs/_tmp_*.py`），证据日志保留且被 `logs/` 整体 gitignore
+
 
 ## 经验沉淀
 

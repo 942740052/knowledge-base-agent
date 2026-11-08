@@ -67,6 +67,78 @@ C 指认型：问「哪个/谁/哪一份」，答案是一个在证据中出现�
 _JSON_RE = re.compile(r"\{[^{}]*\}")
 
 
+# 高置信 B 类跳过规则（v1.32.0，TTFT 优化 1）
+# 依据：判定器的 B 类定义是「问是什么/为什么/有哪些注意事项/具备什么特征/
+# 包含什么内容」，这类问题只要证据相关即判可答（JUDGE_SYSTEM_PROMPT 第 55 行），
+# 本质不需要逐槽核对。因此当问题明确属于 B 类、且不含任何 A/C 类具体事实槽、
+# top1 rerank 足够高、问题主实体出现在 top1 证据里时，可跳过判定调用直接作答。
+# 注意：H1–H10 / L1–L15 全部是 A/C 类事实题（多少/哪里/谁/哪些名单/什么指标），
+# 规则按构造不跳过它们；误判风险集中在「B 类但证据缺该方面论述」的近域题，
+# 评估与实测见 docs/审查-review/v1.32.0-ttft/report.md。
+_B_TYPE_PATTERNS = (
+    "是什么", "什么是", "为什么", "怎么理解", "如何理解", "含义", "指什么",
+    "具备什么特征", "有什么特征", "有哪些特征", "有哪些表现", "表现有哪些",
+    "有什么作用", "有什么意义", "有哪些注意事项", "有什么注意", "需要注意什么",
+    "包含什么内容", "包括什么内容", "有哪些手段", "有哪些方法", "如何避免", "怎么解决",
+)
+# A/C 类具体事实槽：命中任一即不走跳过（宁可多花 730ms，也不放过事实题）。
+_A_SLOT_RE = re.compile(
+    r"多少|几个|几道|哪一年|在哪里|哪个|哪一份|谁|何时|什么名称|什么格式|"
+    r"什么参数|什么版本|什么路径|什么文件名|什么算法|什么步骤|什么库|什么阈值|"
+    r"什么指标|什么模型|什么策略|什么字段|什么配置|什么操作系统|什么分隔符|"
+    r"哪些(信息|字段|格式|算法|参数|指标|文件|库|模型|策略|解析器|配置|版本|步骤|手段|方法|操作系统)|"
+    # 「X 是什么/有哪些」形式的槽位题：X 本身是元信息名词时同样是 A 类事实题。
+    # 例：「大模型幻觉的评测指标是什么」「元数据字段名是什么」「评测集名称是什么」
+    # 都是近域硬负例——证据只谈话题、没写出该槽位，必须交回原判定器拒答。
+    r"指标|名称|字段|阈值|数值|版本号|文件名|路径|格式|参数|配置|算法|步骤|数量|位置"
+)
+
+
+def _entity_anchor(query: str) -> str:
+    """取问题里最长的一个实词（≥2 字），用于「主实体确实出现在证据中」校验。"""
+    import jieba
+    stop = {
+        "什么", "为什么", "怎么", "如何", "哪些", "哪个", "多少", "是否", "可以",
+        "需要", "应该", "我们", "系统", "文档", "问题", "内容", "方法", "手段",
+        "作用", "意义", "特征", "表现", "注意", "事项", "理解", "含义", "分别",
+    }
+    tokens = [
+        t.strip() for t in jieba.cut(query)
+        if len(t.strip()) >= 2 and t.strip() not in stop
+        and not re.fullmatch(r"[？?，,。.、；;：:\s]+", t)
+    ]
+    return max(tokens, key=len) if tokens else ""
+
+
+def is_high_confidence_answerable(query: str, scored, cfg) -> bool:
+    """高置信 B 类题：跳过可答性判定调用（只改「何时调用」，不改判定判据）。
+
+    返回 True 表示调用方可直接按「可答」继续生成。四条同时满足：
+    1. 开关打开、问题长度 ≤ `answerability_skip_max_chars`；
+    2. 明确命中 B 类问法，且不含 A/C 类具体事实槽；
+    3. top1 重排分 ≥ `answerability_skip_min_score`；
+    4. 问题主实体出现在 top1 证据正文中。
+    """
+    if not getattr(cfg, "answerability_skip_high_confidence", False):
+        return False
+    if not scored:
+        return False
+    text = (query or "").strip()
+    if not text or len(text) > getattr(cfg, "answerability_skip_max_chars", 40):
+        return False
+    if not any(p in text for p in _B_TYPE_PATTERNS):
+        return False
+    if _A_SLOT_RE.search(text):
+        return False
+    doc, score = scored[0]
+    if float(score) < getattr(cfg, "answerability_skip_min_score", 0.80):
+        return False
+    anchor = _entity_anchor(text)
+    if anchor and anchor not in (doc.page_content or ""):
+        return False
+    return True
+
+
 def build_evidence(scored, k: int = 3, cap: int = 650) -> str:
     """把检索片段压成判定用证据文本（按相关度取前 k 条，单条截断）。
 

@@ -83,7 +83,7 @@ from guard.refuse import (
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from obs import timing as obs_timing
 from qa.generator import stream_answer_safe
-from qa.answerability import judge_answerability
+from qa.answerability import is_high_confidence_answerable, judge_answerability
 from document.structured_splitter import expand_to_parent
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.query_expand import expand_and_retrieve
@@ -782,6 +782,13 @@ def build_graph(config: Config, user: dict | None = None,
         # 用改写后问题（多轮指代已消解）判定，与检索所用 query 同源；
         # 单轮场景 rewritten_question 等于原问题。
         query = state.get("rewritten_question") or state["question"]
+        # v1.32.0（TTFT 优化 1）：高置信 B 类题跳过判定调用——只改「何时调用」，
+        # 不改判定判据；A/C 类事实题与负向题仍走原判定（见 answerability.py 注释）。
+        if is_high_confidence_answerable(query, scored, config):
+            logger.info(
+                "可答性判定跳过（高置信 B 类：top1=%.4f）", float(scored[0][1])
+            )
+            return {}
         _t = time.perf_counter()
         verdict = judge_answerability(query, scored, config)
         _tr = obs_timing.current()

@@ -22,7 +22,7 @@ from eval.completeness import (block_coverage, coverage_rate, required_blocks,
 from eval.dataset import EvalItem
 from guard.refuse import should_refuse_multi
 from obs import timing as obs_timing
-from qa.answerability import judge_answerability
+from qa.answerability import is_high_confidence_answerable, judge_answerability
 from qa.query_expand import expand_and_retrieve
 from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 
@@ -108,18 +108,22 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
     judge_verdict = None
     if not refused:
         _t_ans = time.perf_counter()
-        verdict = judge_answerability(item.question, scored, config)
+        # v1.32.0（TTFT 优化 1）：与 chat 链路同口径——高置信 B 类题跳过判定调用。
+        # 评测的意义是「即真实行为」，故这里必须同步跳过，否则基线测不到该改动
+        # 对拒答正确率的影响（L/H 硬负例正是风险评估的关键样本）。
+        if not is_high_confidence_answerable(item.question, scored, config):
+            verdict = judge_answerability(item.question, scored, config)
+            judge_verdict = verdict
+            if verdict is not None and not verdict.get("answerable"):
+                refused = True
+                refuse_signal = {
+                    "by": "answerability",
+                    "missing": verdict.get("missing", ""),
+                    "judge_ms": verdict.get("latency_ms", 0),
+                }
         _tr = obs_timing.current()
         if _tr is not None:
             _tr.add("answerability", (time.perf_counter() - _t_ans) * 1000)
-        judge_verdict = verdict
-        if verdict is not None and not verdict.get("answerable"):
-            refused = True
-            refuse_signal = {
-                "by": "answerability",
-                "missing": verdict.get("missing", ""),
-                "judge_ms": verdict.get("latency_ms", 0),
-            }
 
     if item.expect_refusal:
         ok = refused  # 拒答题：系统拒答 = 正确

@@ -365,3 +365,17 @@ HNSW_METADATA = {
 - `hnsw:space=cosine`：拒答阈值公式依赖余弦距离，**不可改**（见 §1）。
 - `sync_threshold` / `batch_size` 抬到 `1e8`：chromadb **1.5.9** 在 Windows 上存在持久化缺陷——写入量越过默认同步阈值后，`index_metadata.pickle` 落成 `max_seq_id=None`、`id_to_seq_id` 为空（而 `total_elements_added` 与 HNSW 二进制仍为 2532），新进程构造 segment reader 时无法回放/校验，即报 `chromadb.errors.InternalError: Error creating hnsw segment reader: Error loading hnsw index`。抬阈值后索引始终保留在 `embeddings_queue` 日志中，进程启动时回放重建（2532 块约 1 s），读写均正常。
 - **版本约束**：`requirements.txt` 已将 `chromadb` 锁死为 `==1.5.9`；**升级 chromadb 前必须重跑重建 + 四条基线 + HNSW 冷启动重开**，全部通过后再改版本号，不得直接放开为 `>=` 区间。证据链见 `docs/审查-review/v1.31.1-hnsw-replay/report.md` 与 `logs/v1311_progress.md` 段 3。
+
+### 6.5 v1.32.0 存储侧变化：无
+
+v1.32.0（TTFT 优化验证）**未触碰任何存储结构**，核对结论如下：
+
+| 项 | 变化 |
+|---|---|
+| Chroma 集合 | 无。仍为 `kb_collection`（2532 块 / 124 来源）+ `kb_FAQ_hezk`（2）+ `kb_clarify_demo`（6），本轮未重建、未增删文档 |
+| 集合元数据 | 无。三处 `HNSW_METADATA`（`hnsw:space=cosine`、`sync_threshold=1e8`、`batch_size=1e8`）与 v1.31.1 完全一致 |
+| 索引参数 / 距离度量 | 无。拒答阈值、`top_k`、`hybrid_candidate_k`、`rrf_k`、`citation_min_score_ratio` 均未改 |
+| 文档元数据字段 | 无。`source` / `section_path` / `block_type` / `parent_id` 等口径不变 |
+| SQLite（`app.db`） | 无。会话 / 审计 / 检查点表结构未动 |
+
+唯一新增的是 **3 个 `Config` 配置项**（非数据库项，落在 `src/config.py`）：`answerability_skip_high_confidence`、`answerability_skip_min_score`、`answerability_skip_max_chars`。它们只决定「何时调用可答性判定」，不写库、不改索引，关掉即完全回退 v1.31.1 行为。详见 `docs/审查-review/v1.32.0-ttft/report.md` §2。
