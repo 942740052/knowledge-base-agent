@@ -203,9 +203,9 @@ changed questions: 1
 | 项 | 数值 / 说明 |
 | --- | --- |
 | 代码改动 | `src/qa/answerability.py` 新增 `NARROW_RULES` + `judge_system_prompt()`，`judge_answerability()` 改 1 行取提示词；`src/config.py` 新增 1 个字段 + 6 行 env 读取 |
-| 提示词长度 | 关闭≈759 字；开启≈1068 字（探针 `off_prompt_len/on_prompt_len`） |
-| 判定 token | 观测 input_tokens 由 760–949 升至 1036–1427（单次 +约 30–60%） |
-| 延迟 | 单次判定 0.4–1.1 s，与改前同量级；未做系统性 TTFT 统计 |
+| 提示词长度 | 关闭 672 字符；开启 1069 字符（探针 `off_prompt_len/on_prompt_len`） |
+| 判定 token | 输入 token 关闭 544–1556（均值 845.9），开启 820–1832（均值 1121，**+32.5%**） |
+| 延迟 | 单次判定关闭 350–3007 ms（均值 602），开启 355–2452 ms（均值 573）；无明显劣化，未做系统性 TTFT 统计 |
 | 默认影响 | 默认关闭 → 生产 0 影响 |
 
 ### 6.2 风险

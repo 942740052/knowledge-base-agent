@@ -1959,8 +1959,8 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 | 用例 | 场景 | 输入 / 步骤 | 预期 | 实测 |
 | --- | --- | --- | --- | --- |
-| TC-060-01 | 开关关闭态等价性 | `judge_system_prompt(Config()) is JUDGE_SYSTEM_PROMPT` | 为 True，提示词零拼接 | True；off_len=759 |
-| TC-060-02 | 开关开启拼接 | `answerability_narrow_rules=True` 后取提示词 | 含 `NARROW_RULES`，插在「取舍」段前 | 通过；on_len=1068 |
+| TC-060-01 | 开关关闭态等价性 | `judge_system_prompt(Config()) is JUDGE_SYSTEM_PROMPT` | 为 True，提示词零拼接 | True；off_len=672 |
+| TC-060-02 | 开关开启拼接 | `answerability_narrow_rules=True` 后取提示词 | 含 `NARROW_RULES`，插在「取舍」段前 | 通过；on_len=1069 |
 | TC-060-03 | L11 正确拒答 | 「知识库切分时块大小从 800 收敛到 600，依据的指标是什么？」走 `judge_answerability` 5 次（开关开） | 5/5 `answerable=false` | 5/5 false，missing=具体指标名称 |
 | TC-060-04 | H3 正确拒答 | 「简历写作规范文档一共有多少字？」（改写路径）判定 5 次（开关开） | 5/5 `answerable=false` | 5/5 false，missing=字数总量陈述 |
 | TC-060-05 | H3 问法变体 | 原问法 /「简历写作规范这份文档的字数是多少？」/「《简历写作规范》全文总共有多少个字？」 | 三种问法均拒答 | 开启态均 5/5 false；关闭态原问法 5/5 true、另两种 5/5 false |
