@@ -1229,7 +1229,7 @@ v1.25.0 留出的 H1–H10 共 10 条「词表外近域题」存在高危盲区�
 5. `--offline` / `user` / `cleanup-sessions` 不要求密钥。
 6. **API 启动的在线判定**：`get_cfg()` 在缺密钥时会静默降级为离线（v1.x 既有行为），因此 lifespan 校验的是 `load_config(offline=False)` 本身，缺密钥即失败；只有显式 `KB_ALLOW_OFFLINE=1`（pytest / 纯离线演示）才跳过密钥必填，数值与枚举校验始终执行。
 
-**验收**：故意缺失密钥 → 启动失败并打印 `[启动检查]缺少...` / `ConfigError: DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）`；`retrieval_mode=foo` → 启动失败并指出合法取值；容器内不带密钥直接 `docker run` 同样启动即退出（实测见 `docs/审查-review/v1.28.0-timing/docker-evidence.txt` 第 7 节）。
+**验收**：故意缺失密钥 → 启动失败并打印 `[启动检查]缺少...` / `ConfigError: DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）`；`retrieval_mode=foo` → 启动失败并指出合法取值；venv 直启（`uvicorn api.app:app --app-dir src`）不带密钥同样启动即退出。（v1.28.0 的容器内实测证据随 v1.35.0 移除部署形态，`docs/审查-review/v1.28.0-timing/docker-evidence.txt` 第 7 节仅作历史留痕。）
 
 ### 15.3 FR-051 评测异步任务
 
@@ -1247,19 +1247,21 @@ v1.25.0 留出的 H1–H10 共 10 条「词表外近域题」存在高危盲区�
 
 **已知边界**：任务表在进程内，进程重启即丢失；如需持久化另立需求。
 
-### 15.4 FR-052 容器化部署与 CI
+### 15.4 FR-052 本地一键启动与 CI（v1.35.0 调整部署形态）
 
-**需求**：后端 + 前端可一键起；密钥不进镜像；CI 覆盖 pytest 与前端 build。
+**需求**：后端 + 前端可一键起；密钥只经环境变量 / `.env` 注入、不进任何构建产物；CI 覆盖 pytest 与前端 build。
 
 **行为规格**：
-1. 根 `Dockerfile`：`python:3.11-slim`，安装 `requirements.txt`，`uvicorn api.app:app --app-dir src`，暴露 8000；镜像内**不含任何密钥**。
-2. `frontend/Dockerfile`：`node:20-alpine` 构建 → `nginx:1.27-alpine` 托管；`nginx.conf` 做 SPA 回退、`/api/` 反代 `backend:8000`、`/api/chat` 关闭 `proxy_buffering`（SSE 逐字输出）。
-3. `docker-compose.yml`：`backend`（宿主 18000 → 容器 8000，healthcheck 打 `/api/health`）+ `frontend`（宿主 8080 → 80，依赖 backend healthy）；密钥通过 `env_file` / 运行时环境变量注入。
-4. `.dockerignore` 排除 `.git/.venv/node_modules/dist/chroma_db*/logs/docs/tests/*.db/.env`。
-5. `.github/workflows/ci.yml`：backend job（Python 3.11 + `pytest -q`，密钥置空走离线）+ frontend job（Node 20 + `npm ci` + `npm run build`）。
+1. `scripts/start-local.ps1`（Windows 主路径）：先校验 `.env` 或系统环境变量中的 `DEEPSEEK_API_KEY` / `SILICONFLOW_API_KEY`（模板占位值视为未配置，缺则直接报错退出）→ 检查目标端口占用 → `npm run build`（`-SkipBuild` 可跳过）→ `Start-Process` 起 `.venv\Scripts\python.exe -m uvicorn api.app:app --app-dir src --host 127.0.0.1 --port <Port>`，stdout/stderr 重定向 `logs/local-server.out.log` / `.err.log`，PID 写 `logs/local-server.pid` → 轮询 `/api/health` 直至就绪（上限 60s）。
+2. 前端由后端**同源托管**：`SPAStaticFiles` 提供 `frontend/dist` 静态资源与 history 回退，`/api` 同端口，无需 nginx / 反向代理。
+3. 参数：`-Port`（默认 8000）、`-SkipBuild`、`-Stop`（按 PID 停止并确认端口释放）、`-Logs`（打印后端日志尾部）。
+4. 密钥仅经 `.env`（`src/config.py` 启动时 `load_dotenv`，不覆盖已有环境变量）或系统环境变量注入，**不写入 dist / 不落库明文**。
+5. `.github/workflows/ci.yml`：backend job（Python 3.11 + `pytest -q`，密钥置空走离线）+ frontend job（Node 20 + `npm ci` + `npm run build`）；**无任何 docker build/push 步骤**（v1.35.0 已核对）。
 6. `scripts/ci.ps1`：本地等价模拟，便于无 Actions 环境自检。
 
-**验收**：`docker compose build` 成功；`docker compose up -d` 后两容器 healthy；`/api/health` 200；容器内用 `e2e_admin` 登录并完成一次真实问答；镜像内 grep 不到明文密钥；CI 实际跑通并附输出。
+**验收**：删除容器部署文件后，冷启动 `scripts\start-local.ps1` → 首页 `GET /` **200** 且含 Vue 挂载点；`GET /api/health` **200**；用 `e2e_admin` 登录后经 `POST /api/chat` 完成一次真实问答（SSE 有 `event: token` 与 `event: final`，route=kb、含引用）；`-Stop` 后端口释放（`Get-NetTCPConnection` 计数 0）；CI 仍能跑通 pytest + build 并附输出（v1.35.0 证据见 `docs/审查-review/v1.35.0-remove-docker/report.md`）。
+
+> **历史留痕**：v1.28.0 的「Dockerfile + frontend/nginx + docker-compose」容器方案已随 v1.35.0 移除（本机 Docker Desktop 始终未能启动、容器从未成为可验证路径）。历史报告中的容器部署记录仅作留痕，不再代表现行部署方式；找回方式见 `docs/审查-review/v1.35.0-remove-docker/report.md`。
 
 ### 15.5 明确不做的（本轮）
 

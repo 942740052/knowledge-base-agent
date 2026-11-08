@@ -1,7 +1,7 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-11-09（v1.34.1：可答性窄规则改为**默认开启**——`Config.answerability_narrow_rules` `False→True`，`ANSWERABILITY_NARROW_RULES=0` 可完全回退（关闭态与 v1.33.2 逐字节等价）；默认生效三重证据（cfg=True / 真实服务日志 `判定提示词：1069 字符（narrow_rules=True）`、关闭 672 / L11 `refuse`、H3 `web`、正向未误拒）；默认态四条基线 67/67、22/22、10/10、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**，仅 H3/L11 FAIL→PASS；判定段 678.5 ms / 1177.6 token；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.1-default-on/report.md`）。前序 v1.34.0：可答性判据窄规则实验——H3/L11 窄规则 + 开关 `ANSWERABILITY_NARROW_RULES`（默认关闭）；四条基线 开/关：67/67、22/22、9/10→10/10、14/15→**14–15/15（区间，受 L9 判定抖动影响）**，逐题仅 H3/L11 两处 FAIL→PASS；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`）。前序 v1.31.0：语料切换方案 C + 索引元数据相对路径 + 全量重建 + 四条基线复核——入库 124 份（原有 4 + 经验仓库 120），`kb_collection` **2532 块** / `kb_FAQ_hezk` 2 块 / `kb_clarify_demo` 6 块；chunk `source` 统一相对路径，绝对路径残留 **0**，引用卡不再出现 `/app/...` 或 `D:\...`；修复结构化切分器孤立 `|` 行死循环（`_parse_blocks`），切分单测 19 项通过；H/L 固化为 `data/eval_dataset_h_v1.json` / `data/eval_dataset_l_v1.json`；天气用例改结构性断言；四条基线（未调参）正向 **65/67**、原负向 **22/22**、H **9/10**、L **14/15**，未过题号与原因见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §5）
+> 最后更新：2026-11-09（v1.35.0：**移除 Docker 部署形态**——删除根 `Dockerfile` / `docker-compose.yml` / `.dockerignore` 与 `frontend/Dockerfile` / `frontend/.dockerignore` / `frontend/nginx.conf` 共 6 个容器部署文件；新增 `scripts/start-local.ps1`（密钥检查 → 构建 dist → 起 uvicorn :8000 同源托管 dist 与 `/api`，`-Stop`/`-Logs`/`-Port`/`-SkipBuild`）；删净后冷启动实测首页 200、`/api/health` 200、真实登录 SSE 187 token + final（route=kb、2 引用）；`git diff -- src` 为空 → 四条基线按规则免跑、口径沿用 v1.34.1；CI 无 docker 步骤仍有效；详见 `docs/审查-review/v1.35.0-remove-docker/report.md`）。前序 v1.34.1：可答性窄规则改为**默认开启**——`Config.answerability_narrow_rules` `False→True`，`ANSWERABILITY_NARROW_RULES=0` 可完全回退（关闭态与 v1.33.2 逐字节等价）；默认生效三重证据（cfg=True / 真实服务日志 `判定提示词：1069 字符（narrow_rules=True）`、关闭 672 / L11 `refuse`、H3 `web`、正向未误拒）；默认态四条基线 67/67、22/22、10/10、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**，仅 H3/L11 FAIL→PASS；判定段 678.5 ms / 1177.6 token；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.1-default-on/report.md`）。前序 v1.34.0：可答性判据窄规则实验——H3/L11 窄规则 + 开关 `ANSWERABILITY_NARROW_RULES`（默认关闭）；四条基线 开/关：67/67、22/22、9/10→10/10、14/15→**14–15/15（区间，受 L9 判定抖动影响）**，逐题仅 H3/L11 两处 FAIL→PASS；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`）。前序 v1.31.0：语料切换方案 C + 索引元数据相对路径 + 全量重建 + 四条基线复核——入库 124 份（原有 4 + 经验仓库 120），`kb_collection` **2532 块** / `kb_FAQ_hezk` 2 块 / `kb_clarify_demo` 6 块；chunk `source` 统一相对路径，绝对路径残留 **0**，引用卡不再出现 `/app/...` 或 `D:\...`；修复结构化切分器孤立 `|` 行死循环（`_parse_blocks`），切分单测 19 项通过；H/L 固化为 `data/eval_dataset_h_v1.json` / `data/eval_dataset_l_v1.json`；天气用例改结构性断言；四条基线（未调参）正向 **65/67**、原负向 **22/22**、H **9/10**、L **14/15**，未过题号与原因见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §5）
 > 上一版：2026-11-06（v1.26.0：FR-048 知识库查询改写门禁——先做 A/B/C/D 四组对照实验（A 不改写 / B 单次改写 / C 多查询 RRF / D 关键词扩展），硬门槛「负向 22 零新增放行 + 正向零新增误伤」；D 负向 15/22 翻车（N72/N77/N78/N79/N81 越阈）淘汰，C 门槛同 B 但 p95 +293% 不采纳，最终落地 B+门禁：61 号 0.0843→0.8198、89 题正向 100%、负向 22/22、同义问法跨阈 4/10→8/10；`query_expand_enabled` 可完全回退，插入点在 V-01/clarify 之后、@mention 与附件豁免；pytest 458 passed、build 通过、E2E 18/18；功能规格/LLD/测试计划/用例/README/交接均已同步）
 > 前次更新：2026-11-06（v1.25.0：61 号根因诊断 + 拒答判据去词表化三期验证——A 词表 10/22、B 通用覆盖 0/22、C 通用覆盖+兜底 0/22 且 14 条正向误伤；结论「词表不可替代、覆盖率不等于答案存在」，保留词表并写入能力边界；pytest 421 passed / 18 skipped）
 > 更早更新：2026-11-06（v1.22.0：FR-039 评测集管理界面化——8 接口全部 `require_admin` / SQLite `eval_set` 表 + 默认集播种 / 前端工具箱第三页签「评测集」 / 新增 20 单测 + 2 E2E；`pytest` 344 passed / 16 skipped，`npm run build` 通过，E2E 18/18；需求规格、功能规格、接口设计、LLD、测试计划/用例、README、交接均已同步）
@@ -718,6 +718,23 @@
 - [x] 未改：阈值 0.39、投票、题面/标注、检索参数、规则文本
 - [x] 报告：`docs/审查-review/v1.34.1-default-on/report.md`
 
+
+## 版本记录 v1.35.0（2026-11-09）：移除 Docker 部署形态，本地一键启动替代
+
+- [x] 先建替代：`scripts/start-local.ps1`（UTF-8 with BOM）——`.env`/系统环境变量密钥检查（模板占位值视为未配置）→ 端口占用检查 → `npm run build` → `Start-Process` 起 `uvicorn api.app:app --app-dir src`（默认 `127.0.0.1:8000`）→ 轮询 `/api/health` 至就绪；`-Port` / `-SkipBuild` / `-Stop` / `-Logs`；日志 `logs/local-server.out.log` / `.err.log`、PID `logs/local-server.pid`
+- [x] 冷启动实测（删除前）：首页 `GET /` 200 + Vue 挂载点；`/api/health` 200；`e2e_admin` 登录 → `POST /api/chat` SSE **187 token** + `final`（route=kb、2 引用、score 0.99986）；`-Stop` 后端口释放
+- [x] 删除 6 个容器部署文件：根 `Dockerfile`、`docker-compose.yml`、`.dockerignore`；`frontend/Dockerfile`、`frontend/.dockerignore`、`frontend/nginx.conf`（三者仅服务容器，本地路径未复用）
+- [x] 全仓 `grep -ri docker`（排除 `.git`/`node_modules`/`docs/审查-review`/`logs`）：`src/`、`tests/`、CI、配置 **0 命中**；剩余命中＝`data/经验仓库/**` 知识库语料（Docker 技术文档，属检索数据，禁改）+ `docs/审查-review/**` 历史留痕（不改）
+- [x] CI 核对：`.github/workflows/ci.yml` 与 `scripts/ci.ps1` 本就无 docker build/push 步骤，无需改动；YAML 静态校验通过
+- [x] `.gitignore`：无 docker 相关条目，未改
+- [x] 删除后从零复验：再次执行 `scripts\start-local.ps1` → 首页 200、health 200、登录 + SSE 问答（token + final）全部通过；`-Stop` 释放端口
+- [x] 全量回归：pytest 全量、前端 build、E2E dist（8000）+ dev（5173）各一遍；未删任何用例（TC-051-12/13/16 改用本地构建/脚本口径）
+- [x] 四条基线：`git diff -- src` 为空 → 按用户规则免于重跑；口径沿用 v1.34.1 默认态 67/67、22/22、10/10、14–15/15
+- [x] 文档同步：README（快速开始 8c + 顶部版本 + 版本历史）、SRS §1.2/FR-052、架构 §4.1、功能规格 §15.2 验收 + §15.4、LLD §7.4/§7.5、测试计划 §25.3/§25.5、测试用例 TC-051/TC-054、交接 §62.5 + §71、本 TodoList
+- [x] 历史留痕：`docs/审查-review/**` 保留原文；README 与交接注明「历史报告中的容器部署记录已随 v1.35.0 移除部署形态，仅作历史留痕」
+- [x] 未改：`src/`、`tests/`、`data/`、阈值 0.39、投票、题面/标注、检索参数、判定规则文本
+- [x] 报告：`docs/审查-review/v1.35.0-remove-docker/report.md`（含 git 找回方法）
+- [x] 风险/未验证：唯一部署路径变为脚本、无容器隔离；未提供 `.sh`（Windows 主路径优先）；仅 Windows PowerShell 5.1 实测
 
 ## 经验沉淀
 

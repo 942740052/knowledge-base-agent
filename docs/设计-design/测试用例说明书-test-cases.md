@@ -1793,15 +1793,15 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-051-09 异步一致 | 同一评测集同步跑 vs 异步跑，逐题对比 | 题数、分数、passed/refused 一致；`max_score` 抖动已归因 | 通过 |
 | TC-051-10 任务查询 | `GET /api/eval-tasks`、`/{task_id}` | 含 progress{completed,total,percent} 与 result | 通过 |
 | TC-051-11 配置校验 | 删空密钥 / 非法枚举 / 越界区间 / 空必填 | 启动即失败，报 `ConfigError` 指明字段 | 通过 |
-| TC-051-12 容器构建 | `docker compose build` | backend/frontend 镜像均产出 | 通过 |
-| TC-051-13 容器启动 | `docker compose up -d` + `docker compose ps` | 两服务 healthy | 通过 |
-| TC-051-14 健康检查 | `GET :18000/api/health` | 200 | 通过 |
-| TC-051-15 容器问答 | 登录 e2e_admin → `POST /api/chat`「RAG 的工作流程包括哪些步骤？」 | 返回带 [n] 引用的答案，SSE 事件 99 条 | 通过 |
-| TC-051-16 镜像密钥 | 镜像内 `ls /app`、`env`、`grep sk-*` | 无 `.env`、无密钥环境变量、无明文 key | 通过 |
+| TC-051-12 构建产物 | `npm run build`（v1.35.0 由容器构建改为本地构建） | `frontend/dist` 产出 `index.html` + `assets/*` | 通过（`✓ built in 1.05s`） |
+| TC-051-13 一键冷启动 | `powershell -File scripts\start-local.ps1`（v1.35.0 由 `docker compose up -d` 改为本地脚本） | uvicorn :8000 起、轮询 `/api/health` 至就绪；PID/日志落 `logs/local-server.*`；`-Stop` 可停并释放端口 | 通过（v1.35.0 实测） |
+| TC-051-14 健康检查 | `GET :8000/api/health` | 200 | 通过 |
+| TC-051-15 真实问答 | 登录 e2e_admin → `POST /api/chat`「什么是大模型幻觉？为什么会产生幻觉？」 | SSE 有 token 与 final，final 含 [n] 引用 | 通过（v1.35.0：187 token + final，route=kb、2 引用） |
+| TC-051-16 产物密钥 | `frontend/dist` 与仓库根 `ls` / `grep sk-*`（v1.35.0 由镜像内检查改为构建产物检查） | 无 `.env`、无明文 key | 通过 |
 | TC-051-17 CI 本地 | `powershell -File scripts/ci.ps1` | pytest + 前端 build 全绿，输出 `== CI OK ==` | 通过 |
 | TC-051-18 行为零差异 | 埋点收口后重跑 main/H/L | 67/67、22/22、9/10、13/15 | 通过 |
 
-> 执行汇总（2026-11-06，v1.28.0）：新增单测 **3 passed**；全量 **486 passed / 18 skipped**；E2E **18 passed**（43.09s）；容器实测见 `docs/审查-review/v1.28.0-timing/docker-evidence.txt`。
+> 执行汇总（2026-11-06，v1.28.0）：新增单测 **3 passed**；全量 **486 passed / 18 skipped**；E2E **18 passed**（43.09s）；容器实测见 `docs/审查-review/v1.28.0-timing/docker-evidence.txt`（**v1.35.0 已移除容器部署形态，该证据仅作历史留痕**；TC-051-12/13/16 已改用本地构建 + `scripts/start-local.ps1` 口径）。
 
 ---
 
@@ -1859,7 +1859,7 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-054-09 遗留 localStorage 旧键 | 预置 `localStorage.zhiku_token/zhiku_user` 后访问 `/admin/docs` | 落 `/login`（表单可见），两个旧键被清空 | 通过（`landed_login=true`、`ls_token=null`、`ls_user=null`） |
 | TC-054-10 无效/过期 token | 预置无效 `sessionStorage` token 后访问 `/admin/docs` | 401 → `/login`（非白屏），sessionStorage 登录态被清空 | 通过（`path=/login`、`ss_token=null`） |
 | TC-054-11 全量回归 | `pytest -q` / `npm run build` / `run_e2e.ps1` | pytest 与 build 与 E2E 全绿 | pytest **488 passed / 1 failed / 29 skipped**（234.21s，失败项 `test_local_tools_execute` 为实况天气断言「晴」当日返回「小雨」，环境依赖、与本轮改动无关）；build 成功；E2E **29 passed**（56.63s） |
-| TC-054-12 生产构建同场景 | 8080（`frontend/dist` + `/api` 反代 18000）重跑 TC-054-01~10 | 与 dev 一致 | 通过（Docker 引擎不可用，生产构建替代；容器未起） |
+| TC-054-12 生产构建同场景 | 8000（`frontend/dist` 由后端同源托管 + `/api` 同端口）重跑 TC-054-01~10 | 与 dev 一致 | 通过（生产构建即 `frontend/dist`，后端同源托管；v1.35.0 起无容器） |
 
 > 执行汇总（2026-11-07，v1.30.0）：dev 5173 与生产构建 8080 两套双开脚本各 1 次全通过；pytest 488 passed / 1 failed（实况天气环境依赖）/ 29 skipped；build 成功；E2E 29 passed。账号：`e2e_admin` / `e2e_emp`，密码取自 `tests/e2e/e2e_helpers.py` 的 `USERS`，未重置任何密码。
 

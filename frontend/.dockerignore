@@ -1,5 +1,0 @@
-node_modules
-dist
-.pytest_cache
-.vscode
-_tmp_build.log

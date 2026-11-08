@@ -3259,31 +3259,29 @@ def validate_config(cfg, require_keys=True) -> None:
 
 实测（真实启动进程）：
 - 无 `.env` 且密钥为空 → `config.ConfigError: 配置校验失败：- DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）- SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）` + `ERROR: Application startup failed. Exiting.`
-- 容器不带密钥 `docker run --rm kb-agent-backend:1.28.0` → 同上，进程立即退出。
+- venv 直启（`.venv\Scripts\python.exe -m uvicorn api.app:app --app-dir src`）不带密钥 → 同上，进程立即退出。（v1.28.0 的 `docker run` 实测随 v1.35.0 移除部署形态，仅作历史留痕。）
 
-### 7.5 容器拓扑与 CI
+### 7.5 本地部署拓扑与 CI（v1.35.0）
 
 ```
 ┌──────────────── browser ────────────────┐
-│  http://localhost:8080                 │
+│  http://127.0.0.1:8000（同源）           │
 └───────────────┬────────────────────────┘
-                │
-┌───────────────▼──────────────┐   /api/* 反向代理
-│ frontend (nginx:1.27-alpine) │ ───────────────┐
-│  SPA 回退 / SSE 不缓冲        │                │
-└──────────────────────────────┘                │
-                                                ▼
-                                 ┌──────────────────────────────┐
-                                 │ backend (python:3.11-slim)   │
-                                 │  uvicorn :8000               │
-                                 │  挂载 chroma_db / app.db /    │
-                                 │  logs / data(ro)             │
-                                 └──────────────────────────────┘
+                │  HTTP/JSON + SSE（/api/*）
+┌───────────────▼──────────────────────────────┐
+│ uvicorn（.venv\Scripts\python.exe）           │
+│  api.app:app --app-dir src --port 8000       │
+│  ├─ SPAStaticFiles：frontend/dist + history  │
+│  └─ /api/*：REST + SSE（无反向代理）          │
+│  数据：chroma_db / app.db / logs / data       │
+└───────────────────────────────────────────────┘
 ```
 
-- 密钥：`.env` → `env_file` + `environment` 运行时注入；`.dockerignore` 排除 `.env`；镜像层不含密钥。
-- healthcheck：`python -c "urllib.request.urlopen('http://127.0.0.1:8000/api/health')"`（不依赖 curl）。
-- CI：pytest 在空密钥下走离线路径；前端 `npm ci --registry=<mirror>` + `npm run build`。
+- 启动器：`scripts/start-local.ps1`——密钥检查（`.env` 或系统环境变量，模板占位值视为未配置）→ 端口占用检查 → `npm run build` → `Start-Process` 起 uvicorn → 轮询 `/api/health` 至就绪；stdout/stderr → `logs/local-server.out.log` / `.err.log`，PID → `logs/local-server.pid`；`-Stop` / `-Logs` / `-Port` / `-SkipBuild`。
+- 密钥：仅 `.env`（`load_dotenv` 不覆盖已有环境变量）或系统环境变量注入，不进入 `dist`、不落库明文。
+- 健康检查：`GET /api/health`；停止以 PID 文件为准，并复核端口释放（`Get-NetTCPConnection -LocalPort <Port>` 计数 0）。
+- 无容器 / 无 nginx：`frontend/dist` 由后端同源托管，`/api/chat` 的 SSE 直接由 `StreamingResponse` 逐字输出，不存在代理缓冲问题。
+- CI：pytest 在空密钥下走离线路径；前端 `npm ci` + `npm run build`；**无 docker build/push 步骤**（v1.35.0 已核对 `.github/workflows/ci.yml` 与 `scripts/ci.ps1`）。
 
 ---
 

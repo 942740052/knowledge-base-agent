@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.34.1（2026-11-09，可答性窄规则改为**默认开启**，H3 / L11 修正进入默认链路；默认态四条基线 67/67、22/22、10/10、14–15/15（区间）；见 §69 与 §70）
+> 交接版本：v1.35.0（2026-11-09，**移除 Docker 部署形态**，改用 `scripts/start-local.ps1` 本地一键启动；6 个容器部署文件已删、CI 仍只做 pytest + build、`src` 零改动；见 §71。前序 v1.34.1 窄规则默认开启见 §69/§70）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -3186,7 +3186,9 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 | 无效 session token | 落 `/login`，sessionStorage 被清空 |
 | 员工新会话 | 5173：12→13；8080：13→14；`data-active` 唯一 |
 
-### 62.5 Docker 状态（如实记录）
+### 62.5 Docker 状态（如实记录；v1.35.0 已移除容器部署形态）
+
+> 本节与后续 v1.28–v1.31 的镜像/容器记录均为历史留痕；v1.35.0 起部署形态为 `scripts/start-local.ps1`，根 `Dockerfile`、`docker-compose.yml`、`.dockerignore` 与 `frontend/Dockerfile`、`frontend/.dockerignore`、`frontend/nginx.conf` 已删除。
 
 - `docker ps` 连不上 `dockerDesktopLinuxEngine`；`com.docker.service` 为 Stopped，`Start-Service` 报权限不足（当前 shell 非管理员）。
 - 尝试 `Start-Process Docker Desktop`、`docker desktop start`：进程未驻留、引擎未起。
@@ -3487,6 +3489,58 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 3. **回退方式**：`ANSWERABILITY_NARROW_RULES=0` 重启即可，回退后判定提示词 672 字符、与 v1.33.2 一致。
 4. **真实链路 H3 不是 `refuse`**：联网兜底未被关闭；若要求产品侧也「拒答」，需另评估兜底策略，不属本轮授权。
 5. **全量回归**：pytest 500 passed / 29 skipped、build 0、E2E dist 29 / dev 29 passed；跑完端口已释放。
+
+## 71 v1.35.0 移除 Docker 部署形态：本地一键启动替代（2026-11-09）
+
+### 71.1 为什么删
+
+Docker 从来不是可验证的主路径：v1.28.0 构建过镜像、v1.30.0 起 `docker ps` 连不上引擎（§62.5）、v1.31.0 的「容器内」实测实为宿主进程。文档却持续把容器当作部署方式引用，形成「文档说有、实际没跑」的失真。v1.35.0 先做出**可实测的本地替代**，再把部署形态移出项目。
+
+### 71.2 替代路径怎么用
+
+```powershell
+# 前置：Python 3.11+ / Node 18+；.env 或系统环境变量提供 DEEPSEEK_API_KEY / SILICONFLOW_API_KEY
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1          # 构建 dist + 起后端 :8000
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Port 8010
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -SkipBuild
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Logs     # 日志尾部
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop     # 停止并释放端口
+```
+
+- 脚本职责：密钥检查（`.env` 或系统环境变量，模板占位值视为未配置）→ 端口占用检查 → `npm run build` → `Start-Process` 起 `.venv\Scripts\python.exe -m uvicorn api.app:app --app-dir src --host 127.0.0.1 --port <Port>` → 轮询 `/api/health`（上限 60s）
+- 前端由后端**同源托管**（`SPAStaticFiles` 提供 `frontend/dist` + history 回退），`/api` 同端口，无 nginx、无反代
+- 日志 `logs/local-server.out.log` / `.err.log`；PID `logs/local-server.pid`（`logs/` 已 gitignore）
+
+### 71.3 删改清单
+
+| 类别 | 内容 |
+| --- | --- |
+| 删除（6） | 根 `Dockerfile`、`docker-compose.yml`、`.dockerignore`；`frontend/Dockerfile`、`frontend/.dockerignore`、`frontend/nginx.conf` |
+| 新增（1） | `scripts/start-local.ps1`（UTF-8 with BOM，PowerShell 5.1 中文解析必需） |
+| 文档 | README（快速开始 8c + 顶部版本 + 版本历史）、SRS §1.2/FR-052、架构 §4.1、功能规格 §15.2 验收 + §15.4、LLD §7.4 实测 + §7.5、测试计划 §25.3/§25.5、测试用例 TC-051-12/13/16/15、TC-054-12、交接 §62.5 + §71、TodoList |
+| 未改 | `src/`、`tests/`、`data/`、`.github/workflows/ci.yml`、`scripts/ci.ps1`、`.gitignore`（本就无 docker 条目） |
+| 历史留痕 | `docs/审查-review/**` 全部保留原文；v1.28–v1.31 的容器记录在交接/README 中保留并注明「仅作历史留痕」 |
+
+### 71.4 验证证据
+
+| 项 | 结果 |
+| --- | --- |
+| 删除后冷启动 | `scripts\start-local.ps1` → 首页 `GET /` **200**、`/api/health` **200**（`offline:false`） |
+| 真实问答 | `e2e_admin` 登录 → `POST /api/chat`「什么是大模型幻觉？为什么会产生幻觉？」→ SSE **187 token** + `final`（route=kb、2 引用、score 0.99986） |
+| 停止 | `-Stop` 输出「已停止服务（PID …）」；`Get-NetTCPConnection -LocalPort 8000` 计数 0 |
+| pytest / build | 见报告 §验证（全量 pytest + `npm run build` 退出码 0） |
+| E2E | dist（8000）与 dev（5173）各一遍，全通过（未删任何用例） |
+| 四条基线 | `git diff -- src` 为空 → 按规则免于重跑；口径沿用 v1.34.1 默认态 67/67、22/22、10/10、14–15/15 |
+| grep 残留 | `src/`、`tests/`、CI、配置中 **0** 命中；剩余命中仅为知识库语料 `data/经验仓库/**`（Docker 技术文档，属检索数据）与 `docs/审查-review/**`（历史留痕） |
+
+### 71.5 接手注意
+
+1. **部署只有一条脚本路径**：`scripts\start-local.ps1`；它必须从仓库根执行（内部用相对路径）。
+2. **改脚本后必须补 UTF-8 BOM**：PowerShell 5.1 按 GBK 解析含中文的 `.ps1`，无 BOM 会报 `Missing expression`。校验：`[System.IO.File]::ReadAllBytes($p)[0..2]` 应为 `239,187,191`。
+3. **无容器隔离**：服务直接跑在宿主 venv，端口/进程/依赖与宿主共享；不要用「容器内」措辞描述任何实测。
+4. **历史报告不要改**：`docs/审查-review/**` 的容器记录是当时留痕；如需追溯文件内容，用 `git show v1.34.1:Dockerfile` / `git show v1.34.1:docker-compose.yml`。
+5. **语料里的 Docker 文档不是部署配置**：`data/经验仓库/**` 含大量 Docker 技术文档，改动会改变检索语料与四条基线，禁止清理。
+6. **CI 无 docker 步骤**：`.github/workflows/ci.yml` / `scripts/ci.ps1` 只做 pytest + build，删文件后无需改动，仍有效。
 
 
 

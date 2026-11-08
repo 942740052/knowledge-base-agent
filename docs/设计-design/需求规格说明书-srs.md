@@ -58,7 +58,7 @@
 - 关系数据库：SQLite（会话/审计/检查点/平台配置，`app.db`）
 - 编排框架：LangChain + LangGraph
 - 工具协议：MCP（langchain-mcp-adapters + FastMCP）
-- 部署：Docker Compose（backend + frontend/nginx）或虚拟环境直启；GitHub Actions CI
+- 部署：本地一键启动（`scripts/start-local.ps1`：venv 直启 uvicorn :8000，同源托管前端 `dist` 与 API；v1.35.0 起移除容器形态）；GitHub Actions CI
 
 ---
 
@@ -196,7 +196,7 @@
 | FR-049 | 全链路分段计时 | v1.28.0 | 七段耗时（rewrite/expand/retrieve/fuse/rerank/answerability/generate）落盘 `logs/timing.jsonl`，管理端可按请求/聚合查询 | 中 |
 | FR-050 | 启动期配置校验 | v1.28.0 | 密钥缺失或参数非法启动即失败（`ConfigError` 指出字段），不带病运行；`KB_ALLOW_OFFLINE=1` 显式豁免 | 高 |
 | FR-051 | 评测异步任务 | v1.28.0 | 提交返回 `task_id`，轮询进度与结果；线程池并发可配，结果与同步版同构一致 | 中 |
-| FR-052 | 容器化部署与 CI | v1.28.0 | Docker Compose 一键起（密钥不进镜像）；GitHub Actions 覆盖 pytest + 前端 build | 中 |
+| FR-052 | 本地一键启动与 CI | v1.28.0（v1.35.0 调整部署形态） | `scripts/start-local.ps1` 一键起（密钥仅入 `.env`/环境变量，不进构建产物；支持 `-Stop`/`-Logs`/`-Port`）；GitHub Actions 覆盖 pytest + 前端 build | 中 |
 | FR-053 | 用户视角延迟口径 | v1.28.1 | TTFT/流式/拖尾/流尾四段拆分；记忆抽取移出关键路径，拖尾 p50 1111ms→35.4ms | 中 |
 
 > **编号说明**：可答性判定（v1.27.0）在《功能规格说明书》§14 中亦使用过 FR-050 编号，与"启动期配置校验"存在复用；本文档以"版本 + 名称"区分，正式定稿前应统一编号并回写功能清单。

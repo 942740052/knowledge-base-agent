@@ -876,7 +876,7 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 | 全量 pytest | **486 passed / 18 skipped**（`scripts/ci.ps1` 口径，含新增 3 条） |
 | 前端构建 | `npm run build` 退出码 0 |
 | E2E | **18 passed**（43.09s，后端 8000 + Vite 5173） |
-| 容器 | backend/frontend 镜像均构建成功；`docker compose ps` 两服务 healthy；`/api/health` 200；容器内真实问答返回带引用答案 |
+| 容器 | backend/frontend 镜像均构建成功；`docker compose ps` 两服务 healthy；`/api/health` 200；容器内真实问答返回带引用答案（**v1.35.0 已移除容器部署形态，本条仅作历史留痕**） |
 | 镜像密钥 | `/app` 无 `.env`、无 `API_KEY`/`SECRET` 环境变量、`grep sk-*` 无命中 |
 | 异步一致性 | 见 `docs/审查-review/v1.28.0-timing/async.md`（决策层差异 1 条已归因为 rerank 边界抖动，非异步引入） |
 | 行为指标 | 见 25.4 |
@@ -898,7 +898,7 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 |---|---|---|
 | 查询扩展延迟 | 959.4→954.6ms（配对 −11.0ms） | **压不动**：耗时由上游模型解码主导，输出未触及 max_tokens 上限；第二次重排检索固定成本 |
 | 异步评测存储 | 进程内 `_TASKS` + TTL 24h | 进程重启即丢失，多副本不共享；已写入交接文档 |
-| 容器内检索耗时 | 热态 retrieve 587ms / rerank 478ms | Docker Desktop + 绑定挂载环境差异，非代码回归 |
+| 容器内检索耗时 | 热态 retrieve 587ms / rerank 478ms | Docker Desktop + 绑定挂载环境差异，非代码回归（**v1.35.0 已移除容器部署形态，本条仅作历史留痕**） |
 
 ---
 

@@ -1,7 +1,7 @@
 # 系统架构说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.2（对齐项目 v1.28.1：移除 SSR 历史表述、补 obs/automation/wiki 模块、容器化部署与可观测架构）
+> 版本：v1.2（对齐项目 v1.35.0：移除 SSR 历史表述、补 obs/automation/wiki 模块、本地一键启动与可观测架构）
 > 状态：撰写中（待评审）
 > 前置：功能规格说明书-functional-spec.md
 > 后置：概要设计说明书-hld.md
@@ -213,7 +213,7 @@ Vue 3 SPA ──HTTP/JSON + SSE──► FastAPI 网关（/api/*）
 
 - 外部依赖仅两个：DeepSeek 对话 API、硅基流动 embedding/rerank API（密钥经环境变量注入）
 - 前端静态由 API 服务托管（同机单服务），延续「嵌入式存储 + 零运维」哲学
-- **容器化部署（v1.28.0，FR-052）**：`docker compose up -d` 一键起 backend（python:3.11-slim，:8000，healthcheck 打 `/api/health`）+ frontend（node:20 构建产物 → nginx:1.27 托管，`/api/` 反代 backend、SSE 关闭 `proxy_buffering`）；密钥仅运行时注入，镜像内不含明文
+- **本地一键启动（v1.35.0 起，FR-052 部署形态调整）**：`scripts\start-local.ps1` 完成「密钥检查 → 前端 `npm run build` → 起 `uvicorn api.app:app --app-dir src`（默认 `127.0.0.1:8000`）」；后端同源托管 `frontend/dist`（history 回退）与 `/api`，无需反向代理；日志 `logs/local-server.out.log` / `.err.log`、PID `logs/local-server.pid`，`-Stop` 停止并释放端口、`-Logs` 查看日志、`-Port` 改端口；密钥只经 `.env`/环境变量注入，不落任何构建产物。**v1.35.0 移除容器部署形态（原 Dockerfile / compose / nginx 已删除），无容器隔离**
 - **启动期配置校验（FR-050）**：在线模式缺密钥或参数非法 → lifespan 阶段抛 `ConfigError` 拒绝启动；仅显式 `KB_ALLOW_OFFLINE=1` 允许无密钥启动
 
 ### 4.2 并发与扩展边界
