@@ -1503,7 +1503,7 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 
 ---
 
-## 23 v1.34.0 可答性判据窄规则实验（FR-058，2026-11-09，默认关闭）
+## 23 可答性判据窄规则（FR-058，2026-11-09；v1.34.1 起默认开启）
 
 ### 23.1 目标与边界
 
@@ -1526,8 +1526,8 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 
 ### 23.3 开关
 
-- `Config.answerability_narrow_rules`（默认 `False`），env `ANSWERABILITY_NARROW_RULES`（`1/true/yes/on` 开启，`0/false/no/off` 关闭）。
-- 关闭时 `judge_system_prompt(cfg)` 返回 `JUDGE_SYSTEM_PROMPT` 原对象，**与 v1.33.2 逐字节等价**。
+- `Config.answerability_narrow_rules`（**v1.34.1 起默认 `True`**），env `ANSWERABILITY_NARROW_RULES`（`1/true/yes/on` 开启，`0/false/no/off` 关闭）。
+- 关闭时 `judge_system_prompt(cfg)` 返回 `JUDGE_SYSTEM_PROMPT` 原对象，**与 v1.33.2 逐字节等价**（`is` 同一对象验证已复跑）。
 - 失败语义不变：关闭 / 离线 / 超时 / 异常 / 解析失败仍降级为「不拒」。
 
 ### 23.4 实测（开/关逐题比对）
@@ -1537,7 +1537,7 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 | v2 正向（67） | 67/67 | 67/67 | 0 |
 | v2 负向（22） | 22/22 | 22/22 | 0 |
 | H（10） | 9/10 | **10/10** | H3 FAIL→PASS |
-| L（15） | 14/15 | **15/15**（单轮；L9 抖动仍在，稳定口径 14–15/15） | L11 FAIL→PASS |
+| L（15） | 14/15 | **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）** | L11 FAIL→PASS |
 
 专项取证：L11 关闭 5/5 可答 → 开启 5/5 不可答（missing=具体指标名称）；H3 关闭 5/5 可答 → 开启 5/5 不可答（missing=字数总量陈述）；H3 三种问法开启后全部稳定拒答。
 
@@ -1545,6 +1545,15 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 
 - 证据：`docs/审查-review/v1.34.0-answerability-narrow/report.md`、同目录 `probe_v1340_narrow.py`、`logs/_v1340_narrow_probe3.out.txt`、`logs/eval_*_v1340_{off,on2}.log`、`logs/_diff_v1340.out.txt`。
 - 未验证：L9 抖动未治理；仅 Qwen2.5-14B 实测；H3 只测 3 种问法；线上 TTFT 未统计；语料侧「字数」元数据未补（正确行为是拒答）。
+
+### 23.6 v1.34.1 默认开启（默认态取证）
+
+- **默认值**：`answerability_narrow_rules` 由 `False` 改为 **`True`**；关闭方式 `ANSWERABILITY_NARROW_RULES=0`，关闭态判定提示词与 v1.33.2 逐字节等价。未改阈值 0.39、投票、题面/标注、检索参数、规则文本。
+- **默认生效证据**：不设任何环境变量启动，服务日志 `判定提示词：1069 字符（narrow_rules=True）`；设 `=0` 时为 `672 字符（narrow_rules=False）`。
+- **默认态四条基线（对比 v1.33.2 关闭态）**：v2 正向 **67/67**、负向 **22/22**（89 题零变化）、H **10/10**、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**；全 114 题仅 H3、L11 两处 FAIL→PASS。
+- **真实 HTTP/SSE 冒烟**：L11 `route=refuse`；H3 `route=web`（联网兜底，正文「资料未给出字数」）；正向题未被误拒（POS1/POS4 `kb`）。
+- **代价**：判定提示词 672→1069 字符；默认态 25 次判定均值 **678.5 ms / 1177.6 input token**（关闭 467.4 / 901.6）。
+- **证据**：`docs/审查-review/v1.34.1-default-on/report.md`、`logs/_v1341_server.log`、`logs/_v1341_server_off.log`、`logs/eval_*_v1341_default.log`、`logs/_diff_v1341.out.txt`。
 
 
 

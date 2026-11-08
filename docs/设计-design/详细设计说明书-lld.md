@@ -3679,14 +3679,15 @@ assert _hex6(tokens["cardBg"]) == "#FFFFFF"
 
 ---
 
-## 15 v1.34.0 可答性判定窄规则（FR-058，默认关闭）
+## 15 可答性判定窄规则（FR-058；v1.34.1 起默认开启）
 
 ### 15.1 改动位置
 
 | 文件 | 改动 |
 | --- | --- |
 | `src/qa/answerability.py` | 新增常量 `NARROW_RULES`（3 条规则）；新增 `judge_system_prompt(cfg)`；`judge_answerability()` 的 system 消息由 `JUDGE_SYSTEM_PROMPT` 改为 `judge_system_prompt(cfg)` |
-| `src/config.py` | `Config.answerability_narrow_rules: bool = False`；`load_config()` 读取 env `ANSWERABILITY_NARROW_RULES` |
+| `src/config.py` | `Config.answerability_narrow_rules: bool`（v1.34.0 默认 `False`；**v1.34.1 起默认 `True`**）；`load_config()` 读取 env `ANSWERABILITY_NARROW_RULES`（解析逻辑未改） |
+| `src/qa/answerability.py` | v1.34.1：`judge_answerability()` 新增短日志 `判定提示词：%d 字符（narrow_rules=%s）`；判定成功日志追加 `narrow_rules` / `prompt_chars` |
 
 未改：`JUDGE_SYSTEM_PROMPT` 原文、`build_evidence`（k=3 / cap=650）、`is_high_confidence_answerable`、`parse_verdict`、`rerank_refuse_threshold`、检索链路、高置信跳过分支、降级语义。
 
@@ -3725,9 +3726,18 @@ H3 与 L11 都含「多少 / 什么指标」，被 `_A_SLOT_RE` 拦截，不走�
 
 ### 15.5 实测与回归
 
-- 开/关逐题：v2 89 题零变化；H3、L11 两题 FAIL→PASS；H 9/10→10/10、L 14/15→15/15（单轮）。
+- 开/关逐题：v2 89 题零变化；H3、L11 两题 FAIL→PASS；H 9/10→10/10、L **14–15/15（区间，受 L9 判定抖动影响；关闭 14/15 → 开启单轮 15/15）**。
 - 初版规则曾把 L12「命中率达到多少？」从 5/5 拒答翻成 5/5 放行；补第 3 条「问取值必须有明确数值」后恢复 5/5 拒答。
 - pytest 500 passed / 29 skipped；build 退出码 0；E2E dist/dev 各 29 passed。
 - 详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`。
+
+### 15.6 v1.34.1 默认开启与默认态取证
+
+- **默认值**：`Config.answerability_narrow_rules: bool = True`；`.env.example` 写明关闭方式 `ANSWERABILITY_NARROW_RULES=0`。`load_config()` 的 env 解析逻辑（`1/true/yes/on` → True，`0/false/no/off` → False，未设置保留默认）**未改**。
+- **关闭态等价**：`judge_system_prompt(cfg)` 关闭时仍 `return JUDGE_SYSTEM_PROMPT`（原对象）；默认态与 `env=0` 两种方式复跑 `is` 校验均为 True。
+- **默认生效证据**：默认启动服务日志 `判定提示词：1069 字符（narrow_rules=True）`；`ANSWERABILITY_NARROW_RULES=0` 启动为 `672 字符（narrow_rules=False）`。长度来自 `judge_answerability()` 新增短日志行，避免长行被日志器换行干扰取证。
+- **默认态四条基线（对比 v1.33.2）**：v2 正向 **67/67**、负向 **22/22**、H **10/10**、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**；仅 H3、L11 FAIL→PASS。
+- **代价**：提示词 672→1069 字符；默认态 25 次判定均值 **678.5 ms / 1177.6 input token**（关闭 467.4 / 901.6；上一轮开启态 573 / 1121）。
+- **证据**：`docs/审查-review/v1.34.1-default-on/report.md`。
 
 

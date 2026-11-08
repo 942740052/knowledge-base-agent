@@ -266,12 +266,15 @@ def judge_answerability(question: str, scored, cfg, model=None) -> dict | None:
         k=int(getattr(cfg, "answerability_evidence_k", 3)),
         cap=int(getattr(cfg, "answerability_evidence_chars", 300)),
     )
+    sys_prompt = judge_system_prompt(cfg)
+    logger.info("判定提示词：%d 字符（narrow_rules=%s）", len(sys_prompt),
+                bool(getattr(cfg, "answerability_narrow_rules", False)))
     t0 = time.perf_counter()
     try:
         if model is None:
             model = _build_model(cfg)
         resp = model.invoke([
-            {"role": "system", "content": judge_system_prompt(cfg)},
+            {"role": "system", "content": sys_prompt},
             {"role": "user", "content": f"问题：{text}\n证据：\n{evidence}"},
         ])
         dt_ms = int((time.perf_counter() - t0) * 1000)
@@ -289,9 +292,11 @@ def judge_answerability(question: str, scored, cfg, model=None) -> dict | None:
             "output_tokens": int(usage.get("output_tokens") or 0),
         }
         logger.info(
-            "可答性判定：answerable=%s missing=%s（%dms，token in/out=%d/%d）",
+            "可答性判定：answerable=%s missing=%s（%dms，token in/out=%d/%d，"
+            "narrow_rules=%s prompt_chars=%d）",
             answerable, missing or "-", dt_ms,
-            verdict["input_tokens"], verdict["output_tokens"])
+            verdict["input_tokens"], verdict["output_tokens"],
+            bool(getattr(cfg, "answerability_narrow_rules", False)), len(sys_prompt))
         return verdict
     except Exception as e:  # noqa: BLE001 —— 增强路径失败一律降级为不拒
         logger.warning("可答性判定失败（降级不拒）：%s", e)

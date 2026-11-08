@@ -1,7 +1,7 @@
 # TodoList - 企业知识库 Agent
 
 > 创建日期：2026-10-19
-> 最后更新：2026-11-09（v1.34.0：可答性判据窄规则实验——H3/L11 窄规则 + 开关 `ANSWERABILITY_NARROW_RULES`（默认关闭）；四条基线 开/关：67/67、22/22、9/10→10/10、14/15→15/15，逐题仅 H3/L11 两处 FAIL→PASS；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`）。前序 v1.31.0：语料切换方案 C + 索引元数据相对路径 + 全量重建 + 四条基线复核——入库 124 份（原有 4 + 经验仓库 120），`kb_collection` **2532 块** / `kb_FAQ_hezk` 2 块 / `kb_clarify_demo` 6 块；chunk `source` 统一相对路径，绝对路径残留 **0**，引用卡不再出现 `/app/...` 或 `D:\...`；修复结构化切分器孤立 `|` 行死循环（`_parse_blocks`），切分单测 19 项通过；H/L 固化为 `data/eval_dataset_h_v1.json` / `data/eval_dataset_l_v1.json`；天气用例改结构性断言；四条基线（未调参）正向 **65/67**、原负向 **22/22**、H **9/10**、L **14/15**，未过题号与原因见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §5）
+> 最后更新：2026-11-09（v1.34.1：可答性窄规则改为**默认开启**——`Config.answerability_narrow_rules` `False→True`，`ANSWERABILITY_NARROW_RULES=0` 可完全回退（关闭态与 v1.33.2 逐字节等价）；默认生效三重证据（cfg=True / 真实服务日志 `判定提示词：1069 字符（narrow_rules=True）`、关闭 672 / L11 `refuse`、H3 `web`、正向未误拒）；默认态四条基线 67/67、22/22、10/10、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**，仅 H3/L11 FAIL→PASS；判定段 678.5 ms / 1177.6 token；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.1-default-on/report.md`）。前序 v1.34.0：可答性判据窄规则实验——H3/L11 窄规则 + 开关 `ANSWERABILITY_NARROW_RULES`（默认关闭）；四条基线 开/关：67/67、22/22、9/10→10/10、14/15→**14–15/15（区间，受 L9 判定抖动影响）**，逐题仅 H3/L11 两处 FAIL→PASS；pytest 500 passed / 29 skipped、build 0、E2E dist/dev 各 29 passed；详见 `docs/审查-review/v1.34.0-answerability-narrow/report.md`）。前序 v1.31.0：语料切换方案 C + 索引元数据相对路径 + 全量重建 + 四条基线复核——入库 124 份（原有 4 + 经验仓库 120），`kb_collection` **2532 块** / `kb_FAQ_hezk` 2 块 / `kb_clarify_demo` 6 块；chunk `source` 统一相对路径，绝对路径残留 **0**，引用卡不再出现 `/app/...` 或 `D:\...`；修复结构化切分器孤立 `|` 行死循环（`_parse_blocks`），切分单测 19 项通过；H/L 固化为 `data/eval_dataset_h_v1.json` / `data/eval_dataset_l_v1.json`；天气用例改结构性断言；四条基线（未调参）正向 **65/67**、原负向 **22/22**、H **9/10**、L **14/15**，未过题号与原因见 `docs/审查-review/v1.31.0-corpus-switch/report.md` §5）
 > 上一版：2026-11-06（v1.26.0：FR-048 知识库查询改写门禁——先做 A/B/C/D 四组对照实验（A 不改写 / B 单次改写 / C 多查询 RRF / D 关键词扩展），硬门槛「负向 22 零新增放行 + 正向零新增误伤」；D 负向 15/22 翻车（N72/N77/N78/N79/N81 越阈）淘汰，C 门槛同 B 但 p95 +293% 不采纳，最终落地 B+门禁：61 号 0.0843→0.8198、89 题正向 100%、负向 22/22、同义问法跨阈 4/10→8/10；`query_expand_enabled` 可完全回退，插入点在 V-01/clarify 之后、@mention 与附件豁免；pytest 458 passed、build 通过、E2E 18/18；功能规格/LLD/测试计划/用例/README/交接均已同步）
 > 前次更新：2026-11-06（v1.25.0：61 号根因诊断 + 拒答判据去词表化三期验证——A 词表 10/22、B 通用覆盖 0/22、C 通用覆盖+兜底 0/22 且 14 条正向误伤；结论「词表不可替代、覆盖率不等于答案存在」，保留词表并写入能力边界；pytest 421 passed / 18 skipped）
 > 更早更新：2026-11-06（v1.22.0：FR-039 评测集管理界面化——8 接口全部 `require_admin` / SQLite `eval_set` 表 + 默认集播种 / 前端工具箱第三页签「评测集」 / 新增 20 单测 + 2 E2E；`pytest` 344 passed / 16 skipped，`npm run build` 通过，E2E 18/18；需求规格、功能规格、接口设计、LLD、测试计划/用例、README、交接均已同步）
@@ -696,12 +696,27 @@
 - [x] 未改 `rerank_refuse_threshold=0.39`、未加投票、未改题面/标注/检索参数、未动高置信跳过分支
 - [x] 四条基线开/关逐题比对：仅 **H3、L11** 两题 FAIL→PASS；v2 89 题零变化
   - 关闭：正向 67/67、负向 22/22、H 9/10、L 14/15
-  - 开启：正向 67/67、负向 22/22、H **10/10**、L **15/15**（单轮；L9 抖动仍在，稳定口径 14–15/15）
+  - 开启：正向 67/67、负向 22/22、H **10/10**、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**
 - [x] 专项取证：L11 关闭 5/5 可答 → 开启 5/5 不可答（missing=具体指标名称）；H3 关闭 5/5 可答 → 开启 5/5 不可答（missing=字数总量陈述）；H3 三种问法开启后全部拒答
 - [x] 回归记录：初版规则「指标名称或数值」曾把 L12 从 5/5 拒答翻成 5/5 放行，补第 3 条后恢复 5/5 拒答
 - [x] 全量回归：pytest **500 passed / 29 skipped**、前端 build 退出码 0、E2E dist 29 / dev 29 passed；跑完端口已释放
 - [x] 文档同步：功能规格 §23、LLD §15、测试用例 §58、交接 §69、README 版本历史、审查报告 `docs/审查-review/v1.34.0-answerability-narrow/report.md`、本 TodoList
 - [x] 未验证：L9 抖动未治理；仅 Qwen2.5-14B 实测；H3 只测 3 种问法；线上 TTFT 未统计；语料侧「字数」元数据未补
+
+
+## 版本记录 v1.34.1（2026-11-09）：窄规则默认开启 + 默认态四条基线
+
+- [x] 默认值变更：`Config.answerability_narrow_rules` **`False → True`**；`.env.example` 说明块写明默认开启与 `ANSWERABILITY_NARROW_RULES=0` 回退；env 解析逻辑未改
+- [x] 关闭态逐字节等价复跑：`judge_system_prompt(关闭 cfg) is JUDGE_SYSTEM_PROMPT` 为 True；默认态与 `env=0` 两种方式均验证（672 字符）
+- [x] 默认生效证据 ①：默认 cfg `answerability_narrow_rules=True`、开启态提示词 1069 字符
+- [x] 默认生效证据 ②：真实服务日志 `判定提示词：1069 字符（narrow_rules=True）`；`=0` 启动为 `672 字符（narrow_rules=False）`（`judge_answerability` 新增短日志行）
+- [x] 默认生效证据 ③：真实 HTTP/SSE 冒烟——L11 `route=refuse`（2/2、0 引用）；H3 `route=web`（2/2，正文「资料未给出字数」）；POS1/POS4 `kb`（0.9999 / 0.9002，未误拒）；POS2 `clarify`（开关前后一致）；POS3 弱检索边界（两态均未给出答案）
+- [x] 默认态四条基线（不设环境变量）：v2 正向 **67/67**、负向 **22/22**、H **10/10**、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**；与 v1.33.2 关闭态逐题 diff **仅 H3、L11 FAIL→PASS**
+- [x] 延迟 / token（默认态 25 次判定）：均值 **678.5 ms / 1177.6 token**（关闭 467.4 / 901.6；上一轮开启态 573 / 1121，+18.4% / +5.0%；含 1 次 4372 ms 离群）
+- [x] 全量回归：pytest **500 passed / 29 skipped**（312.41 s）、前端 build 退出码 0、E2E **dist 29 passed**（56.99 s）/ **dev 29 passed**（56.63 s）；跑完 8000/8001/5173 端口已释放
+- [x] 口径统一：所有「四条基线」表述改默认态口径，L 一律 **14–15/15（区间，受 L9 判定抖动影响）**（README 顶部/版本历史、交接 §69/§70、功能规格 §23、LLD §15、测试用例 §58/§59）
+- [x] 未改：阈值 0.39、投票、题面/标注、检索参数、规则文本
+- [x] 报告：`docs/审查-review/v1.34.1-default-on/report.md`
 
 
 ## 经验沉淀

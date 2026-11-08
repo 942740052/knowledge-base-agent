@@ -143,12 +143,15 @@ class Config:
     answerability_skip_min_score: float = 0.80  # 跳过的 top1 分数下限
     answerability_skip_max_chars: int = 40      # 超过此长度的复合问题不跳过（保守）
 
-    # v1.34.0（判据收紧实验，默认关闭）：只在判定提示词里追加两类窄规则——
+    # v1.34.1（判据窄规则，默认开启）：只在判定提示词里追加三条窄规则——
     # ① 文档字数「总量」题必须有明确总量陈述，文件大小/分块数/条目数不算；
-    # ② 「依据的指标」题必须显式写出指标名称或数值，过程描述/机制解释不算。
-    # 关闭时提示词与 v1.33.2 完全一致（逐字节等价）；实验结论与开关名见
-    # docs/审查-review/v1.34.0-answerability-narrow/report.md。
-    answerability_narrow_rules: bool = False
+    # ② 「依据的指标」题必须显式写出具体指标名称，过程描述/机制解释不算；
+    # ③ 问某指标/数量的具体取值必须给出明确数值，只出现名称不算。
+    # 关闭方式：环境变量 ANSWERABILITY_NARROW_RULES=0（关闭时提示词与 v1.33.2
+    # 逐字节等价）。实验与默认开启的证据见
+    # docs/审查-review/v1.34.0-answerability-narrow/report.md 与
+    # docs/审查-review/v1.34.1-default-on/report.md。
+    answerability_narrow_rules: bool = True
 
     # --- 全链路分段计时（v1.28.0，观测） ---
     timing_enabled: bool = True             # 关闭后埋点全为空操作，行为完全一致
@@ -293,7 +296,8 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
     elif raw_check in ("0", "false", "no", "off"):
         cfg.web_url_check_enabled = False
 
-    # v1.34.0 判据收紧实验开关：环境变量 ANSWERABILITY_NARROW_RULES 覆盖默认值。
+    # 判据窄规则开关（v1.34.1 起默认开启）：环境变量 ANSWERABILITY_NARROW_RULES
+    # 覆盖默认值；设 0/false/no/off 可完全回退到 v1.33.2 的判定提示词。
     raw_narrow = os.environ.get("ANSWERABILITY_NARROW_RULES", "").strip().lower()
     if raw_narrow in ("1", "true", "yes", "on"):
         cfg.answerability_narrow_rules = True
