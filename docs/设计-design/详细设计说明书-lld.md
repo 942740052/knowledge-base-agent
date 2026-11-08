@@ -3740,4 +3740,38 @@ H3 与 L11 都含「多少 / 什么指标」，被 `_A_SLOT_RE` 拦截，不走�
 - **代价**：提示词 672→1069 字符；默认态 25 次判定均值 **678.5 ms / 1177.6 input token**（关闭 467.4 / 901.6；上一轮开启态 573 / 1121）。
 - **证据**：`docs/审查-review/v1.34.1-default-on/report.md`。
 
+## 16 联网兜底总开关（v1.37.0）
+
+### 16.1 配置项
+
+| 配置 | 类型 / 默认 | 环境变量 | 说明 |
+|---|---|---|---|
+| `web_fallback_enabled` | `bool` / `True` | `WEB_FALLBACK_ENABLED`（`1/true/yes/on` 开，`0/false/no/off` 关） | 混合智能体「知识库低分 → 转全网搜索」兜底分支的总开关。默认 `True` 保持 v1.36.0 行为；`False` 时该分支直接跳过 |
+
+配置读取在 [config.py](file:///d:/学习/企业知识库Agent-knowledge-base-agent/src/config.py) 的 `Config` 字段 + `load_config()` 环境变量覆盖；`.env.example` 已附关闭方式与代价说明。
+
+### 16.2 `classify_node` 分支变化
+
+```
+检索最高分 < 拒答阈值（should_refuse）
+├─ 附件提问                         → kb
+├─ @知识库提问                      → kb
+├─ V-01 is_internal_org_question    → refuse（两态均最优先）
+├─ strict_kb                        → refuse
+├─ agent_type == "hybrid" and web_enabled and web_fallback_enabled → web   ← v1.37.0 新增开关
+├─ 检索恒空（无任何片段）           → refuse
+├─ clarify 判定命中                 → clarify
+├─ expand_and_retrieve 命中         → kb
+└─ 其余                             → fallback（通用知识兜底）
+```
+
+- **关闭态（`web_fallback_enabled=False`）**：跳过 `web` 分支，继续按上图自上而下判定；**全程不调用 `web_search`**（不装载、不触达）。
+- **不受开关影响**：显式选择「联网」智能体（`agent_type=="web"` → 无条件 `web`）、`kb_enabled=False` 的联网分支、离线模式（离线本就不装载 `web_search`）。
+- **优先级不变**：V-01 内部组织问题在联网兜底之前，开关开/关两态都先拒答；`strict_kb` 同理。
+- **兜底链不断**：关闭态不会 500、不会静默变成「能答」——低分题要么被检索恒空/V-01/strict_kb 拒答，要么进入 clarify，要么经查询改写后命中知识库，否则落 `fallback`（明确声明「知识库暂无相关内容」+ 通用知识 + 不来自知识库标注）。
+
+### 16.3 关闭态的代价（必须知晓）
+
+`web` 分支关闭后，原本靠联网兜底的**公共常识/时效类问题**（如「2024年诺贝尔物理学奖授予了谁？」「太阳系最大的行星」）将不再给出联网检索答案，而是落到 `fallback` 通用知识回答（无网页引用）或直接拒答；H3「简历写作规范文档一共有多少字？」由 `web` 变 `refuse`。企业内网、离线交付、合规禁止外发检索等场景可关闭，默认仍建议开启。
+
 

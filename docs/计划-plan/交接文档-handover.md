@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.36.0（2026-11-09，**联网兜底行为审计 + 历史回放来源标注修复**：结论「自动联网属设计预期、不是缺陷」，只改前端历史回放反推 route 的逻辑，`src` 零改动；见 §72。前序 v1.35.0 移除 Docker 部署形态见 §71，v1.34.1 窄规则默认开启见 §69/§70）
+> 交接版本：v1.37.0（2026-11-09，**联网兜底总开关 `WEB_FALLBACK_ENABLED`**：默认 `True` 保持 v1.36.0 行为，关闭后不转 web 且不调用 `web_search`；两态四条基线逐题 diff 0 变化，产品链路 H3 由 `web` 变 `refuse`、公共常识题降为 `fallback`，代价已实测；见 §73。前序 v1.36.0 联网兜底审计见 §72，v1.35.0 移除 Docker 见 §71，v1.34.1 窄规则默认开启见 §69/§70）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -3588,6 +3588,42 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop     # 停
 ### 72.6 验证
 
 `git diff -- src` 为空；前端 build 退出码 0；E2E dist **29 passed** / dev **29 passed**；四条基线按规则免跑（默认态口径沿用 v1.35.0：67/67、22/22、10/10、L 14–15/15）；8000/5173 已释放。详见 `docs/审查-review/v1.36.0-web-fallback-audit/report.md`。
+
+## 73 v1.37.0 联网兜底总开关：可配置关闭与代价实测（2026-11-09）
+
+### 73.1 做了什么
+
+给 v1.36.0 审计过的「知识库低分 → 自动转全网搜索」兜底加**总开关**，默认保持原行为：
+
+| 项 | 内容 |
+|---|---|
+| 配置 | `web_fallback_enabled: bool = True`（`src/config.py`） |
+| 环境变量 | `WEB_FALLBACK_ENABLED`：`1/true/yes/on` 开，`0/false/no/off` 关 |
+| 接入点 | `classify_node` 的 `agent_type == "hybrid" and web_enabled` 分支，追加 `and config.web_fallback_enabled` |
+| 关闭语义 | 跳过 `web` 分支，继续按优先级：V-01 拒答 → `strict_kb` 拒答 → 检索恒空拒答 → clarify → 查询改写 → fallback；**全程不调用 `web_search`** |
+| 不受影响 | 显式「联网」智能体（`agent_type=web`）、`kb_enabled=False`、离线模式 |
+| 文档 | `.env.example` 新增说明块（含关闭方式与代价） |
+
+### 73.2 实测结论（两态）
+
+- **默认态四条基线**：v2 正向 **67/67**、负向 **22/22**、H **10/10**、L **15/15**；与 v1.36.0 口径一致。
+- **关闭态四条基线**：**89/89（67+22）、10/10、15/15，逐题 diff 0 变化**——因为评测 CLI 走「检索 + 判据」链路，本来就不消费 web 分支；H3 在评测集里是硬负例（本就应拒答）。
+- **产品链路（真实 HTTP/SSE）才是开关生效的地方**：
+  - H3「简历写作规范文档一共有多少字？」：默认 `web`（8 条网页引用）→ 关闭 `refuse`（可答性判定：有相关内容但无具体字数）。
+  - C1 太阳系最大行星 / C2 2024 诺贝尔物理学奖：默认 `web` → 关闭 `fallback`（通用知识回答 + 「不来自企业知识库」声明，零引用）。
+  - P1 大模型幻觉：两态均 `kb`（3 条知识库引用，不受影响）。
+  - I1「我们公司今年的营收目标」：两态均 `refuse`（V-01 文案一致，开关不改变优先级）。
+- 关闭态全程 **无 500、服务日志零联网调用**。
+
+### 73.3 接手注意（重要）
+
+> **关闭联网兜底会破 H3**：H3 在默认产品链路依赖 `web` 分支才有输出；关闭后变 `refuse`。公共常识/时效题也从 `web`（带网页引用）降为 `fallback`（无引用）。企业内网/合规禁外发场景才建议关闭，默认保持 `True`。
+> 另外：本机当前系统代理会让 Tavily 请求 SSL EOF；本次实测通过 `NO_PROXY=api.tavily.com` 直连恢复（环境问题，非代码问题）。企业网络需要出网代理时，应把 `api.tavily.com` 加入直连白名单或正确配置代理。
+
+### 73.4 验证
+
+新增 `tests/test_v1370_web_fallback_switch.py`（默认转 web / 关闭不转且 `web_search` 零调用 / V-01 两态拒答）+ `tests/test_api.py::TestTokenChannelMatchesFinal::test_closed_web_fallback_no_500`；全量 pytest、前端 build、E2E dev/dist 见报告。证据：`docs/审查-review/v1.37.0-web-fallback-switch/report.md`、`logs/{_v137_probe.py,_v137_default*.json,_v137_closed.json,_v137_server_{default,closed}.log,eval_*_v137_{default,closed}.log,_diff_v137.out.txt}`。
+
 
 
 

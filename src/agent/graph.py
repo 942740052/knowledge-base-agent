@@ -653,7 +653,10 @@ def build_graph(config: Config, user: dict | None = None,
                                 max_score, threshold)
                     return {"route": "refuse", "context": [], "strict_refuse": True}
                 # 混合检索类型（v1.8.2）：知识库未命中转全网搜索兜底
-                if agent_type == "hybrid" and web_enabled:
+                # v1.37.0：总开关 web_fallback_enabled 关闭时不进此分支，
+                # 继续按既定优先级往下走（检索恒空拒答 / clarify / 查询改写 /
+                # fallback），全程不调用 web_search。
+                if agent_type == "hybrid" and web_enabled and config.web_fallback_enabled:
                     logger.info("意图路由 → 全网搜索（混合类型，知识库未命中）")
                     return {"route": "web", "context": []}
                 if not scored:

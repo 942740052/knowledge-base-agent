@@ -181,6 +181,14 @@ class Config:
     # 判定为死链的状态码（仅在线校验开启时生效；可配置，不写死）
     web_dead_status_codes: str = "404,410,500,502,503,504"
 
+    # --- 联网兜底总开关（v1.37.0） ---
+    # True（默认）：保持 v1.36.0 行为——混合智能体且知识库最高分低于拒答
+    # 阈值时自动转全网搜索（route=web）。False：该分支直接跳过，继续按
+    # 既定优先级往下走（检索恒空拒答 / clarify / 查询改写 / fallback），
+    # 不调用 web_search。注意：显式选择「联网」智能体（agent_type=web）
+    # 不受此开关影响；V-01 内部组织问题拒答在该分支之前，两态均优先。
+    web_fallback_enabled: bool = True
+
     # --- 工具调用与 MCP（FR-024 / FR-025，v0.4.5，LLD §2.8） ---
     tools_enabled: bool = True        # 工具调用总开关：false 时不进工具分支，问题走闲聊/知识库/拒答链路
     mcp_command: str = ""             # MCP Server stdio 启动命令（shlex 切分，如 "python mcp_demo_server.py"）；空 = 仅本地演示工具
@@ -295,6 +303,14 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
         cfg.web_url_check_enabled = True
     elif raw_check in ("0", "false", "no", "off"):
         cfg.web_url_check_enabled = False
+
+    # 联网兜底总开关（v1.37.0）：环境变量 WEB_FALLBACK_ENABLED 覆盖默认值；
+    # 设 0/false/no/off 关闭「知识库未命中 → 转全网搜索」的兜底分支。
+    raw_fallback = os.environ.get("WEB_FALLBACK_ENABLED", "").strip().lower()
+    if raw_fallback in ("1", "true", "yes", "on"):
+        cfg.web_fallback_enabled = True
+    elif raw_fallback in ("0", "false", "no", "off"):
+        cfg.web_fallback_enabled = False
 
     # 判据窄规则开关（v1.34.1 起默认开启）：环境变量 ANSWERABILITY_NARROW_RULES
     # 覆盖默认值；设 0/false/no/off 可完全回退到 v1.33.2 的判定提示词。

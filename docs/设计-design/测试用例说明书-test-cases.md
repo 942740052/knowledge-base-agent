@@ -1992,3 +1992,21 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 > 执行汇总（2026-11-09，v1.34.1）：以上 11 条全部执行并全部通过。证据见 `docs/审查-review/v1.34.1-default-on/report.md` 与 `logs/{_v1341_default_check.py,_v1341_server.log,_v1341_server_off.log,_v1341_smoke*.out.txt,_v1341_probe.out.txt,_diff_v1341.out.txt,eval_*_v1341_default.log,_pytest_full_v1341.out.txt,_frontend_build_v1341.out.txt,_e2e_v1341_{dist,dev}.out.txt}`。
 
+## 60 联网兜底总开关（TC-062，v1.37.0）
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-062-01 | 默认开启且环境变量可关闭 | 无 | `load_config(offline=True)`；设 `WEB_FALLBACK_ENABLED=0/1` 各读一次 | 默认 `True`；`=0` → `False`；`=1` → `True` |
+| TC-062-02 | 默认态低分域外题仍转 web | 离线样例库 + hybrid 智能体 | 问「红烧肉怎么做才好吃？」 | `route=web`，服务日志出现「全网搜索完成」（证明确实进分支） |
+| TC-062-03 | 关闭态不转 web 且不调用联网工具 | 同上 + `web_fallback_enabled=False` | 同一问句；monkeypatch `web_search` / `invoke_tool` 记录调用 | `route=fallback`；记录为空；无异常 |
+| TC-062-04 | V-01 两态均优先拒答 | 同上，参数化开关 True/False | 问「我们公司今年的营收目标是多少？」 | 两态均 `route=refuse`、`answer=INTERNAL_ORG_MESSAGE` |
+| TC-062-05 | 关闭态 API 不 500 且不转 web | `token_channel_env`，阈值 0.99，开关 False | `POST /api/chat` 同一问句 | HTTP 200；SSE `final.route=fallback`；`invoke_tool` 零调用 |
+| TC-062-06 | 关闭态真实 HTTP/SSE 落点 | 真实服务 + `WEB_FALLBACK_ENABLED=0` | H3 / C1 / C2 / P1 / I1 | H3→`refuse`（可答性）、C1/C2→`fallback`（通用知识）、P1→`kb`、I1→`refuse`（V-01）；全程无 500、服务日志零联网调用 |
+| TC-062-07 | 默认态与 v1.36.0 等价 | 真实服务默认态 | 同 5 题 | route 逐题一致：H3/C1/C2=`web`、P1=`kb`、I1=`refuse`；web 引用数随外部搜索结果浮动，不承诺定值 |
+| TC-062-08 | 四条基线两态零变化 | 默认 / 关闭各跑一次 | v2(89) / H(10) / L(15) | 两态均 89/89（67+22）、10/10、15/15，逐题 diff 0 变化 |
+
+**自动化**：`tests/test_v1370_web_fallback_switch.py`（4 条，含参数化共 5 个用例）+ `tests/test_api.py::TestTokenChannelMatchesFinal::test_closed_web_fallback_no_500`。
+
+**证据**：`docs/审查-review/v1.37.0-web-fallback-switch/report.md` 与 `logs/{_v137_probe.py,_v137_default*.json,_v137_closed.json,_v137_server_{default,closed}.log,eval_*_v137_{default,closed}.log,_diff_v137.py}`。
+
+

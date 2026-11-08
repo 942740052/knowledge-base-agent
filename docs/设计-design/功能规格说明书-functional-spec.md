@@ -1557,5 +1557,19 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 - **代价**：判定提示词 672→1069 字符；默认态 25 次判定均值 **678.5 ms / 1177.6 input token**（关闭 467.4 / 901.6）。
 - **证据**：`docs/审查-review/v1.34.1-default-on/report.md`、`logs/_v1341_server.log`、`logs/_v1341_server_off.log`、`logs/eval_*_v1341_default.log`、`logs/_diff_v1341.out.txt`。
 
+## 24 联网兜底总开关（FR-059，v1.37.0）
+
+| 项 | 规格 |
+|---|---|
+| 功能 | 为「知识库低分 → 自动转全网搜索」兜底分支提供总开关，允许企业内网 / 离线交付 / 禁止外发检索场景关闭联网兜底 |
+| 配置 | `web_fallback_enabled`（`bool`，默认 **`True`**）；环境变量 `WEB_FALLBACK_ENABLED`，取值 `1/true/yes/on` 开、`0/false/no/off` 关 |
+| 默认语义 | 默认 `True` **与 v1.36.0 逐题等价**：混合智能体 `agent_type=hybrid`、在线、非 `strict_kb`、非 V-01 且知识库最高分低于拒答阈值 `0.39` → `route=web` |
+| 关闭语义 | `False` 时跳过该分支，**不调用 `web_search`**；继续按既定优先级判定：V-01 拒答 → `strict_kb` 拒答 → 检索恒空拒答 → clarify → 查询改写 → fallback。不 500、不静默变「能答」 |
+| 优先级约束 | V-01（内部组织问题）在两态都先于联网兜底；`agent_type=="web"` 显式联网智能体不受开关影响 |
+| 关闭代价 | 公共常识/时效题不再有联网引用，改走 fallback 通用知识或拒答；H3 由 `web` 变 `refuse`（产品链路口径） |
+| 可回退 | 删除环境变量或置 `1` 即恢复默认行为，无数据迁移 |
+| 验收 | 新增 `tests/test_v1370_web_fallback_switch.py`（默认转 web / 关闭不转且不调 `web_search` / V-01 两态拒答）+ `tests/test_api.py` 关闭态 200 且不转 web |
+
+
 
 

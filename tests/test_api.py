@@ -1848,6 +1848,30 @@ class TestTokenChannelMatchesFinal:
         assert final["route"] == "web", final
         _assert_token_channel_matches(events, _RecordingChatModel.WEB_TEXT)
 
+    def test_closed_web_fallback_no_500(self, token_channel_env, client,
+                                        monkeypatch):
+        """v1.37.0：关闭联网兜底 → 不转 web、不调联网工具、接口仍 200。"""
+        import agent.graph as G
+
+        cfg, fake, headers, _ = token_channel_env
+        cfg.refuse_threshold = 0.99
+        cfg.web_fallback_enabled = False
+        touched = []
+        monkeypatch.setattr(
+            G, "invoke_tool",
+            lambda tool, args: touched.append(args) or "不应出现的联网结果",
+        )
+
+        resp = client.post("/api/chat", json={
+            "question": "红烧肉怎么做好吃？",
+            "thread_id": f"closed-web-{uuid.uuid4()}",
+        }, headers=headers)
+        assert resp.status_code == 200, resp.text
+        events = _sse_pairs(resp.text)
+        final = next(d for ev, d in events if ev == "final")
+        assert final["route"] == "fallback", final
+        assert touched == [], touched
+
     def test_clarify_path_has_no_token(self, token_channel_env, client):
         """clarify 路径：答案由服务端模板构造，token 通道必须为空。
 
