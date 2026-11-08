@@ -3628,4 +3628,53 @@ _CACHE_STATS = {"hit": 0, "miss": 0, "evict": 0, "invalidate": 0}
 - 新增 `tests/test_bm25_cache.py` 6 条；全量 pytest **498 passed / 29 skipped**、build 通过、E2E **29 passed**；
 - 细节见 `docs/审查-review/v1.33.0-bm25-cache/report.md`。
 
+## 14 v1.33.1 空语料占位检索器与 E2E 颜色规范化（2026-11-08）
+
+### 14.1 空语料占位检索器（`src/retrieval/hybrid.py`）
+
+```python
+class _EmptyBM25Retriever:
+    """空语料占位检索器：invoke 恒返回 []，保留 k 属性。"""
+
+    def __init__(self, k: int):
+        self.k = k
+
+    def invoke(self, query, config=None, **kwargs):
+        return []
+
+
+def _build_bm25(docs: list[Document], top_k: int):
+    if not docs:
+        logger.warning("BM25 语料为空（0 块），返回空检索器：检索结果为空，将走拒答")
+        return _EmptyBM25Retriever(top_k)
+    ...
+```
+
+- 原实现 `BM25Retriever.from_documents([])` 抛 `ValueError`，异常发生在 `build_hybrid_ctx` 建图期，穿透为请求 500；
+- 空路径下：`load_corpus == []` → `hybrid_retrieve` 返回 `([], "rerank")` → `classify_node` 在 `not scored` 重试一次仍空 → `refuse`；
+- **不进入** `judge_answerability`（入口 `if not text or not scored: return None`），因此空库不会静默变成「能答」；
+- 标题索引 `_title_index([], ...)` 复用同一占位类，术语表 `_glossary([])` 返回 `{}`；
+- 空索引同样参与缓存键计算，同参第二次调用命中同一实例。
+
+### 14.2 E2E 颜色断言规范化（`tests/e2e/test_frontend_p2.py`）
+
+```python
+def _hex6(value):
+    """三位/六位等价、大小写不敏感的颜色规范化。"""
+    text = (value or "").strip().upper()
+    m = re.fullmatch(r"#([0-9A-F]{3})", text)
+    return "#" + "".join(ch * 2 for ch in m.group(1)) if m else text
+
+assert _hex6(tokens["cardBg"]) == "#FFFFFF"
+```
+
+- 仅测试侧改动，产品前端零改动；dev（`#FFFFFF`）与 dist（`#FFF`）均可通过。
+
+### 14.3 验收
+
+- `tests/test_bm25_cache.py` 8 passed（新增空语料 + 缓存开启、删到 0 文档后提问）；
+- 空库端到端探针：`corpus_size=0 → route=refuse`，标准拒答文案、`citations=None`；
+- 全量 pytest **500 passed / 29 skipped**、build 退出码 0、E2E **dist 29 passed / dev 29 passed**；
+- 四条基线：67/67、22/22、9/10、**13/15**（L 红灯为判定模型抖动，见 `docs/审查-review/v1.33.1-fixup/report.md` §5）。
+
 

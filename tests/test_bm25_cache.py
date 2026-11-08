@@ -17,6 +17,7 @@ from langchain_core.documents import Document
 
 from config import get_embedder
 from document.indexer import add_documents, delete_by_source, get_collection
+from guard.refuse import should_refuse
 from retrieval import hybrid as H
 
 
@@ -210,3 +211,41 @@ def test_concurrent_queries_with_ingest(offline_cfg):
     idx = H._bm25_index(H.load_corpus(fresh), 4, collections=[fresh])
     assert any("量子香蕉" in t for t in _texts(idx.invoke("量子香蕉"))), \
         "并发入库后新内容不可检索（疑似返回旧索引）"
+
+
+# ---------- 空语料（v1.33.1）----------
+
+def test_empty_corpus_with_cache_enabled():
+    """空语料 + 缓存开启：不抛异常、检索恒空，空索引本身也能命中缓存。"""
+    main1 = H._bm25_index([], 4)
+    assert main1.invoke("任意问题") == []
+    assert H.bm25_cache_stats()["entries"] == 1
+    assert H._bm25_index([], 4) is main1, "空语料第二次未命中缓存"
+
+    assert H._title_index([], 4).invoke("任意问题") == []
+    assert H._glossary([]) == {}
+
+
+def test_delete_all_documents_then_question_refuses(offline_cfg, monkeypatch):
+    """删到 0 文档后提问：不抛异常、不 500；检索为空 → 拒答（不是「能答」）。"""
+    name = "kb_cache_empty"
+    _make_kb(offline_cfg, name, "only.md", "唯一文档将被删除")
+    deleted = delete_by_source("only.md", name, offline_cfg.persist_dir,
+                               get_embedder(offline_cfg))
+    assert deleted == 1
+    coll = _fresh(offline_cfg, name)
+    assert H.load_corpus(coll) == []
+
+    # 离线配置默认走 vector 会绕过 BM25 建索引；临时切到 hybrid 复现旧崩溃路径
+    monkeypatch.setattr(offline_cfg, "offline", False)
+    monkeypatch.setattr(offline_cfg, "retrieval_mode", "hybrid")
+    corpus, retriever = H.build_hybrid_ctx(coll, offline_cfg)  # 旧实现此处抛 ValueError
+    assert corpus == []
+    assert retriever.invoke("知识库里的唯一文档讲了什么") == []
+
+    ranked, _metric = H.hybrid_retrieve(
+        "知识库里的唯一文档讲了什么", coll, offline_cfg, corpus, retriever)
+    assert ranked == []
+    # 空库不该静默变成「能答」：classify_node 对恒空结果走 refuse 分支
+    max_score = max((s for _, s in ranked), default=0.0)
+    assert should_refuse(max_score, offline_cfg.rerank_refuse_threshold)

@@ -66,11 +66,31 @@ def load_corpus(collection) -> list[Document]:
     ]
 
 
+class _EmptyBM25Retriever:
+    """空语料占位检索器（v1.33.1）。
+
+    知识库删到 0 文档时 `BM25Retriever.from_documents([])` 会抛 ValueError，
+    进而让 `build_hybrid_ctx` 在建图期失败（请求 500）。这里统一返回空结果，
+    由上层 `hybrid_retrieve` → 空候选 → 拒答分支给出可读文案（REFUSAL_MESSAGE），
+    不会静默变成「能答」。
+    """
+
+    def __init__(self, k: int):
+        self.k = k
+
+    def invoke(self, query, config=None, **kwargs):
+        return []
+
+
 def _build_bm25(docs: list[Document], top_k: int):
     """构建 BM25Retriever（关键词通道，FR-016）。
 
     语料在 build_graph / run_eval 启动时构建一次，逐题复用，避免重复建索引。
+    v1.33.1：空语料返回占位检索器（检索恒空），不抛异常。
     """
+    if not docs:
+        logger.warning("BM25 语料为空（0 块），返回空检索器：检索结果为空，将走拒答")
+        return _EmptyBM25Retriever(top_k)
     from langchain_community.retrievers import BM25Retriever
     return BM25Retriever.from_documents(
         docs, preprocess_func=_jieba_tokenize, k=top_k

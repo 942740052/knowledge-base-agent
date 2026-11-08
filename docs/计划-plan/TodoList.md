@@ -673,6 +673,22 @@
 - [x] 未做（授权边界）：`load_corpus` 复用、图实例复用、`embed_query` LRU、rerank 候选数调参；拒答阈值 / 判据 / 题集 / 数据集未改
 
 
+## 版本记录 v1.33.1（2026-11-08）：尾巴修复 + 全量回归
+
+- [x] 修复一：空语料崩溃——`src/retrieval/hybrid.py` 新增 `_EmptyBM25Retriever`，`_build_bm25([])` 早返回占位检索器（`invoke` 恒 `[]`），知识库删到 0 块**不抛异常、不 500**
+- [x] 空库链路确认：`load_corpus==[]` → 检索空 → `rerank([])==[]` → `classify_node` 重试仍空 → **拒答**（`REFUSAL_MESSAGE`、无引用）；**不进入** `judge_answerability`，不存在静默「能答」
+- [x] 修复二：E2E 颜色断言——`tests/e2e/test_frontend_p2.py` 新增 `_hex6()`（三位/六位等价、大小写归一），**修在测试侧**，产品前端零改动
+- [x] 新增测试：`tests/test_bm25_cache.py` +2（空语料 + 缓存开启、删到 0 文档后提问）→ 该文件 **8 passed**
+- [x] 空库探针（`logs/_empty_kb_probe.py`）：`corpus_size=0`、`route=refuse`、标准拒答文案、`citations=None`
+- [x] E2E 双端同一份断言：dist（8000 静态托管）**29 passed**（81.45 s）、dev（Vite 5173）**29 passed**（93.28 s）
+- [x] 四条基线开/关一致：正向 67/67、负向 22/22、H 9/10、**L 13/15（红灯）**；L 失败为「元数据字段名」0.7461 与「块大小 800→600 依据指标」0.9874（后者 v1.33.0 同题同失败）
+- [x] 红灯取证：同证据连跑 `judge_answerability` 5 次 = True/False/False/True/True，检索分数与 v1.33.0 逐位一致 → 判定模型抖动；按纪律未调阈值/判据
+- [x] 冒烟对话开/关：route（kb / web）、rerank 分（0.9903035759925842）、引用来源一致；措辞差异来自生成模型非确定性
+- [x] 全量回归：pytest **500 passed / 29 skipped / 0 failed**（418.97 s）、前端 build 退出码 0、E2E dist/dev 各 29 passed；跑完 8000/8001/5173 全停、端口已释放
+- [x] 文档同步：功能规格 §22、LLD §14、测试用例 §57、交接 §67、README 版本历史、审查报告 `docs/审查-review/v1.33.1-fixup/report.md`、本 TodoList；数据库设计不涉及
+- [x] 未验证：多 worker / 多副本部署下的空语料路径（本轮不碰 Docker、不动部署）；可答性判定稳定性治理（不在授权范围）
+
+
 ## 经验沉淀
 
 - [x] RAG 检索调优 → `经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md`（含 v0.4.0 战后记）

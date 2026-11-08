@@ -11,6 +11,7 @@
 """
 
 import os
+import re
 
 import pytest
 
@@ -39,6 +40,17 @@ def _wait_data(page, selector, minimum=1, timeout=8000):
         arg=[selector, minimum],
         timeout=timeout,
     )
+
+
+def _hex6(value):
+    """颜色规范化（v1.33.1）：三位/六位等价、大小写不敏感。
+
+    Vite 构建会把 `#FFFFFF` 压缩成 `#FFF`，直接比对 `.upper() == "#FFFFFF"`
+    会让 dist 产物假红；这里只改测试侧口径，不改产品代码。
+    """
+    text = (value or "").strip().upper()
+    m = re.fullmatch(r"#([0-9A-F]{3})", text)
+    return "#" + "".join(ch * 2 for ch in m.group(1)) if m else text
 
 
 # ============================================================
@@ -73,7 +85,7 @@ def test_login_page_render_and_mode_switch(page):
     assert tokens["primary"] == "#07c05f"
     assert tokens["radiusLg"] == "14px"
     assert tokens["sidebarW"] == "260px"
-    assert tokens["cardBg"].upper() == "#FFFFFF"
+    assert _hex6(tokens["cardBg"]) == "#FFFFFF"
 
     submit_bg = page.locator(".lgf-submit").evaluate(
         "el => getComputedStyle(el).backgroundColor"

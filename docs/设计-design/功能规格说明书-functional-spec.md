@@ -1466,5 +1466,40 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 - 证据：`docs/审查-review/v1.33.0-bm25-cache/report.md`、`logs/_bm25_cache_bench.out.txt`、`logs/_bm25_mem_probe.out.txt`、`logs/_ttft_http_bench.out.txt`、`logs/eval_*_v1330_{on,off}.log`。
 - 未验证：多 worker / 多副本部署下的内存与收益；空语料（`_build_bm25([])`）报错为既有行为，未在本轮处理。
 
+## 22 v1.33.1 空语料可用性与 E2E 断言健壮性（FR-057，2026-11-08）
+
+### 22.1 目标与边界
+
+修复 v1.33.0 遗留的两处缺陷，**不改检索召回/融合/重排逻辑，不改拒答阈值与判据口径，不缩题、不换数据集、不动 rerank 候选数**；本轮不碰 Docker、不动部署。
+
+### 22.2 空语料不再崩溃（FR-057-1）
+
+| 项 | 规格 |
+| --- | --- |
+| 触发 | 知识库被删到 0 块（`load_corpus` 返回 `[]`）后提问 |
+| 行为 | `_build_bm25([])` 返回空占位检索器（`invoke` 恒返回 `[]`），**不抛异常、不 500** |
+| 检索结果 | 空候选 → `rerank([]) == []` → `hybrid_retrieve` 返回空 + `metric=rerank` |
+| 路由 | `classify_node` 在 `not scored` 重试一次仍空后走 **拒答**，返回标准 `REFUSAL_MESSAGE`、无引用 |
+| 可答性判定 | **不进入** `judge_answerability`（入口 `if not scored: return None`），不存在被判「可答」的分支 |
+| 缓存 | 空索引本身也进入 BM25 缓存（同参第二次调用返回同一实例） |
+
+### 22.3 E2E 颜色断言规范化（FR-057-2）
+
+- 测试侧新增 `_hex6()`：去空白、转大写、`#RGB` 展开为 `#RRGGBB`，再与 `#FFFFFF` 比对；
+- 同一份断言对 **dist 构建产物**（后端静态托管）与 **dev 前端**（Vite）均通过；
+- 产品前端代码零改动。
+
+### 22.4 实测结论
+
+- pytest **500 passed / 29 skipped / 0 failed**（418.97 s）；缓存测试 8 passed（新增 2 条）。
+- 前端 build 退出码 0；E2E **dist 29 passed（81.45 s）/ dev 29 passed（93.28 s）**。
+- 四条基线：v2 正向 **67/67**、负向 **22/22**、H **9/10**、L **13/15**（开 / 关一致）。
+  L 红灯为可答性判定模型抖动（同证据 5 连跑 True/False/False/True/True），检索分数与 v1.33.0 逐位一致，非本轮改动；按纪律未调阈值/判据。
+
+### 22.5 证据与未验证项
+
+- 证据：`docs/审查-review/v1.33.1-fixup/report.md`、`logs/_pytest_full_v1331.out.txt`、`logs/_empty_kb_probe.out.txt`、`logs/_e2e_v1331_{dist,dev}.out.txt`、`logs/eval_*_v1331_{on,off}.log`。
+- 未验证：多 worker / 多副本部署下的空语料路径；可答性判定稳定性治理（均不在本轮授权范围）。
+
 
 

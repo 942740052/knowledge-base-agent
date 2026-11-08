@@ -1934,3 +1934,20 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 > 执行汇总（2026-11-08，v1.33.0）：以上 13 条全部执行；TC-058-13 对构建产物 `dist` 运行时 `#FFFFFF` vs `#FFF` 断言失败，判定为既有测试脆弱性（源文件与构建均未改），改用 dev 前端重跑 29 passed。证据见 `docs/审查-review/v1.33.0-bm25-cache/report.md` 与 `logs/{_bm25_cache_bench,_bm25_mem_probe,_ttft_http_bench,_pytest_full_v1330,_frontend_build_v1330,e2e_v1330_dev,eval_*_v1330_{on,off}}`。
 
+## 57 v1.33.1 空语料可用性与 E2E 断言健壮性（TC-059，2026-11-08）
+
+| 编号 | 用例 | 输入 / 方法 | 预期 | 实测 |
+| --- | --- | --- | --- | --- |
+| TC-059-01 | 空语料 + 缓存开启 | `_bm25_index([], 4)`、`_title_index([], 4)`、`_glossary([])`（`test_empty_corpus_with_cache_enabled`） | 不抛异常；`invoke` 恒空；空索引进入缓存并命中同一实例 | 通过（8 passed） |
+| TC-059-02 | 删到 0 文档后提问 | 入库唯一文档 → `delete_by_source` 删空 → `build_hybrid_ctx` → `hybrid_retrieve` → `should_refuse`（`test_delete_all_documents_then_question_refuses`） | 不抛异常；`load_corpus==[]`；检索空；`should_refuse(0.0, 0.39)` 为真 | 通过 |
+| TC-059-03 | 空库端到端提问 | 空集合离线 `build_graph` 实跑（`logs/_empty_kb_probe.py`） | `route=refuse`、标准拒答文案、无引用、不 500 | `corpus_size=0`、`route=refuse`、`citations=None` |
+| TC-059-04 | 颜色断言规范化（dist） | `E2E_BASE_URL=http://127.0.0.1:8000`（静态托管 dist）跑 `tests/e2e` | 全通过，含 `test_login_page_render_and_mode_switch` | **29 passed**（81.45 s） |
+| TC-059-05 | 颜色断言规范化（dev） | `E2E_BASE_URL=http://127.0.0.1:5173`（Vite dev）跑 `tests/e2e` | 全通过 | **29 passed**（93.28 s） |
+| TC-059-06 | 四条基线开 / 关 | v2 67+22 / H 10 / L 15，`BM25_CACHE_ENABLED=1` 与 `=0` 各跑 | 两态一致 | 两态均 **67/67、22/22、9/10、13/15**（L 红灯：判定模型抖动） |
+| TC-059-07 | 冒烟对话开 / 关 | 8000（开）/ 8001（关）真实登录 + SSE，「文档格式」「红烧肉做法」各一次 | route / rerank 分 / 引用来源一致 | 均 `kb / 0.9903035759925842 / 产品发布说明.docx,.txt`、`web`；措辞差异来自生成模型非确定性 |
+| TC-059-08 | 全量 pytest | `pytest tests -q` | 0 failed | **500 passed / 29 skipped**（418.97 s） |
+| TC-059-09 | 前端构建 | `npm run build` | 退出码 0 | 通过 |
+| TC-059-10 | 端口释放 | 跑完停 8000 / 8001 / 5173 | 无监听 | 已释放 |
+
+> 执行汇总（2026-11-08，v1.33.1）：以上 10 条全部执行；TC-059-06 的 L 基线为 **13/15**（v1.33.0 为 14/15），已用同一证据连续判定 5 次取证（True/False/False/True/True），确认是 `qa.answerability` 判定模型输出抖动，检索分数与 v1.33.0 逐位一致；按纪律未调阈值/判据。证据见 `docs/审查-review/v1.33.1-fixup/report.md` 与 `logs/{_pytest_full_v1331,_pytest_bm25_cache_v1331,_frontend_build_v1331,_e2e_v1331_dist,_e2e_v1331_dev,_empty_kb_probe,_judge_probe,_smoke_v1331_{on,off},eval_*_v1331_{on,off}}`。
+
