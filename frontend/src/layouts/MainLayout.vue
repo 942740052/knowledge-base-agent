@@ -69,7 +69,7 @@
         </div>
         <button
           v-for="s in sessions" :key="s.id"
-          type="button" class="zk-sess" :data-active="route.query.thread === s.id"
+          type="button" class="zk-sess" :data-sid="s.id" :data-active="route.query.thread === s.id"
           @click="openSession(s)"
         >
           <span class="zk-sess-title">{{ s.title || '（无标题）' }}</span>

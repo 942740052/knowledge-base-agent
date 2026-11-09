@@ -3624,6 +3624,54 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop     # 停
 
 新增 `tests/test_v1370_web_fallback_switch.py`（默认转 web / 关闭不转且 `web_search` 零调用 / V-01 两态拒答）+ `tests/test_api.py::TestTokenChannelMatchesFinal::test_closed_web_fallback_no_500`；全量 pytest、前端 build、E2E dev/dist 见报告。证据：`docs/审查-review/v1.37.0-web-fallback-switch/report.md`、`logs/{_v137_probe.py,_v137_default*.json,_v137_closed.json,_v137_server_{default,closed}.log,eval_*_v137_{default,closed}.log,_diff_v137.out.txt}`。
 
+## 74 v1.38.0 回答来源徽标四类可辨 + `qa_record.route` 持久化（2026-11-09）
+
+### 74.1 做了什么
+
+| 层 | 改动 |
+|---|---|
+| 数据库 | `qa_record` 增 `route TEXT`（**可空、无默认、无索引**）；`_ENRICH_COLUMNS` 走 `_ensure_columns` 幂等补列；`save_qa_record(..., route=None)`；`get_history` 原样返回 `route` |
+| 后端图 | `audit_node` 落库时写入**已算好的** `state["route"]`，不参与判定、不改分支 |
+| 前端 | `ChatView.vue` 用 `badgeFor(route, citations)` 统一实时与历史回放；`MainLayout.vue` 会话按钮加 `data-sid` 便于定位 |
+| 测试 | 新增 `tests/test_v1380_qa_route.py`；E2E `test_new_session_appears_selected_after_answer` 改断言 |
+
+### 74.2 徽标判定（引用优先，四类一眼可辨）
+
+```
+引用含 web        → 联网检索
+引用非空          → 知识库依据
+route=casual      → 闲聊
+route=clarify     → 待补充信息 · 已暂停作答
+route=refuse      → 未作答 · 知识库无相关内容
+route=kb  (零引用) → 未作答 · 知识库暂不可用
+route=web (零引用) → 未作答 · 联网未获可核验来源
+route=tools       → 工具调用 · 无知识库依据
+其余 fallback/direct → 无知识库依据（模型通用知识）
+```
+
+**纠错 4 处**：`kb` 空 context（知识库依据→知识库暂不可用）、`web` 零来源（联网检索→联网未获可核验来源）、`fallback/direct`（通用对话→无知识库依据）、`tools`（工具调用→工具调用 · 无知识库依据）。
+
+### 74.3 迁移实测（既有 `app.db`）
+
+- 迁移前 8 列 → 迁移后 9 列（尾部 `route`），行数不变，**666 条既有记录全 NULL**。
+- 迁移中发现该库索引条目损坏（`idx_qa_session` 等，历史强杀进程遗留），`PRAGMA integrity_check` 确认非本次迁移引起；`REINDEX` 后 `integrity_check = ok`。
+- 旧记录（NULL）前端走「引用反推」回退；**旧 `fallback` 与旧 `refuse` 无法精确区分**，属不可恢复的遗留限制——新记录不再有该问题。
+
+### 74.4 验证与基线
+
+- pytest **510 passed / 29 skipped**；build 退出码 0；E2E **dev 29 / dist 29** 全过；跑完 8000/5173 已停、端口释放。
+- `src/db.py`、`src/agent/graph.py` 均在 `src` 下 → **`git diff -- src` 非空**，按纪律四条基线全部重跑：v2 **89/89**、H **10/10**、L **15/15**，与 v1.37.0 默认态逐题 diff **0 / 0 / 0**。
+- 评测 CLI 不消费 `route`、不渲染徽标、不覆盖 `web` 兜底 → 基线 0 变化**不能**证明徽标正确；徽标由 HTTP/SSE 四题 + Playwright DOM（四题、8 路径、混排、实时/刷新）单独取证。
+
+### 74.5 接手注意
+
+> 新增 `route` 为**可空**，任何按 `route` 分支的统计都要显式处理 `NULL`（v1.38.0 之前的历史数据）。若要做「历史数据补 route」只能靠反推，且旧 `fallback` 与 `refuse` 不可区分。
+> E2E 那条断言已不再依赖会话总数（旧会话 >50 截断时 `before+1` 必挂），改为「当前 thread 在列表 + `data-active` 唯一命中」，已用 56 条会话真实验证。
+
+### 74.6 文档与证据
+
+功能规格 §25、LLD §17、测试用例 §61（TC-063）、数据库设计 §3.6 + `qa_record` 表结构/DDL、README 版本历史、报告 `docs/审查-review/v1.38.0-no-citation-label/report.md`、TodoList。证据：`logs/{v138_migrate.txt,v138_sse.txt,v138_dom_four.txt,v138_dom.txt,v138_e2e_capacity_dom.txt,v138_e2e_capacity_test.txt,v138_pytest_full.txt,v138_build.txt,v138_dist_check.txt,eval_*_v138.log,diff_v138.txt,v138_e2e_dev.txt,v138_e2e_dist.txt}`。
+
 
 
 

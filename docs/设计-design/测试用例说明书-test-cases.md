@@ -2009,4 +2009,33 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 **证据**：`docs/审查-review/v1.37.0-web-fallback-switch/report.md` 与 `logs/{_v137_probe.py,_v137_default*.json,_v137_closed.json,_v137_server_{default,closed}.log,eval_*_v137_{default,closed}.log,_diff_v137.py}`。
 
+## 61 回答来源徽标与路由持久化（TC-063，v1.38.0，2026-11-09）
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-063-01 | route 往返 | 临时库 | `save_qa_record(..., route=X)` → `get_history`，X 取 8 种路由 | 读回与写入逐个一致 |
+| TC-063-02 | route 缺省为 NULL | 临时库 | 不传 `route` 落库后读回 | 该行 `route is None` |
+| TC-063-03 | 老库迁移补列且旧记录 NULL | 构造无 `route` 列的旧库 | `init_db` → 读表结构 + 旧行 + 新增一行 | 列存在、旧行 NULL、新旧混排为 `[None,'fallback']` |
+| TC-063-04 | 重复迁移幂等 | 已迁移库 | 连续两次 `init_db` | 不重复加列、不报错 |
+| TC-063-05 | 既有 app.db 实测迁移 | 真实 `app.db` | 迁移前后 `PRAGMA table_info` + `COUNT(*)` + `route IS NULL` | 8 列 → 9 列（尾部 `route`）；行数不变；既有记录全 NULL |
+| TC-063-06 | 真实 HTTP/SSE 四题 route | 在线服务 | kb / fallback / refuse / casual 各一问 | `final.route` 依次 `kb/fallback/refuse/casual`；kb 有 4 条 kb 引用，其余 0 引用 |
+| TC-063-07 | 历史回放 DOM 文本（四题） | 同上，刷新后 | Playwright 取 `.ma-source` 文本与 class | `知识库依据` / `无知识库依据（模型通用知识）` / `未作答 · 知识库无相关内容` / `闲聊` |
+| TC-063-08 | 八条零引用路径 DOM | 合成会话（各 route 一行） | Playwright 逐条读 `.ma-source` | 8 条徽标与 §17.2 判定表逐条一致；`web` 零来源不出现「联网检索」 |
+| TC-063-09 | kb 空 context 不再错标 | `route=kb` + 0 引用 | 历史回放 DOM | `未作答 · 知识库暂不可用`（旧：知识库依据） |
+| TC-063-10 | 新旧记录混排 | 旧 NULL 行 + 新 route 行 | Playwright 同屏读取 | 新行按 `route` 精确着色；旧 NULL 行走引用反推；旧 fallback 无法还原（已知限制） |
+| TC-063-11 | 实时与刷新一致性 | 在线服务 | 提问 → 读 DOM → 刷新再读 | 两态徽标文本相同（casual 实证：`闲聊` / `闲聊`） |
+| TC-063-12 | 会话容量下新建会话仍唯一选中 | e2e_emp 会话 56 条（>limit 50） | 提问后读 `.zk-sess` / `data-active` | 列表 50 条；当前 thread 在列表；`data-active` 唯一且命中它；刷新后仍成立 |
+
+**自动化**：`tests/test_v1380_qa_route.py`（4 条）+ `tests/e2e/test_frontend_roles.py::test_new_session_appears_selected_after_answer`（v1.38.0 改为「当前 thread 在列表 + data-active 唯一命中」，不再依赖 `before+1`）。
+
+**执行记录（2026-11-09）**：
+
+- 全量 pytest：**510 passed, 29 skipped**（309.13s，exit 0）。
+- 前端 build：exit 0；dist 产物 57 个资源，9 条徽标文案与 `is-fallback` 样式全部命中。
+- E2E dev（5173）：**29 passed**（55.97s）；E2E dist（后端 :8000 托管 dist）：**29 passed**（48.57s）。
+- 会话容量压力：先灌 45 条旧会话使总数 56，DOM 实测列表 50 条（截断）、提问后 `data-active` 唯一命中新 thread、刷新后仍唯一；改后 E2E 单条 **PASSED**（8.35s）。清理临时会话后 e2e_emp 18 条（E2E dev/dist 各新增若干真实会话）。
+- 四条基线：v2 89/89（正向 67/67、拒答 22/22）、H 10/10、L 15/15；与 v1.37.0 默认态逐题 diff **0 / 0 / 0**。
+
+**证据**：`docs/审查-review/v1.38.0-no-citation-label/report.md` 与 `logs/{v138_migrate.txt,v138_sse.txt,v138_dom_four.txt,v138_dom.txt,v138_e2e_capacity_dom.txt,v138_e2e_capacity_test.txt,v138_pytest_full.txt,v138_build.txt,eval_*_v138.log,diff_v138.txt,v138_e2e_dev.txt,v138_e2e_dist.txt}`。
+
 

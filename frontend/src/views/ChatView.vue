@@ -97,10 +97,10 @@
                 <AppIcon name="at-sign" :size="11" />
                 已限定 {{ m.mentions }} 篇文档
               </div>
-              <!-- v1.9.1：回答来源标识——让「库内依据 / 联网检索 / 通用知识」一眼可辨 -->
-              <div v-if="m.route" class="ma-source" :class="'is-' + m.route">
-                <AppIcon :name="sourceMeta(m.route).icon" :size="11" />
-                {{ sourceMeta(m.route).label }}
+              <!-- v1.9.1 / v1.38.0：回答来源标识——四类一眼可辨，零引用不冒充知识库依据 -->
+              <div v-if="m.badge" class="ma-source" :class="'is-' + m.badge.tone">
+                <AppIcon :name="m.badge.icon" :size="11" />
+                {{ m.badge.label }}
               </div>
               <!-- v1.18.2 引用区（对齐 WeKnora：汇总行折叠 + 文档卡可展开片段原文） -->
               <div v-if="m.citations?.length" class="ma-refs">
@@ -547,6 +547,7 @@ interface Msg {
   html?: string
   citations?: Citation[]
   route?: string
+  badge?: SourceBadge | null  // v1.38.0：来源徽标（实时与历史回放同一口径）
   mentions?: number   // v1.8 StageC：发送时 @ 限定文档数（回答带「已限定」徽标）
   question?: string   // v1.18.1：AI 消息对应的问题（反馈定位）
   feedback?: number   // v1.18.1：👍1 / 👎-1 / 未评 undefined
@@ -604,20 +605,37 @@ function stageState(key: string): 'wait' | 'run' | 'done' {
   return s === 'done' ? 'done' : s === 'running' ? 'run' : 'wait'
 }
 
-// 回答来源标识（v1.9.1）：后端 final.route 决定，前端只负责展示
-const SOURCE_META: Record<string, { label: string; icon: string }> = {
-  kb: { label: '知识库依据', icon: 'library' },
-  web: { label: '联网检索', icon: 'globe' },
-  fallback: { label: '通用知识 · 知识库未命中', icon: 'sparkles' },
-  refuse: { label: '未作答 · 知识库无相关内容', icon: 'shield-check' },
-  direct: { label: '通用对话', icon: 'message-square' },
-  tools: { label: '工具调用', icon: 'wrench' },
-  casual: { label: '闲聊', icon: 'message-square' },
-  // v1.21.0（FR-013）：追问澄清——本轮阻断作答，只发一条反问
-  clarify: { label: '待补充信息 · 已暂停作答', icon: 'message-square' },
-}
-function sourceMeta(route: string) {
-  return SOURCE_META[route] || SOURCE_META.direct
+// 回答来源标识（v1.9.1 / v1.38.0）：后端 final.route + 实际引用共同决定
+// 四类可一眼区分——知识库依据 / 联网检索 / 无知识库依据（模型通用知识）/ 闲聊。
+// 关键约束：引用为空时绝不能仅凭 route=kb|web 打「知识库依据 / 联网检索」，
+// 必须与正文一致（kb 空上下文降级、联网来源被全部过滤均是「未作答」）。
+interface SourceBadge { label: string; icon: string; tone: string }
+const BADGE = {
+  kb: { label: '知识库依据', icon: 'library', tone: 'kb' },
+  web: { label: '联网检索', icon: 'globe', tone: 'web' },
+  nobasis: { label: '无知识库依据（模型通用知识）', icon: 'sparkles', tone: 'fallback' },
+  tools: { label: '工具调用 · 无知识库依据', icon: 'wrench', tone: 'fallback' },
+  casual: { label: '闲聊', icon: 'message-square', tone: 'casual' },
+  clarify: { label: '待补充信息 · 已暂停作答', icon: 'message-square', tone: 'clarify' },
+  refuse: { label: '未作答 · 知识库无相关内容', icon: 'shield-check', tone: 'refuse' },
+  kbDown: { label: '未作答 · 知识库暂不可用', icon: 'shield-check', tone: 'refuse' },
+  webNoSource: { label: '未作答 · 联网未获可核验来源', icon: 'shield-check', tone: 'refuse' },
+} as const
+
+/** 由路由 + 实际引用推导徽标；引用优先级高于路由（v1.38.0）。 */
+function badgeFor(route: string, citations: Citation[]): SourceBadge | null {
+  if (!route) return null
+  if ((citations || []).some((c) => c.kind === 'web')) return BADGE.web
+  if ((citations || []).length) return BADGE.kb
+  switch (route) {
+    case 'casual': return BADGE.casual
+    case 'clarify': return BADGE.clarify
+    case 'refuse': return BADGE.refuse
+    case 'kb': return BADGE.kbDown      // kb 空上下文 → 暂不可用，不是「知识库依据」
+    case 'web': return BADGE.webNoSource // 来源被过滤 → 未获可核验来源，不是「联网检索」
+    case 'tools': return BADGE.tools
+    default: return BADGE.nobasis       // fallback / direct 等有答案零引用
+  }
 }
 
 // 引用切片预览浮层（v1.7）：GET /api/docs/chunk 按 (source, chunk_index) 取原文
@@ -1058,15 +1076,18 @@ async function loadHistory(id: string) {
   const merged: Msg[] = []
   data.forEach((h: any) => {
     merged.push({ role: 'user', content: h.question })
+    const citations: Citation[] = h.citations || []
+    // v1.38.0：历史记录已持久化 route，优先原值；旧记录（route=NULL）按引用
+    // 反推兜底——web 引用→web，有引用→kb，无引用且拒答→refuse，其余留空
+    // （旧记录无法区分兜底/闲聊/工具，宁可不标也不冒充「知识库依据」）。
+    const histRoute: string = h.route || (h.refused ? 'refuse'
+      : citations.some((c: Citation) => c.kind === 'web') ? 'web'
+      : citations.length ? 'kb' : '')
     merged.push({
       role: 'assistant', content: h.answer,
-      html: renderAnswer(h.answer), citations: h.citations || [],
-      // v1.20.3（V-03）：历史记录未存 route，按引用类型反推网页来源。
-      // v1.36.0：无引用时不再一律标「知识库依据」——闲聊/工具调用/通用知识
-      // 兜底、以及联网检索 0 条引用的回答都没有知识库依据，误标来源会误导用户。
-      route: h.refused ? 'refuse'
-        : (h.citations || []).some((c: Citation) => c.kind === 'web') ? 'web'
-        : (h.citations || []).length ? 'kb' : '',
+      html: renderAnswer(h.answer), citations,
+      route: histRoute,
+      badge: badgeFor(histRoute, citations),
       question: h.question,  // v1.18.1：反馈定位
       feedback: h.feedback,  // v1.18.1：历史回填反馈态
     })
@@ -1108,11 +1129,13 @@ function streamQuestion(q: string) {
     (final: FinalEvent) => {
       // 终态：无 token 事件的分支（拒答/闲聊）也从 final.answer 补全
       const answer = final.answer || full
+      const citations = final.citations || []
       messages.value.push({
         role: 'assistant', content: answer,
         html: renderAnswer(answer),
-        citations: final.citations || [],
+        citations,
         route: final.route,
+        badge: badgeFor(final.route, citations),
         mentions: usedMentions || undefined,
         question: q,  // v1.18.1：反馈定位（session 内问题文本唯一）
       })

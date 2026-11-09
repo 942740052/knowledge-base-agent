@@ -208,9 +208,9 @@
 | `init_db` | `(db_path) -> None` | 按数据库设计说明书 §4 DDL 建表（IF NOT EXISTS）；**user 表为空时插入种子用户 `cli_user`（admin 角色）**——CLI 无登录态时会话归属该用户，FR-027 认证实现后注册用户 ID 依次递增；SqliteSaver 检查点表随首次运行自动创建 |
 | `get_conn` | `(db_path) -> sqlite3.Connection` | 连接 `app.db`，`row_factory = sqlite3.Row`；调用方用毕关闭（每函数短连接，避免跨线程共享） |
 | `create_session` | `(db_path, thread_id, user_id=1, title=None) -> None` | 会话登记（FR-014/023）：`INSERT ... ON CONFLICT(id) DO UPDATE updated_at`——首次插入（title 定格首轮问题前 20 字），后续只刷新活跃时间（UPSERT 幂等） |
-| `save_qa_record` | `(db_path, session_id, question, answer, refused, citations) -> None` | 问答与引用明细落库（FR-021）：citations 为 `list[dict]` 时 `json.dumps` 序列化，None 存 NULL |
+| `save_qa_record` | `(db_path, session_id, question, answer, refused, citations, route=None) -> None` | 问答与引用明细落库（FR-021）：citations 为 `list[dict]` 时 `json.dumps` 序列化，None 存 NULL；`route`（v1.38.0）为本轮最终路由，缺省 `None` 时该列为 NULL |
 | `list_sessions` | `(db_path, user_id=None, limit=20) -> list[dict]` | 会话列表查询（FR-033/014）：LEFT JOIN qa_record 统计轮数，按 `updated_at` 倒序 |
-| `get_history` | `(db_path, session_id) -> list[dict]` | 单会话历史消息（FR-014）：按插入序（id 升序）返回，citations 反序列化为 list |
+| `get_history` | `(db_path, session_id) -> list[dict]` | 单会话历史消息（FR-014）：按插入序（id 升序）返回，citations 反序列化为 list；v1.38.0 起额外返回 `route`（旧记录为 NULL） |
 
 > 签名相对 v1.0 草案的调整：显式首参 `db_path`（与 indexer 模块传 `persist_dir` 的风格一致，便于多库/测试目录隔离）。
 
@@ -3773,5 +3773,46 @@ H3 与 L11 都含「多少 / 什么指标」，被 `_A_SLOT_RE` 拦截，不走�
 ### 16.3 关闭态的代价（必须知晓）
 
 `web` 分支关闭后，原本靠联网兜底的**公共常识/时效类问题**（如「2024年诺贝尔物理学奖授予了谁？」「太阳系最大的行星」）将不再给出联网检索答案，而是落到 `fallback` 通用知识回答（无网页引用）或直接拒答；H3「简历写作规范文档一共有多少字？」由 `web` 变 `refuse`。企业内网、离线交付、合规禁止外发检索等场景可关闭，默认仍建议开启。
+
+---
+
+## 17 回答来源徽标与路由持久化（v1.38.0）
+
+### 17.1 问题
+
+`route` 只存在于 SSE `final` 事件的运行态，落库只有 `refused` + `citations`。历史回放只能「引用为空 + 未拒答 → 判为知识库依据」，导致两类错标：
+
+| 路径 | 实际语义 | 旧前端显示 | 问题 |
+|---|---|---|---|
+| `route=kb` 且空 context 兜底 | 知识库不可用，正文是「暂不可用」提示 | 知识库依据 | **错标**（正文与徽标矛盾） |
+| `route=web` 且来源被过滤为空 | 联网未取到可核验来源 | 联网检索 | **错标**（无来源却说联网检索） |
+| `route=fallback` | 模型通用知识 | 通用知识 · 知识库未命中 | 文案与「闲聊/direct」混同 |
+
+### 17.2 方案（最小改动）
+
+1. **持久化**：`qa_record.route TEXT`（可空、无默认、无索引），`audit_node` 只写已算好的 `state["route"]`；`save_qa_record` 增 `route=None` 形参；`get_history` 原样返回 `route`。迁移走 `_ensure_columns`，旧记录 NULL。
+2. **前端 badge 判定**（`ChatView.vue` 的 `badgeFor(route, citations)`，**引用优先**）：
+
+```
+citations 含 kind=web        → 联网检索
+citations 非空               → 知识库依据
+route = casual               → 闲聊
+route = clarify              → 待补充信息 · 已暂停作答
+route = refuse               → 未作答 · 知识库无相关内容
+route = kb   （零引用）      → 未作答 · 知识库暂不可用
+route = web  （零引用）      → 未作答 · 联网未获可核验来源
+route = tools                → 工具调用 · 无知识库依据
+其余有答案零引用（fallback/direct）→ 无知识库依据（模型通用知识）
+```
+
+3. **历史回放**：优先 `h.route`；`route` 为 NULL（v1.38.0 之前写入的旧记录）时回退反推——`refused=1 → refuse`，
+   有 web 引用 → web，有引用 → kb，否则空（不显示徽标）。该回退**无法**区分旧 `fallback` 与旧 `refuse` 之外的语义，
+   属不可恢复的遗留限制，已在报告中如实记录。
+
+### 17.3 边界与不变项
+
+- **阈值 0.39、投票策略、题面与标注、检索参数、判定规则文本、分支顺序、生成内容**：全部不动。
+- 评测 CLI 不消费 `route`，因此四条基线逐题 diff 为 0（v2 0 / H 0 / L 0）——只证明判定链未变，不证明前端文案正确，前端另有 DOM 取证。
+- `prune_low_score` 非空时保留 top1，「引用被 prune 清空」不可达；`web` 来源被过滤为空是可述路径，按零引用处理。
 
 

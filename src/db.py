@@ -56,6 +56,9 @@ CREATE TABLE IF NOT EXISTS qa_record (
     answer     TEXT,
     refused    INTEGER NOT NULL DEFAULT 0,
     citations  TEXT,
+    -- v1.38.0：意图路由（kb/web/fallback/casual/tools/direct/refuse/clarify），
+    -- 供历史回放还原真实来源徽标；旧记录为 NULL（前端回退到引用反推）
+    route      TEXT,
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_qa_session ON qa_record(session_id);
@@ -372,7 +375,8 @@ _ENRICH_COLUMNS: dict[str, list[tuple[str, str]]] = {
     # v1.17.0：文档归属知识库（默认库 id=1，存量数据零迁移）
     "doc_meta": [("summary", "TEXT"), ("tags", "TEXT"), ("kb_id", "INTEGER DEFAULT 1")],
     # v1.18.1：回答反馈（👍1 / 👎-1 / NULL 未评；对齐 WeKnora 点赞/踩）
-    "qa_record": [("feedback", "INTEGER")],
+    # v1.38.0：意图路由列（可空；旧记录 NULL，前端按 citations 反推兜底）
+    "qa_record": [("feedback", "INTEGER"), ("route", "TEXT")],
 }
 
 
@@ -673,11 +677,15 @@ def save_qa_record(
     answer: str,
     refused: bool,
     citations: list[dict] | None,
+    route: str | None = None,
 ) -> None:
     """问答审计落库（FR-021）：每轮问答（含拒答/闲聊）一条记录。
 
     citations：引用明细 [{"no":1,"source":"...","section":"..."}]，
     非 None 时 json.dumps 序列化存储，None 存 NULL。
+    route（v1.38.0）：意图路由原值（kb/web/fallback/casual/tools/direct/
+    refuse/clarify），供历史回放还原来源徽标；None 表示旧调用方未传，
+    落 NULL，前端按引用反推兜底。
     """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -685,14 +693,15 @@ def save_qa_record(
         with conn:
             conn.execute(
                 """INSERT INTO qa_record
-                   (session_id, question, answer, refused, citations, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
+                   (session_id, question, answer, refused, citations, route, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
                 (
                     session_id,
                     question,
                     answer,
                     int(bool(refused)),
                     json.dumps(citations, ensure_ascii=False) if citations else None,
+                    route,
                     now,
                 ),
             )
@@ -740,7 +749,8 @@ def get_history(db_path: str, session_id: str) -> list[dict]:
     conn = get_conn(db_path)
     try:
         rows = conn.execute(
-            """SELECT id AS turn_id, question, answer, refused, citations, feedback, created_at
+            """SELECT id AS turn_id, question, answer, refused, citations, route,
+                      feedback, created_at
                FROM qa_record WHERE session_id = ? ORDER BY id""",
             (session_id,),
         ).fetchall()

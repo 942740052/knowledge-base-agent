@@ -1105,6 +1105,9 @@ def build_graph(config: Config, user: dict | None = None,
                 # v1.20.3（V-03）：统一经 export_citations 产出结构化引用
                 # （知识库/网页均带 kind 与 no，历史回放可区分来源类型）
                 citations=export_citations(state) or None,
+                # v1.38.0：持久化意图路由原值，供历史回放还原真实来源徽标
+                # （此前 fallback 与 refuse 都是 refused=1 且零引用，前端无法区分）
+                route=state["route"],
             )
         except Exception as e:  # noqa: BLE001 —— 落库失败不影响主流程
             logger.warning("审计落库失败（降级跳过）：%s", e)

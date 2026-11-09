@@ -1570,6 +1570,20 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 | 可回退 | 删除环境变量或置 `1` 即恢复默认行为，无数据迁移 |
 | 验收 | 新增 `tests/test_v1370_web_fallback_switch.py`（默认转 web / 关闭不转且不调 `web_search` / V-01 两态拒答）+ `tests/test_api.py` 关闭态 200 且不转 web |
 
+## 25 回答来源徽标与路由持久化（v1.38.0）
+
+| 项 | 规格 |
+|---|---|
+| 功能 | 回答下方「来源标识」按**实际引用 + 最终路由**给出四类一眼可辨的徽标，杜绝零引用冒充「知识库依据」、零联网来源冒充「联网检索」 |
+| 四类主徽标 | `知识库依据`（绿，引用含 kb）/ `联网检索`（蓝，引用含 web）/ `无知识库依据（模型通用知识）`（琥珀，有答案零引用的 fallback、direct）/ `闲聊`（中性灰，route=casual） |
+| 零引用细分 | `route=kb` → `未作答 · 知识库暂不可用`；`route=web` → `未作答 · 联网未获可核验来源`；`route=refuse` → `未作答 · 知识库无相关内容`；`route=clarify` → `待补充信息 · 已暂停作答`；`route=tools` → `工具调用 · 无知识库依据` |
+| 判定优先级 | **引用优先**：有 web 引用必为「联网检索」，有非 web 引用必为「知识库依据」；仅当零引用时才看 `route`。故 `route=web` 但来源被过滤为空 → 不显示「联网检索」，与正文一致 |
+| 纠错范围 | ① `route=kb` 空 context 兜底：`知识库依据` → `未作答 · 知识库暂不可用`；② `route=web` 零来源：`联网检索` → `未作答 · 联网未获可核验来源`；③ `fallback/direct`：`通用对话/通用知识 · 知识库未命中` → 统一 `无知识库依据（模型通用知识）`；④ `tools`：`工具调用` → `工具调用 · 无知识库依据` |
+| 数据来源 | 实时：SSE `final` 的 `route` + `citations`；历史回放：`GET /api/sessions/{id}/history` 的 `route`（v1.38.0 起持久化），旧记录 `route=NULL` 时按 `refused`/引用反推回退 |
+| 持久化 | `qa_record.route TEXT` 可空，`audit_node` 落库时写入已算好的 `state["route"]`；仅补列，不改数据、不改判定 |
+| 不变项 | 阈值 `0.39`、投票策略、题面与标注、检索参数、判定规则文本、分支顺序、生成内容**全部不动** |
+| 验收 | `tests/test_v1380_qa_route.py`（8 route 往返 / 缺省 None / 老库迁移补列且旧记录 NULL / 重复迁移幂等）；真实 HTTP/SSE 四题 + Playwright DOM 文本取证；E2E 改为「当前 thread 在列表中且 `data-active` 唯一命中」 |
+
 
 
 

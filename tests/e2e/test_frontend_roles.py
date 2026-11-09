@@ -98,35 +98,34 @@ def _ask(page, question):
 
 
 def test_new_session_appears_selected_after_answer(page):
-    """新会话答完：侧栏新增该会话并选中；再点新建会话能真正开新会话。
+    """新会话答完：侧栏出现当前会话且唯一选中；再点新建会话能真正开新会话。
 
     回归 v1.29.0：新会话 id 未回写 URL → 侧栏无选中；空白页点「新建会话」
     router.push 为重复导航 → thread 不复位 → 下一问答续写旧会话，侧栏无新条目。
+
+    v1.38.0：断言不再依赖「会话总数 +1」。e2e_emp 会话累积超过 50 条后，
+    侧栏按 limit=50 截断，新增会话只会挤掉最旧一条、总数不变（旧断言必挂）。
+    改为断言「当前 thread 出现在列表中，且 data-active 唯一命中它」，
+    与列表容量、历史会话数量无关。
     """
     login(page, "emp")
     page.wait_for_selector(".pgt-welcome-zone")
-    # 会话列表是异步拉的：必须等首轮加载完成再取基线，
-    # 否则读到 0 条，随后历史会话迟到渲染会把 before+1 断言打破。
+    # 会话列表异步拉取：等首轮 ready，确保后续事件刷新有基线
     page.wait_for_selector(".zk-sess-area[data-ready='1']", timeout=15000)
-    before = page.locator(".zk-sess").count()
 
-    # 第一次：从空白页提问，答完应新增 1 条并选中
+    # 第一次：从空白页提问，答完当前 thread 必须出现在侧栏且唯一选中
     _ask(page, "什么是大模型幻觉？")
-    page.wait_for_function(
-        "([n]) => document.querySelectorAll('.zk-sess').length >= n",
-        arg=[before + 1],
-        timeout=30000,
-    )
     page.wait_for_function(
         "() => !!new URLSearchParams(location.search).get('thread')", timeout=15000
     )
     thread_1 = page.evaluate("() => new URLSearchParams(location.search).get('thread')")
     assert thread_1, "答完后 URL 未回写 thread，侧栏无法高亮当前会话"
+    page.wait_for_selector(f".zk-sess[data-sid='{thread_1}']", timeout=30000)
     active = page.locator(".zk-sess[data-active='true']")
-    assert active.count() == 1, "新会话未处于选中态"
-    assert page.locator(".zk-sess").count() == before + 1
+    assert active.count() == 1, "新会话未处于唯一选中态"
+    assert active.get_attribute("data-sid") == thread_1, "选中态未命中当前 thread"
 
-    # 第二次：点「新建会话」必须真正复位（回到欢迎态），再答应再多 1 条
+    # 第二次：点「新建会话」必须真正复位（回到欢迎态），再答应开新会话
     page.click(".zk-sess-add")
     page.wait_for_selector(".pgt-welcome-zone", timeout=10000)
     assert page.evaluate(
@@ -136,11 +135,11 @@ def test_new_session_appears_selected_after_answer(page):
 
     _ask(page, "RAG 的检索流程是什么？")
     page.wait_for_function(
-        "([n]) => document.querySelectorAll('.zk-sess').length >= n",
-        arg=[before + 2],
-        timeout=30000,
+        "() => !!new URLSearchParams(location.search).get('thread')", timeout=15000
     )
     thread_2 = page.evaluate("() => new URLSearchParams(location.search).get('thread')")
     assert thread_2 and thread_2 != thread_1, "第二次提问仍写入旧会话"
-    assert page.locator(".zk-sess").count() == before + 2
-    assert page.locator(".zk-sess[data-active='true']").count() == 1
+    page.wait_for_selector(f".zk-sess[data-sid='{thread_2}']", timeout=30000)
+    active2 = page.locator(".zk-sess[data-active='true']")
+    assert active2.count() == 1, "第二个新会话未处于唯一选中态"
+    assert active2.get_attribute("data-sid") == thread_2, "选中态未命中第二个 thread"

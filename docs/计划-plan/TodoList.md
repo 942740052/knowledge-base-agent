@@ -751,6 +751,23 @@
 - [x] 未改：阈值 0.39、投票、题面/标注、检索参数、判定规则文本；未为「两态都满分」调其它分支
 - [x] 未验证：Tavily 依赖本机 `NO_PROXY=api.tavily.com` 直连（系统代理导致 SSL EOF，属环境问题）；web 引用条数不定值；仅 Windows PowerShell 5.1 实测
 
+## 版本记录 v1.38.0（2026-11-09）：回答来源徽标四类可辨 + `qa_record.route` 持久化
+
+- [x] 后端最小改动（已获确认）：`src/db.py` 的 `qa_record` DDL 增可空 `route TEXT`（无默认、无索引）；`_ENRICH_COLUMNS["qa_record"]` 增 `("route","TEXT")` 走 `_ensure_columns` 幂等迁移；`save_qa_record(..., route=None)`；`get_history` SELECT 原样带出 `route`
+- [x] `src/agent/graph.py::audit_node` 落库追加 `route=state["route"]`——只写已算好的路由，不参与判定、不改分支顺序
+- [x] 既有 `app.db` 实测迁移：8 列 → 9 列（尾部 `route`）、行数不变、666 条旧记录全 `NULL`；迁移中发现 `idx_qa_session` 等索引条目损坏（历史强杀遗留），`integrity_check` 确认非本次引起，`REINDEX` 后 ok
+- [x] 前端 `ChatView.vue`：`badgeFor(route, citations)`（引用优先）四类主徽标 + 五类零引用细分；`Msg.badge` 接口；`loadHistory` 优先 `h.route`、旧记录反推回退；`final` 事件同步赋 badge；`MainLayout.vue` 会话按钮加 `data-sid`
+- [x] 纠错 4 处：`kb` 空 context 不再显示「知识库依据」；`web` 零来源不再显示「联网检索」；`fallback/direct` 统一「无知识库依据（模型通用知识）」；`tools` 明确为「工具调用 · 无知识库依据」
+- [x] 真实 HTTP/SSE 四题：`route=kb/fallback/refuse/casual`，kb 4 条引用、其余 0；Playwright 历史回放 DOM 依次 `知识库依据` / `无知识库依据（模型通用知识）` / `未作答 · 知识库无相关内容` / `闲聊`
+- [x] DOM 取证：8 条零引用路径逐条核对、新旧记录混排、实时/刷新一致性（casual `闲聊`/`闲聊`）
+- [x] E2E 脆弱断言改为「当前 thread 在列表 + `data-active` 唯一命中」；真实数据验证：灌到 56 条（>limit 50）后列表 50 条、唯一命中、刷新仍成立，单条 **PASSED**；临时会话已清理
+- [x] 新增 `tests/test_v1380_qa_route.py`（8 route 往返 / 缺省 None / 老库迁移补列且旧记录 NULL / 重复迁移幂等）
+- [x] 全量回归：pytest **510 passed / 29 skipped**（309.13 s）、build 退出码 0（11.10 s，dist 9 条文案全命中）、E2E **dev 29 passed** / **dist 29 passed**；跑完 8000/5173 已停、端口释放
+- [x] 四条基线（`src` 确有改动，必须重跑）：v2 **89/89**、H **10/10**、L **15/15**，与 v1.37.0 默认态逐题 `changed questions: 0 / 0 / 0`
+- [x] 文档同步：功能规格 §25、LLD §17、测试用例 §61（TC-063）、**数据库设计 §3.6 + `qa_record` 表结构/DDL**、交接 §74、README 版本历史 + 评测覆盖边界、审查报告 `docs/审查-review/v1.38.0-no-citation-label/report.md`、本 TodoList
+- [x] 未改：阈值 0.39、投票、题面/标注、检索参数、判定规则文本、分支顺序、生成内容
+- [x] 已知限制：旧记录 `route=NULL`，旧 `fallback` 与旧 `refuse` 无法精确区分（不可恢复）；`is-casual` 无独立配色，闲聊用中性基底 + 文案/图标区分
+
 ## 经验沉淀
 
 - [x] RAG 检索调优 → `经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md`（含 v0.4.0 战后记）

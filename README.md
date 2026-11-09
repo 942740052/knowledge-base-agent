@@ -304,6 +304,21 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 
 ## 版本历史
 
+### v1.38.0 —— 回答来源徽标四类可辨 + `qa_record.route` 持久化（2026-11-09）
+
+- **问题**：来源徽标只靠「引用是否为空 + 是否拒答」反推，历史回放把 `kb` 空 context 兜底错标为「知识库依据」、把 `web` 零来源错标为「联网检索」，正文与徽标矛盾；旧 `fallback` 与 `direct` 文案混同
+- **后端（最小改动，`src` 确实变更）**：`src/db.py` 的 `qa_record` 增可空 `route TEXT`（无默认、无索引），`_ENRICH_COLUMNS` 走 `_ensure_columns` 幂等补列；`save_qa_record(..., route=None)`；`get_history` 原样返回 `route`。`src/agent/graph.py::audit_node` 只写**已算好的** `state["route"]`，不参与判定
+- **既有 `app.db` 实测迁移**：迁移前 8 列（`id,session_id,question,answer,refused,citations,created_at,feedback`）→ 迁移后 9 列（尾部 `route`）；行数不变；666 条既有记录 `route` 全为 `NULL`。迁移中同时发现该库 `idx_qa_session` 等索引条目损坏（历史强杀进程遗留），`PRAGMA integrity_check` 确认非本次迁移引起，`REINDEX` 后 `integrity_check = ok`
+- **前端四类徽标（引用优先）**：`知识库依据`（绿）/ `联网检索`（蓝）/ `无知识库依据（模型通用知识）`（琥珀，`fallback`、`direct`）/ `闲聊`（中性）；零引用细分 `未作答 · 知识库暂不可用`（`route=kb`）、`未作答 · 联网未获可核验来源`（`route=web`）、`未作答 · 知识库无相关内容`（`refuse`）、`待补充信息 · 已暂停作答`（`clarify`）、`工具调用 · 无知识库依据`（`tools`）。有 web 引用才显示「联网检索」，来源被过滤为空时不再冒充
+- **纠错**：① `kb` 空 context：`知识库依据 → 未作答 · 知识库暂不可用`；② `web` 零来源：`联网检索 → 未作答 · 联网未获可核验来源`；③ `fallback/direct`：`通用对话/通用知识 · 知识库未命中 → 无知识库依据（模型通用知识）`；④ `tools`：`工具调用 → 工具调用 · 无知识库依据`
+- **真实取证**：HTTP/SSE 四题 route=`kb/fallback/refuse/casual`（kb 4 条引用、其余 0）；Playwright 历史回放 DOM 依次 `知识库依据` / `无知识库依据（模型通用知识）` / `未作答 · 知识库无相关内容` / `闲聊`；8 条零引用路径 + 新旧记录混排 + 实时/刷新一致性均取真实 DOM 文本
+- **E2E 脆弱断言（改断言，不加绕过）**：`test_new_session_appears_selected_after_answer` 删除 `before+1` 计数，改为「当前 thread 出现在会话列表且 `data-active` 唯一命中它」。真实数据验证：给 `e2e_emp` 灌到 **56 条**（前端 `limit=50` 截断）后，DOM 实测列表 50 条、新 thread 在列表、`data-active` 唯一命中、刷新后仍成立，改后用例 **PASSED**；临时会话已清理
+- **回归**：pytest **510 passed / 29 skipped**（309.13s）、前端 build 退出码 0、E2E **dev 29 passed** / **dist 29 passed**（后端 :8000 托管 dist）；跑完 8000/5173 已停、端口释放
+- **四条基线（`src` 变更后必跑）**：v2 **89/89**（正向 67/67、拒答 22/22）、H **10/10**、L **15/15**；与 v1.37.0 默认态逐题 diff **0 / 0 / 0**
+- **评测覆盖边界（如实说明）**：评测 CLI 只走「检索 + 拒答/可答性判据」，**不消费 `route`、不渲染前端徽标、不覆盖 `web` 兜底分支**。因此「四条基线 0 变化」只证明判定链未被改动，**不能**证明徽标文案正确；徽标正确性由 HTTP/SSE + Playwright DOM 取证单独承担（四题 + 8 路径 + 混排）
+- **未动口径**：阈值 0.39、投票、题面/标注、检索参数、判定规则文本、分支顺序、生成内容全程未改
+- **文档同步**：功能规格 §25、LLD §17、测试用例 §61（TC-063）、数据库设计 §3.6 + `qa_record` 表结构/DDL、交接 §74、README 版本历史、审查报告 `docs/审查-review/v1.38.0-no-citation-label/report.md`、TodoList
+
 ### v1.37.0 —— 联网兜底总开关：可配置关闭 + 关闭态落点与代价实测（2026-11-09）
 
 - **开关**：`src/config.py` 新增 `web_fallback_enabled: bool = True`（env `WEB_FALLBACK_ENABLED`，`1/true/yes/on` 开、`0/false/no/off` 关），默认 True 保持 v1.36.0 行为；`.env.example` 同步说明块

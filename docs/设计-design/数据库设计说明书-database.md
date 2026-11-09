@@ -110,7 +110,14 @@ chroma_db/
 | `answer` | TEXT | — | 回答全文（拒答时为拒答提示） |
 | `refused` | INTEGER | NOT NULL DEFAULT 0 | 是否拒答（0/1） |
 | `citations` | TEXT | — | 引用明细 JSON：`[{"no":1,"source":"...","section":"..."}]`（FR-021 溯源审计） |
+| `feedback` | INTEGER | 可空 | 回答反馈：`1` 有用 / `-1` 无效 / `NULL` 未评（v1.18.1） |
+| `route` | TEXT | 可空，无默认值 | 本轮最终路由（v1.38.0）：`kb` / `web` / `fallback` / `direct` / `tools` / `casual` / `clarify` / `refuse`。由 `audit_node` 在落库时写入**已算好的** `state["route"]`，不参与判定；旧记录迁移后为 `NULL`（历史记录无法反推，前端按引用反推回退） |
 | `created_at` | TEXT | NOT NULL | 回答时间 |
+
+> **`route` 写入时机（v1.38.0）**：图执行到 `audit_node`（回答生成/拒答之后、落库唯一出口）时，
+> 把当轮已定稿的 `state["route"]` 一并写入；`save_qa_record(..., route=None)` 缺省不写，
+> 供 CLI/旧调用方兼容。迁移走 `init_db` 的 `_ensure_columns`（`ALTER TABLE ... ADD COLUMN`，幂等），
+> 不新增索引、不改既有列。
 
 > **种子用户（v0.4.4）**：`init_db` 幂等建表后，若 `user` 表为空则插入种子用户
 > `cli_user`（id=1，占位密码哈希 `"(seed)"`，角色 admin）。CLI 模式无登录态，
@@ -191,6 +198,24 @@ v1.7 起新增的表全部采用 `CREATE TABLE IF NOT EXISTS` 幂等建表，并
 
 **待确认**：v1.19.0–v1.19.4 合并提交、无独立迁移记录；上表版本号以代码注释为准。
 
+### 3.6 v1.38.0 增量列（qa_record.route）
+
+> 事实来源：`src/db.py`（`_DDL` / `_ENRICH_COLUMNS` / `save_qa_record` / `get_history`）+ `src/agent/graph.py`（`audit_node`）。
+
+| 表/列 | 版本 | 类型与约束 | 写入时机 | 说明 |
+|---|---|---|---|---|
+| `qa_record.route` | v1.38.0 | `TEXT`，**可空**，无默认值，不建索引 | `audit_node` 落库时（每轮问答唯一写入口） | 本轮最终路由，取值 `kb/web/fallback/direct/tools/casual/clarify/refuse`；只写已算好的 `state["route"]`，不参与任何判定 |
+
+- **迁移方式**：`init_db` 内 `_ensure_columns` 幂等补列（`ALTER TABLE qa_record ADD COLUMN route TEXT`），
+  老库启动即自动升级；重复启动不重复加列。
+- **旧记录**：迁移后既有行该列为 `NULL`。历史记录没有路由快照，**无法反推**旧 `fallback`（有答案零引用）
+  与旧 `refuse`（拒答）的差别，前端对 `NULL` 走「引用反推」回退（有 web 引用→联网检索 / 有引用→知识库依据 /
+  refused→未作答），新记录一律按 `route` 精确着色。
+- **实测（既有 `app.db`，2026-11-09）**：迁移前 8 列（`id,session_id,question,answer,refused,citations,created_at,feedback`），
+  迁移后 9 列（尾部追加 `route`）；666 条既有记录 `route` 全为 `NULL`；迁移仅补列，不改数据。
+  迁移过程中同时发现该库 `idx_qa_session` 等索引条目损坏（历史强杀进程遗留），
+  经 `PRAGMA integrity_check` 确认为索引问题、非本次迁移引起，`REINDEX` 后 `integrity_check = ok`。
+
 ---
 
 ## 4 DDL 参考（建表语句）
@@ -225,6 +250,8 @@ CREATE TABLE IF NOT EXISTS qa_record (
     answer     TEXT,
     refused    INTEGER NOT NULL DEFAULT 0,
     citations  TEXT,   -- JSON 数组
+    -- feedback INTEGER：v1.18.1 由 _ensure_columns 补列，可空
+    -- route    TEXT   ：v1.38.0 由 _ensure_columns 补列，可空（旧记录 NULL）
     created_at TEXT    NOT NULL
 );
 
