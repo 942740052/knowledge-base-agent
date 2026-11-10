@@ -314,7 +314,12 @@ def build_graph(config: Config, user: dict | None = None,
             collections.append(get_collection(
                 kb["collection_name"], config.persist_dir_abs, embedder))
         except Exception as e:  # noqa: BLE001 —— 单库不可达跳过（FR-026）
-            logger.warning("知识库「%s」向量库不可达，跳过：%s", kb["name"], e)
+            # v1.39.1：不再静默降级——ERROR + 堆栈留痕，便于发现初始化失败
+            # 被误当成「库不存在」。首次构造已由 indexer.chroma_init_guard 串行化。
+            logger.error(
+                "知识库「%s」向量库不可达，跳过（FR-026 降级）：%s",
+                kb["name"], e, exc_info=True,
+            )
     if not collections:
         collection = get_collection(
             config.collection_name, config.persist_dir_abs, embedder

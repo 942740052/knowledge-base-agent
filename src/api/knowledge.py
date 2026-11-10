@@ -51,7 +51,8 @@ def search(body: SearchBody, user: dict = Depends(get_current_user)):
             collections.append(get_collection(
                 kb["collection_name"], cfg.persist_dir_abs, get_embedder(cfg)))
         except Exception as e:  # noqa: BLE001 —— 单库不可达跳过
-            logger.warning("知识库「%s」向量库不可达，跳过：%s", kb["name"], e)
+            # v1.39.1：ERROR + 堆栈留痕，不再静默降级。
+            logger.error("知识库「%s」向量库不可达，跳过：%s", kb["name"], e, exc_info=True)
     if not collections:
         try:
             collections = [get_collection(

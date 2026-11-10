@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.37.0（2026-11-09，**联网兜底总开关 `WEB_FALLBACK_ENABLED`**：默认 `True` 保持 v1.36.0 行为，关闭后不转 web 且不调用 `web_search`；两态四条基线逐题 diff 0 变化，产品链路 H3 由 `web` 变 `refuse`、公共常识题降为 `fallback`，代价已实测；见 §73。前序 v1.36.0 联网兜底审计见 §72，v1.35.0 移除 Docker 见 §71，v1.34.1 窄规则默认开启见 §69/§70）
+> 交接版本：v1.39.0（2026-11-09，**压测/测量轮：多 worker · 真实并发 · 长时间稳定性**——纯测量、`git diff -- src` 为空；多 worker 在 Windows 能跑（N=1/2/4 → 总 RSS 382.2/736.3/1448.2 MB，≈+354 MB/worker）；并发 8 开始劣化、16 明显（TTFT p99 4587/3873/5945/10038 ms，错误 0）；30.08 分钟浸泡 RSS +11.5 MB（+1.9%）、错误率 0.1%，不足以判定泄漏；见 §75。前序 v1.38.0 徽标四类 + `qa_record.route` 见 §74，v1.37.0 联网兜底总开关见 §73，v1.36.0 联网兜底审计见 §72，v1.35.0 移除 Docker 见 §71，v1.34.1 窄规则默认开启见 §69/§70）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -3344,7 +3344,7 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 
 1. **新增任何重建索引的写路径**（新的入库 / 删除 / 切片编辑 API）必须调用 `invalidate_bm25_cache(...)`；只靠指纹兜底会让本进程多付一次重建成本。
 2. **不要改回 `id()` 作键**：它既不命中（每请求新建 list），又可能因地址复用误命中旧语料。
-3. **缓存是进程内的**：多 worker / 多副本各自一份，内存按副本数线性增长；多租户场景下调 `BM25_CACHE_MAX_ENTRIES`。
+3. **缓存是进程内的**：多 worker / 多副本各自一份，内存按副本数线性增长；多租户场景下调 `BM25_CACHE_MAX_ENTRIES`。**v1.39.0 实测**：Windows `--workers 1/2/4` 预热后总 RSS **382.2 / 736.3 / 1448.2 MB**，单 worker 稳态 350–380 MB、每加 1 个约 **+354 MB**（部署按 ≈360 MB × N 预留）；**命中率/驱逐次数远程读不到**（`bm25_cache_stats()` 无 HTTP 端点、无日志），见 §75。
 4. **空语料**：`_build_bm25([])` 报错为既有行为，删到 0 文档仍可能触发，本轮未处理。
 5. **指纹成本**：单次 52–61 ms；非 admin（visible 非空）每请求算 1 次，属已知代价。
 6. 证据与未验证项见 `docs/审查-review/v1.33.0-bm25-cache/report.md`。
@@ -3375,7 +3375,7 @@ v1.29.0 的双开互斥不是路由/权限问题，而是**存储设计**问题�
 1. **L 基线不是「13/15 或 14/15」，而是区间 13–14/15**：v1.33.2 三轮实测 14/14/13，跨轮唯一翻转题是 **L9「知识库切分后每个块保留的元数据字段名是什么？」**（P/P/F，rerank 0.7461）。同一证据连跑判定 5 次为 **T/T/F/T/F（3/5 可答）**；其余 24 题 5 次全一致。另有 2 道**确定性误判**（不是抖动）：L11「块大小 800→600 依据指标」0.9872 **5/5 判可答**、H3「简历写作规范文档一共多少字」改写后 0.4816–0.4891 **5/5 判可答**。**不要**为它调 `rerank_refuse_threshold`、加投票或改提示词——抖动只涉及 1/25 题，且改判据修不掉那 2 道固定误判。
 2. **空语料路径依赖占位检索器**：新增检索器实现（换 BM25 库 / 换分词）时，空语料分支必须保持「返回空结果而不抛异常」。
 3. **颜色断言只做规范化，不要放宽为模糊比较**：`_hex6()` 只覆盖三位/六位与大小写，不允许改成「包含即通过」。
-4. 本轮**未**动 Docker / 部署；多 worker 与多副本下的空语料路径未验证。
+4. 本轮**未**动 Docker / 部署；多副本下的空语料路径仍未验证（v1.39.0 已实测多 worker **正常语料**链路，但未构造空语料 + 多 worker 组合场景）。
 5. 证据见 `docs/审查-review/v1.33.1-fixup/report.md`。
 
 ## 68 v1.33.2 基线抖动测量：把「稳定 14/15」换成实测区间（2026-11-09）
@@ -3671,6 +3671,181 @@ route=tools       → 工具调用 · 无知识库依据
 ### 74.6 文档与证据
 
 功能规格 §25、LLD §17、测试用例 §61（TC-063）、数据库设计 §3.6 + `qa_record` 表结构/DDL、README 版本历史、报告 `docs/审查-review/v1.38.0-no-citation-label/report.md`、TodoList。证据：`logs/{v138_migrate.txt,v138_sse.txt,v138_dom_four.txt,v138_dom.txt,v138_e2e_capacity_dom.txt,v138_e2e_capacity_test.txt,v138_pytest_full.txt,v138_build.txt,v138_dist_check.txt,eval_*_v138.log,diff_v138.txt,v138_e2e_dev.txt,v138_e2e_dist.txt}`。
+
+## 75 v1.39.0 压测 / 测量轮：多 worker · 真实并发 · 长时间稳定性（2026-11-09）
+
+### 75.1 交付与纪律
+
+- **纯测量轮**：`git diff -- src` 为空；未改判定 / 拒答阈值 0.39 / 检索参数 / 题面 / 标注 / 分支顺序。所有结论来自真实 HTTP/SSE 与真实进程采样，测不到的项在 §75.7 明列，**不用推断冒充实测**。
+- **新增可复用脚本** `scripts/loadtest.py`，子命令：`probe`（登录 + 单题冒烟）/ `concurrent`（并发梯度）/ `soak`（定时浸泡）/ `workers`（自起 uvicorn 多 worker + 进程树 RSS）/ `crosstalk`（多会话串号）。原始日志 `logs/v139_*`（已 gitignore）。
+- **口径**：TTFT = 首个 `token` 事件；`t_final` = `final` 事件；`t_end` = 流关闭（final 后还有 usage / 标题 / 追问 / 记忆抽取，必须读完整流）；分位用**最近秩不插值**；错误分类 `http_<code> / client_timeout / connection_error / no_final_event / empty_route / final_parse:* / exc:*`。
+
+### 75.2 多 worker（Windows 本地，无 Docker）
+
+| N | OS 进程 | 业务 worker | 唯一监听 | 预热后总 RSS (MB) | 各 worker RSS (MB) | 健康就绪 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2（launcher + worker） | 1 | worker | **382.2** | 378.1 | 7–8 s |
+| 2 | 4（launcher + supervisor + 2） | 2 | supervisor | **736.3** | 365.9 / 333.7 | 7–8 s |
+| 4 | 6（launcher + supervisor + 4） | 4 | supervisor | **1448.2** | 368.3 / 352.0 / 355.6 / 335.7 | 7–8 s |
+
+- **能跑**，spawn 模式正常、端口只监听一次、N 个 worker 真实存在且有业务请求（预热 `max(4*N,8)` 后各进程均有 RSS 增长）。
+- **内存线性**：每加 1 worker ≈ **+354 MB**；BM25 缓存（进程内 LRU）与 Chroma PersistentClient 均不共享 → 部署按 **≈360 MB × N** 预留。
+- **命中率测不出来**：`bm25_cache_stats()` 只有进程内实现，无 HTTP 端点、无日志，远程读不到，**不报稀释比例**。
+
+### 75.3 真实并发（HTTP/SSE `/api/chat`，每档 40 请求，单位 ms）
+
+| 并发 | 成功/失败 | 吞吐 req/s | TTFT p50/p95/**p99** | final p99 | end p50/p95/**p99** |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 40/0 | 0.158 | 2790 / 3377 / **4587** | 5148 | 6302 / 7924 / **8334** |
+| 4 | 40/0 | 0.615 | 2897 / 3686 / **3873** | 5227 | 6193 / 7801 / **8134** |
+| 8 | 40/0 | **1.081** | 3328 / 5716 / **5945** | 7041 | 6764 / 9438 / **9891** |
+| 16 | 40/0 | 0.966 | 4744 / 9989 / **10038** | 10834 | 8625 / 13698 / **21435** |
+
+- **劣化点**：**8 并发开始**（TTFT p95 +55%、p99 +30%），**16 并发明显**（TTFT p99 翻倍、end p99 21.4 s）且吞吐较 8 并发 **−10.6%**（不再增长）。错误数四档全 0，无 5xx。
+- **正确性**：160 条并发请求 `route=kb` 160/160、引用 section 命中 160/160；`crosstalk` 8 会话 × 2 轮 = 16 行，**foreign 0 / cite_miss 0**，未出现 A 的答案进 B 的会话。
+
+### 75.4 三个已知风险点（逐条实测）
+
+| 风险点 | 实测结论 | 证据 |
+| --- | --- | --- |
+| SQLite 并发写 `database is locked` | **0 次**；`qa_record` / `message_usage` 新增行数 == 成功数（四档 40/40、浸泡 1012/1012）；WAL 3.93→4.01 MB；`integrity_check=ok` | 日志全文检索 + 逐档前后计数 |
+| BM25 缓存锁 | 临界区仅 dict 读写、索引构建在锁外；1→8 并发吞吐 ×6.8，**未见锁塌陷**；160 并发 route/引用无串库错配 | 并发梯度 + crosstalk |
+| chromadb / hnsw 并发读 | `hnsw` / `Error creating hnsw segment reader` **0 次**、无 500、段未损坏；但**冷启动初始化竞争 4/4 复现**（P1） | 全新进程首请求日志 |
+
+### 75.5 长时间稳定性（固定并发 4，实跑 30.08 分钟）
+
+| 项 | 实测 |
+| --- | --- |
+| 时长 / 请求 / 吞吐 | **1805.06 s（30.08 min）/ 1012 / 0.561 req/s** |
+| 成功 / 失败 | **1011 / 1**（`Read timed out`；final/meta/suggest 均已到达）；另 1 次上游 `Connection error` 致降级 `refuse`（非判定误拒） |
+| 错误率 | **0.1%**，不随时间上升（10 等分桶无单调趋势） |
+| RSS | 三口径（**不可互换**，v1.39.1 复核更正）：首末样本差 **372.7 → 597.6 MB（+224.9 MB，+60.3%，含冷启动爬坡）**、全程回归 **+2.88 MB/min**、末段 20–30 min 回归 **−5.22 MB/min**；原「594.6→606.1（+11.5 MB，+1.9%）」是 5 分钟桶均值差、「+2.9 MB/min」是全程回归，混用致矛盾 → **未观察到泄漏特征，30 分钟不足以判定「无泄漏」**（更正见 §76.5） |
+| handles / threads / TCP | 619.5→648.4、85.3→88.1（停机回 74）、32.4→40.4（峰值 55），均非单调 |
+| TTFT 漂移（首 10% vs 末 10%） | p50 **3000.4 → 3383.0 ms（+12.8%）**、p95 **4924.3 → 4558.4 ms（−7.4%）**，无单调退化 |
+| 缓存条目数 | **测不出**（无端点/日志） |
+| `app.db` | 43.46 → 82.32 MB（**+38.86 MB / 1012 ≈ 38.4 KB/请求**） |
+
+### 75.6 问题清单（只报不修，等定）
+
+| 编号 | 问题 | 是否需要修 |
+| --- | --- | --- |
+| **P1** | 冷启动 chroma 初始化竞争：全新进程首请求报 `Could not connect to tenant default_tenant…` / `'RustBindingsAPI' object has no attribute 'bindings'`，主库被静默跳过（`向量库不可达`），前 ~9 s 内 kb 题被路由到 `web`。4/4 次复现（含单 worker） | **v1.39.1 已修**（`chroma_init_guard` 串行化 + 降级日志升 error），见 §76 |
+| **P2** | SSE 流 final 后偶发不关闭：1/1012（`Read timed out`，307.6 s），final/meta/suggest 已到达 | 观察；可加服务端 `finally` 关流 |
+| **P3** | `app.db` 每请求 +38.4 KB（qa_record + usage + checkpoints） | 观察；长跑需留存策略 |
+| **P4** | 多 worker 内存线性 +354 MB/worker | 设计约束，非缺陷；部署按 ≈360 MB × N 预留 |
+| **P5** | 单 worker 8→16 并发只增延迟不增吞吐 | 观察；提吞吐应加 worker，而非继续加并发 |
+
+### 75.7 本轮无法测的项
+
+1. **BM25 缓存命中率 / 驱逐次数 / 多 worker 稀释比例**：无 HTTP 端点、无日志（需先加可观测端点，属代码改动，本轮不做）。
+2. **Docker / 多副本 / 多机**：v1.35.0 已移除 Docker 形态，不在本轮范围。
+3. **16 并发以上长跑**：按「不许把机器打崩」纪律未做（16 GB 机器、空闲约 4.27 GB）。
+4. **真正的内存泄漏判定**：需 ≥2 h 同负载；本轮 30.08 min 只能报「未观察到单调增长」，不能报「无泄漏」。
+5. **HNSW 段级内部完整性**：无独立校验工具；只能报「无报错、无 500、integrity_check ok」。
+6. **多 worker × 空语料 / 多 worker × 写路径**：未构造，仍属未验证。
+
+### 75.8 复现命令
+
+```powershell
+$py = ".\.venv\Scripts\python.exe"
+& $py scripts/loadtest.py probe --port 8000
+& $py scripts/loadtest.py concurrent --port 8000 --levels 1,4,8,16 --requests 40 --cool-down 5
+& $py scripts/loadtest.py workers --port 8010 --workers 1,2,4 --requests-per-worker 4 --start-timeout 300
+& $py scripts/loadtest.py soak --port 8000 --concurrency 4 --minutes 30 --sample-interval 5
+& $py scripts/loadtest.py crosstalk --port 8000 --threads 8 --rounds 2
+```
+
+### 75.9 收尾状态
+
+- 8000 / 8010 监听 **0**、python 进程 **0**；`app.db` `integrity_check=ok`、`qa_record` 1933 行、82.32 MB。
+- README 顶部与版本历史已更新为 v1.39.0；本轮**未提交 Git**，待确认。报告：`docs/审查-review/v1.39.0-load-test/report.md`。
+
+## 76 v1.39.1 P1 冷启动竞态修复 + RSS 口径重核（2026-11-10）
+
+### 76.1 根因（一句话）
+
+**主库 `kb_collection` 的首次 `get_collection` 并发初始化 chromadb 全局 System**：chromadb 1.5.9 的 `SharedSystemClient._create_system_if_not_exists`（`shared_system_client.py:29-49`）无锁 check-then-act——先写 `_identifier_to_system`（`:34`）再 `start()`（`:39`），而 `bindings` 到 `rust.py:122` 才赋值；后到线程拿到半成品 → `'RustBindingsAPI' object has no attribute 'bindings'`；失败路径 `client.py:113-115 _release_system()` 又把共享 System pop 掉 → 后续 `KeyError(persist_dir)` / `Could not connect to tenant default_tenant`；`agent/graph.py::build_graph` 逐库 `except Exception` 只 WARNING 跳过 → 主库 2532 块整库消失、只剩旁路 2 库 8 块 → kb 题落 `web`。
+
+### 76.2 修法（串行化，不是重试）
+
+- `src/document/indexer.py` 新增 `chroma_init_guard(persist_dir)`：`threading.RLock` + `_CHROMA_READY_DIRS` 就绪集合；同一 `persist_dir` **首次初始化串行**，后来者**阻塞等待**；仅构造成功才登记 ready（失败不登记，异常向上抛）。
+- 覆盖 4 个构造点：`get_collection` / `build_index` / `reset_collection` / `src/api/admin.py::spaces`。
+- `src/agent/graph.py`、`src/api/knowledge.py` 的降级日志 `warning` → `error(exc_info=True)`，失败**显式可见**；FR-026 单库降级语义与判定/路由未改。
+
+### 76.3 冷启动矩阵
+
+| 形态 | 修前 | 修后 | 首问延迟（健康后） | `route=kb` | 主库块数 |
+| --- | --- | --- | --- | --- | --- |
+| N=1 | `v139_worker_n1.log` L8-10 复现 | **6/6 通过** | 211–235 ms | 48/48 | 2532 ×6 |
+| N=2 | `v139_worker_n2.log` L13-14 复现 | **3/3 通过** | 228–258 ms | 24/24 | 2532 ×3 |
+| N=4 | `v139_worker_n4.log` L21-22 复现 | **3/3 通过** | 220–262 ms | 24/24 | 2532 ×3 |
+| N=1 浸泡 | `v139_soak_server.log` L15 复现 | — | — | — | — |
+
+- 修前 **4/4**（其中 `v139_worker_n1` 与 `v139_soak_server` 均为**单 worker**）→ **竞态与 worker 数无关**，只要求同一进程内 ≥2 个并发首请求（v1.39.0 首屏 8 条并发预热满足）。
+- 修后 **12/12 次冷启动 0 复现**，`route=kb` **96/96 (100%)**，`向量库不可达` / Traceback / ERROR 均 **0**，每次跑完端口 0 监听、0 残留进程。采集脚本 `scripts/coldstart.py`（50 ms 轮询健康 + 健康后立即 8 并发）。
+
+### 76.4 回归测试（证明修复前会红）
+
+`tests/test_chroma_init_race.py` 4 条：串行化生效 / 并发首建不抛错 / 冷启动后首问不降级 / **注入回退**（`chroma_init_guard` 置 no-op + `System.start` 内 sleep 0.6 s）。注入回退实测（`logs/v1391_race_probe.txt`）：`graphs_built=1`、3 条异常（`AttributeError: 'RustBindingsAPI' object has no attribute 'bindings'`、2 条 `KeyError(...chroma_db)`），与 v1.39.0 生产日志同型 → 修复前必红。
+
+### 76.5 RSS 口径更正
+
+| 口径 | 数值 | 原报告问题 |
+| --- | --- | --- |
+| 首末样本差（raw 358） | 372.7 → 597.6 MB = **+224.9 MB（+60.3%）** | 原报告未给，含冷启动爬坡 |
+| **全程回归**（clean 340） | **+2.88 MB/min**（raw +4.41） | 「+2.9 MB/min」即此，算对但**未标口径** |
+| 首/末 5 分钟**桶均值**差 | 594.6 → 606.1 = **+11.5 MB（+1.9%）** | **误标为「30 分钟涨幅」**（首桶含爬坡、且是桶均值非首末样本） |
+| 末段 20–30 min 回归 | **−5.22 MB/min** | 原报告未给 |
+| 分段斜率（0/5/10/15/20 min 起） | +2.88 / +6.20 / +5.76 / +2.17 / −5.22 | 非稳态，单斜率不可外推 |
+
+- **原表述错在哪**：桶均值差 ↔ 全程回归斜率混排，导致 2.9×30≈87 MB 与 +11.5 MB 表面矛盾；两个数字各自算术无误，错在标签。已在 v1.39.0 报告新增 §4.3 并保留该段记录。
+- **无法复原**：18/358 采样点 `proc_count==2` 但 RSS 仅 56–288 MB（采样线程未枚举到 worker），真实分布**重建不了**；原始未存逐进程 RSS，**不推算**。
+
+### 76.6 回归与验证
+
+| 项 | 结果 |
+| --- | --- |
+| 四条基线 | v2 正向 **67/67**、负向 **22/22**、H **10/10**、L **15/15**（区间 14–15） |
+| 逐题 diff（v1.38.0 → v1.39.1） | **changed questions = 0**（`logs/diff_v1391.txt`） |
+| 全量 pytest | **514 passed / 29 skipped**（v1.39.0 为 510，+4 为新增） |
+| 前端 build | 退出码 0（vite 5.4.21，1671 modules，10.95 s） |
+| E2E dev / dist | **29 passed / 29 passed** |
+| 收尾 | 8000 / 5173 / 4173 监听 **0**、无残留项目进程 |
+
+### 76.7 接手注意
+
+1. `chroma_init_guard` 的 ready 集合是**进程内**的；多 worker 各自初始化自己的 System，跨进程不构成竞态，无需分布式锁。
+2. 该 guard 只包**构造函数**，`from_documents` 等重活在锁外，不拖慢入库。
+3. 若将来升级 chromadb，务必重跑 `tests/test_chroma_init_race.py` 与冷启动矩阵（`scripts/coldstart.py`）——上游可能修掉该竞态，也可能改变 `bindings` 时序。
+4. P2（SSE final 后偶发不关流，1/1012）仍未修。
+
+### 76.8 文档与证据
+
+README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4.3、v1.39.1 报告 `docs/审查-review/v1.39.1-p1-fix/report.md`。证据：`logs/v1391_coldstart_{165936,170027,170303,170442}.jsonl`、`logs/v1391_cold_*.log`、`logs/v1391_race_probe.txt`、`logs/v1391_rss_recheck.txt`、`logs/eval_*_v1391.log`、`logs/diff_v1391.txt`、`logs/v1391_pytest_full.txt`、`logs/v1391_vite_build.log`、`logs/v1391_e2e_{dev,dist}.txt`。
+
+## 77 功能冻结规矩（v1.39.1 起，长期有效）
+
+> 本节是**纪律条款**，不是建议。v1.39.1 之后进入功能冻结期，任何人（含 AI）改代码前先对照本节。
+
+### 77.1 只允许三类改动
+
+1. **崩溃**：HTTP 500、服务起不来、进程挂掉（含启动失败、端口被占导致不可用）。
+2. **用户看到错误结果**：不是「不够好」，而是**明确错误**——答非所问、来源标错、数据算错。
+3. **基线掉分**：四条基线（v2 正向 **67/67**、负向 **22/22**、H **10/10**、L **14–15 区间**）任一低于当前实测值。
+
+### 77.2 除此之外一律不实施
+
+性能再优化、体验打磨、新功能、新开关、新指标 —— 全部记入 `docs/计划-plan/TodoList.md` 的**「冻结期候选」**清单，只登记、不写代码。
+
+### 77.3 理由（简短）
+
+- 单次改动需重跑**四条基线 + 全量 pytest + E2E**，成本约 **30–40 分钟**；
+- 四条基线自 **v1.34.1** 起稳定未抖（v2 67/67、22/22、H 10/10、L 14–15），继续改动的**边际收益已低于风险**。
+
+### 77.4 本轮登记的两条已知边界（不构成本轮修复义务）
+
+1. **库降级对用户仍不可见**：v1.39.1 只把「向量库不可达」日志从 WARNING 升到 ERROR（`src/agent/graph.py`、`src/api/knowledge.py`），**若某个库真的坏掉，系统仍会在少一个库的状态下继续跑**，用户端表现是「知识库没命中 → 联网」，没有任何显式提示。彻底解决需动 **FR-026 单库降级语义 + 前端文案**，本轮不做。
+2. **内存泄漏未证伪**：v1.39.0 的 30 分钟浸泡 RSS 分段斜率为 **+2.88 / +6.20 / +5.76 / +2.17 / −5.22 MB/min**，**非稳态**、末段为负；只能表述为「**未观测到单调增长**」，**不能宣称无泄漏**。定性判定需 **≥2 小时**浸泡复测，本轮未做。
 
 
 

@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from api.deps import get_cfg, require_admin
 from db import get_conn, get_user_by_id, get_visibility, list_users, update_user_password, update_user_role
+from document.indexer import chroma_init_guard
 
 router = APIRouter()
 
@@ -127,7 +128,9 @@ def spaces(user: dict = Depends(require_admin)):
     cfg = get_cfg()
     try:
         import chromadb
-        client = chromadb.PersistentClient(path=cfg.persist_dir_abs)
+        # v1.39.1：与问答链路共用同一把首次构造锁，避免并发初始化竞态。
+        with chroma_init_guard(cfg.persist_dir_abs):
+            client = chromadb.PersistentClient(path=cfg.persist_dir_abs)
         names = sorted(c.name for c in client.list_collections())
     except Exception:  # noqa: BLE001 —— 空间列举失败不崩溃
         names = []

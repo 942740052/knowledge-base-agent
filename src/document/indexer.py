@@ -12,6 +12,8 @@ collection 距离度量固定 cosine（数据库设计说明书 §1），拒答�
 """
 
 import sys
+import threading
+from contextlib import contextmanager
 
 from langchain_core.documents import Document
 
@@ -42,6 +44,39 @@ HNSW_METADATA = {
 }
 
 
+# ── v1.39.1：chromadb 全局 System 首次构造串行化（修 P1 冷启动竞态）──
+# chromadb 1.5.9 的 SharedSystemClient._create_system_if_not_exists
+# （site-packages/chromadb/api/shared_system_client.py:29-39）是
+# 「查 dict → 新建 System → 写 dict → system.start()」的无锁 check-then-act。
+# 同一 persist_directory 的首次并发构造会让多个线程同时判空、各建一个
+# System，后写者覆盖先写者；另一线程在 RustBindingsAPI.start() 完成前取用，
+# 就报：
+#   ValueError: Could not connect to tenant default_tenant. ...
+#   AttributeError: 'RustBindingsAPI' object has no attribute 'bindings'
+# Client.__init__ 失败时还会 _release_system() 把共享 System 从 dict pop 掉，
+# 后续调用变成 KeyError('...\\chroma_db')。
+# 这里对「每个 persist_dir 的首次构造」加进程内锁串行化：第一个线程完整走完
+# chroma 全局初始化后其余线程才进入，之后直接放行（不再持锁）。这是等待/
+# 串行化语义，不是重试；失败不标记 ready，下次调用会在锁内重新初始化，且
+# 异常原样抛给调用方（不会静默降级）。
+_CHROMA_INIT_LOCK = threading.RLock()
+_CHROMA_READY_DIRS: set[str] = set()
+
+
+@contextmanager
+def chroma_init_guard(persist_dir: str):
+    """串行化同一 persist_dir 的首次 chromadb 全局初始化（v1.39.1）。"""
+    if persist_dir in _CHROMA_READY_DIRS:
+        yield
+        return
+    with _CHROMA_INIT_LOCK:
+        if persist_dir in _CHROMA_READY_DIRS:
+            yield
+            return
+        yield
+        _CHROMA_READY_DIRS.add(persist_dir)
+
+
 def get_collection(collection_name: str, persist_dir: str, embedder) -> "object":
     """连接（不重建）已有 collection（检索 / 评测入口）。
 
@@ -52,12 +87,14 @@ def get_collection(collection_name: str, persist_dir: str, embedder) -> "object"
         Chroma 实例；collection 不存在时抛错（先 build 再查）。
     """
     Chroma = _chroma_class()
-    return Chroma(
-        collection_name=collection_name,
-        persist_directory=persist_dir,
-        embedding_function=embedder,
-        collection_metadata=HNSW_METADATA,
-    )
+    # v1.39.1：首次构造必须串行，避免 chromadb 共享 System 的建/写竞态。
+    with chroma_init_guard(persist_dir):
+        return Chroma(
+            collection_name=collection_name,
+            persist_directory=persist_dir,
+            embedding_function=embedder,
+            collection_metadata=HNSW_METADATA,
+        )
 
 
 def _with_chunk_index(docs: list[Document]) -> tuple[list[Document], list[str]]:
@@ -99,12 +136,13 @@ def build_index(
     开发迭代需重建时：删除 chroma_db/ 目录或运行 build --rebuild。
     """
     Chroma = _chroma_class()
-    collection = Chroma(
-        collection_name=collection_name,
-        persist_directory=persist_dir,
-        embedding_function=embedder,
-        collection_metadata=HNSW_METADATA,  # 余弦距离 + 规避 1.5.9 落盘缺陷
-    )
+    with chroma_init_guard(persist_dir):  # v1.39.1：首次构造串行化
+        collection = Chroma(
+            collection_name=collection_name,
+            persist_directory=persist_dir,
+            embedding_function=embedder,
+            collection_metadata=HNSW_METADATA,  # 余弦距离 + 规避 1.5.9 落盘缺陷
+        )
     # langchain-chroma 1.x：计数经底层 chromadb collection（Chroma.count 已移除）
     existing = collection._collection.count()
     if existing > 0:
@@ -269,8 +307,9 @@ def reset_collection(collection_name: str, persist_dir: str) -> None:
     与幂等保护配套：迭代期频繁重建索引时免手动删目录。
     """
     Chroma = _chroma_class()
-    Chroma(
-        collection_name=collection_name,
-        persist_directory=persist_dir,
-    ).delete_collection()  # langchain-chroma 1.x 顶层方法；不存在时静默
+    with chroma_init_guard(persist_dir):  # v1.39.1：首次构造串行化
+        Chroma(
+            collection_name=collection_name,
+            persist_directory=persist_dir,
+        ).delete_collection()  # langchain-chroma 1.x 顶层方法；不存在时静默
     invalidate_bm25_cache("reset_collection")
