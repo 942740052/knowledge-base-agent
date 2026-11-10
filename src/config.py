@@ -210,6 +210,15 @@ class Config:
     log_file: str = "logs/run.log"    # 运行日志（FR-037）
     db_path: str = "app.db"           # SQLite（会话/审计/检查点，FR-023）
 
+    # --- app.db 增长治理（v1.40.0，F-05；冻结期例外，用户授权） ---
+    # 默认只裁「图执行态」旧检查点（用户不可见）；业务历史保留策略默认关闭。
+    db_checkpoint_keep: int = 2       # 每 thread 保留的 LangGraph 检查点数（0=关闭裁剪）
+    db_retention_days: int = 0        # 问答审计/用量/未确认记忆保留天数（0=不清理）
+    db_retention_max_rows: int = 0    # qa_record/message_usage 最多保留行数（0=不限）
+    db_retention_batch: int = 500     # 清理单事务行数（分批，避免长事务锁库）
+    db_optimize_on_startup: bool = True   # 启动 PRAGMA optimize（毫秒级）
+    db_vacuum_on_startup: bool = False    # 启动 VACUUM（锁库 + 约 1× 库大小临时空间）
+
     # --- 外部接口（接口设计说明书 §1） ---
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     siliconflow_base_url: str = "https://api.siliconflow.cn/v1"
@@ -319,6 +328,34 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
         cfg.answerability_narrow_rules = True
     elif raw_narrow in ("0", "false", "no", "off"):
         cfg.answerability_narrow_rules = False
+
+    # v1.40.0：业务库路径可显式覆盖（压测/诊断/多实例部署用）。
+    # 默认仍为 app.db；相对路径按项目根解析（同 abs_path 口径）。
+    raw_db = os.environ.get("KB_DB_PATH", "").strip()
+    if raw_db:
+        cfg.db_path = raw_db
+
+    # v1.40.0 app.db 增长治理（F-05）：全部有默认值，环境变量仅在显式设置时覆盖。
+    # 业务历史保留默认 0=关闭——上线不会自动删任何用户数据。
+    for env_name, attr, minimum in (
+        ("DB_CHECKPOINT_KEEP", "db_checkpoint_keep", 0),
+        ("DB_RETENTION_DAYS", "db_retention_days", 0),
+        ("DB_RETENTION_MAX_ROWS", "db_retention_max_rows", 0),
+        ("DB_RETENTION_BATCH", "db_retention_batch", 1),
+    ):
+        raw_num = os.environ.get(env_name, "").strip()
+        if raw_num:
+            try:
+                setattr(cfg, attr, max(minimum, int(raw_num)))
+            except ValueError:
+                pass
+    for env_name, attr in (("DB_OPTIMIZE_ON_STARTUP", "db_optimize_on_startup"),
+                           ("DB_VACUUM_ON_STARTUP", "db_vacuum_on_startup")):
+        raw_flag = os.environ.get(env_name, "").strip().lower()
+        if raw_flag in ("1", "true", "yes", "on"):
+            setattr(cfg, attr, True)
+        elif raw_flag in ("0", "false", "no", "off"):
+            setattr(cfg, attr, False)
 
     # 离线自检（FR-038）空间隔离：假 embedding 的向量空间与真 bge-m3
     # 不兼容，混用同一库会导致检索分数失真。离线模式自动切换到独立的

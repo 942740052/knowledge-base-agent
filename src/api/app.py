@@ -42,6 +42,31 @@ async def lifespan(app: FastAPI):
     validate_config(load_config(offline=False), require_keys=not allow_offline)
 
     cfg = get_cfg()
+
+    # v1.40.0（F-05，冻结期例外/用户授权）：app.db 启动期维护。
+    # 默认只做 PRAGMA optimize（毫秒级）；业务历史保留与 VACUUM 均默认关闭。
+    from db import cleanup_old_records, init_db, optimize_db, vacuum_db
+    init_db(cfg.db_path_abs)
+    if cfg.db_optimize_on_startup:
+        try:
+            optimize_db(cfg.db_path_abs)
+        except Exception as e:  # noqa: BLE001 —— 维护失败不阻断启动
+            print(f"[db] PRAGMA optimize 跳过：{e}")
+    if cfg.db_retention_days > 0 or cfg.db_retention_max_rows > 0:
+        try:
+            cleaned = cleanup_old_records(
+                cfg.db_path_abs, days=cfg.db_retention_days,
+                max_rows=cfg.db_retention_max_rows, batch=cfg.db_retention_batch)
+            print(f"[db] 保留策略清理：{cleaned}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[db] 保留策略清理跳过：{e}")
+    if cfg.db_vacuum_on_startup:
+        try:
+            info = vacuum_db(cfg.db_path_abs)
+            print(f"[db] VACUUM：{info}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[db] VACUUM 跳过：{e}")
+
     from automation.scheduler import start_scheduler
     start_scheduler(cfg)
     yield

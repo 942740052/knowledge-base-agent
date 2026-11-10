@@ -661,5 +661,16 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
             if trace is not None:
                 trace.mark("end")
             obs_timing.finish(trace, route=final.get("route", ""), config=cfg)
+            # v1.40.0（F-05，冻结期例外/用户授权）：裁掉本 thread 的旧 LangGraph
+            # 检查点。每轮图执行要写 8 个检查点（实测占 app.db 增量 ~70%），
+            # 多轮续聊只依赖「最新检查点」里的完整 messages，旧的可安全删除。
+            # 失败只 WARN：治理动作不能影响已经产出的回答（FR-026 降级纪律）。
+            try:
+                from db import prune_thread_checkpoints
+                if cfg.db_checkpoint_keep > 0:
+                    prune_thread_checkpoints(
+                        cfg.db_path_abs, tid, cfg.db_checkpoint_keep)
+            except Exception as e:  # noqa: BLE001
+                logger.warning("检查点裁剪失败（降级跳过）：%s", e)
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")

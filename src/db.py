@@ -3254,3 +3254,175 @@ def delete_eval_set(db_path: str, eval_set_id: int) -> bool:
         return cur.rowcount > 0
     finally:
         conn.close()
+
+
+# ===== v1.40.0 F-05：app.db 增长治理（冻结期例外，用户授权）=====
+# 背景（v1.39.0 浸泡实测 38.4 KB/请求，v1.40.0 逐表归因）：
+#   70.1% = LangGraph checkpoints（每轮 8 个，每行 3.7 KB），
+#   25.2% = LangGraph writes（每轮 14 行），qa_record 仅 2.8%。
+# 因此写入侧减负只裁「图执行态」旧检查点（每个 thread 只留最新 N 个），
+# 不动用户可见的 qa_record；业务表保留策略默认关闭，需显式配置。
+
+def _busy_conn(db_path: str) -> sqlite3.Connection:
+    """增长治理专用连接：默认等锁 5 s（避免清理与在线写入互撞时立刻报错）。"""
+    conn = get_conn(db_path)
+    conn.execute("PRAGMA busy_timeout=5000")
+    return conn
+
+
+def prune_thread_checkpoints(db_path: str, thread_id: str, keep: int = 2) -> int:
+    """裁剪单个 thread 的 LangGraph 检查点，只保留最新 keep 个。
+
+    只删 checkpoints / writes 两张执行态表（用户可见历史在 qa_record，
+    多轮上下文由「最新检查点」携带完整 messages，最新检查点保留即可续聊）。
+    分批删除（每批 200 个检查点）控制事务粒度；任何异常由调用方降级。
+
+    Args:
+        db_path: SQLite 路径。
+        thread_id: 会话 id（= LangGraph thread_id）。
+        keep: 保留的检查点数；<=0 视为不裁剪。
+
+    Returns:
+        实际删除的检查点行数（0 = 无需裁剪或表未创建）。
+    """
+    if keep <= 0 or not thread_id:
+        return 0
+    try:
+        conn = _busy_conn(db_path)
+    except sqlite3.Error:
+        return 0
+    try:
+        rows = conn.execute(
+            "SELECT checkpoint_id FROM checkpoints WHERE thread_id = ? "
+            "ORDER BY rowid DESC", (thread_id,),
+        ).fetchall()
+        drop = [r["checkpoint_id"] for r in rows[keep:]]
+        deleted = 0
+        for i in range(0, len(drop), 200):
+            batch = drop[i:i + 200]
+            marks = ",".join("?" * len(batch))
+            with conn:
+                conn.execute(
+                    f"DELETE FROM writes WHERE thread_id = ? "
+                    f"AND checkpoint_id IN ({marks})", (thread_id, *batch),
+                )
+                cur = conn.execute(
+                    f"DELETE FROM checkpoints WHERE thread_id = ? "
+                    f"AND checkpoint_id IN ({marks})", (thread_id, *batch),
+                )
+                deleted += cur.rowcount
+        return deleted
+    except sqlite3.Error:
+        return 0
+    finally:
+        conn.close()
+
+
+def cleanup_old_records(
+    db_path: str,
+    days: int = 0,
+    max_rows: int = 0,
+    batch: int = 500,
+    max_batches: int = 200,
+) -> dict:
+    """按时间/条数清理业务历史（默认关闭；分批 + 每批独立事务）。
+
+    作用范围只包含「可再生的观测/审计数据」：
+      - qa_record：超过 days 天 或 超出 max_rows 条的最旧记录；
+      - message_usage：同口径；
+      - memory：只清 pending/rejected 且超过 days 天的抽取候选，
+        confirmed（用户确认过的长期记忆）永不删除。
+    session 不删（qa_record/message_usage 仍可能引用，且删除会话会改变
+    用户可见列表），空会话保留。
+
+    Args:
+        days: 保留天数；<=0 表示不按时间清理。
+        max_rows: qa_record/message_usage 各表保留的最大行数；<=0 不限。
+        batch: 单事务删除行数上限。
+        max_batches: 单表本轮最多执行批次数（防止启动被长清理拖住）。
+
+    Returns:
+        {"qa_record": n, "message_usage": n, "memory": n}
+    """
+    result = {"qa_record": 0, "message_usage": 0, "memory": 0}
+    if days <= 0 and max_rows <= 0:
+        return result
+    batch = max(1, int(batch))
+    cutoff = (datetime.now() - timedelta(days=days)).isoformat(timespec="seconds")
+    conn = _busy_conn(db_path)
+    try:
+        for table in ("qa_record", "message_usage"):
+            if days > 0:
+                sql = (f"DELETE FROM {table} WHERE id IN ("
+                       f"SELECT id FROM {table} WHERE created_at < ? "
+                       f"ORDER BY id LIMIT ?)")
+                for _ in range(max_batches):
+                    with conn:
+                        cur = conn.execute(sql, (cutoff, batch))
+                    result[table] += cur.rowcount
+                    if cur.rowcount < batch:
+                        break
+            if max_rows > 0:
+                total = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                for _ in range(max_batches):
+                    excess = total - max_rows
+                    if excess <= 0:
+                        break
+                    n = min(batch, excess)
+                    with conn:
+                        cur = conn.execute(
+                            f"DELETE FROM {table} WHERE id IN ("
+                            f"SELECT id FROM {table} ORDER BY id LIMIT ?)", (n,),
+                        )
+                    result[table] += cur.rowcount
+                    total -= cur.rowcount
+                    if cur.rowcount == 0:
+                        break
+        if days > 0:
+            sql = ("DELETE FROM memory WHERE id IN ("
+                   "SELECT id FROM memory WHERE status IN ('pending','rejected') "
+                   "AND created_at < ? ORDER BY id LIMIT ?)")
+            for _ in range(max_batches):
+                with conn:
+                    cur = conn.execute(sql, (cutoff, batch))
+                result["memory"] += cur.rowcount
+                if cur.rowcount < batch:
+                    break
+        return result
+    finally:
+        conn.close()
+
+
+def optimize_db(db_path: str) -> None:
+    """启动期轻量维护：PRAGMA optimize（毫秒级，刷新查询计划统计）。"""
+    conn = _busy_conn(db_path)
+    try:
+        conn.execute("PRAGMA optimize")
+    finally:
+        conn.close()
+
+
+def vacuum_db(db_path: str) -> dict:
+    """全库 VACUUM（显式调用；默认不在启动时执行）。
+
+    代价（务必知晓）：VACUUM 期间持有写锁（其他写入阻塞），且需要约
+    等于库大小的临时空间；WAL 模式下先 TRUNCATE checkpoint 再压缩。
+    Returns: {"before_bytes", "after_bytes", "seconds"}。
+    """
+    import time
+    before = Path(db_path).stat().st_size
+    t0 = time.perf_counter()
+    conn = _busy_conn(db_path)
+    try:
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        conn.execute("VACUUM")
+        # VACUUM 的重写结果先落在 WAL，再 checkpoint 一次主库才会真正缩小
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    finally:
+        conn.close()
+    return {
+        "before_bytes": before,
+        "after_bytes": Path(db_path).stat().st_size,
+        "seconds": round(time.perf_counter() - t0, 2),
+    }
+
