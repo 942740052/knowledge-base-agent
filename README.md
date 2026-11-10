@@ -3,7 +3,7 @@
 > 论文题目：基于大语言模型的企业知识库智能问答系统设计与实现
 > 项目性质：毕业设计（论文 + 系统双重交付）
 > 独立仓库：Gitee 单独维护（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
-> 当前版本：**v1.40.0** —— **`app.db` 增长治理（F-05，冻结期例外 / 用户授权）**：v1.39.0 浸泡实测 43.46→82.32 MB / 1012 请求（≈38.4 KB/请求）的真实归因是 **LangGraph 图执行态**——`checkpoints` **70.7%** + `writes` **25.9%**（每轮写 8 个检查点 + 14 条 writes），业务审计 `qa_record` 仅 **2.4%**（≈1.17 KB/请求）；**口径核对：38.4 KB 正确**，只算 `app.db` 主文件，WAL 单列（+79 B/请求）未混算；修复 = 每 thread 只留最新 2 个检查点（`DB_CHECKPOINT_KEEP=2`，SSE `finally` 裁剪、失败降级）+ 可配置留存（`DB_RETENTION_DAYS` / `DB_RETENTION_MAX_ROWS` **默认 0 = 一条不删**，`memory` 只删 pending/rejected、`session` 不删）+ `PRAGMA optimize` 默认开、`VACUUM` 默认关（实测 2.23 s，并发写最长阻塞 1.73 s、锁错误 0）；真实 HTTP/SSE 40 请求同口径实测 **40,857.6 → 13,619.2 B/请求（−66.7%）**，`DB_CHECKPOINT_KEEP=1` 为 **6,963.2（−83.0%）**；清理后窗口内记录可回放（10/10 会话）、`confirmed` 记忆保留、`PRAGMA integrity_check=ok`；四条基线 **89/89（67+22）、10/10、15/15 逐题 diff 0**，pytest **520 passed / 29 skipped**，build 退出码 0，E2E **dist/dev 各 29 passed**；详见 `docs/审查-review/v1.40.0-appdb/report.md`。前序 v1.39.1：P1 冷启动 chroma 初始化竞态正式修复 + RSS 口径重核（详见版本历史 v1.39.1）。
+> 当前版本：**v1.40.1** —— **文档同步到真实状态 + 仓库清理（无业务代码改动，2026-11-10）**：把全部数字与边界校准到实测现状（基线 89/89（67+22）、H 10/10、L **14–15/15 区间**；pytest **520 passed / 29 skipped**；E2E dev/dist 各 **29 passed**；语料 **124 来源 / 2532 块**；`app.db` **92,643,328 B**、`auto_vacuum=2` INCREMENTAL），清理 A 类临时产物；产品代码零改动（仅运维脚本 `scripts/db_maintenance.py` 补 `wal_checkpoint(TRUNCATE)` 与耗时输出）。**上一版 v1.40.0** —— **`app.db` 增长治理（F-05，冻结期例外 / 用户授权）**：v1.39.0 浸泡实测 43.46→82.32 MB / 1012 请求（≈38.4 KB/请求）的真实归因是 **LangGraph 图执行态**——`checkpoints` **70.7%** + `writes` **25.9%**（每轮写 8 个检查点 + 14 条 writes），业务审计 `qa_record` 仅 **2.4%**（≈1.17 KB/请求）；**口径核对：38.4 KB 正确**，只算 `app.db` 主文件，WAL 单列（+79 B/请求）未混算；修复 = 每 thread 只留最新 2 个检查点（`DB_CHECKPOINT_KEEP=2`，SSE `finally` 裁剪、失败降级）+ 可配置留存（`DB_RETENTION_DAYS` / `DB_RETENTION_MAX_ROWS` **默认 0 = 一条不删**，`memory` 只删 pending/rejected、`session` 不删）+ `PRAGMA optimize` 默认开、`VACUUM` 默认关（实测 2.23 s，并发写最长阻塞 1.73 s、锁错误 0）；真实 HTTP/SSE 40 请求同口径实测 **40,857.6 → 13,619.2 B/请求（−66.7%）**，`DB_CHECKPOINT_KEEP=1` 为 **6,963.2（−83.0%）**；清理后窗口内记录可回放（10/10 会话）、`confirmed` 记忆保留、`PRAGMA integrity_check=ok`；四条基线 **89/89（67+22）、10/10、L 14–15/15（区间，受 L9 抖动影响）逐题 diff 0**，pytest **520 passed / 29 skipped**，build 退出码 0，E2E **dist/dev 各 29 passed**；详见 `docs/审查-review/v1.40.0-appdb/report.md`。**运维补做（2026-11-10）**：本机库已执行 `auto_vacuum=INCREMENTAL`（值 2）+ 整库 `VACUUM`——93,069,312 → 92,606,464 B（−462,848 B / −0.50%，2.63 s），`freelist 3→0`、`integrity_check=ok`、各表行数逐表一致；冒烟后当前 **92,643,328 B**（记录见交接文档 §78.7）。前序 v1.39.1：P1 冷启动 chroma 初始化竞态正式修复 + RSS 口径重核（详见版本历史 v1.39.1）。
 
 > ⚠️ **容量警告（v1.40.0，上云前必读）**：`DB_RETENTION_DAYS=0` 是**「不删数据」的安全默认**，**不是「增长已解决」**——改后 13.6 KB/请求**仍无上限**。按 1,000 次/天换算 ≈ **13 MB/天 ≈ 400 MB/月 ≈ 4.8 GB/年**。**上云（阿里云）前必须显式设置 `DB_RETENTION_DAYS`（建议 90）** 并把 `scripts/db_maintenance.py --cleanup` + `--vacuum` 排进低峰定时任务，否则磁盘终将写满（写满后会话落库/用量统计/检查点全部失败，重启不可恢复）。另：`DB_CHECKPOINT_KEEP=2` 只保留最近 2 个检查点，**≥10 轮长对话中早期信息是否仍被正确带入未验证**，属**残留风险**（回退方式=调大 KEEP）。两条硬边界详见交接文档 §0。
 
@@ -318,7 +318,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 
 性能再优化、体验打磨、新功能、新开关、新指标 —— 全部记入 [`docs/计划-plan/TodoList.md`](docs/计划-plan/TodoList.md) 的**「冻结期候选」**清单，只登记、不写代码。
 
-**理由**：单次改动需重跑四条基线 + 全量 pytest + E2E，成本约 30–40 分钟；四条基线自 v1.34.1 起稳定未抖，继续改动的边际收益已低于风险。
+**理由**：单次改动需重跑四条基线 + 全量 pytest + E2E，成本约 30–40 分钟；四条基线自 v1.34.1 起无回归，继续改动的边际收益已低于风险。**注意 L 为 14–15/15 区间**（受 L9 判定抖动影响），单轮 15/15 不作为稳定值。
 
 ### 已知边界（v1.39.1 登记）
 
@@ -331,11 +331,22 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 2. **⚠️ 检查点裁剪对长对话的影响未验证（残留风险，不是已验证安全）**：`DB_CHECKPOINT_KEEP=2` 只保留最近 2 个检查点，LangGraph 状态回溯深度相应缩短。已证 E2E/四条基线/多轮不报错/`get_history` 回放正常；**未证 ≥10 轮长对话中早期轮次信息是否仍被正确带入**。若出现「聊久了忘记前面说过的话」，优先怀疑此项，回退=调大 `DB_CHECKPOINT_KEEP`（4 / 8）。详见功能规格 **L-03** 与交接文档 §0。
 3. **`VACUUM` 锁窗口未在大库验证**：93 MB 库实测 2.23 s、并发写最长阻塞 1.73 s；按线性外推 1 GB 库约 25–30 s，期间若写入超 `busy_timeout=5000` 可能报 `database is locked`。因此 `DB_VACUUM_ON_STARTUP` 默认 **0**，建议低峰用 `scripts/db_maintenance.py --vacuum` 手动执行。
 4. **「13.6 KB/请求」是上限口径**：实测按「每请求新建独立会话」跑，每 thread 留 2 个检查点；同一会话续聊增量更小但**不为 0**（每轮仍写 `qa_record` + 2 个检查点，且检查点随历史变长而变大），**未做 1000 轮同会话实测**。容量外推不要拿任一口径做承诺。
-5. **孤儿数据未清理**：历史遗留 `qa_record` 12 条、`message_usage` 74 条（`session_id` 缺失，2026-10-21～11-09），非本轮引入；清理涉及删用户数据，未做。
+5. **孤儿数据未清理**：历史遗留 `qa_record` 12 条、`message_usage` 74 条、`memory` 4 条（合计 90 条 `foreign_key_check` 输出，`session_id` 缺失，2026-10-21～11-09），非本轮引入；清理涉及删用户数据，未做（本次 `VACUUM` 前后逐行相同）。
 6. **WAL 峰值未治理**：只确认 WAL 不在 38.4 KB 内；高并发长连接下 WAL 仍可能涨到数 MB（`wal_autocheckpoint=1000`），本轮未调参。
 7. **`KEEP=4 / 8` 增长为估算**：仅 KEEP=1（6,963.2 B/请求）、KEEP=2（13,619.2）实测；4 / 8 按每多留 1 个检查点 +6,656 B 线性外推（≈26.9 KB / ≈40 KB），未实跑。
+8. **L9 判定抖动未治理**：L 基线里「切分后每块保留的元数据字段名是什么」是唯一边界题（同证据 5 次判定 `T/T/F/T/F`，True 比例 0.60），抖动来自判定模型非确定性（rerank 0.7461、距阈值 0.39 余量 +0.3561、三轮分差仅 0.0011），**不是分数贴边**。因此 L 对外只报 **14–15/15 区间**，不写「稳定 15/15」。
+9. **单 worker 8 并发是性能起点**：压测实测 8 并发起 TTFT p95 +55%，16 并发吞吐不再增长（−10.6%），错误数全程 0；瓶颈是上游 LLM 排队 + 单进程 GIL，提吞吐应加 worker（多 worker 内存线性 +354 MB/worker，未在本机验证）。
+10. **评测不覆盖 `web` / `fallback` 分支**：评测 CLI 只走「检索 + 拒答/可答性判据」，**不消费 `route`、不渲染徽标、不覆盖联网/兜底分支**；「四条基线 0 变化」只证明判定链未被改动，徽标与联网行为由 HTTP/SSE + Playwright DOM 单独取证。
 
 ## 版本历史
+
+### v1.40.1 —— 文档同步到真实状态 + 仓库清理（无业务代码改动）（2026-11-10）
+
+- **性质**：纯文档 + 清理。`git diff -- src frontend` 为空；唯一代码改动是运维脚本 `scripts/db_maintenance.py`（`--enable-auto-vacuum` 补前后 `wal_checkpoint(TRUNCATE)`、打印耗时与前后字节，并修正 `0=NONE / 1=FULL / 2=INCREMENTAL` 的注释错误）。
+- **文档校准**：README / 交接 / 功能规格 / TodoList / v1.40.0 报告统一到实测值——基线 **89/89（67+22）、H 10/10、L 14–15/15 区间**（不写「稳定 15/15」），pytest **520 passed / 29 skipped**，E2E dev/dist 各 **29 passed**，语料 **124 来源 / 2532 块**，`app.db` **92,643,328 B**、`auto_vacuum=2`。已知边界补三条：**L9 判定抖动**（L 只报区间）、**单 worker 8 并发是性能起点**、**评测不覆盖 `web` / `fallback` 分支**。
+- **启动方式**：README 快速开始只保留本地 `scripts/start-local.ps1`（Docker 已于 v1.35.0 移除），无 Docker 操作残留。
+- **清理**：删除 A 类临时产物——`logs/_tmp_*` 25 个一次性日志、旧 commit message、全仓 `__pycache__` / `.pytest_cache` / 空 `.streamlit`，释放约 **3.4 MB**；B 类（`logs/_diag` ≈1.3 GB、`logs/db_backup_20261110` ≈88.8 MB、`chroma_db.bak_*` ≈54.6 MB、E2E 截图 ≈7.4 MB、历史 eval 日志）只列清单待确认；报告引用过的证据（`_tmp_hnsw_*`、`_diag`、`chroma_db.bak_v130` 等）一律保留。
+- **回归**：不改产品代码，未重跑四条基线全量；`pytest --collect-only` **549 项收集成功**（520 + 29 skip 口径未变）。
 
 ### v1.40.0 —— `app.db` 增长治理（F-05，冻结期例外 / 用户授权）（2026-11-10）
 
@@ -345,7 +356,8 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 - **修法**：① 写入侧 —— `src/api/chat.py` SSE `finally` 调 `prune_thread_checkpoints`（`src/db.py`），每 thread 只留最新 `DB_CHECKPOINT_KEEP=2` 个检查点（先删 writes 再删 checkpoints，每批 200、独立事务，失败降级不影响回答）；② 留存 —— `cleanup_old_records` 支持 `DB_RETENTION_DAYS` / `DB_RETENTION_MAX_ROWS`（**默认 0 = 一条不删**，批量 + `busy_timeout=5000`），`memory` 只删 pending/rejected、`confirmed` 永不删、`session` 不删；③ 空间回收 —— `PRAGMA optimize` 默认开、`VACUUM` 默认关（`vacuum_db` 前后各一次 `wal_checkpoint(TRUNCATE)`），`auto_vacuum` 仅 `scripts/db_maintenance.py --enable-auto-vacuum` 显式启用，并新增 `KB_DB_PATH` 供测试隔离。
 - **实测**：改前 40,857.6 B/请求 → 默认 **13,619.2（−66.7%）** → keep=1 **6,963.2（−83.0%）**；同代码 keep=0 对照 40,448.0，证明裁剪是唯一变量。清理 `days=30`：qa 5,083→100、usage 1,689→100、memory 1,525→2（0.1 s），文件不缩、freelist 972 页；`VACUUM` 94,904,320→90,349,568（−4.55 MB，2.23 s），并发写最长阻塞 1.731 s、锁错误 0。
 - **不破坏数据**：窗口内 100 条可读、`get_history` 回放 10/10、`confirmed` 记忆保留、`session` 未删、`PRAGMA integrity_check=ok`；启动期接线实测（`DB_RETENTION_DAYS=7` + `DB_VACUUM_ON_STARTUP=1`）删 194/51/43 行、`VACUUM` 1.91 s、窗口外残留 0。
-- **回归**：四条基线 **89/89（67+22）、10/10、15/15** 逐题 diff 0；pytest **520 passed / 29 skipped**（+6 新增）；前端 build 退出码 0；E2E dev **29 passed** / dist **29 passed**。
+- **回归**：四条基线 **89/89（67+22）、10/10、L 14–15/15（区间，受 L9 判定抖动影响；单轮实测 15/15）** 逐题 diff 0；pytest **520 passed / 29 skipped**（+6 新增）；前端 build 退出码 0；E2E dev **29 passed** / dist **29 passed**。
+- **运维补做（2026-11-10，不改代码）**：本机库开启 `auto_vacuum=INCREMENTAL`（值 2）并紧跟一次整库 `VACUUM`（`scripts/db_maintenance.py --enable-auto-vacuum`）——文件 93,069,312 → 92,606,464 B（−462,848 B / −0.50%），`VACUUM` 2.63 s，`freelist_count` 3→0，`page_count` 22,722→22,609，`integrity_check=ok`，`foreign_key_check` 仍为既有 90 条（无新增），各表行数逐表一致；冒烟（登录 + SSE 到 `final` + 历史回放）通过后库为 92,643,328 B、WAL 0。**说明**：INCREMENTAL 只把空闲页记入 freelist，需 `PRAGMA incremental_vacuum` 或定时任务才真正回收，当前**未配置定时触发**；历史碎片只被这次 `VACUUM` 清掉。详见交接文档 §78.7。
 - **新增测试**：`tests/test_db_growth_governance.py` 6 条（默认保守、环境变量覆盖、默认不清理、只删窗口外且历史可读、max_rows 保留最新、检查点裁剪后最新状态仍可读）。
 - **证据**：`docs/审查-review/v1.40.0-appdb/report.md`；日志 `logs/v140_*`、`logs/eval_*_v140.log`、`logs/_diff_v140.out.txt`（gitignore）。
 
@@ -393,7 +405,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 - **真实取证**：HTTP/SSE 四题 route=`kb/fallback/refuse/casual`（kb 4 条引用、其余 0）；Playwright 历史回放 DOM 依次 `知识库依据` / `无知识库依据（模型通用知识）` / `未作答 · 知识库无相关内容` / `闲聊`；8 条零引用路径 + 新旧记录混排 + 实时/刷新一致性均取真实 DOM 文本
 - **E2E 脆弱断言（改断言，不加绕过）**：`test_new_session_appears_selected_after_answer` 删除 `before+1` 计数，改为「当前 thread 出现在会话列表且 `data-active` 唯一命中它」。真实数据验证：给 `e2e_emp` 灌到 **56 条**（前端 `limit=50` 截断）后，DOM 实测列表 50 条、新 thread 在列表、`data-active` 唯一命中、刷新后仍成立，改后用例 **PASSED**；临时会话已清理
 - **回归**：pytest **510 passed / 29 skipped**（309.13s）、前端 build 退出码 0、E2E **dev 29 passed** / **dist 29 passed**（后端 :8000 托管 dist）；跑完 8000/5173 已停、端口释放
-- **四条基线（`src` 变更后必跑）**：v2 **89/89**（正向 67/67、拒答 22/22）、H **10/10**、L **15/15**；与 v1.37.0 默认态逐题 diff **0 / 0 / 0**
+- **四条基线（`src` 变更后必跑）**：v2 **89/89**（正向 67/67、拒答 22/22）、H **10/10**、L **14–15/15（区间，受 L9 判定抖动影响；单轮 15/15）**；与 v1.37.0 默认态逐题 diff **0 / 0 / 0**
 - **评测覆盖边界（如实说明）**：评测 CLI 只走「检索 + 拒答/可答性判据」，**不消费 `route`、不渲染前端徽标、不覆盖 `web` 兜底分支**。因此「四条基线 0 变化」只证明判定链未被改动，**不能**证明徽标文案正确；徽标正确性由 HTTP/SSE + Playwright DOM 取证单独承担（四题 + 8 路径 + 混排）
 - **未动口径**：阈值 0.39、投票、题面/标注、检索参数、判定规则文本、分支顺序、生成内容全程未改
 - **文档同步**：功能规格 §25、LLD §17、测试用例 §61（TC-063）、数据库设计 §3.6 + `qa_record` 表结构/DDL、交接 §74、README 版本历史、审查报告 `docs/审查-review/v1.38.0-no-citation-label/report.md`、TodoList

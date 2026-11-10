@@ -66,14 +66,26 @@ def prune_all(db: Path, keep: int) -> None:
 
 
 def enable_auto_vacuum(db: Path) -> None:
+    import time
+    before = db.stat().st_size
     conn = sqlite3.connect(str(db), timeout=10)
     try:
+        # 只有写进 header 的标志，必须紧跟一次整库 VACUUM 才真正生效
         conn.execute("PRAGMA auto_vacuum=INCREMENTAL")
-        conn.execute("VACUUM")  # 切换 auto_vacuum 必须整库重建一次
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        t0 = time.perf_counter()
+        conn.execute("VACUUM")
+        # VACUUM 结果先落 WAL，再 checkpoint 一次主库文件才会真正缩小
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        seconds = time.perf_counter() - t0
         mode = conn.execute("PRAGMA auto_vacuum").fetchone()[0]
     finally:
         conn.close()
-    print(f"auto_vacuum={mode}（1=INCREMENTAL；之后可用 incremental_vacuum 回收空闲页）")
+    names = {0: "NONE", 1: "FULL", 2: "INCREMENTAL"}
+    print(f"auto_vacuum={mode}（{names.get(mode, '?')}）；"
+          f"VACUUM 耗时 {seconds:.2f} s，文件 {before} → {db.stat().st_size} B")
+    print("注意：INCREMENTAL 模式下需显式执行 PRAGMA incremental_vacuum 才会"
+          "回收空闲页；不做定时触发就不会自动缩文件")
 
 
 def main() -> None:

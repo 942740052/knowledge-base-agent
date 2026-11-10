@@ -1,7 +1,7 @@
 # 交接文档（Handover）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现（毕业设计 A 项目）
-> 交接版本：v1.40.0（2026-11-10，**`app.db` 增长治理 F-05（冻结期例外 / 用户授权）**——同口径实测 40,857.6 → **13,619.2 B/请求（−66.7%）**，但**默认配置仍是无限增长**、**检查点裁剪对长对话的影响未验证**，两条硬边界见顶部 **§0 接手必读**，实现细节见 §78）。前序 v1.39.0（2026-11-09，**压测/测量轮：多 worker · 真实并发 · 长时间稳定性**——纯测量、`git diff -- src` 为空；多 worker 在 Windows 能跑（N=1/2/4 → 总 RSS 382.2/736.3/1448.2 MB，≈+354 MB/worker）；并发 8 开始劣化、16 明显（TTFT p99 4587/3873/5945/10038 ms，错误 0）；30.08 分钟浸泡 RSS +11.5 MB（+1.9%）、错误率 0.1%，不足以判定泄漏；见 §75。前序 v1.38.0 徽标四类 + `qa_record.route` 见 §74，v1.37.0 联网兜底总开关见 §73，v1.36.0 联网兜底审计见 §72，v1.35.0 移除 Docker 见 §71，v1.34.1 窄规则默认开启见 §69/§70）
+> 交接版本：v1.40.1（2026-11-10，**文档同步到真实状态 + 仓库清理（无业务代码改动）**——L 统一写 14–15/15 区间、基线/pytest/E2E/语料/`app.db` 数字校正、已知边界补 L9 抖动等三条、清理 A 类临时产物；仅运维脚本 `scripts/db_maintenance.py` 有小改）。上一版 v1.40.0（2026-11-10，**`app.db` 增长治理 F-05（冻结期例外 / 用户授权）**——同口径实测 40,857.6 → **13,619.2 B/请求（−66.7%）**，但**默认配置仍是无限增长**、**检查点裁剪对长对话的影响未验证**，两条硬边界见顶部 **§0 接手必读**，实现细节见 §78）。前序 v1.39.0（2026-11-09，**压测/测量轮：多 worker · 真实并发 · 长时间稳定性**——纯测量、`git diff -- src` 为空；多 worker 在 Windows 能跑（N=1/2/4 → 总 RSS 382.2/736.3/1448.2 MB，≈+354 MB/worker）；并发 8 开始劣化、16 明显（TTFT p99 4587/3873/5945/10038 ms，错误 0）；30.08 分钟浸泡 RSS +11.5 MB（+1.9%）、错误率 0.1%，不足以判定泄漏；见 §75。前序 v1.38.0 徽标四类 + `qa_record.route` 见 §74，v1.37.0 联网兜底总开关见 §73，v1.36.0 联网兜底审计见 §72，v1.35.0 移除 Docker 见 §71，v1.34.1 窄规则默认开启见 §69/§70）
 > 仓库：Gitee paper-kite-stone/knowledge-base-agent（master 最新 + backup/vX.Y.Z 快照 + tag 三重保障）
 > 运行形态：FastAPI（`:8000`）+ Vue 3 SPA（`frontend/dist` 静态托管），Streamlit 已于 v1.2 彻底移除
 > 用途：任何新会话 / 新协作者接手开发时的**唯一权威入口**，读完即可继续开发
@@ -24,10 +24,11 @@
 
 - **上云（阿里云）前必须显式设置 `DB_RETENTION_DAYS`（建议 90）**，并把 `scripts/db_maintenance.py --cleanup` + `--vacuum` 排进低峰定时任务；否则磁盘终将写满。磁盘写满后 SQLite 写入失败会连带**会话落库、用量统计、LangGraph 检查点**全部失败，问答链路不可用，且**重启也恢复不了**（磁盘满不是进程内状态）。
 - 启用清理会**删历史数据**：超期的 `qa_record` / `message_usage`、`pending`/`rejected` 记忆候选；`confirmed` 长期记忆与 `session` 会话本身**永不删**。
+- **本机库已开启 `auto_vacuum=INCREMENTAL`（值 2，2026-11-10 执行）**：文件 93,069,312 → 92,606,464 B（−0.50%，`VACUUM` 2.63 s），`integrity_check=ok`、`freelist` 3→0、各表行数逐表一致。**但 INCREMENTAL 不是「删了就缩文件」**——空闲页只进 freelist，要 `PRAGMA incremental_vacuum` 或定时任务才会真正回收，**当前没有配置任何定时触发**；历史碎片也只被那一次 `VACUUM` 清掉。执行记录与快照见 §78.7。
 
 ### 0.2 检查点裁剪对长对话的影响**未验证**（残留风险，不是已验证安全）
 
-- **已证**：E2E（dist/dev 各 29 passed）与四条基线（89/89、10/10、15/15）通过；多轮对话不报错；`get_history` 历史回放正常；`SqliteSaver.get_tuple` 能取回最新状态（新测试覆盖）。
+- **已证**：E2E（dist/dev 各 29 passed）与四条基线（89/89、10/10、L 14–15/15 区间）通过；多轮对话不报错；`get_history` 历史回放正常；`SqliteSaver.get_tuple` 能取回最新状态（新测试覆盖）。
 - **未证**：连续多轮（**≥10 轮**）长对话中，**早期轮次的信息是否仍被正确带入**。`DB_CHECKPOINT_KEEP=2` 只保留最近 2 个检查点，LangGraph **状态回溯的可用深度相应缩短**——被裁掉的中间态不可恢复。
 - 口径：**这是残留风险，不是已验证安全**。若后续出现「聊久了忘记前面说过的话」，**优先怀疑此项**；回退方式是把 `DB_CHECKPOINT_KEEP` 调大（4 / 8），代价是每请求字节线性增加（估算见 `.env.example` 注释）。
 - 该限制同时登记在《功能规格说明书》**已知限制 L-03** 与 v1.40.0 报告 §9。
@@ -3898,7 +3899,7 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 | `KB_DB_PATH` | `app.db` | 库路径覆盖（测试/运维） |
 
 - `memory` 只删 `pending`/`rejected` 超期项，`confirmed` 永不删；`session` 一行不删。
-- `auto_vacuum` **默认不启用**，仅在 `scripts/db_maintenance.py --enable-auto-vacuum` 显式开启（需整库 VACUUM 一次）。
+- `auto_vacuum` **默认不启用**，仅在 `scripts/db_maintenance.py --enable-auto-vacuum` 显式开启（需整库 VACUUM 一次）。**本机库已于 2026-11-10 开启（`INCREMENTAL`=2），见 §78.7；换库/新环境仍需重跑一次**。
 - 维护脚本 `scripts/db_maintenance.py`：`--stats` / `--cleanup` / `--prune-checkpoints` / `--vacuum` / `--enable-auto-vacuum`。
 
 ### 78.3 实测
@@ -3916,7 +3917,7 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 
 ### 78.4 回归
 
-四条基线 **89/89（67+22）、10/10、15/15**，逐题 diff **0**；pytest **520 passed / 29 skipped**（+6 新增）；build 退出码 0；E2E **dist 29 / dev 29 passed**。
+四条基线 **89/89（67+22）、10/10、L 14–15/15（区间，受 L9 判定抖动影响；单轮实测 15/15）**，逐题 diff **0**；pytest **520 passed / 29 skipped**（+6 新增）；build 退出码 0；E2E **dist 29 / dev 29 passed**。
 
 ### 78.5 接手注意
 
@@ -3930,6 +3931,39 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 ### 78.6 文档与证据
 
 报告 `docs/审查-review/v1.40.0-appdb/report.md`；日志 `logs/v140_*`、`logs/eval_*_v140.log`、`logs/_diff_v140.out.txt`、`logs/_diag/*`（均 gitignore）。
+
+### 78.7 本机运维记录：开启 `auto_vacuum` 并执行 `VACUUM`（2026-11-10，随 v1.40.1 提交）
+
+> 定性：**运维操作**，只切 SQLite header 开关 + 一次文件级 `VACUUM`；未改判定/阈值/检索参数/生成内容，未动 `checkpoints` / `writes` 数据，未删表清数据。唯一代码改动是维护脚本文案与 WAL 截断（`scripts/db_maintenance.py`，非业务代码）。
+
+**模式选择**：`INCREMENTAL`（`PRAGMA auto_vacuum=2`）而非 `FULL`（1）。`FULL` 每次提交都要搬页并截断文件，写放大与提交延迟高，在线服务不适合；`INCREMENTAL` 只把空闲页记入 freelist 指针，由 `PRAGMA incremental_vacuum(N)` 按需回收，可控且不长锁库。**代价：必须有人触发**（见下「后续影响②」）。
+
+**前置**：服务已停（8000/8010/8011/8012/5173 无监听、`python` 进程 0、库目录无 `-wal`/`-shm`）；备份 = 先 `wal_checkpoint(TRUNCATE)`（返回 `(0,0,0)`）再整库复制到 `logs/db_backup_20261110/app.db`（93,069,312 B，**保留不删，待用户确认后清**）。
+
+| 项 | 改前 | 改后（VACUUM 完） | 最终（冒烟 + 二次 VACUUM 后） |
+|---|---:|---:|---:|
+| 文件字节 | 93,069,312 | **92,606,464（−462,848，−0.50%）** | 92,643,328 |
+| WAL 字节 | 0 | 0 | 0 |
+| `page_size` | 4096 | 4096 | 4096 |
+| `page_count` | 22,722 | 22,609（−113 页 = −462,848 B） | 22,618 |
+| `freelist_count` | 3 | **0** | 0 |
+| `auto_vacuum` | 0（NONE） | **2（INCREMENTAL）** | 2 |
+| `journal_mode` | wal | wal | wal |
+| `integrity_check` | ok | ok | ok |
+| `foreign_key_check` | 90 条既有孤儿 | 90 条（逐行相同，无新增） | 90 条 |
+| 各表行数合计 | 53,285 | 53,285（**逐表全一致**） | 53,285 + 冒烟正常写入 |
+
+- 耗时：`scripts/db_maintenance.py --enable-auto-vacuum` 整条命令 2.63 s（含解释器启动 + 两次 `wal_checkpoint` + `VACUUM`）；修正脚本后复跑（mode 已是 2）`VACUUM` 本体 1.93 s，文件 92,692,480 → 92,643,328 B（回收冒烟产生的 12 个空闲页）。
+- **`auto_vacuum` 只写 header 标志，必须紧跟一次 `VACUUM` 才生效**——脚本已内置该顺序；只执行 PRAGMA 不 VACUUM 等于没开。
+- 冒烟（`:8020`，真实链路）：`/api/health` 200 → 登录 200 → `POST /api/chat` SSE **288 帧 / 279 token 帧 / `event: final` 命中**（`route=web`、`citations=2`、`answer_len=475`，返回四档差旅标准表）→ `GET /api/sessions/{id}/history` 200、1 条记录可回放（`turn_id=2263`）；停服后 `python` 进程 0、8020 无监听、无 `-wal`/`-shm`。
+- 冒烟的正常写入（非清理）：`session` +2、`qa_record` +2、`message_usage` +2、`checkpoints` +4、`writes` +2，合计 +12 行；其余表逐表不变。
+
+**后续影响（务必如实告知）**：
+
+1. 开启后**新删除**产生的空闲页会由 auto_vacuum 机制管理，但**历史已产生的碎片只被本次这一次 `VACUUM` 清掉**（`freelist 3→0` 就是这 3 页）——不是「以后永远自动瘦身」。
+2. `INCREMENTAL` 模式下回收要靠 `PRAGMA incremental_vacuum(N)` 或脚本/定时任务触发。**当前服务与脚本都没有任何定时触发**，所以**不配置定时就不会自动回收**：删除后文件不会自己变小，只是空闲页记进 freelist 供下次复用。
+3. 开关存在库文件 header 里，不读环境变量；**换库 / 新建库 / 换机器要重新执行一次** `--enable-auto-vacuum`。默认配置下 `app.db` 仍是无限增长的（见 §0.1），auto_vacuum 只解决「空间复用/回收」，不解决「数据量增长」。
+
 
 
 
