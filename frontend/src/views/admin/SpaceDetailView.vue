@@ -245,7 +245,7 @@ async function openDetail(r: SpaceDoc) {
 
 async function toggleVisibility(r: SpaceDoc) {
   // 发布/撤回都作用在「企业共享库」一侧：POST = 发布，DELETE = 撤回。
-  // v1.42.0：此前按当前区拼路径，草稿区点“发布”会 POST 到 /spaces/private/…，
+  // v1.41.0：此前按当前区拼路径，草稿区点“发布”会 POST 到 /spaces/private/…，
   // 后端按 private 语义落成未发布，按钮实际不生效。
   const path = `/spaces/shared/docs/${encodeURIComponent(r.source)}/visibility`
   try {

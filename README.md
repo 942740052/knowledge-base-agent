@@ -354,7 +354,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 
 - **性质**：根因修复 + 授权层对账。不改判定 / 阈值 0.39 / 检索参数 / 题面 / 标注 / 生成内容，不删语料、不删测试、不动历史 v2 题集与审查报告。
 - **唯一写入点**：新增 `src/document/visibility.py`（`apply_visibility` / `publish_on_ingest` / `publish_sources` / `should_publish` / `load_policy`），上传（`src/api/docs.py`）、CLI `build`（`src/main.py`，新增 `--draft`）、空间移入移出（`src/api/spaces.py`）三路统一调用；策略清单 `data/visibility-policy.json`（`default: published` + 20 条 `unpublished`，求职目录按前缀登记）。
-- **Bug 修复**：草稿区「发布到共享库」原请求 `/spaces/private/{source}/visibility`，后端按 private 落成未发布（实测 `200 {"visible": false}` 且 `doc_visibility` 无记录）；前端 `SpaceDetailView.vue` 改为统一请求 `/spaces/shared/...`，`POST` = 发布、`DELETE` = 撤回，闭环实测员工侧 top5 命中 / 消失均即时生效。
+- **Bug 修复**：草稿区「发布到共享库」原请求 `/spaces/private/docs/{source}/visibility`，后端按 private 落成未发布（实测 `200 {"visible": false}` 且 `doc_visibility` 无记录）；前端 `SpaceDetailView.vue` 改为统一请求 `/spaces/shared/docs/{source}/visibility`，`POST` = 发布、`DELETE` = 撤回，闭环实测员工侧 top5 命中 / 消失均即时生效。
 - **对账（实测）**：索引 127 篇 / 2,540 块 → 已发布 **107 篇 / 2,164 块**、未发布 **20 篇 / 376 块**；`doc_visibility` 清理 2 条幽灵后 **109 → 107 行**，缺授权 0、重复 0、非 employee 角色 0。
 - **员工口径基线**：v2 **44/67 正 + 22/22 负**、H 10/10、L 15/15；**23 道失败全部落在简历规范，1:1 对应 24 道失效题**（「五、关联资源」为假通过，命中了另一文档同名节），非简历题 43/43；H06 口径冲突剔除后 9/9。管理员口径仍 67/67 + 22/22。
 - **回归**：`tests/test_visibility_unified.py` 5 passed；全量 pytest **525 passed / 29 skipped**；前端 `npm run build` 通过。

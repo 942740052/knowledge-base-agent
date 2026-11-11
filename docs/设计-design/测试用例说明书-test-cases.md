@@ -2038,4 +2038,34 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 **证据**：`docs/审查-review/v1.38.0-no-citation-label/report.md` 与 `logs/{v138_migrate.txt,v138_sse.txt,v138_dom_four.txt,v138_dom.txt,v138_e2e_capacity_dom.txt,v138_e2e_capacity_test.txt,v138_pytest_full.txt,v138_build.txt,eval_*_v138.log,diff_v138.txt,v138_e2e_dev.txt,v138_e2e_dist.txt}`。
 
+## 62 发布 / 撤回语义（TC-064，v1.41.0，2026-11-11）
+
+> 口径声明：本节只回填 v1.41.0，**v1.29–v1.40 未逐条回填**。
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-064-01 | 唯一写入点 | 临时库 | 四个入库入口（`/api/docs` 上传 / 空间内上传 / 空间移入 / CLI `build`）各入库一次 | 发布态写入全部经 `src/document/visibility.py`（`apply_visibility` / `publish_on_ingest`），API 层不再直接写 `doc_visibility` |
+| TC-064-02 | 发布 | 临时库 + 未发布 source | `POST /api/spaces/shared/docs/{source}/visibility` | `doc_visibility` 出现 `role=employee` 行；employee 检索可见 |
+| TC-064-03 | 撤回 | 已发布 source | `DELETE /api/spaces/shared/docs/{source}/visibility` | 该 employee 行删除；employee 检索不可见；admin 仍可见（`key=private` 时 POST/DELETE 语义相反） |
+| TC-064-04 | 策略清单 | `data/visibility-policy.json` 的 `unpublished` 含该 source | 入库后不调用发布接口 | 不自动发布（落草稿区），`doc_visibility` 无 employee 行 |
+| TC-064-05 | 无 `published` 列 | 真实 `app.db` | `PRAGMA table_info(doc_visibility)` | 列为 `id/source/role`；发布态只由 employee 行是否存在判定 |
+| TC-064-06 | 界面口径 | 前端 | 打开空间详情页 | 文案为「知识库发布 / 企业共享库 / 草稿区」，不再出现「管理员专用空间」 |
+
+**自动化**：`tests/test_visibility_unified.py` 5 条（上传默认发布 / 上传可转草稿 / 空间上传按空间授权 / CLI `build` 默认发布 / 策略清单匹配）；**撤回端点与界面文案暂无独立自动化，按人工验收**。
+
+## 63 评测双口径（TC-065，v1.42.0，2026-11-12）
+
+> 口径声明：本节只回填 v1.42.0，**v1.29–v1.40 未逐条回填**。
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-065-01 | 严格字段产出 | `EvalItem.source` 有值 | `_judge` 判定 | 返回含 `strict_hit` / `strict_passed`；官方 `passed` 判据不变 |
+| TC-065-02 | 报告双列 | 有 `source` 的题集 | `print_report` | 输出两列 `[官方 PASS/FAIL \| 严格 PASS/FAIL/NA]` |
+| TC-065-03 | 严格率聚合 | `EvalReport` | 读取 `strict_hit_rate` / `strict_items` | 仅对可严格判定项聚合，不把官方指标改写 |
+| TC-065-04 | v2 记 NA | v2 题集（89 题，无 `source`） | 跑评测 | 严格列全 `NA`；官方 67/67 + 22/22 |
+| TC-065-05 | 员工题集双口径 | 员工题集（138 正 + 16 负） | 跑评测 | 官方 127/138、严格 126/138、负向 16/16 |
+| TC-065-06 | 接口层遗留 | HTTP | `POST /api/eval-sets/{id}/run`、`/api/eval-tasks/*` | 顶层无 `strict_hit_rate`，`details[]` 内含 `strict_hit` / `strict_passed`；按现状登记为遗留，不改契约 |
+
+**证据**：`logs/_diag/pytest_all_dual_v142.log`。
+
 

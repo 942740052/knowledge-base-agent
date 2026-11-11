@@ -1,7 +1,7 @@
 # 测试计划说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.2（对齐项目 v1.28.1：§18–§26 覆盖 v1.23–v1.28.1 回归记录；当前全量 pytest 507 条 / 489 通过 / 18 跳过）
+> 版本：v1.3（对齐项目 v1.42.0：§18–§26 覆盖 v1.23–v1.28.1；§27 补 v1.41.0/v1.42.0 回归。**版本行只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**；当前全量 pytest 557 条 / 528 passed / 29 skipped）
 > 状态：撰写中（待评审）
 > 前置：详细设计说明书-lld.md
 
@@ -930,3 +930,34 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 | 一致性 | 同轮 `final.citations` vs 审计列逐字节一致 A 9/10、B 9/10（唯一差异为 clarify 的 `[]` vs `NULL`，两轮相同，属既有语义） |
 
 证据：`docs/审查-review/v1.28.1-user-timing/report.md`。
+
+---
+
+## 27 v1.41.0 / v1.42.0 回归补充（2026-11-12）
+
+> 口径声明：本节只回填 v1.41.0 与 v1.42.0 两版，**v1.29–v1.40 未逐条回填**，不得据此认为中间版本已全部补测。
+
+### 27.1 v1.41.0 发布授权统一
+
+- **范围**：发布授权收敛到唯一写入点 `src/document/visibility.py`（`should_publish` / `apply_visibility` / `is_published` / `publish_on_ingest` / `publish_sources`），四个入库入口统一走该层；策略清单为文件 `data/visibility-policy.json` 的 `unpublished` 列表（不入库）。
+- **用例**：
+  - 发布 → `doc_visibility` 出现 `role=employee` 行，检索可见；
+  - 撤回 → 该行删除，employee 检索不可见、admin 仍可见；
+  - 策略清单内 source 入库后不自动发布（草稿区）；
+  - 四个入库入口（`/api/docs` 上传 / 空间内上传 / 空间移入 / CLI `build`）行为一致（现有自动化见 `tests/test_visibility_unified.py`）。
+- **判据**：`doc_visibility` 中 `(source, role)` 唯一索引成立，同一 source 不出现重复 employee 行；发布态**仅由 employee 行是否存在**判定（表无 `published` 列）。
+
+### 27.2 v1.42.0 评测双口径
+
+- **范围**：`src/eval/metrics.py` 新增 `EvalItem.source`、`_judge` 返回 `strict_hit` / `strict_passed`、`EvalReport.strict_hit_rate` / `strict_items`、`strict_hit_rate(items, results)`，`print_report` 输出两列 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`；**官方 `passed` 判据未改**。
+- **用例**：
+  - v2 题集（89 题 = 67 正 + 22 负，无 `source` 标注）→ 严格列全 `NA`；
+  - 员工题集（138 正 + 16 负，有 `source`）→ 同时输出官方与严格两列，负向 16/16。
+- **实测（2026-11-12）**：
+  | 项 | 结果 |
+  |---|---|
+  | 全量 pytest | **528 passed / 29 skipped**（`logs/_diag/pytest_all_dual_v142.log`；29 skip 为未设 `E2E_BASE_URL` 时的 E2E） |
+  | v2 题集 | 官方正向 **67/67**、负向 **22/22**；严格 **NA**（题集无 `source`） |
+  | 员工题集 | 官方 **127/138（92.03%）**、严格 **126/138（91.30%）**、负向 **16/16** |
+  | H / L | H **10/10**、L **15/15**（L 历史存在 14–15/15 抖动，不宣称稳定满分） |
+- **已知遗留**：HTTP 层 `/api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层未透出 `strict_hit_rate`，仅在 `details[]` 内含 `strict_hit` / `strict_passed`；按现状登记为遗留，不改 API 契约。

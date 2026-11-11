@@ -1,9 +1,11 @@
 # 接口设计说明书（API）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.2（对齐项目 v1.28.1：补 v1.23–v1.28 新增接口——异步评测、分段计时观测、可答性判定链路）
+> 版本：v1.3（对齐项目 v1.42.0：v1.2 已补 v1.23–v1.28 新增接口——异步评测、分段计时观测、可答性判定链路；**本次只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**）
 > 状态：撰写中（待评审）
 > 前置：详细设计说明书-lld.md
+
+> **阅读提示（历史归档）**：§2–§4 中涉及 `pages/`、`src/web/*`、`bootstrap.*`、`st.*` 的段落是 Streamlit 时代（v0.4–v0.8）的历史记录，v1.2 起该形态已移除；**现行契约一律以 `/api/*`（FastAPI）为准**，历史段落不删不改。
 
 ---
 
@@ -572,7 +574,7 @@ python src/main.py build --remove 来源 --user boss       # 管理动作校验�
 | `/api/spaces` | GET | Bearer+admin（v1.9） | — | `[{key: shared\|private, name, desc, doc_count, chunk_count, section_count, updated_at, is_default}]` | 知识库空间统计 |
 | `/api/spaces/{key}/docs` | GET | Bearer+admin（v1.9） | key ∈ `shared`\|`private`，非此 400 | `[{source, name, ext, size, chunks, sections, visible, indexed_at}]`（shared=已授权员工可见；private=其余） | 空间内文档列表 |
 | `/api/spaces/{key}/docs` | POST | Bearer+admin（v1.9） | multipart `file` | `{added, chunks, source, visible}`；shared 上传后自动授权 employees，private 自动收回授权 | 空间内上传 |
-| `/api/spaces/{key}/docs/{source}/visibility` | POST/DELETE | Bearer+admin（v1.9） | — | `{visible}`；source 不在索引 404；POST=移入该空间，DELETE=移出该空间 | 空间授权移入/移出 |
+| `/api/spaces/{key}/docs/{source}/visibility` | POST/DELETE | Bearer+admin（v1.9，v1.41.0 语义收敛） | — | `{visible}`；source 不在索引 404；**v1.41.0 起：POST = 放入 `{key}` 空间、DELETE = 移出；`key=shared` 时 POST 即发布（写入 `doc_visibility` 的 `role=employee` 行）、DELETE 即撤回（删除该行，文档回草稿区），`key=private` 时相反**；写入统一经 `src/document/visibility.py`（`publish_on_ingest` / `apply_visibility`），参数路径为 `{key}/docs/{source:path}/visibility`（source 可含 `/`） | 发布 / 撤回 |
 | `/api/docs/{source}/detail` | GET | Bearer（v1.9） | — | `{source, name, ext, size, chunks, sections, visible, status, indexed_at, error}`；员工越权 404 | 文档详情面板 |
 | `/api/docs/{source}/file` | GET | Bearer+admin（v1.9） | — | 原文下载（`FileResponse`）；仅 `data_dir` 内文件，否则 404 | 文档下载 |
 | `/api/retrieval/defaults` | GET | Bearer（v1.9） | — | `{defaults: {retrieval_mode, top_k, hybrid_candidate_k, refuse_threshold, rerank_refuse_threshold, chat_temperature}, ranges, offline, mode_locked}`（与 `Config` 同源下发，前端不硬编码） | 检索参数面板默认值 |
@@ -847,13 +849,15 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | v1.22.0 | DELETE | `/api/eval-sets/{id}` | 删除；不存在 404 |
 | v1.22.0 | POST | `/api/eval-sets/import` | multipart：`file`（JSON 数组）+ 可选 `name` / `description`；超 `eval_import_max_bytes` 或非合法 JSON → 400 |
 | v1.22.0 | GET | `/api/eval-sets/{id}/export` | 下载 JSON 数组（字段 `question` / `expected_section` / `expect_refusal`），可直接供 CLI `eval --dataset` |
-| v1.22.0 | POST | `/api/eval-sets/{id}/run` | 触发评测；body 可选 `{kb_id}`（缺省默认库，库不存在 404）；返回 `{hit_rate, refusal_accuracy, total, details[]}` |
+| v1.22.0 | POST | `/api/eval-sets/{id}/run` | 触发评测；body 可选 `{kb_id}`（缺省默认库，库不存在 404）；返回 `{hit_rate, refusal_accuracy, total, details[]}`；**v1.42.0 起 `details[]` 每题追加 `strict_hit` / `strict_passed`，但响应顶层未透出 `strict_hit_rate`（遗留，契约未改）** |
 
 **条目结构**：`{question: string, expected_section: string, expect_refusal: boolean}`。
 
 **校验口径（400）**：名称为空 / > `eval_set_name_max_len`（默认 64）/ 与本集以外的评测集重名；`description` > 200；条目数 > `eval_set_max_items`（默认 200）；`question` 为空或 > `eval_question_max_len`（默认 500）；正向题（`expect_refusal=false`）`expected_section` 为空或 > 100；拒答题（`expect_refusal=true`）的 `expected_section` 非空。
 
-**评测明细 `details[]`**：`{question, expect_refusal, expected_section, metric, max_score, refused, passed}`，由 `eval.metrics.run_eval` 产出，结果不落库。
+**评测明细 `details[]`**：`{question, expect_refusal, expected_section, metric, max_score, refused, passed}`（v1.42.0 追加 `strict_hit` / `strict_passed`），由 `eval.metrics.run_eval` 产出，结果不落库。
+
+> **遗留登记（v1.42.0）**：严格口径当前只在 CLI 报告（`print_report` 两列 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`）与 `EvalReport.strict_hit_rate` 体现；HTTP 层 `/api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层均未返回 `strict_hit_rate`，仅 `details[]` 内含 strict 字段。**按现状登记，不新增接口、不改契约。**
 
 
 ### 10.6 v1.28.0 评测异步任务（FR-051）

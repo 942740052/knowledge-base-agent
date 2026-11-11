@@ -2,12 +2,13 @@
 
 空间是**业务域视图**而非独立向量库：物理上仍是同一 Chroma collection，
 仅以 `doc_visibility`（员工可见授权，FR-029）划分——
-  - shared  全员共享空间 = 已授权 employee 的 source（员工问答可直接引用）
-  - private 管理员专用空间 = 其余全部 source（仅 admin 可见）
+  - shared  企业共享库 = 已授权 employee 的 source（员工问答可直接引用）
+  - private 草稿区（未发布）= 其余全部 source（仅 admin 可见）
 
 端点：`GET /api/spaces` 两空间统计；`GET /api/spaces/{key}/docs` 空间内文档；
 `POST /api/spaces/{key}/docs` 空间内上传（按空间自动授权/收权）；
-`POST|DELETE /api/spaces/{key}/docs/{source}/visibility` 文档移入/移出空间。
+`POST|DELETE /api/spaces/{key}/docs/{source}/visibility` 发布 / 撤回（v1.41.0 语义，
+写入统一经 `document/visibility.py`，发布态 = `doc_visibility` 存在 employee 行）。
 """
 
 from datetime import datetime

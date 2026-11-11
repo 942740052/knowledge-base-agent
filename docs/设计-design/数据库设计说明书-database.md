@@ -1,7 +1,7 @@
 # 数据库设计说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.2（对齐项目 v1.28.1：表清单核对至 v1.22.0，补存储边界说明）
+> 版本：v1.3（对齐项目 v1.42.0：v1.2 已核对至 v1.22.0；**本次只回填 v1.41/v1.42 相关事实（表数 26、`writes`、`doc_visibility` 语义），v1.29–v1.40 未逐条回填**）
 > 状态：撰写中（待评审）
 > 前置：详细设计说明书-lld.md
 
@@ -89,6 +89,8 @@ chroma_db/
 | `role` | TEXT | NOT NULL CHECK(role IN ('admin','employee')) | 可见角色（FR-029） |
 
 > 检索入口按当前用户角色过滤 source 集合（`WHERE source IN (可见集合)` 或 Chroma where 条件），管理员默认全可见。
+>
+> **v1.41.0 语义补充（对齐实际表结构）**：本表**无 `published` 列**（实际列仅 `id` / `source` / `role`），**发布态 = 存在 `role='employee'` 行**——写入 employee 行即发布，删除即撤回（回到草稿区）。**发布态**写入统一经 `src/document/visibility.py`（`publish_on_ingest` / `apply_visibility`），API 层不直接写本表；角色授权 CLI（`user --grant/--revoke`）仍走 `db.set_visibility` / `db.remove_visibility`，属授权矩阵路径，与发布语义共用同一张表。**策略清单不入库**，存于文件 `data/visibility-policy.json` 的 `unpublished` 列表（`POLICY_FILENAME = "visibility-policy.json"`），入库时据此判断是否自动发布。
 
 #### session（会话）
 
@@ -277,10 +279,10 @@ CREATE TABLE IF NOT EXISTS eval_set (
 
 ## 5 v1.20–v1.28 存储说明（2026-11-06 核对）
 
-v1.20.0 之后至 v1.28.1 **无新增数据库表或列**——该阶段的可答性判定、查询改写、分段计时（FR-049/053）均为内存态/日志态观测，评测异步任务（FR-051）为进程内存储。现状核对（`app.db` 实际表清单，25 张含框架表）：
+v1.20.0 之后至 v1.28.1 **无新增数据库表或列**——该阶段的可答性判定、查询改写、分段计时（FR-049/053）均为内存态/日志态观测，评测异步任务（FR-051）为进程内存储。现状核对（`app.db` 实际表清单，v1.42.0 复核 `sqlite_master`）：**共 28 个 table 条目 = 业务表 23 张 + 框架表 3 张（即「26 张含框架表」）+ SQLite 内部表 2 张**（`sqlite_sequence` / `sqlite_stat1`，由 AUTOINCREMENT 与 `PRAGMA optimize` 自动产生，不计入业务表数）。
 
 - **业务表**：`user` / `doc_visibility` / `session` / `qa_record` / `folder` / `doc_meta` / `chunk` / `ingest_task` / `memory` / `wiki_page` / `wiki_edge` / `model_config` / `agent` / `message_usage` / `eval_set` / `knowledge_base` / `skill` / `automation` / `automation_run` / `notification` / `favorite` / `mcp_service` / `search_provider`（与 §3.1 清单一致）
-- **框架表**：`checkpoints` / `checkpoint_writes`（LangGraph SqliteSaver 自动管理）、`employee`（第三方依赖残留表，非业务表）
+- **框架表**：`checkpoints` / `writes`（LangGraph SqliteSaver 自动管理；**实际表名是 `writes`，不是 `checkpoint_writes`**）、`employee`（第三方依赖残留表，非业务表）
 - **观测数据不进库**：分段计时写 `logs/timing.jsonl`（一行一请求，含七段耗时、marks 关键时刻、phases 流尾阶段）；运行日志写 `logs/run.log`。二者均不落 SQLite，重启后日志保留、聚合由查询接口实时计算
 - **评测任务为进程内存储**（FR-051 已知边界）：`eval_task_max_workers=2` 线程池、TTL 24h 惰性清理、重启即丢失；评测集本体（`eval_set` 表）持久化不受影响
 
@@ -291,6 +293,8 @@ v1.20.0 之后至 v1.28.1 **无新增数据库表或列**——该阶段的可�
 ## 6 语料口径与索引重建（v1.31.1 书面定稿）
 
 > 本节把默认知识库 `kb_collection` 的**语料范围**从「按文件数推断」改为**书面定义**：哪些文件入库、哪些不入库、依据是什么，并给出可复核的路径级排除清单与可复制的重建步骤。口径结论：**124 个来源 / 2532 个分块**，不为凑「133 篇」而加入任何不该入库的文件。
+
+> **口径说明（勿改）**：本节 124 篇 / 2,532 块是 **`kb_collection` 主库单库**口径；三库合计为 **127 篇 / 2,540 块**（`kb_FAQ_hezk` 2 块 + `kb_clarify_demo` 6 块）。两套数字分别对应「主库语料范围」与「全量索引」，**不要互相替换**——把本节改成 127 / 2,540 会与 `kb_collection` 实际条数不符。
 
 ### 6.1 语料范围定义
 

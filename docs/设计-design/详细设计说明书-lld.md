@@ -1,7 +1,7 @@
 # 详细设计说明书（LLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.2（对齐项目 v1.28.1：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1）
+> 版本：v1.3（对齐项目 v1.42.0：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1；**§6.21/§6.22 只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**）
 > 状态：撰写中（待评审）
 > 前置：概要设计说明书-hld.md
 > 后置：数据库设计说明书-database.md / 接口设计说明书-api.md
@@ -926,8 +926,8 @@ frontend/
 
 | 空间 key | 名称 | 判定口径 |
 |---|---|---|
-| `shared` | 全员共享空间 | `get_visibility(db_path, 'employee')` 命中的 source（员工问答可见） |
-| `private` | 管理员专用空间 | 其余全部 source（仅 admin 可见） |
+| `shared` | 全员共享空间（v1.41.0 界面口径：企业共享库） | `get_visibility(db_path, 'employee')` 命中的 source（员工问答可见） |
+| `private` | 草稿区（未发布）（v1.41.0 改名，原「管理员专用空间」） | 其余全部 source（仅 admin 可见） |
 
 **2）后端新增（`src/api/spaces.py` 新模块 + `src/api/docs.py` 追加）**
 
@@ -935,12 +935,12 @@ frontend/
 |---|---|---|
 | `spaces.py::_doc_items` | `(cfg) -> list[dict]` | 全部已入库文档 → 空间视图条目：`list_sources` 的 source/chunks/sections 补 `name/ext/size/visible/status/indexed_at`（`list_doc_meta` 补状态，`get_visibility` 补授权，doc_meta 缺失时用文件 mtime 兜底） |
 | `spaces.py::_split_by_space` | `(items: list[dict], key: str) -> tuple[list[dict], list[dict]]` | 返回 (空间内 items, 另一空间 items)；`shared` 口径 = `visible is True`，`private` = 其余 |
-| `spaces.py::_apply_visibility` | `(cfg, source: str, key: str) -> bool` | 按空间落授权：`shared` → `set_visibility(source,'employee')` 返回 True；`private` → `remove_visibility` 返回 False |
+| `spaces.py::_apply_visibility` | `(cfg, source: str, key: str) -> bool` | 按空间落授权：`shared` → 经 `publish_on_ingest` / `apply_visibility`（`src/document/visibility.py`，v1.41.0 唯一写入点）写 employee 行并返回 True；`private` → 删除该行返回 False |
 | `GET /api/spaces` | `(user=require_admin) -> list[dict]` | 两空间统计 `{key, name, desc, doc_count, chunk_count, section_count, updated_at, is_default}`（chunk/section 求和，updated_at 取 doc_meta 最大 indexed_at） |
 | `GET /api/spaces/{key}/docs` | `(key, user=require_admin) -> list[dict]` | 空间内文档列表；key 非 shared/private → 400 |
-| `POST /api/spaces/{key}/docs` | `(key, file: UploadFile, user=require_admin)` | 复用 `docs._split_and_add` 入库 → `shared` 自动 `set_visibility(source,'employee')`，`private` 自动 `remove_visibility`；失败落 doc_meta/task 后原样抛 |
-| `POST /api/spaces/{key}/docs/{source}/visibility` | `(key, source, user=require_admin)` | 移入空间：shared → `set_visibility`，private → `remove_visibility`；source 不在索引 → 404 |
-| `DELETE /api/spaces/{key}/docs/{source}/visibility` | 同上 | 移出空间：shared → `remove_visibility`，private → `set_visibility` |
+| `POST /api/spaces/{key}/docs` | `(key, file: UploadFile, user=require_admin)` | 复用 `docs._split_and_add` 入库 → `_apply_visibility` → `publish_on_ingest(published=(key=='shared'))`（v1.41.0 唯一写入点；不再直接调 `set_visibility` / `remove_visibility`）；失败落 doc_meta/task 后原样抛 |
+| `POST /api/spaces/{key}/docs/{source}/visibility` | `(key, source, user=require_admin)` | 移入空间：`_apply_visibility` → `publish_on_ingest(published=(key=='shared'))`，即 shared 发布 / private 撤回；路径参数为 `{source:path}`（可含 `/`）；source 不在索引 → 404 |
+| `DELETE /api/spaces/{key}/docs/{source}/visibility` | 同上 | 移出空间：与移入相反（shared 撤回 / private 发布） |
 | `docs.py::doc_detail` | `GET /api/docs/{source}/detail` | `{source, name, ext, size, chunks, section_count, section_titles, visible, status, folder_id, indexed_at, error}`；可见性闸复用 `_visible_source_or_404`，employee 统一 `visible=True` |
 | `docs.py::doc_file` | `GET /api/docs/{source}/file` | admin 下载原文：`FileResponse`，路径限定 `data_dir` 内（绝对路径不存在时回退 `data_dir/<文件名>`），否则 404 |
 | `chat.py::_clean_params` | `(params: dict \| None) -> dict` | 检索参数白名单 + 范围校验：`retrieval_mode∈{hybrid,vector}`、`top_k 1-10`、`hybrid_candidate_k 4-16`、`refuse_threshold 0-1`、`rerank_refuse_threshold 0-1`、`chat_temperature 0-1`；**非白名单键 / 越界 → 400** |
@@ -3173,6 +3173,37 @@ def python_repl(code: str) -> str
 - 全量 pytest 回归 + 实跑：阶乘/素数/字符串反转三例。
 
 > 签名：ZCode（AI 会话）· 用户拍板记录：AskUserQuestion 未响应，按预置推荐方案 A 实施，2026-11-06。
+
+### 6.21 v1.41.0 发布授权统一（`src/document/visibility.py`）
+
+> 口径声明：本节只回填 v1.41.0，**v1.29–v1.40 未逐条回填**。
+
+| 函数（`src/document/visibility.py`） | 实际签名 | 职责 |
+|---|---|---|
+| `_norm` | `(source: str) -> str` | 反斜杠转 `/` 并去首尾空白，保证策略清单与 `doc_visibility` 的 source 匹配一致 |
+| `load_policy` | `(data_dir: str \| Path \| None) -> list[str]` | 读取 `data/visibility-policy.json`（`POLICY_FILENAME`）的 `unpublished` 列表；缺失/损坏 → 空列表（= 全部发布） |
+| `should_publish` | `(source: str, data_dir: str \| Path \| None) -> bool` | 精确 source 或 `目录/` 前缀命中 `unpublished` → False |
+| `apply_visibility` | `(db_path, source, published: bool = True, role: str = ROLE) -> bool` | **唯一写入点**：`True` 写 `doc_visibility(source, role)`，`False` 删该行；返回最终可见性 |
+| `is_published` | `(db_path, source, role: str = ROLE) -> bool` | 发布态判定 = `source ∈ get_visibility(db_path, role)`（表无 `published` 列） |
+| `publish_on_ingest` | `(db_path, source, data_dir=None, published: bool \| None = None) -> bool` | 入库后统一授权动作；`published=None` 时按策略判定，显式布尔则强制发布/撤回 |
+| `publish_sources` | `(db_path, sources: list[str], data_dir=None, published=None) -> dict[str, bool]` | 批量入库授权（CLI build 用），返回 `{source: 是否发布}` |
+
+- **端点语义**：`POST /api/spaces/{key}/docs/{source:path}/visibility` 把文档放入 `{key}` 空间，`DELETE` 从该空间移出；`spaces.py::_apply_visibility` 调 `publish_on_ingest(..., published=(key == "shared"))`——**`key=shared` 时 POST = 发布、DELETE = 撤回；`key=private` 时相反**。写入不直接操作表。
+- **`ROLE` 常量**：`ROLE = "employee"`，即授权行固定写 `role='employee'`。
+- **不改项**：`doc_visibility` 表结构（`id/source/role`）、检索三通道过滤、`rerank_refuse_threshold=0.39` 均不变。
+
+### 6.22 v1.42.0 评测双口径（`src/eval/metrics.py`）
+
+> 口径声明：本节只回填 v1.42.0，**v1.29–v1.40 未逐条回填**。
+
+| 元素 | 设计 |
+|---|---|
+| `EvalItem.source` | 条目新增来源标注字段；无 `source` 时严格口径记 `NA` |
+| `_judge` | 返回值在原有 `passed` 之外并列 `strict_hit` / `strict_passed`；**官方 `passed` 判据不变** |
+| `EvalReport.strict_hit_rate` / `strict_items` | 严格口径聚合，仅对可严格判定项统计，官方指标并行保留 |
+| `strict_hit_rate(items, results)` | 独立计算函数，供报告与脚本复用 |
+| `print_report` | 每题输出 `[官方 PASS/FAIL \| 严格 PASS/FAIL/NA]` 两列 |
+| 接口层 | `POST /api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层**未透出** `strict_hit_rate`，`details[]` 内已含 `strict_hit` / `strict_passed`；按现状登记为**遗留**，不改 API 契约 |
 
 ---
 

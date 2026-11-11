@@ -1,7 +1,7 @@
 # 需求规格说明书（SRS）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.2（对齐项目 v1.28.1：补 FR-043~053 增量需求、量化非功能指标、更新约束与假设）
+> 版本：v1.3（对齐项目 v1.42.0：v1.2 已补 FR-043~053 增量需求、量化非功能指标、更新约束与假设；**本次只回填 v1.41/v1.42 的口径注记，v1.29–v1.40 未逐条回填**）
 > 状态：撰写中（待评审）
 > 前置：功能清单-functional-list.xlsx（42 项，已建立）
 > 后置：功能规格说明书-functional-spec.md
@@ -138,6 +138,8 @@
 | FR-036 | 知识库空间 | 低 |
 | FR-037 | 日志管理 | 低 |
 
+> 注记（v1.41.0）：FR-036 的界面口径更名为「知识库发布 / 企业共享库 / 草稿区」，`private` 即草稿区（未发布），原「管理员专用空间」表述作废；发布 / 撤回走 `POST|DELETE /api/spaces/{key}/docs/{source}/visibility`，写入统一经 `src/document/visibility.py`。
+
 ### 3.8 评测与优化（FR-038 ~ FR-042）
 
 | 编号 | 功能 | 优先级 |
@@ -147,6 +149,8 @@
 | FR-040 | 检索效果评测 | 中 |
 | FR-041 | 幻觉治理验证 | 中 |
 | FR-042 | 参数调优 | 中 |
+
+> 注记（v1.42.0）：FR-040 在官方 `passed` 之外**并列**严格口径 `strict_hit` / `strict_passed` 与 `EvalReport.strict_hit_rate`；官方判据不变，严格口径不替代官方指标。无 `source` 标注的题集（如 v2）严格列记 `NA`。HTTP 接口层顶层未透出严格率，按现状登记为遗留。
 
 #### 3.8.1 FR-039 评测集管理（v1.22.0 细化）
 
@@ -235,7 +239,7 @@
 ### 4.4 可维护性
 - 模块分层清晰（document/retrieval/qa/guard/agent/eval/utils/db/auth/api/frontend + obs/automation/wiki）
 - 参数集中配置，调优无需改代码（FR-035）；启动期校验非法值（FR-050）
-- pytest 507 条用例（489 通过、18 跳过）；GitHub Actions CI（FR-052）
+- pytest 557 条用例（528 passed / 29 skipped，v1.42.0 实测）；GitHub Actions CI（FR-052）
 - 结构化日志 + 分段计时 + 请求 ID，故障可定位到段（FR-049/053）
 
 ### 4.5 可靠性与容错
