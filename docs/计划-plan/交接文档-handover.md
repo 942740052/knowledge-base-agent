@@ -4040,6 +4040,7 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 - `src/eval/metrics.py`：`_judge` 新增并列字段 `strict_hit`（topK 是否含「item.source 同节」块）与 `strict_passed`（未拒答 且 strict_hit）；`EvalReport` 新增 `strict_hit_rate` / `strict_items`；`print_report` 每行改为 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`，文末单列「官方过/严格挂」「官方挂/严格中」。**官方 `passed` 的计算逻辑一个字未改**。
 - `src/eval/dataset.py`：`EvalItem` 增 `source` 字段（`row.get("source", "")`）；题集无该字段时严格口径记 `None`（NA），不计入分母。
 - 实测（2026-11-12，同一天重跑）：员工官方 **127/138**、严格 **126/138**（差 1 道：经验文档模板「五、关联资源」跨文档同名节假通过）；口径不一致还有 5 道「官方挂/严格中」，均被 `by='answerability'` 拦下（检索已含本 source 同节）。v2 正向 **67/67**，但题集无 `source` 标注 → 严格口径 **67 题 NA**，不可判定；H **10/10**、L **15/15**，两口径等价。
+- **后续（2026-11-12，补标注后）**：`data/eval_dataset_v2.json` 的 **67 道正向题**已按索引真实字符串回填 `source`（未改题干 / `expected_section` / 阈值 / 判据；22 道负向题不动）。校验 67/67 的 `(source, expected_section)` 对均存在于 `kb_collection`，0 个 source 不存在。复跑：官方 **67/67 + 22/22**（与补标注前一致，证明标注未影响官方判据）、严格 **67/67**、口径不一致 **0** 道；负向题无 `source` 语义，不进入严格分母。证据：`logs/_diag/eval_v2_after_source.log`、`logs/_diag/v2_fill_source.txt`。
 - 指标卡见 `docs/计划-plan/指标卡-metrics-card.md`（所有数字带来源）。
 
 **证据**：`logs/_diag/template_recall_diag.txt`、`template_rank_diag.txt`、`template_fix_sim.txt`、`stability_template_prefix.txt`、`emp_baseline_result.json`（改动前备份 `emp_baseline_result_before_v142.json`）、`emp_baseline_dual_v142.log`、`eval_v2_dual_v142.log`、`eval_h_dual_v142.log`、`eval_l_dual_v142.log`、`pytest_all_dual_v142.log`（均在 gitignore 的 `logs/_diag/`，未提交）。

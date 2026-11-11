@@ -21,7 +21,7 @@
 | 员工题集 拒答正确率 | **16 / 16 = 100%** | 官方 | 同上 |
 | 管理员 v2 正向 | **67 / 67 = 100%** | 官方 | `logs/_diag/eval_v2_dual_v142.log`（`python src/main.py eval --dataset data/eval_dataset_v2.json`） |
 | 管理员 v2 负向 | **22 / 22 = 100%** | 官方 | 同上 |
-| 管理员 v2 严格 | **67 题 NA（不可判定）** | 严格 | 同上：`data/eval_dataset_v2.json` 无 `source` 标注，报告行显示 `严格 NA` |
+| 管理员 v2 正向严格命中率 | **67 / 67 = 100%** | 严格 | `logs/_diag/eval_v2_after_source.log`（2026-11-12 补 `source` 后实跑；分母为 67 道正向题） |
 | H 硬负例 拒答正确率 | **10 / 10 = 100%** | 官方 | `logs/_diag/eval_h_dual_v142.log`（`data/eval_dataset_h_v1.json`） |
 | L 长尾负例 拒答正确率 | **15 / 15 = 100%** | 官方 | `logs/_diag/eval_l_dual_v142.log`（`data/eval_dataset_l_v1.json`） |
 | 单元测试 | **528 passed / 29 skipped** | — | `logs/_diag/pytest_all_dual_v142.log`（v1.42.0 双口径改动后全量 `pytest -q`） |
@@ -45,9 +45,9 @@ L 项历史区间为 **14–15 / 15**（v1.40.1 交接已注明 L9 抖动），�
 
 Agent 定义模板题三次最低 rerank 分 **0.4029**，阈值 **0.39**，余量 **+0.0129**；比改动前的 0.4066 更薄。任何影响候选池（`hybrid_candidate_k` / `RERANK_CANDIDATE_FACTOR`）或重排模型的改动都必须重跑该题。来源：`stability_template_prefix.txt`。
 
-### 3.4 v2 严格口径不可判定
+### 3.4 v2 严格口径：补 `source` 后由 NA 转实跑
 
-v2 题集（67 正 + 22 负）无 `source` 标注，严格口径对 67 道正向题输出 NA。若需要 v2 严格数，必须先补标注（本轮硬约束禁止改题集），**不得用推算值替代**。
+v2 题集（67 正 + 22 负）的 67 道正向题已于 2026-11-12 回填 `source`（逐题对照索引真实 source 字符串，不许按文件名近似），补后严格口径**实跑 67 / 67 = 100%**，官方口径同时复跑为 **67 / 67 + 22 / 22**（与补标注前一致）。22 道负向题无答案来源、不标 `source`，仍不进入严格口径（分母仅 67 道正向题），报告中负向行沿用官方拒答判定。补标注的逐项记录见 §7。
 
 ## 4. 已知弱点（必须与成绩一起引用）
 
@@ -69,9 +69,22 @@ v2 题集（67 正 + 22 负）无 `source` 标注，严格口径对 67 道正向
 | 文件 | 内容 |
 |---|---|
 | `emp_baseline_dual_v142.log` / `emp_baseline_result.json` | 员工 154 题双口径逐题明细与汇总 |
-| `eval_v2_dual_v142.log` | 管理员 v2 89 题双口径 |
+| `eval_v2_dual_v142.log` | 管理员 v2 89 题双口径（补 `source` 前的 NA 快照） |
+| `eval_v2_after_source.log` | 管理员 v2 补 `source` 后复跑（官方 67/67 + 22/22，严格 67/67） |
 | `eval_h_dual_v142.log` / `eval_l_dual_v142.log` | H 10 / L 15 双口径 |
 | `pytest_all_dual_v142.log` | 全量单测 |
 | `stability_template_prefix.txt` | 两道模板题各 3 次重排分数与名次 |
 | `template_recall_diag.txt` / `template_rank_diag.txt` / `template_fix_sim.txt` | 模板召回诊断、全量通道名次、方案模拟 |
 | `emp_baseline_result_before_v142.json` | 改动前员工基线（用于 125→127 逐题对比） |
+
+## 7. v2 题集 source 标注记录（2026-11-12）
+
+| 项 | 内容 |
+|---|---|
+| 范围 | `data/eval_dataset_v2.json` 的 **67 道正向题**；22 道负向题未动（无答案来源，不标 `source`） |
+| 标注依据 | 直接读 `kb_collection` 的 `metadata.source` / `metadata.section`，只填索引里真实存在的字符串；**未改题干、未改 `expected_section`、未动阈值与判据** |
+| 分布 | `AI产品知识库.md` 41 题、`简历写作规范-resume-writing-standard.md` 24 题、`产品发布说明.txt` 2 题（「正文」节） |
+| 校验 | 67 / 67 的 `(source, expected_section)` 对均存在于当前索引块元数据；source 字符串 0 个不存在、0 个按文件名近似 |
+| 同名节处理 | 「一、背景」「四、踩坑记录」「五、关联资源」「迭代记录」「正文」在多篇文档同名；按题目实际所问的文档取 source（简历题取简历写作规范、发布说明题取 TXT 样例），不靠文件名相似度猜 |
+| 复跑结果 | 官方 **67 / 67 + 22 / 22**（与补标注前完全一致 → 标注未影响官方判据）、严格 **67 / 67**；口径不一致 **0** 道 |
+| 来源 | `logs/_diag/eval_v2_after_source.log`；校验与回填输出 `logs/_diag/v2_fill_source.txt` |
