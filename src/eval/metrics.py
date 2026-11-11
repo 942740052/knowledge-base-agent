@@ -31,9 +31,9 @@ from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 class EvalReport:
     """评测报告（FR-040）。"""
 
-    hit_rate: float = 0.0                 # 正向题命中率（官方口径，仅比对 section）
+    hit_rate: float = 0.0                 # 正向题命中率（宽松判据，仅比对 section）
     strict_hit_rate: float = 0.0          # 正向题严格命中率（v1.42.0：source + section 双命中）
-    strict_items: int = 0                 # 参与严格口径统计的正向题数（题集无 source 标注的不计）
+    strict_items: int = 0                 # 参与严格判据统计的正向题数（题集无 source 标注的不计）
     refusal_accuracy: float = 0.0         # 拒答题正确率
     total: int = 0                        # 总题数
     details: list = field(default_factory=list)  # 逐题明细
@@ -45,7 +45,7 @@ class EvalReport:
     def summary(self) -> str:
         base = (
             f"评测报告：共 {self.total} 题 | "
-            f"正向命中率 {self.hit_rate:.2%}（官方口径，仅比对 section；目标 ≥ 75%） | "
+            f"正向命中率 {self.hit_rate:.2%}（宽松判据，仅比对 section；目标 ≥ 75%） | "
             f"拒答正确率 {self.refusal_accuracy:.2%}"
         )
         if self.strict_items:
@@ -132,14 +132,14 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
         if _tr is not None:
             _tr.add("answerability", (time.perf_counter() - _t_ans) * 1000)
 
-    # v1.42.0 严格口径（并列指标，不替换官方 passed）：官方判据只比对 section
-    # 名，跨文档同节名会假通过；严格口径要求 topK 里同时命中 item.source 与
+    # v1.42.0 严格判据（并列指标，不替换宽松判据 passed）：宽松判据只比对 section
+    # 名，跨文档同节名会假通过；严格判据要求 topK 里同时命中 item.source 与
     # expected_section。题集未标注 source 的正向题记为 None（不可判定）。
     strict_hit = None       # topK 是否含「本 source 同节」块
-    strict_passed = None    # 严格口径是否通过（未拒答 且 strict_hit）
+    strict_passed = None    # 严格判据是否通过（未拒答 且 strict_hit）
     if item.expect_refusal:
         ok = refused  # 拒答题：系统拒答 = 正确
-        strict_passed = ok  # 拒答题无文档命中概念，严格口径与官方一致
+        strict_passed = ok  # 拒答题无文档命中概念，严格判据与宽松判据一致
     else:
         # 正向题：未拒答 且 topK 的 section 集合含预期节标题
         hit_section = any(
@@ -164,7 +164,7 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
         "refused": refused,
         "refuse_signal": refuse_signal,   # v1.24.0 多信号审计：by=score/scope_miss/none…
         "passed": ok,
-        # v1.42.0 严格口径（并列指标）：None = 题集无 source 标注 / 拒答题不适用
+        # v1.42.0 严格判据（并列指标）：None = 题集无 source 标注 / 拒答题不适用
         "strict_hit": strict_hit,
         "strict_passed": strict_passed,
         # v1.22.1 候选覆盖率：检索 topN 里是否含必需块（召回视角）
@@ -260,7 +260,7 @@ def run_eval(items: list[EvalItem], collection, config,
 def print_report(report: EvalReport) -> None:
     """命中率报告输出（FR-040 验收：输出命中率报告）。
 
-    v1.42.0：每行并列两个口径——官方（仅 section，历史可比）/ 严格
+    v1.42.0：每行并列两个口径——宽松判据（仅 section，历史可比）/ 严格判据
     （source + section 双命中）；文末单列两口径不一致的题。
     """
     print(report.summary())
@@ -280,7 +280,7 @@ def print_report(report: EvalReport) -> None:
                 f"（保留 {usable.get('kept')}/{usable.get('candidates')}）"
             )
         print(
-            f"[官方 {mark} | 严格 {strict_mark}] {tag} | "
+            f"[宽松判据 {mark} | 严格判据 {strict_mark}] {tag} | "
             f"口径 {d['metric']} 最高分 {d['max_score']:.4f} | "
             f"{'已拒答' if d['refused'] else '未拒答'}{cov_note} | {d['question']}"
         )
@@ -290,9 +290,9 @@ def print_report(report: EvalReport) -> None:
     false_fail = [d for d in report.details
                   if not d["passed"] and d.get("strict_hit") is True]
     print("-" * 72)
-    print(f"口径不一致：官方过/严格挂 {len(false_pass)} 道 | 官方挂/严格中 {len(false_fail)} 道")
+    print(f"口径不一致：宽松判据过/严格判据挂 {len(false_pass)} 道 | 宽松判据挂/严格判据中 {len(false_fail)} 道")
     for d in false_pass:
-        print(f"  [官方过/严格挂] {d['question']} | 期望节 {d['expected_section']}")
+        print(f"  [宽松判据过/严格判据挂] {d['question']} | 期望节 {d['expected_section']}")
     for d in false_fail:
-        print(f"  [官方挂/严格中] {d['question']} | 期望节 {d['expected_section']}"
+        print(f"  [宽松判据挂/严格判据中] {d['question']} | 期望节 {d['expected_section']}"
               f" | 拒答={d['refused']} | {d.get('refuse_signal')}")
