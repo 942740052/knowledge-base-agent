@@ -3964,6 +3964,33 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 2. `INCREMENTAL` 模式下回收要靠 `PRAGMA incremental_vacuum(N)` 或脚本/定时任务触发。**当前服务与脚本都没有任何定时触发**，所以**不配置定时就不会自动回收**：删除后文件不会自己变小，只是空闲页记进 freelist 供下次复用。
 3. 开关存在库文件 header 里，不读环境变量；**换库 / 新建库 / 换机器要重新执行一次** `--enable-auto-vacuum`。默认配置下 `app.db` 仍是无限增长的（见 §0.1），auto_vacuum 只解决「空间复用/回收」，不解决「数据量增长」。
 
+### 78.8 发布授权统一与授权层对账（2026-11-11，随 v1.41.0 提交）
+
+> 定性：**根因修复 + 授权层对账**，不改判定 / 阈值 0.39 / 检索参数 / 题面 / 标注 / 生成内容，不删语料、不删测试。
+
+**问题**：发布态（员工是否可见）此前散落在三条写入路径各自实现——上传接口、CLI `build`、空间移入移出——判据不一致，导致「索引里有的文档未必有授权、有授权的未必在索引里」，员工侧可见范围无法解释。
+
+**修法（唯一写入点）**：
+
+1. 新增 `src/document/visibility.py` 作为**唯一授权写入点**：`apply_visibility`（True → `set_visibility`，False → `remove_visibility`）、`publish_on_ingest`（`published=None` 时跟随策略清单）、`publish_sources`、`should_publish`（精确匹配或 `目录/` 前缀）、`load_policy`（读 `data/visibility-policy.json`）。
+2. `data/visibility-policy.json`：`default: published` + 20 条 `unpublished`；求职目录以**前缀**形式登记 `经验仓库/01-文档-docs/求职-job-hunting/`（覆盖未入索引的同名副本，防止 `build --rebuild` 重复入库）。
+3. `src/api/docs.py`：上传入库后统一 `publish_on_ingest`，返回体含 `visible`；`published` 表单参数改为 `str | None`（`bool | None = Form(None)` 缺失时会被 pydantic 变成 `False`）。
+4. `src/api/spaces.py`：移入 / 移出统一走 `_apply_visibility` → `publish_on_ingest`；空间文案改为「企业共享库」/「草稿区」。
+5. `src/main.py`：CLI `build` 的 `--add` 与全量分支均调用 `_publish_after_build`（先 `init_db`），新增 `--draft`（`published=False`）。
+6. 前端 `SpaceDetailView.vue` 的 `toggleVisibility` 修复：草稿区「发布到共享库」原先请求 `/spaces/private/{source}/visibility`，后端按 private 落成**未发布**（实测 `200 {"visible": false}` 且 `doc_visibility` 无记录）；改为统一请求 `/spaces/shared/...`，`POST` = 发布、`DELETE` = 撤回。
+
+**对账结果（实测）**：
+
+- 索引共 **127 篇 / 2,540 块**（`kb_collection` 2,532 + `kb_FAQ_hezk` 2 + `kb_clarify_demo` 6）。
+- 发布态：**已发布 107 篇 / 2,164 块**；**未发布 20 篇 / 376 块**。
+- `doc_visibility` 清理幽灵后 **109 → 107 行**，与索引 source **完全对齐**：缺授权 0 篇、幽灵 0 条、重复 0 条、非 employee 角色 0 条。
+- 开关闭环实测（真实路由 + 真实库/索引，样本 `简历写作规范-resume-writing-standard.md`）：旧 private 路径 `visible: false` 且 DB 无记录（Bug 复现）→ `POST shared` → `visible: true` 且员工检索 top5 命中该文档 2 条 → `DELETE shared` → `visible: false` 且 top5 立即消失 → 结束恢复原状。
+- 员工侧基线（进程内 monkeypatch 注入 `visible`）：**v2 44/67 正 + 22/22 负**、H 10/10、L 15/15；**23 道失败全部与简历规范相关，1:1 对应 24 道失效题**（其中「五、关联资源」为假通过——命中另一文档同名节）；非简历题 43/43；H06 为口径冲突题，剔除后 9/9。管理员口径 v2 仍 67/67 + 22/22。
+
+**回归**：`tests/test_visibility_unified.py` 5 passed；全量 pytest **525 passed / 29 skipped**（465.55 s）；前端 `npm run build` 通过（仅 chunk 体积告警）。
+
+**证据**：`logs/_diag/`（`reconcile.json`、`reconcile*.log`、`live_toggle.json`、`visibility_backup_20261111_162011.json` 等，均 gitignore，未提交）。
+
 
 
 

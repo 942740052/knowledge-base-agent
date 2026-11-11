@@ -1,18 +1,18 @@
 <template>
-  <!-- 空间详情 v1.9：某空间内的文档管理（列表 / 上传 / 移入移出 / 详情 / 下载） -->
+  <!-- 发布区详情 v1.41.0：已发布 / 未发布文档的发布管理（列表 / 上传 / 发布与转草稿 / 详情 / 下载） -->
   <div class="sd-page">
     <PageHeader
       :icon="key === 'shared' ? 'folder-open' : 'folder'"
-      :title="space?.name || '知识库空间'"
-      :sub="space?.desc || '按业务域隔离文档与检索范围'"
+      :title="space?.name || '知识库发布区'"
+      :sub="space?.desc || '同一向量库的已发布 / 未发布状态视图'"
     >
       <template #actions>
         <button type="button" class="sd-btn is-ghost" @click="router.push('/admin/spaces')">
-          ← 返回空间
+          ← 返回发布区
         </button>
         <button type="button" class="sd-btn is-primary" :disabled="uploading" @click="pickFile">
           <AppIcon name="upload" :size="14" />
-          <span>{{ uploading ? '入库中…' : '上传到本空间' }}</span>
+          <span>{{ uploading ? '入库中…' : '上传到此区' }}</span>
         </button>
         <input
           ref="fileInput" type="file" class="sd-file" accept=".md,.txt,.pdf,.docx"
@@ -75,23 +75,23 @@
             <div class="sd-cell is-mono">{{ r.chunks }}</div>
             <div>
               <span class="sd-badge" :class="r.visible ? 'is-on' : 'is-off'">
-                {{ r.visible ? '员工可见' : '仅管理员' }}
+                {{ r.visible ? '已发布' : '草稿' }}
               </span>
             </div>
             <div class="sd-actions" @click.stop>
               <a href="javascript:void(0)" class="sd-act" @click="openDetail(r)">详情</a>
               <a href="javascript:void(0)" class="sd-act" @click="download(r)">下载</a>
               <a href="javascript:void(0)" class="sd-act" @click="toggleVisibility(r)">
-                {{ key === 'shared' ? '移至专用' : '移至共享' }}
+                {{ key === 'shared' ? '转为草稿' : '发布到共享库' }}
               </a>
             </div>
           </div>
           <div v-if="!filtered.length" class="sd-empty">
-            {{ rows.length ? '没有匹配的文档' : '本空间还没有文档，可点击右上角上传' }}
+            {{ rows.length ? '没有匹配的文档' : '本区还没有文档，可点击右上角上传' }}
           </div>
         </div>
         <div class="sd-note">
-          空间只是授权口径的文档视图：共享空间文档员工问答可直接引用，专用空间文档仅管理员可见
+          两区是同一向量库的状态视图：企业共享库文档员工问答可直接引用；草稿区不参与员工检索，也没有独立问答入口
         </div>
       </div>
 
@@ -105,7 +105,7 @@
         <div class="sd-kv"><span>体积</span><b>{{ sizeText(detail.size) }}</b></div>
         <div class="sd-kv"><span>切块</span><b>{{ detail.chunks }}</b></div>
         <div class="sd-kv"><span>状态</span><b>{{ statusLabel(detail.status) }}</b></div>
-        <div class="sd-kv"><span>授权</span><b>{{ detail.visible ? '员工可见' : '仅管理员' }}</b></div>
+        <div class="sd-kv"><span>发布状态</span><b>{{ detail.visible ? '已发布' : '草稿' }}</b></div>
         <div class="sd-kv"><span>索引时间</span><b>{{ detail.indexed_at || '—' }}</b></div>
         <p v-if="detail.error" class="sd-detail-err">{{ detail.error }}</p>
         <!-- v1.11：AI 摘要与标签（入库后台生成，未生成为空则整块隐藏） -->
@@ -203,7 +203,7 @@ async function load() {
     rows.value = docs || []
     detail.value = null
   } catch (e) {
-    ElMessage.error((e as Error).message || '空间文档加载失败')
+    ElMessage.error((e as Error).message || '发布区文档加载失败')
   }
 }
 
@@ -223,7 +223,7 @@ async function onUpload(e: Event) {
     const { data } = await api.post(`/spaces/${key.value}/docs`, fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
-    ElMessage.success(`已入库：${data.chunks} 块${data.visible ? '，员工可直接引用' : '，仅管理员可见'}`)
+    ElMessage.success(`已入库：${data.chunks} 块${data.visible ? '，已发布，员工可直接检索' : '，草稿，员工不可见'}`)
     // 通知 Trae 办公室：文档宝联动真实入库事件
     window.dispatchEvent(new CustomEvent('zhiku:doc-ingested', { detail: { name: f.name, chunks: data.chunks } }))
     load()
@@ -244,12 +244,13 @@ async function openDetail(r: SpaceDoc) {
 }
 
 async function toggleVisibility(r: SpaceDoc) {
-  const path = `/spaces/${key.value}/docs/${encodeURIComponent(r.source)}/visibility`
+  // 发布/撤回都作用在「企业共享库」一侧：POST = 发布，DELETE = 撤回。
+  // v1.42.0：此前按当前区拼路径，草稿区点“发布”会 POST 到 /spaces/private/…，
+  // 后端按 private 语义落成未发布，按钮实际不生效。
+  const path = `/spaces/shared/docs/${encodeURIComponent(r.source)}/visibility`
   try {
-    const { data } = key.value === 'shared'
-      ? await api.delete(path)
-      : await api.post(path)
-    ElMessage.success(data.visible ? '已移至共享空间，员工可见' : '已移至专用空间，仅管理员可见')
+    const { data } = r.visible ? await api.delete(path) : await api.post(path)
+    ElMessage.success(data.visible ? '已发布，员工可直接检索' : '已转为草稿，员工不可见')
     load()
   } catch {
     /* 拦截器已提示 */

@@ -52,6 +52,27 @@ def _init_logs(cfg) -> None:
         get_logger(name, cfg.log_file_abs)
 
 
+def _publish_after_build(cfg, chunks, args) -> None:
+    """入库后统一发布（v1.41.0）：默认发布到员工共享池，`--draft` 本次不发布。
+
+    发布策略清单（data/visibility-policy.json）中的个人材料 / 草稿即使
+    全量重建也不会被重新公开。
+    """
+    from db import init_db
+    from document.visibility import publish_sources
+
+    init_db(cfg.db_path_abs)  # 发布授权写 doc_visibility，老库/新库都先幂等补表
+    sources = sorted({str((c.metadata or {}).get("source") or "") for c in chunks})
+    sources = [s for s in sources if s]
+    if not sources:
+        return
+    result = publish_sources(cfg.db_path_abs, sources, cfg.data_dir_abs,
+                             published=False if args.draft else None)
+    n = sum(1 for v in result.values() if v)
+    print(f"[build] 发布授权：{n}/{len(sources)} 份进入员工共享池"
+          f"（其余按发布策略清单保持未发布）")
+
+
 def cmd_build(cfg, args, user: dict | None = None) -> None:
     """build 模式：文档入库与管理（FR-005 全量 / FR-006 增量 / FR-007 删除 / FR-008 列表）。
 
@@ -140,10 +161,12 @@ def cmd_build(cfg, args, user: dict | None = None) -> None:
             f"新文档 {len(result['created'])} 份：{', '.join(Path(s).name for s in result['created']) or '无'}）"
             f" | 向量化：{mode}"
         )
+        _publish_after_build(cfg, chunks, args)
         return
     build_index(chunks, embedder, cfg.collection_name, cfg.persist_dir_abs)
     mode = "离线自检（哈希向量器）" if cfg.offline else "bge-m3（1024 维）"
     print(f"[build] 入库完成：{len(chunks)} 块 | 向量化：{mode}")
+    _publish_after_build(cfg, chunks, args)
 
 
 def cmd_chat(cfg, thread_id: str, user: dict | None = None) -> None:
@@ -413,6 +436,9 @@ def main() -> None:
                         help="build 模式：删除指定来源的全部片段（文件名或完整 source，FR-007）")
     parser.add_argument("--list-sources", action="store_true",
                         help="build 模式：列出已入库文档（来源/块数/节标题，FR-008）")
+    parser.add_argument("--draft", action="store_true",
+                        help="build 模式：本次入库不发布到员工共享池（仅管理员可见；"
+                             "缺省入库即发布，v1.41.0）")
     parser.add_argument("--thread-id", default=None,
                         help="chat 模式会话 ID（FR-023 隔离；复用 ID 可续聊/恢复会话，"
                              "缺省随机生成）；sessions 模式指定则查该会话明细")

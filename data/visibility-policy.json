@@ -1,0 +1,24 @@
+{
+  "_readme": "文档发布策略（v1.41.0）：unpublished 中的 source（相对 data/ 的 posix 路径，或目录前缀）不发布到员工共享池；未列出的来源入库即发布。修改后重跑 build 即生效。",
+  "default": "published",
+  "unpublished": [
+    "经验仓库/01-文档-docs/求职-job-hunting/",
+    "经验仓库/04-模板-templates/简历模板-resume-template.md",
+    "经验仓库/04-模板-templates/面试准备Checklist模板-interview-checklist-template.md",
+    "经验仓库/04-模板-templates/求职进度追踪表模板-job-tracking-template.md",
+    "经验仓库/04-模板-templates/Offer对比分析表模板-offer-comparison-template.md",
+    "经验仓库/02-Agents-agents/Offer分析Agent-offer-analyst-agent.md",
+    "经验仓库/02-Agents-agents/求职编排Agent-job-hunting-orchestrator-agent.md",
+    "经验仓库/02-Agents-agents/简历优化Agent-resume-optimizer-agent.md",
+    "经验仓库/02-Agents-agents/面试准备Agent-interview-prep-agent.md",
+    "简历写作规范-resume-writing-standard.md",
+    "经验仓库/随笔经验.txt",
+    "tests/fixtures/clarify/上海住宿标准-构造样本.md",
+    "tests/fixtures/clarify/北京住宿标准-构造样本.md",
+    "经验仓库/AGENTS.md",
+    "经验仓库/README.md",
+    "经验仓库/索引-index.md",
+    "经验仓库/01-文档-docs/通用开发-task-dev/Flash游戏复刻-资源考古与外围界面移植-flash-remake-archaeology.md",
+    "经验仓库/01-文档-docs/AI大模型竞赛-ai-model-competition/AI大模型创新应用大赛项目经验-ai-model-competition-experience.md"
+  ]
+}

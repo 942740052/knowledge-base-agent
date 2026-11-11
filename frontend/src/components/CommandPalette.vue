@@ -70,7 +70,7 @@ const commands = computed<Command[]>(() => {
       { id: 'admin-docs', label: '文档管理', icon: 'file-text', hint: '管理', to: '/admin/docs' },
       { id: 'admin-tasks', label: '任务中心', icon: 'clock', hint: '管理', to: '/admin/tasks' },
       { id: 'admin-users', label: '用户与权限', icon: 'users', hint: '管理', to: '/admin/users' },
-      { id: 'admin-spaces', label: '知识库空间', icon: 'folder-open', hint: '管理', to: '/admin/spaces' },
+      { id: 'admin-spaces', label: '知识库发布', icon: 'folder-open', hint: '管理', to: '/admin/spaces' },
       { id: 'admin-logs', label: '运行日志', icon: 'scroll-text', hint: '管理', to: '/admin/logs' },
       { id: 'toolbox', label: '工具箱', icon: 'wrench', hint: 'MCP 服务 / 技能 / 评测集', to: '/toolbox' },
       { id: 'models', label: '模型目录', icon: 'cpu', hint: '管理', to: '/models' },

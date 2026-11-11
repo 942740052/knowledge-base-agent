@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user, require_admin
 from config import get_embedder
+from document.visibility import apply_visibility, is_published, publish_on_ingest
 from db import (
     clear_doc_enrich,
     create_folder,
@@ -308,12 +309,15 @@ def _reindex_one(cfg, req_source: str, task_id: int, kb: dict | None = None) -> 
     if not path.exists():
         path = Path(cfg.data_dir_abs) / Path(req_source).name
     key = _source_key(cfg, path)
+    # v1.41.0：重索引不改发布状态——沿用重索引前的可见性（老绝对路径键也认）
+    was_published = is_published(cfg.db_path_abs, key) or is_published(cfg.db_path_abs, req_source)
     try:
         if not path.exists():
             raise FileNotFoundError(f"源文件不存在：{path}")
         chunks = _split_and_add(cfg, str(path), stages, kb=kb)
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, key, "indexed", chunk_count=len(chunks))
+        apply_visibility(cfg.db_path_abs, key, was_published)
         if kb:
             from db import set_doc_kb
             set_doc_kb(cfg.db_path_abs, key, kb["id"])
@@ -361,7 +365,15 @@ def list_docs(kb_id: int | None = None, user: dict = Depends(get_current_user)):
 
 @router.post("")
 def upload(file: UploadFile, background: BackgroundTasks,
-           kb_id: int = Form(default=0), user: dict = Depends(require_admin)):
+           kb_id: int = Form(default=0),
+           published: str | None = Form(default=None),
+           user: dict = Depends(require_admin)):
+    """上传入库（admin）。
+
+    v1.41.0：入库后经统一发布点写授权——默认发布到员工共享池
+    （published 缺省 = 跟随 data/visibility-policy.json），管理员可显式
+    `published=false` 暂不公开。
+    """
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容：chunk.questions / doc_meta.summary 等列幂等补齐
     from db import get_kb, set_doc_kb
@@ -394,7 +406,10 @@ def upload(file: UploadFile, background: BackgroundTasks,
     # BackgroundTasks，响应返回时已收口）
     if not cfg.offline and cfg.doc_meta_enrich:
         background.add_task(_enrich_doc_meta, cfg, key)
-    return {"added": len(chunks), "chunks": len(chunks)}
+    # v1.41.0 统一发布点：默认发布到员工共享池（published=false 为显式草稿）
+    flag = None if published is None else published.strip().lower() not in ("false", "0", "no", "off")
+    visible = publish_on_ingest(cfg.db_path_abs, key, cfg.data_dir_abs, flag)
+    return {"added": len(chunks), "chunks": len(chunks), "visible": visible}
 
 
 @router.post("/preview-split")

@@ -133,7 +133,7 @@
           <AppIcon name="shield-check" :size="16" class="kb-guide-ic" />
           <div class="kb-guide-body">
             <div class="kb-guide-title">权限说明</div>
-            <div class="kb-guide-desc">按用户与空间控制可见范围</div>
+            <div class="kb-guide-desc">按用户与发布状态控制可见范围</div>
           </div>
         </li>
       </ul>

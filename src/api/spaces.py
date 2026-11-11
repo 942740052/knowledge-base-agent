@@ -23,25 +23,26 @@ from db import (
     finish_task,
     get_visibility,
     list_doc_meta,
-    remove_visibility,
-    set_visibility,
     upsert_doc_meta,
 )
 from document.indexer import list_sources
 from document.loader import resolve_source
+from document.visibility import publish_on_ingest
 
 router = APIRouter()
 
-# 空间定义（key → 名称/描述/是否默认空间），前端空间卡文案与后端同源
+# 空间定义（key → 名称/描述/是否默认空间），前端空间卡文案与后端同源。
+# v1.41.0 语义收敛：两区 = 同一知识库的「已发布 / 未发布」两个状态视图，
+# 不是两个可分别提问的知识库——草稿区不参与员工检索，也没有独立问答入口。
 SPACES: dict[str, dict] = {
     "shared": {
-        "name": "全员共享空间",
-        "desc": "全员可见 · 员工问答可直接引用",
+        "name": "企业共享库",
+        "desc": "已发布 · 员工问答可直接引用",
         "is_default": True,
     },
     "private": {
-        "name": "管理员专用空间",
-        "desc": "仅管理员可见 · 不进入员工检索",
+        "name": "草稿区",
+        "desc": "未发布 · 不参与员工检索（仅供管理员暂存与发布）",
         "is_default": False,
     },
 }
@@ -163,12 +164,9 @@ def upload_to_space(key: str, file: UploadFile, background: BackgroundTasks,
 
 
 def _apply_visibility(cfg, source: str, key: str) -> bool:
-    """按空间落授权：shared → 授权 employees；private → 收回。返回员工可见性。"""
-    if key == "shared":
-        set_visibility(cfg.db_path_abs, source, "employee")
-        return True
-    remove_visibility(cfg.db_path_abs, source, "employee")
-    return False
+    """按所在区落授权（v1.41.0 收敛到统一写入点）：企业共享库=发布，草稿区=未发布。"""
+    return publish_on_ingest(cfg.db_path_abs, source, cfg.data_dir_abs,
+                             published=(key == "shared"))
 
 
 def _source_exists(cfg, source: str) -> bool:

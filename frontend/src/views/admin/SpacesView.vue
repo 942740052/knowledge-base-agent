@@ -1,7 +1,7 @@
 <template>
-  <!-- 知识库空间 v1.9：接真数据（GET /api/spaces），两空间 = 授权口径划分的文档域 -->
+  <!-- 知识库发布区 v1.41.0：接真数据（GET /api/spaces），两区 = 同一向量库的「已发布 / 未发布」状态视图 -->
   <div class="sp-page">
-    <PageHeader icon="folder-open" title="知识库空间" sub="按业务域隔离文档与检索范围" />
+    <PageHeader icon="folder-open" title="知识库发布区" sub="已发布 / 未发布文档的发布管理（同一向量库，两个状态视图）" />
 
     <div class="sp-grid">
       <article
@@ -33,13 +33,13 @@
         </div>
         <div class="sp-card-foot">
           <span class="sp-threshold">{{ sp.updated_at ? `最近索引 ${sp.updated_at}` : '暂无索引' }}</span>
-          <span class="sp-link">进入空间 →</span>
+          <span class="sp-link">进入管理 →</span>
         </div>
       </article>
     </div>
-    <div v-if="!spaces.length" class="sp-empty">暂无空间</div>
+    <div v-if="!spaces.length" class="sp-empty">暂无发布区</div>
 
-    <p class="sp-note">空间是授权口径的文档视图，物理上共用同一向量集合：全员共享空间的内容员工问答可直接引用，管理员专用空间仅管理员可见</p>
+    <p class="sp-note">两区是同一向量库的两个状态视图，不是两个可分别提问的知识库：企业共享库的文档员工问答可直接引用；草稿区不参与员工检索，也没有独立问答入口（管理员问答始终检索全库）。</p>
   </div>
 </template>
 
@@ -70,7 +70,7 @@ async function load() {
     const { data } = await api.get('/spaces')
     spaces.value = data || []
   } catch (e) {
-    ElMessage.error((e as Error).message || '空间列表加载失败')
+    ElMessage.error((e as Error).message || '发布区列表加载失败')
   }
 }
 
@@ -82,7 +82,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-/* ---- 页面：知识库空间 ---- */
+/* ---- 页面：知识库发布区 ---- */
 .sp-page {
   max-width: 1120px;
   margin: 0 auto;
