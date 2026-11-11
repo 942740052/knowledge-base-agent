@@ -857,7 +857,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 
 **评测明细 `details[]`**：`{question, expect_refusal, expected_section, metric, max_score, refused, passed}`（v1.42.0 追加 `strict_hit` / `strict_passed`），由 `eval.metrics.run_eval` 产出，结果不落库。
 
-> **遗留登记（v1.42.0）**：严格判据当前只在 CLI 报告（`print_report` 两列 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`）与 `EvalReport.strict_hit_rate` 体现；HTTP 层 `/api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层均未返回 `strict_hit_rate`，仅 `details[]` 内含 strict 字段。**按现状登记，不新增接口、不改契约。**
+> **遗留登记（v1.42.0）**：严格判据当前只在 CLI 报告（`print_report` 两列 `[宽松判据 PASS/FAIL | 严格判据 PASS/FAIL/NA]`）与 `EvalReport.strict_hit_rate` 体现；HTTP 层 `/api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层均未返回 `strict_hit_rate`，仅 `details[]` 内含 strict 字段。**按现状登记，不新增接口、不改契约。**
 
 
 ### 10.6 v1.28.0 评测异步任务（FR-051）

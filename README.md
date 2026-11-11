@@ -346,7 +346,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 - **根因**：`经验仓库/04-模板-templates/` 的正文只有占位符，区分词「模板 / TodoList / 项目」只存在于文件名与父目录，不进 `page_content`；模板块重排裸分 0.17~0.24，低于 0.39 被 `by='score'` 拒答（不是可答性判定）。向量名次 310 / 710。
 - **改动**：`src/retrieval/hybrid.py` 新增 `TEMPLATE_RERANK_DIR` / `TEMPLATE_RERANK_QUERY_KEYWORD` 与具名门控 `_template_rerank_prefix()`；`_rerank_text` 仅当「source 在模板目录」且「问句含『模板』」时前置 `文档：<文件名主干>`；`rerank()` 命中时打 INFO 日志。表格 `section_path` 逻辑未动。
 - **为什么加门控**：无门控时 20 道含模板块的非模板题有 2 道由通过变失败（employee thread_id、graph 节点 import），模板块抬分后挤掉正确块。
-- **双口径指标**：`src/eval/metrics.py` 新增并列字段 `strict_hit` / `strict_passed`（source + section 双命中），`print_report` 输出 `[官方 X | 严格 Y]` 并单列两口径不一致题；**宽松判据 `passed` 逻辑未改**。`EvalItem` 增 `source` 字段（v1.42.0）。
+- **双口径指标**：`src/eval/metrics.py` 新增并列字段 `strict_hit` / `strict_passed`（source + section 双命中），`print_report` 输出 `[宽松判据 X | 严格判据 Y]` 并单列两口径不一致题；**宽松判据 `passed` 逻辑未改**。`EvalItem` 增 `source` 字段（v1.42.0）。
 - **实测**：员工 138 正向 **125→127（宽松判据 92.03%）**、严格 **126/138（91.30%）**、负向 16/16；v2 **67/67 + 22/22**（严格判据因题集无 `source` 为 NA）、H 10/10、L 15/15；pytest **528 passed / 29 skipped**。
 - **风险**：Agent 模板题 rerank 三次最低 0.4029，余量仅 **+0.0129**；方案 1 不改善向量 / BM25 名次，候选池一变即可能掉出。详见交接文档 §79 与 `docs/计划-plan/指标卡-metrics-card.md`。
 

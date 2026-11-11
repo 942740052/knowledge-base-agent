@@ -949,7 +949,7 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 
 ### 27.2 v1.42.0 评测双口径
 
-- **范围**：`src/eval/metrics.py` 新增 `EvalItem.source`、`_judge` 返回 `strict_hit` / `strict_passed`、`EvalReport.strict_hit_rate` / `strict_items`、`strict_hit_rate(items, results)`，`print_report` 输出两列 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`；**宽松判据 `passed` 未改**。
+- **范围**：`src/eval/metrics.py` 新增 `EvalItem.source`、`_judge` 返回 `strict_hit` / `strict_passed`、`EvalReport.strict_hit_rate` / `strict_items`、`strict_hit_rate(items, results)`，`print_report` 输出两列 `[宽松判据 PASS/FAIL | 严格判据 PASS/FAIL/NA]`；**宽松判据 `passed` 未改**。
 - **用例**：
   - v2 题集（89 题 = 67 正 + 22 负，无 `source` 标注）→ 严格列全 `NA`；
   - 员工题集（138 正 + 16 负，有 `source`）→ 同时输出宽松判据与严格判据两列，负向 16/16。

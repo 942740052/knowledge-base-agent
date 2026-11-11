@@ -2060,7 +2060,7 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | 编号 | 用例 | 前置 | 步骤 | 预期 |
 |---|---|---|---|---|
 | TC-065-01 | 严格字段产出 | `EvalItem.source` 有值 | `_judge` 判定 | 返回含 `strict_hit` / `strict_passed`；宽松判据 `passed` 不变 |
-| TC-065-02 | 报告双列 | 有 `source` 的题集 | `print_report` | 输出两列 `[官方 PASS/FAIL \| 严格 PASS/FAIL/NA]` |
+| TC-065-02 | 报告双列 | 有 `source` 的题集 | `print_report` | 输出两列 `[宽松判据 PASS/FAIL \| 严格判据 PASS/FAIL/NA]` |
 | TC-065-03 | 严格率聚合 | `EvalReport` | 读取 `strict_hit_rate` / `strict_items` | 仅对可严格判定项聚合，不把宽松判据指标改写 |
 | TC-065-04 | v2 记 NA | v2 题集（89 题，无 `source`） | 跑评测 | 严格列全 `NA`；宽松判据 67/67 + 22/22 |
 | TC-065-05 | 员工题集双口径 | 员工题集（138 正 + 16 负） | 跑评测 | 宽松判据 127/138、严格判据 126/138、负向 16/16 |
