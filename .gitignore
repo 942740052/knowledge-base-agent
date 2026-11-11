@@ -59,3 +59,6 @@ logs/
 # Office 临时锁文件（Word/Excel 打开文档时生成的 ~$xxx.docx）
 ~$*
 .~lock.*
+
+# 论文材料（个人学位材料，仅本地保存，不入库；2026-11-12 移出跟踪）
+docs/论文-thesis/
