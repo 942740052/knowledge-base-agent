@@ -365,7 +365,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop         #
 - **性质**：纯文档 + 清理。`git diff -- src frontend` 为空；唯一代码改动是运维脚本 `scripts/db_maintenance.py`（`--enable-auto-vacuum` 补前后 `wal_checkpoint(TRUNCATE)`、打印耗时与前后字节，并修正 `0=NONE / 1=FULL / 2=INCREMENTAL` 的注释错误）。
 - **文档校准**：README / 交接 / 功能规格 / TodoList / v1.40.0 报告统一到实测值——基线 **89/89（67+22）、H 10/10、L 14–15/15 区间**（不写「稳定 15/15」），pytest **520 passed / 29 skipped**，E2E dev/dist 各 **29 passed**，语料 **124 来源 / 2532 块**，`app.db` **92,643,328 B**、`auto_vacuum=2`。已知边界补三条：**L9 判定抖动**（L 只报区间）、**单 worker 8 并发是性能起点**、**评测不覆盖 `web` / `fallback` 分支**。
 - **启动方式**：README 快速开始只保留本地 `scripts/start-local.ps1`（Docker 已于 v1.35.0 移除），无 Docker 操作残留。
-- **清理**：删除 A 类临时产物——`logs/_tmp_*` 25 个一次性日志、旧 commit message、全仓 `__pycache__` / `.pytest_cache` / 空 `.streamlit`，释放约 **3.4 MB**；B 类（`logs/_diag` ≈1.3 GB、`logs/db_backup_20261110` ≈88.8 MB、`chroma_db.bak_*` ≈54.6 MB、E2E 截图 ≈7.4 MB、历史 eval 日志）只列清单待确认；报告引用过的证据（`_tmp_hnsw_*`、`_diag`、`chroma_db.bak_v130` 等）一律保留。
+- **清理**：删除 A 类临时产物——`logs/_tmp_*` 25 个一次性日志、旧 commit message、全仓 `__pycache__` / `.pytest_cache` / 空 `.streamlit`，释放约 **3.4 MB**；B 类（`logs/_diag` ≈1.3 GB、`logs/db_backup_20261110` ≈88.8 MB、`chroma_db.bak_*` ≈54.6 MB、E2E 截图 ≈7.4 MB、历史 eval 日志）只列清单待确认；报告引用过的证据（`_tmp_hnsw_*`、`_diag`、`chroma_db.bak_v130` 等）一律保留。（2026-11-12 经用户确认，B 类中的 `logs/db_backup_20261110`、`logs/_diag/clean.db`、`logs/_diag/after_run.db` 及各 `chroma_db.bak_*` 已清理删除。）
 - **回归**：不改产品代码，未重跑四条基线全量；`pytest --collect-only` **549 项收集成功**（520 + 29 skip 口径未变）。
 
 ### v1.40.0 —— `app.db` 增长治理（F-05，冻结期例外 / 用户授权）（2026-11-10）
