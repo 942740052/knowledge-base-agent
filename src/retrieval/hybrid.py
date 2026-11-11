@@ -354,20 +354,51 @@ def rrf_fuse(vec_hits: list[Document], bm25_hits: list[Document],
     return [docs[key] for key in ranked]
 
 
-def _rerank_text(doc: Document, cfg) -> str:
-    """构造送进 Cross-Encoder 的文本（v1.24.0）。
+# 模板类短文档的重排上下文补充（2026-11-12）。
+# 为什么只对这个目录：04-模板-templates 下的正文是占位符（如「Agent 类型：
+# [评审 / 审查 / ...]」），区分词「模板」/「TodoList」只存在于文件名，不进
+# page_content；实测模板块向量排 310/710 名、重排裸分仅 0.17~0.24，低于
+# rerank_refuse_threshold=0.39 而被拒答。
+# 为什么要求问句含「模板」：只在用户明确问模板时前置文件名，避免模板块在
+# 其它问法的候选池里被抬高、挤掉原本正确的块（实测无门控时 20 道题里 2 道
+# 由通过变失败）。问句不含「模板」时本分支完全不生效。
+TEMPLATE_RERANK_DIR = "经验仓库/04-模板-templates/"
+TEMPLATE_RERANK_QUERY_KEYWORD = "模板"
+
+
+def _template_rerank_prefix(doc: Document, query: str) -> str:
+    """模板目录 + 问句含「模板」时返回「文档：<文件名主干>\\n」前缀。
+
+    返回空串表示不命中；调用方据此保持原有送评文本不变。
+    """
+    source = str((doc.metadata or {}).get("source", ""))
+    if not source.startswith(TEMPLATE_RERANK_DIR):
+        return ""
+    if TEMPLATE_RERANK_QUERY_KEYWORD not in (query or ""):
+        return ""
+    stem = source.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    return f"文档：{stem}\n" if stem else ""
+
+
+def _rerank_text(doc: Document, cfg, query: str = "") -> str:
+    """构造送进 Cross-Encoder 的文本（v1.24.0 / v1.42.0）。
 
     仅对表格块拼接「路径：<section_path>」：表格转为结构化文本后缺少
     上下文词（如「命名」「页数」），拼上章节路径能显著提升相关性打分；
     段落/列表块自带上下文，拼路径反而会抬高负样本分数（实测 77 号）。
+
+    v1.42.0：模板目录的块在问句含「模板」时再前置「文档：<文件名主干>」，
+    补回只存在于文件名里的区分词（详见 TEMPLATE_RERANK_DIR 注释）。
     """
-    if not getattr(cfg, "rerank_section_prefix_enabled", False):
-        return doc.page_content
     meta = doc.metadata or {}
-    if meta.get("block_type") != "table":
-        return doc.page_content
-    path = meta.get("section_path") or meta.get("section") or ""
-    return f"路径：{path}\n{doc.page_content}" if path else doc.page_content
+    text = doc.page_content
+    if (getattr(cfg, "rerank_section_prefix_enabled", False)
+            and meta.get("block_type") == "table"):
+        path = meta.get("section_path") or meta.get("section") or ""
+        if path:
+            text = f"路径：{path}\n{text}"
+    prefix = _template_rerank_prefix(doc, query)
+    return f"{prefix}{text}" if prefix else text
 
 
 def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Document, float]]:
@@ -385,10 +416,17 @@ def rerank(query: str, docs: list[Document], top_k: int, cfg) -> list[tuple[Docu
         return []
     if not cfg.siliconflow_api_key:
         raise RuntimeError("SILICONFLOW_API_KEY 未配置（rerank 不可用）")
+    texts = [_rerank_text(d, cfg, query) for d in docs]
+    template_hits = sum(
+        1 for d in docs if _template_rerank_prefix(d, query))
+    if template_hits:
+        logger.info(
+            "rerank 命中模板前置分支：%d/%d 块（问句含「%s」）",
+            template_hits, len(docs), TEMPLATE_RERANK_QUERY_KEYWORD)
     payload = {
         "model": cfg.rerank_model,
         "query": query,
-        "documents": [_rerank_text(d, cfg) for d in docs],
+        "documents": texts,
         "top_n": top_k,
     }
 

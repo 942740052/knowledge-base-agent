@@ -185,3 +185,51 @@ def test_rerank_uses_prefixed_text_but_returns_original(monkeypatch):
     assert captured["documents"][0].startswith("路径：简历写作规范 > 格式规范\n")
     assert captured["documents"][1] == docs[1].page_content
     assert [d.page_content for d, _ in scored] == [d.page_content for d in docs]
+
+
+# ---------- v1.42.0 模板目录重排前置文件名 ----------
+
+def _template_doc(block_type: str = "paragraph") -> Document:
+    return Document(
+        page_content="【Agent 定义 - [Agent 名称]】\n> Agent 类型：[评审 / 审查 / 验证]",
+        metadata={
+            "source": "经验仓库/04-模板-templates/Agent定义-模板-agent-definition-template.md",
+            "section": "Agent 定义 - [Agent 名称]",
+            "section_path": "Agent 定义 - [Agent 名称]",
+            "block_type": block_type,
+        },
+    )
+
+
+def test_rerank_text_template_prefix_when_query_mentions_template():
+    """命中：模板目录 + 问句含「模板」→ 前置「文档：<文件名主干>」。"""
+    from types import SimpleNamespace
+
+    cfg = SimpleNamespace(rerank_section_prefix_enabled=True)
+    doc = _template_doc()
+    text = _rerank_text(doc, cfg, "Agent 模板的「Agent 类型」有哪些可选值？")
+    assert text.startswith("文档：Agent定义-模板-agent-definition-template\n")
+    assert text.endswith(doc.page_content)
+
+
+def test_rerank_text_no_template_prefix_when_query_lacks_keyword():
+    """问句不含「模板」→ 保持原样（不因目录命中而加前缀）。"""
+    from types import SimpleNamespace
+
+    cfg = SimpleNamespace(rerank_section_prefix_enabled=True)
+    doc = _template_doc()
+    assert _rerank_text(doc, cfg, "Agent 定义要求填写哪几个类型？") == doc.page_content
+
+
+def test_rerank_text_no_template_prefix_outside_template_dir():
+    """非模板目录 + 问句含「模板」→ 保持原样。"""
+    from types import SimpleNamespace
+
+    cfg = SimpleNamespace(rerank_section_prefix_enabled=True)
+    doc = Document(
+        page_content="【格式规范】\n正文与标题字号不得小于 10.5 磅。",
+        metadata={"source": "经验仓库/01-AI应用开发/简历写作规范.md",
+                  "section": "格式规范", "section_path": "简历写作规范 > 格式规范",
+                  "block_type": "paragraph"},
+    )
+    assert _rerank_text(doc, cfg, "模板里的格式规范是什么？") == doc.page_content
