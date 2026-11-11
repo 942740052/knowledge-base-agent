@@ -2066,6 +2066,6 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-065-05 | 员工题集双口径 | 员工题集（138 正 + 16 负） | 跑评测 | 官方 127/138、严格 126/138、负向 16/16 |
 | TC-065-06 | 接口层遗留 | HTTP | `POST /api/eval-sets/{id}/run`、`/api/eval-tasks/*` | 顶层无 `strict_hit_rate`，`details[]` 内含 `strict_hit` / `strict_passed`；按现状登记为遗留，不改契约 |
 
-**证据**：`logs/_diag/pytest_all_dual_v142.log`。
+**证据**：`docs/审查-review/v1.42.0-metrics/pytest_all_dual_v142.log`。
 
 

@@ -1,0 +1,443 @@
+﻿python.exe : 2026-11-12 00:49:43,872 | INFO  | retrieval.hybrid | 多库混合检索上下文就绪：BM25 语料 2540 块（3 库）
+所在位置 行:15 字符: 2158
++ ... NG='utf-8'; & .\.venv\Scripts\python.exe logs\_diag\run_emp_baseline. ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-11-12 00:4... 语料 2540 块（3 库）:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Building prefix dict from the default dictionary ...
+Loading model from cache C:\Users\ASUS\AppData\Local\Temp\jieba.cache
+Loading model cost 0.438 seconds.
+Prefix dict has been built successfully.
+2026-11-12 00:49:47,911 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:49:48,850 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（938ms，token in/out=989/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:49:50,577 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:49:51,082 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（505ms，token in/out=1084/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:49:52,291 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:49:53,030 | INFO  | qa.answerability | 可答性判定：answerable=False missing=根因未提及模块级缓存（739ms，token in/out=960/1
+7，narrow_rules=True prompt_chars=1069）
+2026-11-12 00:49:55,014 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:49:55,678 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（664ms，token in/out=1177/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:49:57,570 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:49:58,220 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（649ms，token in/out=1238/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:49:59,674 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:00,124 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（450ms，token in/out=1225/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:01,340 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:03,509 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（2168ms，token in/out=1019/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:50:04,873 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:05,738 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（865ms，token in/out=1055/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:06,958 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:07,465 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（506ms，token in/out=1127/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:08,833 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:09,263 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（430ms，token in/out=980/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:50:10,797 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:11,285 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（488ms，token in/out=1017/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:12,816 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:13,283 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（466ms，token in/out=1303/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:14,564 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:15,049 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（484ms，token in/out=967/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:50:16,311 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:16,743 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（431ms，token in/out=963/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:50:18,467 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:18,940 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（472ms，token in/out=1167/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:20,477 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:21,099 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（622ms，token in/out=1094/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:22,593 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:23,088 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（494ms，token in/out=1074/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:24,458 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:24,975 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（516ms，token in/out=1246/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:27,057 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:27,669 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（611ms，token in/out=1034/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:29,656 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:30,127 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（470ms，token in/out=1062/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:31,491 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:31,987 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（495ms，token in/out=1254/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:33,662 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:34,149 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（486ms，token in/out=1166/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:35,991 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:36,470 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（479ms，token in/out=1244/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:37,809 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:38,301 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（491ms，token in/out=1094/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:39,564 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:40,029 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（465ms，token in/out=1173/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:41,479 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:41,933 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（453ms，token in/out=1121/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:43,951 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:44,520 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（568ms，token in/out=1260/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:46,249 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:47,952 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1703ms，token in/out=990/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:49,554 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:50,085 | INFO  | qa.answerability | 可答性判定：answerable=False missing=具体高度值（531ms，token in/out=1091/12，na
+rrow_rules=True prompt_chars=1069）
+2026-11-12 00:50:51,315 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:51,813 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（498ms，token in/out=1001/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:53,480 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:53,883 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（402ms，token in/out=1026/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:55,459 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:55,916 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（457ms，token in/out=1105/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:50:57,112 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:57,561 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（449ms，token in/out=982/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:50:58,755 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:50:59,182 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（425ms，token in/out=1071/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:00,846 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:01,272 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（425ms，token in/out=1008/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:02,851 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:03,484 | INFO  | qa.answerability | 可答性判定：answerable=False missing=block_coverage统计的哪一层（633ms，token in
+/out=1070/15，narrow_rules=True prompt_chars=1069）
+2026-11-12 00:51:05,142 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:05,618 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（475ms，token in/out=1283/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:06,860 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:07,371 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（511ms，token in/out=981/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:51:09,099 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:09,597 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（497ms，token in/out=1194/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:11,694 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:12,198 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（503ms，token in/out=1120/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:13,994 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:14,478 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（483ms，token in/out=1383/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:16,285 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:16,738 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（452ms，token in/out=978/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:51:18,355 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:18,729 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（373ms，token in/out=942/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:51:20,227 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:20,813 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（585ms，token in/out=953/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:51:22,040 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:22,493 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（453ms，token in/out=1154/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:23,632 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:24,067 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（434ms，token in/out=1053/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:25,596 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:26,196 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（599ms，token in/out=1223/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:27,430 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:27,907 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（476ms，token in/out=1201/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:29,759 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:30,349 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（590ms，token in/out=1808/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:31,743 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:32,388 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（644ms，token in/out=1237/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:34,337 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:34,820 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（482ms，token in/out=1059/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:35,982 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:36,458 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（475ms，token in/out=1072/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:37,857 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:38,323 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（466ms，token in/out=1153/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:39,701 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:40,152 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（450ms，token in/out=1040/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:41,394 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:41,853 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（459ms，token in/out=1362/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:43,659 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:44,100 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（441ms，token in/out=1456/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:45,706 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:46,239 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（532ms，token in/out=1312/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:47,722 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:48,327 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（604ms，token in/out=1106/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:49,556 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:50,059 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（503ms，token in/out=1117/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:51,751 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:52,744 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（992ms，token in/out=1120/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:54,539 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:55,064 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（524ms，token in/out=1185/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:56,853 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:57,328 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（474ms，token in/out=1212/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:51:59,010 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:51:59,478 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（468ms，token in/out=1085/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:01,285 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:01,730 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（444ms，token in/out=1275/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:02,985 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:03,554 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（568ms，token in/out=990/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:52:04,819 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:05,294 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（474ms，token in/out=1241/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:07,216 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:07,767 | INFO  | qa.answerability | 可答性判定：answerable=False missing=处理方式及对应原则（551ms，token in/out=1130/1
+4，narrow_rules=True prompt_chars=1069）
+2026-11-12 00:52:09,092 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:09,519 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（427ms，token in/out=997/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:52:11,033 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:11,499 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（466ms，token in/out=1172/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:13,047 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:13,678 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（631ms，token in/out=1180/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:14,863 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:15,341 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（478ms，token in/out=1080/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:16,572 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:17,006 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（433ms，token in/out=1280/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:18,727 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:19,181 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（453ms，token in/out=1318/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:20,345 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:20,813 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（467ms，token in/out=1439/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:22,083 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:22,542 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（459ms，token in/out=1008/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:24,381 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:24,828 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（446ms，token in/out=952/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:52:26,390 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:26,869 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（478ms，token in/out=1180/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:28,245 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:30,017 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1771ms，token in/out=1258/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:52:31,734 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:32,188 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（453ms，token in/out=1070/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:33,810 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:34,365 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（554ms，token in/out=1072/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:35,797 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:36,368 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（570ms，token in/out=1399/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:37,609 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:38,090 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（480ms，token in/out=1028/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:39,317 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:39,949 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（631ms，token in/out=1045/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:41,948 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:43,164 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1216ms，token in/out=1232/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:52:44,664 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:45,262 | INFO  | qa.answerability | 可答性判定：answerable=False missing=理由和参数（597ms，token in/out=1084/12，na
+rrow_rules=True prompt_chars=1069）
+2026-11-12 00:52:47,019 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:47,587 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（567ms，token in/out=1202/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:49,252 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:49,719 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（466ms，token in/out=1181/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:51,391 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:51,939 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（547ms，token in/out=1019/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:53,587 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:54,036 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（449ms，token in/out=1088/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:55,617 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:56,205 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（587ms，token in/out=1307/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:52:57,620 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:52:58,240 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（620ms，token in/out=1261/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:00,107 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:00,686 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（579ms，token in/out=1033/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:02,447 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:02,944 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（497ms，token in/out=1137/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:04,314 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:04,768 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（454ms，token in/out=1051/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:06,496 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:07,040 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（544ms，token in/out=1210/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:08,348 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:08,800 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（452ms，token in/out=1158/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:10,088 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:10,567 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（479ms，token in/out=1425/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:12,105 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:12,661 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（556ms，token in/out=1114/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:14,572 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:15,132 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（559ms，token in/out=1130/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:16,938 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:17,383 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（445ms，token in/out=1228/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:19,157 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:19,686 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（528ms，token in/out=1120/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:21,257 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:21,847 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（590ms，token in/out=1550/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:23,164 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:23,709 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（545ms，token in/out=1511/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:25,197 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:25,646 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（448ms，token in/out=1361/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:28,018 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:28,529 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（510ms，token in/out=1291/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:30,388 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:31,377 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（989ms，token in/out=1131/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:32,792 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:33,527 | INFO  | qa.answerability | 可答性判定：answerable=False missing=修法位置及返回值（734ms，token in/out=1037/15
+，narrow_rules=True prompt_chars=1069）
+2026-11-12 00:53:35,352 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:35,799 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（447ms，token in/out=1011/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:36,975 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:37,431 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（456ms，token in/out=1278/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:39,212 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:39,741 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（529ms，token in/out=983/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:53:41,030 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:41,511 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（481ms，token in/out=1306/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:43,021 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:43,670 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（648ms，token in/out=1468/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:45,153 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:45,606 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（452ms，token in/out=1093/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:47,202 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:47,687 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（485ms，token in/out=958/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:53:49,496 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:49,985 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（489ms，token in/out=977/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:53:51,495 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:52,900 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1405ms，token in/out=1020/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:53:54,439 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:54,990 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（550ms，token in/out=999/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:53:56,561 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:57,030 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（468ms，token in/out=994/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:53:57,527 | INFO  | retrieval.hybrid | rerank 命中模板前置分支：1/32 块（问句含「模板」）
+2026-11-12 00:53:58,356 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:53:58,854 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（497ms，token in/out=1096/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:53:59,514 | INFO  | retrieval.hybrid | rerank 命中模板前置分支：1/32 块（问句含「模板」）
+2026-11-12 00:54:00,579 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:01,156 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（577ms，token in/out=1058/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:01,674 | INFO  | retrieval.hybrid | rerank 命中模板前置分支：1/32 块（问句含「模板」）
+2026-11-12 00:54:02,855 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:03,336 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（480ms，token in/out=1441/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:03,840 | INFO  | retrieval.hybrid | rerank 命中模板前置分支：1/32 块（问句含「模板」）
+2026-11-12 00:54:04,870 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:05,426 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（555ms，token in/out=1067/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:07,007 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:07,477 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（469ms，token in/out=1339/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:09,005 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:10,180 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1174ms，token in/out=1189/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:54:11,516 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:12,112 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（596ms，token in/out=1768/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:13,634 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:16,013 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（2378ms，token in/out=1528/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:54:18,064 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:18,542 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（477ms，token in/out=1577/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:19,748 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:20,217 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（468ms，token in/out=1548/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:21,797 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:22,385 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（587ms，token in/out=1849/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:23,713 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:24,237 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（523ms，token in/out=1613/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:25,527 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:26,028 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（500ms，token in/out=1278/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:27,726 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:28,247 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（520ms，token in/out=2079/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:29,468 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:29,904 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（435ms，token in/out=1477/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:31,322 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:31,899 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（577ms，token in/out=1083/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:33,195 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:33,683 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（488ms，token in/out=1104/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:35,425 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:35,865 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（440ms，token in/out=1022/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:54:40,167 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:54:40,665 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（498ms，token in/out=1063/9，narrow_r
+ules=True prompt_chars=1069）
+offline: False | mode: hybrid
+collections: ['kb_collection', 'kb_FAQ_hezk', 'kb_clarify_demo']
+visible docs: 107
+评测报告：共 154 题 | 正向命中率 92.03%（官方口径，仅比对 section；目标 ≥ 75%） | 拒答正确率 100.00% | 正向严格命中率 91.30%（source + section 双命中，138 题）
+正向 127/138 | 负向 16/16
+--- FAIL ---
+[POS] 测试里用 create_app(settings_with_tmp_db) 传入了临时库配置，请求却仍然打到真实库，根因是什么？ | 期望节=现象 | 最高分=0.9996 | 拒答=True | {'by': 'answerability', 'missing': '根因未提及模块级缓存', 'judge_ms': 739} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI分层与测试隔离三坑-fastapi-layering-and-test-isolation.md
+[POS] 编排图所有节点都执行成功、报告却恒为空并陷入无限重规划，Supervisor 读状态的那行代码错在哪？ | 期望节=二、根因：`getattr()` 读 TypedDict 读不到东西 | 最高分=0.9908 | 拒答=False | {'by': 'high_confidence', 'high_confidence_bar': 0.95, 'max_score': 0.9908} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/TypedDict状态在Agent编排里的陷阱getattr读dict会读到全默认值-langgraph-typeddict-state.md
+[POS] 侧栏 50 条会话（内容高 2758px）后，列表区与底部导航分别被压成多高，元凶是哪个 CSS 值？ | 期望节=根因 | 最高分=0.9697 | 拒答=True | {'by': 'answerability', 'missing': '具体高度值', 'judge_ms': 531} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/flex长列表把兄弟区压扁与分层滚动-flex-shrink-basis-and-nested-scroll.md
+[POS] 调用 similarity_search_with_score 时传 where={"source": ...} 报 multiple values for keyword argument 'where'，应该改传哪个参数名？ | 期望节=二、根因 | 最高分=0.9529 | 拒答=False | {'by': 'high_confidence', 'high_confidence_bar': 0.95, 'max_score': 0.9529} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/langchain-chroma过滤参数filter非where-langchain-chroma-filter-pitfall.md
+[POS] 旧指标 block_coverage 出现 66.67% 到 100% 的「提升」，它统计的到底是哪一层？候选口径 79.17% 与可用口径 54.17% 差 25 个百分点，原因是什么？ | 期望节=现象 | 最高分=0.9994 | 拒答=True | {'by': 'answerability', 'missing': 'block_coverage统计的哪一层', 'judge_ms': 633} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/指标口径分层与小样本对照实验-metric-layering-and-ab-test.md
+[POS] employee 拿着别人的 thread_id 调 /api/sessions/{id}/history 能拿到完整原文，接口有登录鉴权，缺的是哪一层校验？ | 期望节=2.1 列表过滤 ≠ 明细鉴权（IDOR 的典型形态） | 最高分=0.9708 | 拒答=False | {'by': 'high_confidence', 'high_confidence_bar': 0.95, 'max_score': 0.9708} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/明细接口归属校验与引用完整性-session-ownership-and-folder-fk.md
+[POS] 用户问知识库外的实时比赛，系统只回「知识库暂无相关内容 + 通用知识」，实际是哪三层叠加导致完全不联网？ | 期望节=2. 根因：三重口径叠加，缺一不可 | 最高分=0.994 | 拒答=False | {'by': 'high_confidence', 'high_confidence_bar': 0.95, 'max_score': 0.994} | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/知识库未命中不联网的三重口径-knowledge-miss-web-fallback.md
+[POS] 文档最后给出的可复用片段 patch_lines 在命中行数少于待替换项时怎么处理？这个设计对应哪条原则？ | 期望节=附：本次最终可复用片段 | 最高分=0.9277 | 拒答=True | {'by': 'answerability', 'missing': '处理方式及对应原则', 'judge_ms': 551} | 经验仓库/01-文档-docs/通用开发-task-dev/Python文本替换在CRLF文件上静默失配-crlf-replace-silent-miss.md
+[POS] pip install -e ".[dev]" 报 WinError 32 时，为什么文档说这不算安装失败？首选解法要加哪个参数、加它的理由是什么？ | 期望节=解法 1：直接重试（最有效，90% 一次过） | 最高分=0.9813 | 拒答=True | {'by': 'answerability', 'missing': '理由和参数', 'judge_ms': 597} | 经验仓库/01-文档-docs/通用开发-task-dev/Windows下pip安装WinError32文件锁坑-pip-winerror32-file-lock.md
+[POS] 在 graph 节点函数内部写 from ..agents import supervisor 为什么仍被「graph 不得 import agents」的评审断言判负？延迟导入解决了什么、没解决什么？ | 期望节=2.1 延迟导入和依赖注入解决的是**两个不同问题** | 最高分=0.9944 | 拒答=False | {'by': 'high_confidence', 'high_confidence_bar': 0.95, 'max_score': 0.9944} | 经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md
+[POS] budget_guard 逻辑正确且确实被调用，为什么 supervisor→replan 仍会无限循环、单次任务产出 5800+ 个事件？修法把判定放到哪个函数、命中后返回什么？ | 期望节=2.2 判定点必须放在「回路的唯一出口」 | 最高分=0.9875 | 拒答=True | {'by': 'answerability', 'missing': '修法位置及返回值', 'judge_ms': 734} | 经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md

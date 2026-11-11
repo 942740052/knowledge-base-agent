@@ -1,0 +1,19 @@
+﻿sssssssssssssssssssssssssssss........................................... [ 12%]
+........................................................................ [ 25%]
+........................................................................ [ 38%]
+........................................................................ [ 51%]
+........................................................................ [ 64%]
+........................................................................ [ 77%]
+........................................................................ [ 90%]
+.....................................................                    [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\chromadb\telemetry\opentelemetry\__init__.py:128
+  D:\学习\企业知识库Agent-knowledge-base-agent\.venv\Lib\site-packages\chromadb\telemetry\opentelemetry\__init__.py:128: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    if asyncio.iscoroutinefunction(f):
+
+tests/test_agent_tools.py::test_graph_tools_route_offline
+  D:\学习\企业知识库Agent-knowledge-base-agent\src\document\loader.py:50: DeprecationWarning: `langchain-community` is being sunset and is no longer actively maintained. See https://github.com/langchain-ai/langchain-community/issues/674 for details and migration guidance toward standalone integration packages.
+    from langchain_community.document_loaders import (
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+528 passed, 29 skipped, 2 warnings in 282.68s (0:04:42)

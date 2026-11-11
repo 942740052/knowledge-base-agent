@@ -1,0 +1,397 @@
+﻿总块数 2532 | source 数 124
+=== 全部 source ===
+   113  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md
+    65  经验仓库/01-文档-docs/通用开发-task-dev/Streamlit企业级UI改造七坑-浅色主题与统一导航-streamlit-enterprise-ui-light-theme.md
+    54  经验仓库/AGENTS.md
+    54  经验仓库/01-文档-docs/AI大模型竞赛-ai-model-competition/AI大模型创新应用大赛项目经验-ai-model-competition-experience.md
+    52  经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md
+    49  经验仓库/01-文档-docs/求职-job-hunting/面试高频问题库-interview-qa-bank.md
+    47  经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端精修十一坑-设计令牌与自绘布局-streamlit-frontend-refinement-pitfalls.md
+    43  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Text2SQL真实准确率5类失败模式-text2sql-ex-failure-modes.md
+    43  经验仓库/01-文档-docs/通用开发-task-dev/Streamlit交互与状态驱动五坑-脚本不执行与3D翻转-streamlit-interaction-state-pitfalls.md
+    38  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/条件触发式追问澄清-多值冲突判据与降级附注-conditional-clarify-with-fallback-note.md
+    38  经验仓库/01-文档-docs/通用开发-task-dev/PowerShell5编码坑全集-ps5-encoding-pitfalls.md
+    33  经验仓库/01-文档-docs/SOP工作流-sop-workflow/多Agent并行开发的越权与编排纪律-multi-agent-scope-discipline.md
+    32  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Vue3-Vite前端工程五坑-vue3-vite-frontend-pitfalls.md
+    31  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md
+    31  经验仓库/01-文档-docs/通用开发-task-dev/Python正则贪婪不回溯导致合法文件名被误报-python-re-no-backtrack.md
+    30  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI分层与测试隔离三坑-fastapi-layering-and-test-isolation.md
+    30  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG拒答与澄清分流判据设计-rag-refuse-clarify-routing.md
+    30  经验仓库/01-文档-docs/SOP工作流-sop-workflow/浏览器E2E分层与真实类名枚举模板-browser-e2e-layering-and-selector-enumeration.md
+    30  经验仓库/01-文档-docs/通用开发-task-dev/Python文本替换在CRLF文件上静默失配-crlf-replace-silent-miss.md
+    29  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md
+    29  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/联网检索答查不到先查查询词-web-query-normalization.md
+    27  经验仓库/01-文档-docs/求职-job-hunting/国央企求职项目经验-state-owned-enterprise-job-hunting-experience.md
+    26  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Text2SQL安全闸与预校验四坑-text2sql-guard-and-precheck-pitfalls.md
+    26  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/并发聚合的多源痕迹要两趟回填-asyncio-gather-ordering-pitfall.md
+    26  经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md
+    25  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI兜底错误吞原因与500缺CORS头-fastapi-error-handler-cors.md
+    25  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG召回候选截断与统计口径漂移-rerank-candidate-truncation-and-stats-drift.md
+    25  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/推荐问题必须有对应工具-tool-catalog-coverage.md
+    25  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/证据可答性闸门-答案槽判据与延迟治理-answerability-gate.md
+    25  经验仓库/01-文档-docs/SOP工作流-sop-workflow/门禁脚本会抓到自己写的代码-gate-catches-your-own-code.md
+    25  经验仓库/01-文档-docs/通用开发-task-dev/Python日志logging模块级初始化不落文件坑-logging-module-init-pitfall.md
+    25  经验仓库/01-文档-docs/通用开发-task-dev/假时钟假UUID必须运行时查找才能被monkeypatch替换-fake-clock-uuid-monkeypatch.md
+    25  经验仓库/01-文档-docs/通用开发-task-dev/唯一索引要表级约束与具名索引双份-sqlite-unique-dual-declaration.md
+    25  经验仓库/索引-index.md
+    24  简历写作规范-resume-writing-standard.md
+    24  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/明细接口归属校验与引用完整性-session-ownership-and-folder-fk.md
+    24  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/空间授权视图与请求级参数快照-space-view-and-per-request-config.md
+    24  经验仓库/01-文档-docs/SOP工作流-sop-workflow/P1补测试的分层模板-源码断言mock外部层与SSE契约-p1-test-layering-template.md
+    24  经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md
+    24  经验仓库/01-文档-docs/通用开发-task-dev/评测集逼出单条自检掩盖的缺陷-冒烟测试的六类盲区-eval-set-vs-smoke-test.md
+    23  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG链路分段计时与容器化-rag-observability-docker.md
+    23  经验仓库/01-文档-docs/通用开发-task-dev/Windows下pip安装WinError32文件锁坑-pip-winerror32-file-lock.md
+    23  经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md
+    23  经验仓库/开发提示词经验总结文档.md
+    22  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/流式观测三段时间轴与token通道污染-streaming-timing-segments-and-token-channel-pollution.md
+    22  经验仓库/01-文档-docs/通用开发-task-dev/Python批量写前端文件的转义陷阱-vue-js-escape-pitfall.md
+    22  经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md
+    21  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/一次性数据清洗固化为幂等CLI脚本-dry-run-and-idempotent-cleanup-cli.md
+    21  经验仓库/01-文档-docs/求职-job-hunting/求职全流程指南-job-hunting-full-guide.md
+    21  经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md
+    20  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/列举型与统计型意图分工-按请求构造受限工具实例-list-vs-stats-intent-and-request-scoped-tools.md
+    20  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/结构化切分重建-表格碎片与父子块溯源-structured-split-and-parent-child.md
+    20  经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md
+    19  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangChain1x迁移坑-langchain-migration.md
+    19  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph流式输出与CLI自动化坑三则-langgraph-stream-cli-automation.md
+    19  经验仓库/01-文档-docs/通用开发-task-dev/RBAC的回落最小角色是fail-open认不出的角色必须没有任何权限-rbac-fail-closed.md
+    19  经验仓库/01-文档-docs/通用开发-task-dev/StreamlitAppTest单测三坑-streamlit-apptest-pitfalls.md
+    19  经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md
+    18  AI产品知识库.md
+    18  经验仓库/02-Agents-agents/全栈开发经验库管理Agent-fullstack-experience-librarian-agent.md
+    18  经验仓库/04-模板-templates/求职进度追踪表模板-job-tracking-template.md
+    18  经验仓库/04-模板-templates/简历模板-resume-template.md
+    17  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/TypedDict状态在Agent编排里的陷阱getattr读dict会读到全默认值-langgraph-typeddict-state.md
+    17  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/指标口径分层与小样本对照实验-metric-layering-and-ab-test.md
+    17  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/搜索源不可信-软404与过滤前重编号-web-source-filtering.md
+    17  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/知识库未命中不联网的三重口径-knowledge-miss-web-fallback.md
+    17  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/阈值判定与片段过滤是两件事-引用噪声与联网引用分流-threshold-vs-chunk-filter-and-citation-kind.md
+    17  经验仓库/01-文档-docs/通用开发-task-dev/已推送的tag不要force-move用新版本号承载修正-git-tag-immutability.md
+    17  经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md
+    16  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph会话分叉图输入播种与E2E中文编码坑-langgraph-fork-seed-and-e2e-encoding.md
+    16  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/MCP工具调用三坑-mcp-adapters-pitfalls.md
+    16  经验仓库/01-文档-docs/SOP工作流-sop-workflow/人工走查的机器代验-截图帧率与几何量证据链-manual-audit-machine-proxy.md
+    16  经验仓库/01-文档-docs/通用开发-task-dev/标签由语料决定而非指标-评测标签取证与必需块覆盖率.md
+    15  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/fire-and-forget异步体内throw无人接-fire-forget-async-error.md
+    15  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/flex长列表把兄弟区压扁与分层滚动-flex-shrink-basis-and-nested-scroll.md
+    15  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md
+    15  经验仓库/01-文档-docs/SOP工作流-sop-workflow/测试覆盖缺口分级与P0用例模板-test-coverage-gap-triage-and-p0-template.md
+    15  经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md
+    15  经验仓库/04-模板-templates/面试准备Checklist模板-interview-checklist-template.md
+    14  经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md
+    14  经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md
+    14  经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md
+    14  经验仓库/04-模板-templates/Offer对比分析表模板-offer-comparison-template.md
+    13  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph节点config注入坑-langgraph-config-injection.md
+    13  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/UI指标真实口径与网格断点验算-ui-metric-truthfulness-and-grid-breakpoints.md
+    13  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/langchain-chroma过滤参数filter非where-langchain-chroma-filter-pitfall.md
+    13  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/langchain-chroma预计算向量与真实库老schema坑-chroma-upsert-and-legacy-schema.md
+    13  经验仓库/02-Agents-agents/交叉验证Agent-verifier-agent.md
+    13  经验仓库/02-Agents-agents/信息研究Agent-researcher-agent.md
+    13  经验仓库/02-Agents-agents/深度研究编排Agent-deep-research-supervisor-agent.md
+    13  经验仓库/02-Agents-agents/研究规划Agent-planner-agent.md
+    13  经验仓库/02-Agents-agents/项目护航Agent-project-guardian-agent.md
+    12  经验仓库/01-文档-docs/通用开发-task-dev/SQLite-INSERT-OR-IGNORE-幂等依赖唯一索引-insert-or-ignore-unique-index.md
+    12  经验仓库/01-文档-docs/通用开发-task-dev/文档说零改动不等于实现零改动-doc-says-zero-change.md
+    12  经验仓库/02-Agents-agents/报告写作Agent-writer-agent.md
+    11  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LLM用量键名与连接测试假通过-usage-alias-and-empty-reply-false-positive.md
+    11  经验仓库/01-文档-docs/SOP工作流-sop-workflow/前端改造的验收顺序-code-build-gates-pytest-docs-git.md
+    11  经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md
+    11  经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md
+    10  经验仓库/01-文档-docs/SOP工作流-sop-workflow/一次性补丁脚本清理与文档追补取证-patch-script-cleanup-and-doc-backfill.md
+    10  经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md
+    10  经验仓库/01-文档-docs/通用开发-task-dev/管理后台重构方法论-admin-refactor-playbook.md
+    10  经验仓库/02-Agents-agents/求职编排Agent-job-hunting-orchestrator-agent.md
+     9  经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md
+     9  经验仓库/02-Agents-agents/Offer分析Agent-offer-analyst-agent.md
+     9  经验仓库/04-模板-templates/Agent定义-模板-agent-definition-template.md
+     9  经验仓库/04-模板-templates/长项目计划-模板-long-project-plan-template.md
+     9  经验仓库/README.md
+     8  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Vue单文件组件不加scoped的代价与替代约束-vue-sfc-no-scoped.md
+     8  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/ZCode-Bash工具heredoc截断坑与规避-heredoc-truncation.md
+     8  经验仓库/01-文档-docs/AI应用开发-ai-app-dev/浏览器E2E文件上传免选择器注入法-datatransfer-file-inject.md
+     8  经验仓库/01-文档-docs/通用开发-task-dev/Flash游戏复刻-资源考古与外围界面移植-flash-remake-archaeology.md
+     8  经验仓库/02-Agents-agents/CodeReview编排Agent-code-review-orchestrator.md
+     8  经验仓库/04-模板-templates/经验文档-模板-experience-template.md
+     7  经验仓库/02-Agents-agents/Diff审查Agent-diff-agent.md
+     7  经验仓库/02-Agents-agents/简历优化Agent-resume-optimizer-agent.md
+     7  经验仓库/02-Agents-agents/评审Agent-review-agent.md
+     7  经验仓库/02-Agents-agents/面试准备Agent-interview-prep-agent.md
+     7  经验仓库/02-Agents-agents/验证Agent-verify-agent.md
+     6  经验仓库/01-文档-docs/通用开发-task-dev/端到端真机实测挖出五层连环缺陷-每层单测都绿-e2e-reveals-layered-defects.md
+     5  经验仓库/04-模板-templates/项目TodoList-模板-project-todolist-template.md
+     2  产品发布说明.txt
+     1  产品发布说明.docx
+     1  经验仓库/随笔经验.txt
+
+正向题 67 负向题 22
+=== 逐题命中候选 ===
+
+[01] 什么是大模型幻觉？为什么会产生幻觉？
+     期望节：大模型幻觉
+     精确： AI产品知识库.md(2)
+
+[02] RAG 检索增强生成的标准流程是什么？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[03] Embedding 向量化用的是什么模型？向量是多少维？
+     期望节：Embedding 向量化
+     精确： AI产品知识库.md(2)
+
+[04] 什么是 Agent 智能体？企业级 Agent 有哪些关键设计？
+     期望节：Agent 智能体
+     精确： AI产品知识库.md(3)
+
+[05] 文档切分的块大小和重叠参数是多少？为什么要重叠？
+     期望节：知识库切分策略
+     精确： AI产品知识库.md(2)
+
+[06] 引用编号有什么作用？溯源审计会把哪些信息记录到数据库？
+     期望节：引用与溯源
+     精确： AI产品知识库.md(2)
+
+[07] 系统为什么需要拒答机制？拒答阈值是多少？
+     期望节：拒答机制
+     精确： AI产品知识库.md(2)
+
+[08] API 密钥应该如何安全存放？
+     期望节：API 安全
+     精确： AI产品知识库.md(1)
+
+[09] 大模型幻觉的典型表现有哪些？
+     期望节：大模型幻觉
+     精确： AI产品知识库.md(2)
+
+[10] 大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？
+     期望节：大模型幻觉
+     精确： AI产品知识库.md(2)
+
+[11] 抑制幻觉的三种常用手段分别是什么？
+     期望节：大模型幻觉
+     精确： AI产品知识库.md(2)
+
+[12] RAG 的中文全称是什么？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[13] RAG 在生成答案之前会先做什么？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[14] RAG 为什么能让企业私有知识不出域？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[15] 向量相似度通常用什么指标衡量，取值范围是多少？
+     期望节：Embedding 向量化
+     精确： AI产品知识库.md(2)
+
+[16] bge-m3 生成的向量是多少维？
+     期望节：Embedding 向量化
+     精确： AI产品知识库.md(2)
+
+[17] 检索时需要对库里的每个文档块重新做向量化吗？
+     期望节：Embedding 向量化
+     精确： AI产品知识库.md(2)
+
+[18] Agent 和固定流程的脚本有什么本质区别？
+     期望节：Agent 智能体
+     精确： AI产品知识库.md(3)
+
+[19] 企业级 Agent 的意图分类除了规则匹配还借助什么？
+     期望节：Agent 智能体
+     精确： AI产品知识库.md(3)
+
+[20] Agent 无法完成任务时应该怎么做？
+     期望节：Agent 智能体
+     精确： AI产品知识库.md(3)
+
+[21] 块大小和块重叠的默认值分别是多少？
+     期望节：知识库切分策略
+     精确： AI产品知识库.md(2)
+
+[22] 块之间的重叠为什么能避免语义丢失？
+     期望节：知识库切分策略
+     精确： AI产品知识库.md(2)
+
+[23] 文档切分遵循什么层级降级策略？
+     期望节：知识库切分策略
+     精确： AI产品知识库.md(2)
+
+[24] 引用编号和检索片段之间是什么对应关系？
+     期望节：引用与溯源
+     精确： AI产品知识库.md(2)
+
+[25] qa_record 表记录的引用明细包含哪些信息？
+     期望节：引用与溯源
+     精确： AI产品知识库.md(2)
+
+[26] 拒答机制遵循哪八个字的原则？
+     期望节：拒答机制
+     精确： AI产品知识库.md(2)
+
+[27] 拒答阈值过低和过高分别有什么风险？
+     期望节：拒答机制
+     精确： AI产品知识库.md(2)
+
+[28] 拒答阈值调优以哪两个指标双向达标为准？
+     期望节：拒答机制
+     精确： AI产品知识库.md(2)
+
+[29] API 密钥可以硬编码在源码里吗？
+     期望节：API 安全
+     精确： AI产品知识库.md(1)
+
+[30] 密钥文件应该怎么排除在代码仓库之外？
+     期望节：API 安全
+     精确： AI产品知识库.md(1)
+
+[31] 日志和数据库里会出现密钥明文吗？
+     期望节：API 安全
+     精确： AI产品知识库.md(1)
+
+[32] 系统用了什么向量库和什么业务数据库？
+     期望节：部署与运维
+     精确： AI产品知识库.md(1)
+
+[33] 为什么这套架构适合企业内网离线部署？
+     期望节：部署与运维
+     精确： AI产品知识库.md(1)
+
+[34] 运行日志写在哪个目录，记录了哪些内容？
+     期望节：部署与运维
+     精确： AI产品知识库.md(1)
+
+[35] 这份知识库文档涵盖哪些核心概念，以什么形式组织？
+     期望节：企业 AI 产品知识库（演示样例）
+     精确： AI产品知识库.md(1)
+
+[36] 系统支持哪四种文档格式的解析？
+     期望节：正文
+     精确： 经验仓库/AGENTS.md(54) | 产品发布说明.txt(2) | 产品发布说明.docx(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/明细接口归属校验与引用完整性-session-ownership-and-folder-fk.md(1) | 经验仓库/随笔经验.txt(1)
+
+[37] v0.3.0 版本包含哪些核心能力？
+     期望节：正文
+     精确： 经验仓库/AGENTS.md(54) | 产品发布说明.txt(2) | 产品发布说明.docx(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/明细接口归属校验与引用完整性-session-ownership-and-folder-fk.md(1) | 经验仓库/随笔经验.txt(1)
+
+[38] 简历写作规范文档是什么时候创建、什么时候更新的？
+     期望节：简历写作规范
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[39] 为什么要建立统一的简历写作标准？
+     期望节：一、背景
+     精确： 经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md(8) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph节点config注入坑-langgraph-config-injection.md(7) | 经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md(7) | 经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md(6) | 经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md(5) | 经验仓库/01-文档-docs/通用开发-task-dev/Python正则贪婪不回溯导致合法文件名被误报-python-re-no-backtrack.md(4) | 经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md(4) | 经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md(4) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/明细接口归属校验与引用完整性-session-ownership-and-folder-fk.md(3) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/空间授权视图与请求级参数快照-space-view-and-per-request-config.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/Windows下pip安装WinError32文件锁坑-pip-winerror32-file-lock.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/假时钟假UUID必须运行时查找才能被monkeypatch替换-fake-clock-uuid-monkeypatch.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/已推送的tag不要force-move用新版本号承载修正-git-tag-immutability.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md(3) | 经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md(3) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/并发聚合的多源痕迹要两趟回填-asyncio-gather-ordering-pitfall.md(2) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md(2) | 经验仓库/01-文档-docs/SOP工作流-sop-workflow/多Agent并行开发的越权与编排纪律-multi-agent-scope-discipline.md(2) | 经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md(2) | 经验仓库/01-文档-docs/通用开发-task-dev/Streamlit企业级UI改造七坑-浅色主题与统一导航-streamlit-enterprise-ui-light-theme.md(2) | 经验仓库/01-文档-docs/通用开发-task-dev/唯一索引要表级约束与具名索引双份-sqlite-unique-dual-declaration.md(2) | 经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md(2) | 简历写作规范-resume-writing-standard.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangChain1x迁移坑-langchain-migration.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/求职全流程指南-job-hunting-full-guide.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/面试高频问题库-interview-qa-bank.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md(1) | 经验仓库/04-模板-templates/经验文档-模板-experience-template.md(1)
+
+[40] 简历推荐的七个部分按什么顺序排列？
+     期望节：推荐结构（按顺序）
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[41] 工作经历在简历中占多大比例？
+     期望节：推荐结构（按顺序）
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[42] 描述“创造/构建”类成果可以用哪些动词？
+     期望节：动词开头（Power Verbs）
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[43] 简历数字化原则里，好的写法通常具备什么特征？
+     期望节：数字化原则
+     精确： 简历写作规范-resume-writing-standard.md(4)
+
+[44] 简历正文和标题的字号规范分别是多少？
+     期望节：格式规范
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[45] 简历文件应该怎么命名？
+     期望节：格式规范
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[46] 不同经验年限的简历页数上限分别是多少？
+     期望节：格式规范
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[47] ATS 是什么，它如何筛选简历？
+     期望节：2.3 ATS（ applicant tracking system ）优化
+     精确： 简历写作规范-resume-writing-standard.md(4)
+
+[48] 为了通过 ATS，简历要避免哪些排版元素？
+     期望节：2.3 ATS（ applicant tracking system ）优化
+     精确： 简历写作规范-resume-writing-standard.md(4)
+
+[49] 应届生简历的重点和策略是什么？
+     期望节：应届生/实习生
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[50] 1-3 年经验的简历每段经历要写几个量化成果？
+     期望节：1-3 年经验
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[51] 3-5 年经验的简历重点突出哪些能力？
+     期望节：3-5 年经验
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[52] 5 年以上经验要强调哪些方面？
+     期望节：5+ 年经验 / 高级
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[53] Bullet 改造示例里，Redis 方案把 QPS 提升到多少？
+     期望节：简历 Bullet Point 改造示例
+     精确： 简历写作规范-resume-writing-standard.md(4)
+
+[54] 简历石沉大海通常是什么原因，怎么解决？
+     期望节：四、踩坑记录
+     精确： 经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md(2) | 简历写作规范-resume-writing-standard.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/国央企求职项目经验-state-owned-enterprise-job-hunting-experience.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/求职全流程指南-job-hunting-full-guide.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/面试高频问题库-interview-qa-bank.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md(1) | 经验仓库/04-模板-templates/经验文档-模板-experience-template.md(1) | 经验仓库/01-文档-docs/AI大模型竞赛-ai-model-competition/AI大模型创新应用大赛项目经验-ai-model-competition-experience.md(1)
+
+[55] 投递时建议准备几个版本的简历？
+     期望节：四、踩坑记录
+     精确： 经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md(2) | 简历写作规范-resume-writing-standard.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/国央企求职项目经验-state-owned-enterprise-job-hunting-experience.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/求职全流程指南-job-hunting-full-guide.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/面试高频问题库-interview-qa-bank.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md(1) | 经验仓库/04-模板-templates/经验文档-模板-experience-template.md(1) | 经验仓库/01-文档-docs/AI大模型竞赛-ai-model-competition/AI大模型创新应用大赛项目经验-ai-model-competition-experience.md(1)
+
+[56] 简历写作规范文档关联了哪个 Agent？
+     期望节：五、关联资源
+     精确： 简历写作规范-resume-writing-standard.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/求职全流程指南-job-hunting-full-guide.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/面试高频问题库-interview-qa-bank.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md(1) | 经验仓库/04-模板-templates/经验文档-模板-experience-template.md(1)
+
+[57] 简历规范文档首次创建涵盖了哪些内容？
+     期望节：迭代记录
+     精确： 经验仓库/01-文档-docs/AI大模型竞赛-ai-model-competition/AI大模型创新应用大赛项目经验-ai-model-competition-experience.md(2) | 简历写作规范-resume-writing-standard.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangChain1x迁移坑-langchain-migration.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/TypedDict状态在Agent编排里的陷阱getattr读dict会读到全默认值-langgraph-typeddict-state.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/并发聚合的多源痕迹要两趟回填-asyncio-gather-ordering-pitfall.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md(1) | 经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md(1) | 经验仓库/01-文档-docs/SOP工作流-sop-workflow/多Agent并行开发的越权与编排纪律-multi-agent-scope-discipline.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/国央企求职项目经验-state-owned-enterprise-job-hunting-experience.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/求职全流程指南-job-hunting-full-guide.md(1) | 经验仓库/01-文档-docs/求职-job-hunting/面试高频问题库-interview-qa-bank.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/PowerShell5编码坑全集-ps5-encoding-pitfalls.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Python正则贪婪不回溯导致合法文件名被误报-python-re-no-backtrack.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/RBAC的回落最小角色是fail-open认不出的角色必须没有任何权限-rbac-fail-closed.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/Windows下pip安装WinError32文件锁坑-pip-winerror32-file-lock.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/假时钟假UUID必须运行时查找才能被monkeypatch替换-fake-clock-uuid-monkeypatch.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/唯一索引要表级约束与具名索引双份-sqlite-unique-dual-declaration.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/已推送的tag不要force-move用新版本号承载修正-git-tag-immutability.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md(1) | 经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md(1) | 经验仓库/02-Agents-agents/CodeReview编排Agent-code-review-orchestrator.md(1) | 经验仓库/02-Agents-agents/Diff审查Agent-diff-agent.md(1) | 经验仓库/02-Agents-agents/Offer分析Agent-offer-analyst-agent.md(1) | 经验仓库/02-Agents-agents/交叉验证Agent-verifier-agent.md(1) | 经验仓库/02-Agents-agents/信息研究Agent-researcher-agent.md(1) | 经验仓库/02-Agents-agents/全栈开发经验库管理Agent-fullstack-experience-librarian-agent.md(1) | 经验仓库/02-Agents-agents/报告写作Agent-writer-agent.md(1) | 经验仓库/02-Agents-agents/求职编排Agent-job-hunting-orchestrator-agent.md(1) | 经验仓库/02-Agents-agents/深度研究编排Agent-deep-research-supervisor-agent.md(1) | 经验仓库/02-Agents-agents/研究规划Agent-planner-agent.md(1) | 经验仓库/02-Agents-agents/简历优化Agent-resume-optimizer-agent.md(1) | 经验仓库/02-Agents-agents/评审Agent-review-agent.md(1) | 经验仓库/02-Agents-agents/面试准备Agent-interview-prep-agent.md(1) | 经验仓库/02-Agents-agents/项目护航Agent-project-guardian-agent.md(1) | 经验仓库/02-Agents-agents/验证Agent-verify-agent.md(1) | 经验仓库/04-模板-templates/Agent定义-模板-agent-definition-template.md(1) | 经验仓库/04-模板-templates/Offer对比分析表模板-offer-comparison-template.md(1) | 经验仓库/04-模板-templates/求职进度追踪表模板-job-tracking-template.md(1) | 经验仓库/04-模板-templates/经验文档-模板-experience-template.md(1) | 经验仓库/04-模板-templates/面试准备Checklist模板-interview-checklist-template.md(1) | 经验仓库/开发提示词经验总结文档.md(1)
+
+[58] 一份文档从入库到生成带引用答案，中间要经过哪些环节？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[59] 简历排版和 ATS 兼容之间要注意哪些冲突？
+     期望节：2.3 ATS（ applicant tracking system ）优化
+     精确： 简历写作规范-resume-writing-standard.md(4)
+
+[60] 简历要写几页？
+     期望节：格式规范
+     精确： 简历写作规范-resume-writing-standard.md(1)
+
+[61] 密钥怎么管？
+     期望节：API 安全
+     精确： AI产品知识库.md(1)
+
+[62] RAG 有什么用？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[63] Agent 是什么？
+     期望节：Agent 智能体
+     精确： AI产品知识库.md(3)
+
+[64] 文档切分和向量化在入库流程里各处于什么位置？
+     期望节：RAG 检索增强生成
+     精确： AI产品知识库.md(2)
+
+[65] 拒答机制和引用机制分别如何治理幻觉？
+     期望节：大模型幻觉
+     精确： AI产品知识库.md(2)
+
+[66] 简历的格式规范和 ATS 优化对文件格式的要求一致吗？
+     期望节：2.3 ATS（ applicant tracking system ）优化
+     精确： 简历写作规范-resume-writing-standard.md(4)
+
+[67] 简历里“技能与证书”和“其他”两部分分别包含什么？
+     期望节：推荐结构（按顺序）
+     精确： 简历写作规范-resume-writing-standard.md(1)

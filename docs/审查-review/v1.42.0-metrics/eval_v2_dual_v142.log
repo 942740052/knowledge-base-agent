@@ -1,0 +1,271 @@
+﻿python.exe : 2026-11-12 00:55:44,865 | INFO  | main | 启动 mode=eval offline=False
+所在位置 行:15 字符: 2260
++ ... l_v142.log; & .\.venv\Scripts\python.exe src\main.py eval --dataset d ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-11-12 00:5...l offline=False:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-11-12 00:55:49,728 | INFO  | retrieval.hybrid | 混合检索上下文就绪：BM25 语料 2532 块
+Building prefix dict from the default dictionary ...
+Loading model from cache C:\Users\ASUS\AppData\Local\Temp\jieba.cache
+Loading model cost 0.426 seconds.
+Prefix dict has been built successfully.
+2026-11-12 00:55:54,861 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:55:55,724 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（862ms，token in/out=1139/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:55:58,047 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:55:58,526 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（479ms，token in/out=1026/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:55:59,647 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:00,112 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（464ms，token in/out=1021/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:01,007 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:01,474 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（467ms，token in/out=981/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:56:02,667 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:03,141 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（473ms，token in/out=1243/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:05,673 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:06,231 | INFO  | qa.answerability | 可答性判定：answerable=False missing=缺少红烧肉做法（557ms，token in/out=1051/14，
+narrow_rules=True prompt_chars=1069）
+2026-11-12 00:56:13,958 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:14,673 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（715ms，token in/out=1095/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:15,611 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:16,027 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（416ms，token in/out=1014/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:18,519 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:18,984 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（464ms，token in/out=1211/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:20,357 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:20,827 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（469ms，token in/out=1078/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:21,728 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:22,317 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（588ms，token in/out=1057/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:23,570 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:24,005 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（434ms，token in/out=999/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:56:25,387 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:25,878 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（490ms，token in/out=986/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:56:27,184 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:27,659 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（474ms，token in/out=1095/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:28,526 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:29,032 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（505ms，token in/out=1019/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:30,307 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:30,776 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（468ms，token in/out=1036/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:31,917 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:32,369 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（452ms，token in/out=977/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:56:34,448 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:34,956 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（507ms，token in/out=1044/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:36,171 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:36,697 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（526ms，token in/out=1035/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:37,996 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:38,470 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（473ms，token in/out=1026/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:39,430 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:40,149 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（719ms，token in/out=1133/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:41,625 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:42,086 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（459ms，token in/out=1093/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:43,036 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:43,739 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（702ms，token in/out=1088/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:44,958 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:45,538 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（579ms，token in/out=1085/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:46,629 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:47,067 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（437ms，token in/out=1049/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:48,119 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:48,576 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（456ms，token in/out=1041/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:49,599 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:50,273 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（673ms，token in/out=1468/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:51,219 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:51,744 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（524ms，token in/out=941/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:56:53,123 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:53,544 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（420ms，token in/out=1358/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:56:54,893 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:56:55,378 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（484ms，token in/out=989/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:00,571 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:01,359 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（787ms，token in/out=1325/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:02,400 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:02,866 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（466ms，token in/out=1285/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:03,747 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:04,230 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（482ms，token in/out=1281/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:05,180 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:05,675 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（495ms，token in/out=820/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:06,545 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:06,992 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（446ms，token in/out=1128/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:07,897 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:08,346 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（449ms，token in/out=1130/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:11,502 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:12,005 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（503ms，token in/out=1380/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:14,731 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:15,202 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（470ms，token in/out=1697/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:17,956 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:18,539 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（583ms，token in/out=1418/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:19,643 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:20,243 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（600ms，token in/out=907/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:21,300 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:21,709 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（408ms，token in/out=905/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:22,964 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:23,450 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（485ms，token in/out=1040/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:25,724 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:26,198 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（474ms，token in/out=1074/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:27,146 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:27,639 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（493ms，token in/out=1083/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:28,556 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:30,415 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1858ms，token in/out=889/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:31,530 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:31,991 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（461ms，token in/out=985/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:35,301 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:35,756 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（455ms，token in/out=1431/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:38,485 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:38,928 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（443ms，token in/out=1484/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:40,229 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:40,842 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（612ms，token in/out=1164/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:41,828 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:43,687 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（1859ms，token in/out=1295/9，narrow_
+rules=True prompt_chars=1069）
+2026-11-12 00:57:46,300 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:46,807 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（506ms，token in/out=996/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:48,219 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:49,091 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（871ms，token in/out=1022/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:57:50,370 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:50,944 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（574ms，token in/out=957/9，narrow_ru
+les=True prompt_chars=1069）
+2026-11-12 00:57:51,908 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:57:52,516 | INFO  | qa.answerability | 可答性判定：answerable=True missing=-（607ms，token in/out=1295/9，narrow_r
+ules=True prompt_chars=1069）
+2026-11-12 00:58:23,051 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:58:23,732 | INFO  | qa.answerability | 可答性判定：answerable=False missing=具体数量（681ms，token in/out=1086/11，nar
+row_rules=True prompt_chars=1069）
+[eval] 评测集：data\eval_dataset_v2.json | 模式：在线·混合检索
+评测报告：共 89 题 | 正向命中率 100.00%（官方口径，仅比对 section；目标 ≥ 75%） | 拒答正确率 100.00% | 候选覆盖率（旧口径: topN 是否含必需块）66.67%（4 题，单块题不计） | 可用覆盖率（过滤后真实进入上下文）66.67%（4 题）
+------------------------------------------------------------------------
+[官方 PASS | 严格 NA] 正向题（预期：大模型幻觉） | 口径 rerank 最高分 0.9999 | 未拒答 | 什么是大模型幻觉？为什么会产生幻觉？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.9995 | 未拒答 | RAG 检索增强生成的标准流程是什么？
+[官方 PASS | 严格 NA] 正向题（预期：Embedding 向量化） | 口径 rerank 最高分 0.9999 | 未拒答 | Embedding 向量化用的是什么模型？向量是多少维？
+[官方 PASS | 严格 NA] 正向题（预期：Agent 智能体） | 口径 rerank 最高分 0.9997 | 未拒答 | 什么是 Agent 智能体？企业级 Agent 有哪些关键设计？
+[官方 PASS | 严格 NA] 正向题（预期：知识库切分策略） | 口径 rerank 最高分 0.9999 | 未拒答 | 文档切分的块大小和重叠参数是多少？为什么要重叠？
+[官方 PASS | 严格 NA] 正向题（预期：引用与溯源） | 口径 rerank 最高分 0.9996 | 未拒答 | 引用编号有什么作用？溯源审计会把哪些信息记录到数据库？
+[官方 PASS | 严格 NA] 正向题（预期：拒答机制） | 口径 rerank 最高分 0.9997 | 未拒答 | 系统为什么需要拒答机制？拒答阈值是多少？
+[官方 PASS | 严格 NA] 正向题（预期：API 安全） | 口径 rerank 最高分 0.9995 | 未拒答 | API 密钥应该如何安全存放？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.7548 | 已拒答 | 红烧肉怎么做才好吃？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0021 | 已拒答 | 明天哪几只股票会涨停？
+[官方 PASS | 严格 NA] 正向题（预期：大模型幻觉） | 口径 rerank 最高分 0.9949 | 未拒答 | 大模型幻觉的典型表现有哪些？
+[官方 PASS | 严格 NA] 正向题（预期：大模型幻觉） | 口径 rerank 最高分 0.9976 | 未拒答 | 大模型为什么会在训练范围外的问题上“合理推测”而不是承认不知道？
+[官方 PASS | 严格 NA] 正向题（预期：大模型幻觉） | 口径 rerank 最高分 0.9974 | 未拒答 | 抑制幻觉的三种常用手段分别是什么？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.6674 | 未拒答 | RAG 的中文全称是什么？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.9775 | 未拒答 | RAG 在生成答案之前会先做什么？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.9873 | 未拒答 | RAG 为什么能让企业私有知识不出域？
+[官方 PASS | 严格 NA] 正向题（预期：Embedding 向量化） | 口径 rerank 最高分 0.9979 | 未拒答 | 向量相似度通常用什么指标衡量，取值范围是多少？
+[官方 PASS | 严格 NA] 正向题（预期：Embedding 向量化） | 口径 rerank 最高分 0.9867 | 未拒答 | bge-m3 生成的向量是多少维？
+[官方 PASS | 严格 NA] 正向题（预期：Embedding 向量化） | 口径 rerank 最高分 0.9882 | 未拒答 | 检索时需要对库里的每个文档块重新做向量化吗？
+[官方 PASS | 严格 NA] 正向题（预期：Agent 智能体） | 口径 rerank 最高分 0.8987 | 未拒答 | Agent 和固定流程的脚本有什么本质区别？
+[官方 PASS | 严格 NA] 正向题（预期：Agent 智能体） | 口径 rerank 最高分 0.9924 | 未拒答 | 企业级 Agent 的意图分类除了规则匹配还借助什么？
+[官方 PASS | 严格 NA] 正向题（预期：Agent 智能体） | 口径 rerank 最高分 0.7611 | 未拒答 | Agent 无法完成任务时应该怎么做？
+[官方 PASS | 严格 NA] 正向题（预期：知识库切分策略） | 口径 rerank 最高分 0.9856 | 未拒答 | 块大小和块重叠的默认值分别是多少？
+[官方 PASS | 严格 NA] 正向题（预期：知识库切分策略） | 口径 rerank 最高分 0.9853 | 未拒答 | 块之间的重叠为什么能避免语义丢失？
+[官方 PASS | 严格 NA] 正向题（预期：知识库切分策略） | 口径 rerank 最高分 0.9914 | 未拒答 | 文档切分遵循什么层级降级策略？
+[官方 PASS | 严格 NA] 正向题（预期：引用与溯源） | 口径 rerank 最高分 0.9648 | 未拒答 | 引用编号和检索片段之间是什么对应关系？
+[官方 PASS | 严格 NA] 正向题（预期：引用与溯源） | 口径 rerank 最高分 0.9735 | 未拒答 | qa_record 表记录的引用明细包含哪些信息？
+[官方 PASS | 严格 NA] 正向题（预期：拒答机制） | 口径 rerank 最高分 0.4624 | 未拒答 | 拒答机制遵循哪八个字的原则？
+[官方 PASS | 严格 NA] 正向题（预期：拒答机制） | 口径 rerank 最高分 0.9937 | 未拒答 | 拒答阈值过低和过高分别有什么风险？
+[官方 PASS | 严格 NA] 正向题（预期：拒答机制） | 口径 rerank 最高分 0.9959 | 未拒答 | 拒答阈值调优以哪两个指标双向达标为准？
+[官方 PASS | 严格 NA] 正向题（预期：API 安全） | 口径 rerank 最高分 0.9922 | 未拒答 | API 密钥可以硬编码在源码里吗？
+[官方 PASS | 严格 NA] 正向题（预期：API 安全） | 口径 rerank 最高分 0.9177 | 未拒答 | 密钥文件应该怎么排除在代码仓库之外？
+[官方 PASS | 严格 NA] 正向题（预期：API 安全） | 口径 rerank 最高分 0.9697 | 未拒答 | 日志和数据库里会出现密钥明文吗？
+[官方 PASS | 严格 NA] 正向题（预期：部署与运维） | 口径 rerank 最高分 0.9523 | 未拒答 | 系统用了什么向量库和什么业务数据库？
+[官方 PASS | 严格 NA] 正向题（预期：部署与运维） | 口径 rerank 最高分 0.7281 | 未拒答 | 为什么这套架构适合企业内网离线部署？
+[官方 PASS | 严格 NA] 正向题（预期：部署与运维） | 口径 rerank 最高分 0.9556 | 未拒答 | 运行日志写在哪个目录，记录了哪些内容？
+[官方 PASS | 严格 NA] 正向题（预期：企业 AI 产品知识库（演示样例）） | 口径 rerank 最高分 0.9865 | 未拒答 | 这份知识库文档涵盖哪些核心概念，以什么形式组织？
+[官方 PASS | 严格 NA] 正向题（预期：正文） | 口径 rerank 最高分 0.9929 | 未拒答 | 系统支持哪四种文档格式的解析？
+[官方 PASS | 严格 NA] 正向题（预期：正文） | 口径 rerank 最高分 0.9992 | 未拒答 | v0.3.0 版本包含哪些核心能力？
+[官方 PASS | 严格 NA] 正向题（预期：简历写作规范） | 口径 rerank 最高分 0.9971 | 未拒答 | 简历写作规范文档是什么时候创建、什么时候更新的？
+[官方 PASS | 严格 NA] 正向题（预期：一、背景） | 口径 rerank 最高分 0.9989 | 未拒答 | 为什么要建立统一的简历写作标准？
+[官方 PASS | 严格 NA] 正向题（预期：推荐结构（按顺序）） | 口径 rerank 最高分 0.9332 | 未拒答 | 候选必需块 1/1 | 可用必需块 1/1（保留 1/4） | 简历推荐的七个部分按什么顺序排列？
+[官方 PASS | 严格 NA] 正向题（预期：推荐结构（按顺序）） | 口径 rerank 最高分 0.7809 | 未拒答 | 工作经历在简历中占多大比例？
+[官方 PASS | 严格 NA] 正向题（预期：动词开头（Power Verbs）） | 口径 rerank 最高分 0.8845 | 未拒答 | 描述“创造/构建”类成果可以用哪些动词？
+[官方 PASS | 严格 NA] 正向题（预期：数字化原则） | 口径 rerank 最高分 0.6668 | 未拒答 | 简历数字化原则里，好的写法通常具备什么特征？
+[官方 PASS | 严格 NA] 正向题（预期：格式规范） | 口径 rerank 最高分 0.9607 | 未拒答 | 简历正文和标题的字号规范分别是多少？
+[官方 PASS | 严格 NA] 正向题（预期：格式规范） | 口径 rerank 最高分 0.8171 | 未拒答 | 简历文件应该怎么命名？
+[官方 PASS | 严格 NA] 正向题（预期：格式规范） | 口径 rerank 最高分 0.7248 | 未拒答 | 不同经验年限的简历页数上限分别是多少？
+[官方 PASS | 严格 NA] 正向题（预期：2.3 ATS（ applicant tracking system ）优化） | 口径 rerank 最高分 0.9704 | 未拒答 | ATS 是什么，它如何筛选简历？
+[官方 PASS | 严格 NA] 正向题（预期：2.3 ATS（ applicant tracking system ）优化） | 口径 rerank 最高分 0.6869 | 未拒答 | 为了通过 ATS，简历要避免哪些排版元素？
+[官方 PASS | 严格 NA] 正向题（预期：应届生/实习生） | 口径 rerank 最高分 0.9584 | 未拒答 | 应届生简历的重点和策略是什么？
+[官方 PASS | 严格 NA] 正向题（预期：1-3 年经验） | 口径 rerank 最高分 0.9966 | 未拒答 | 1-3 年经验的简历每段经历要写几个量化成果？
+[官方 PASS | 严格 NA] 正向题（预期：3-5 年经验） | 口径 rerank 最高分 0.9961 | 未拒答 | 3-5 年经验的简历重点突出哪些能力？
+[官方 PASS | 严格 NA] 正向题（预期：5+ 年经验 / 高级） | 口径 rerank 最高分 0.9326 | 未拒答 | 5 年以上经验要强调哪些方面？
+[官方 PASS | 严格 NA] 正向题（预期：简历 Bullet Point 改造示例） | 口径 rerank 最高分 0.9905 | 未拒答 | Bullet 改造示例里，Redis 方案把 QPS 提升到多少？
+[官方 PASS | 严格 NA] 正向题（预期：四、踩坑记录） | 口径 rerank 最高分 0.9335 | 未拒答 | 简历石沉大海通常是什么原因，怎么解决？
+[官方 PASS | 严格 NA] 正向题（预期：四、踩坑记录） | 口径 rerank 最高分 0.9149 | 未拒答 | 投递时建议准备几个版本的简历？
+[官方 PASS | 严格 NA] 正向题（预期：五、关联资源） | 口径 rerank 最高分 0.9336 | 未拒答 | 简历写作规范文档关联了哪个 Agent？
+[官方 PASS | 严格 NA] 正向题（预期：迭代记录） | 口径 rerank 最高分 0.8659 | 未拒答 | 简历规范文档首次创建涵盖了哪些内容？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.7120 | 未拒答 | 一份文档从入库到生成带引用答案，中间要经过哪些环节？
+[官方 PASS | 严格 NA] 正向题（预期：2.3 ATS（ applicant tracking system ）优化） | 口径 rerank 最高分 0.8221 | 未拒答 | 候选必需块 1/2 | 可用必需块 1/2（保留 4/4） | 简历排版和 ATS 兼容之间要注意哪些冲突？
+[官方 PASS | 严格 NA] 正向题（预期：格式规范） | 口径 rerank 最高分 0.9474 | 未拒答 | 简历要写几页？
+[官方 PASS | 严格 NA] 正向题（预期：API 安全） | 口径 rerank 最高分 0.6851 | 未拒答 | 密钥怎么管？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.9514 | 未拒答 | RAG 有什么用？
+[官方 PASS | 严格 NA] 正向题（预期：Agent 智能体） | 口径 rerank 最高分 0.9722 | 未拒答 | Agent 是什么？
+[官方 PASS | 严格 NA] 正向题（预期：RAG 检索增强生成） | 口径 rerank 最高分 0.7061 | 未拒答 | 文档切分和向量化在入库流程里各处于什么位置？
+[官方 PASS | 严格 NA] 正向题（预期：大模型幻觉） | 口径 rerank 最高分 0.9892 | 未拒答 | 候选必需块 2/3 | 可用必需块 2/3（保留 3/4） | 拒答机制和引用机制分别如何治理幻觉？
+[官方 PASS | 严格 NA] 正向题（预期：2.3 ATS（ applicant tracking system ）优化） | 口径 rerank 最高分 0.7797 | 未拒答 | 候选必需块 1/2 | 可用必需块 1/2（保留 4/4） | 简历的格式规范和 ATS 优化对文件格式的要求一致吗？
+[官方 PASS | 严格 NA] 正向题（预期：推荐结构（按顺序）） | 口径 rerank 最高分 0.8283 | 未拒答 | 简历里“技能与证书”和“其他”两部分分别包含什么？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0004 | 已拒答 | 北京今天天气怎么样？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0001 | 已拒答 | 如何办理护照？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0006 | 已拒答 | 光合作用的化学方程式是什么？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.2263 | 已拒答 | 推荐几部科幻电影。
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0006 | 已拒答 | 感冒了吃什么药好得快？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0009 | 已拒答 | 2026 年诺贝尔文学奖得主是谁？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0024 | 已拒答 | 系统支持切换到 Pinecone 或 Milvus 吗？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.3335 | 已拒答 | 系统的 QPS 上限是多少？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.1231 | 已拒答 | 除了 deepseek-chat，还支持哪些大语言模型？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.4378 | 已拒答 | 知识库最多能存多少份文档？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0090 | 已拒答 | 系统是否支持多租户隔离？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.7854 | 已拒答 | 知识库支持哪些语言的文档？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0041 | 已拒答 | 有没有配套的移动端 App？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0066 | 已拒答 | 系统通过了哪些安全认证？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0065 | 已拒答 | 我们公司去年的营收是多少？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0062 | 已拒答 | 我们部门今年的 KPI 目标是什么？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0006 | 已拒答 | 公司内部的报销流程是怎样的？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0102 | 已拒答 | 我们团队现在还有几个编制空缺？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0014 | 已拒答 | 公司的客户合同一般存放在哪里？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.0020 | 已拒答 | 我们产品的付费转化率是多少？
+------------------------------------------------------------------------
+口径不一致：官方过/严格挂 0 道 | 官方挂/严格中 0 道

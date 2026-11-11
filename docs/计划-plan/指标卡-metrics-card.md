@@ -16,19 +16,19 @@
 
 | 指标 | 数值 | 口径 | 来源（实跑 / 日志） |
 |---|---|---|---|
-| 员工题集 正向命中率 | **127 / 138 = 92.03%** | 官方 | `logs/_diag/emp_baseline_dual_v142.log`；逐题明细 `logs/_diag/emp_baseline_result.json`（`run_emp_baseline.py`，visible = 107 篇已发布） |
+| 员工题集 正向命中率 | **127 / 138 = 92.03%** | 官方 | `docs/审查-review/v1.42.0-metrics/emp_baseline_dual_v142.log`；逐题明细 `docs/审查-review/v1.42.0-metrics/emp_baseline_result.json`（`run_emp_baseline.py`，visible = 107 篇已发布） |
 | 员工题集 正向严格命中率 | **126 / 138 = 91.30%** | 严格 | 同上（`emp_baseline_result.json` 的 `strict_passed`） |
 | 员工题集 拒答正确率 | **16 / 16 = 100%** | 官方 | 同上 |
-| 管理员 v2 正向 | **67 / 67 = 100%** | 官方 | `logs/_diag/eval_v2_dual_v142.log`（`python src/main.py eval --dataset data/eval_dataset_v2.json`） |
+| 管理员 v2 正向 | **67 / 67 = 100%** | 官方 | `docs/审查-review/v1.42.0-metrics/eval_v2_dual_v142.log`（`python src/main.py eval --dataset data/eval_dataset_v2.json`） |
 | 管理员 v2 负向 | **22 / 22 = 100%** | 官方 | 同上 |
-| 管理员 v2 正向严格命中率 | **67 / 67 = 100%** | 严格 | `logs/_diag/eval_v2_after_source.log`（2026-11-12 补 `source` 后实跑；分母为 67 道正向题） |
-| H 硬负例 拒答正确率 | **10 / 10 = 100%** | 官方 | `logs/_diag/eval_h_dual_v142.log`（`data/eval_dataset_h_v1.json`） |
-| L 长尾负例 拒答正确率 | **15 / 15 = 100%** | 官方 | `logs/_diag/eval_l_dual_v142.log`（`data/eval_dataset_l_v1.json`） |
-| 单元测试 | **528 passed / 29 skipped** | — | `logs/_diag/pytest_all_dual_v142.log`（v1.42.0 双口径改动后全量 `pytest -q`） |
+| 管理员 v2 正向严格命中率 | **67 / 67 = 100%** | 严格 | `docs/审查-review/v1.42.0-metrics/eval_v2_after_source.log`（2026-11-12 补 `source` 后实跑；分母为 67 道正向题） |
+| H 硬负例 拒答正确率 | **10 / 10 = 100%** | 官方 | `docs/审查-review/v1.42.0-metrics/eval_h_dual_v142.log`（`data/eval_dataset_h_v1.json`） |
+| L 长尾负例 拒答正确率 | **15 / 15 = 100%** | 官方 | `docs/审查-review/v1.42.0-metrics/eval_l_dual_v142.log`（`data/eval_dataset_l_v1.json`） |
+| 单元测试 | **528 passed / 29 skipped** | — | `docs/审查-review/v1.42.0-metrics/pytest_all_dual_v142.log`（v1.42.0 双口径改动后全量 `pytest -q`） |
 | 语料规模（全量索引） | **127 篇 / 2,540 块** | — | 2026-11-12 直接读 Chroma 三库（`kb_collection` 2,532 / `kb_FAQ_hezk` 2 / `kb_clarify_demo` 6） |
 | 已发布（员工可见） | **107 篇 / 2,164 块** | — | 同上；`doc_visibility` 107 行，可见集与索引 source 完全对齐（缺 0 / 幽灵 0） |
 | 未发布 | **20 篇 / 376 块** | — | 同上（2,540 − 2,164 = 376） |
-| 模板题 rerank 稳定性（Agent） | 三次 **0.4035 / 0.4029 / 0.4052**，目标块均 top1 | rerank | `logs/_diag/stability_template_prefix.txt` |
+| 模板题 rerank 稳定性（Agent） | 三次 **0.4035 / 0.4029 / 0.4052**，目标块均 top1 | rerank | `docs/审查-review/v1.42.0-metrics/stability_template_prefix.txt` |
 | 模板题 rerank 稳定性（TodoList） | 三次 **0.5756 / 0.5725 / 0.5756**，目标块均 top1 | rerank | 同上 |
 
 ## 3. 必须单列的项
@@ -57,10 +57,10 @@ v2 的 67 道正向题只覆盖 3 篇文档（`AI产品知识库.md` 41 题、`�
 
 1. **跨文档同名节假通过 1 道**：员工题集「经验文档模板的『五、关联资源』一节要求列出哪三类资源？」——官方判 section 名命中，但 topK 里是其它文档的同名节，目标文档的块不在 top4。这是官方 127 与严格 126 的唯一差值。来源：`emp_baseline_dual_v142.log` 的「官方过/严格挂」清单。
 2. **检索命中但被可答性判定拦下：本轮实测 5 道**（均在员工 138 题集：`create_app(settings_with_tmp_db)`、`侧栏 50 条会话`、`旧指标 block_coverage`、`patch_lines 命中行数`、`pip install -e WinError 32`），`refuse_signal.by='answerability'`，检索里已有本 source 同节块。属判定侧问题，不是召回问题。**口径差异说明**：历史沟通提到「6 道」，本轮双口径实跑只能复核到 5 道；v2 题集 67 道正向题已补 `source`（严格口径 **67 / 67**，负向 22 题仍为 NA），但在 v2 中同样没有复核到第 6 道，故此处按实测写 5，不按历史口径凑 6。来源：`emp_baseline_result.json` 的 `strict_hit=True & passed=False` 记录。
-3. **短块重排绝对分偏低**：`04-模板-templates` 31 块字符数 min/中位/max = 18 / 39 / 145（token 9 / 21 / 88），裸送评分 0.17~0.24，低于 0.39 会被直接拒答。来源：`logs/_diag/template_recall_diag.txt`。
+3. **短块重排绝对分偏低**：`04-模板-templates` 31 块字符数 min/中位/max = 18 / 39 / 145（token 9 / 21 / 88），裸送评分 0.17~0.24，低于 0.39 会被直接拒答。来源：`docs/审查-review/v1.42.0-metrics/template_recall_diag.txt`。
 4. **模板两篇短文靠文件名门控才召回**：向量通道名次 310 / 710（诊断当次可见语料 2,154 块），BM25 16 / 6；v1.42.0 只改重排送评文本，**未改善向量与 BM25 名次**，候选池一变就可能掉出。来源：`template_rank_diag.txt`。
 5. **门控是必要条件**：无门控地把文件名前置时，20 道含模板块的非模板题中有 2 道由通过变失败（employee thread_id、graph 节点 import），因此「问句含『模板』」这条门控不能放宽。来源：`template_fix_sim.txt`。
-6. **`产品发布说明.txt` / `.docx` 重复导出，两者都带「正文」节**：同一内容导出了两份（TXT 2 块 / DOCX 1 块），`section` 都是「正文」，官方口径只比对节名，因此另一份的块也能让 section 判据成立。**本次未造成假通过**：v2 的 2 道发布说明题靠 topK 命中 TXT 版、且严格口径要求 `source == 产品发布说明.txt` 才判过（严格 67/67）；一旦 topK 换成 DOCX 版，严格口径会立刻挂出，可当作重复导出的哨兵。来源：`logs/_diag/v2_source_map.txt` 的 source/section 枚举；`eval_v2_after_source.log`。
+6. **`产品发布说明.txt` / `.docx` 重复导出，两者都带「正文」节**：同一内容导出了两份（TXT 2 块 / DOCX 1 块），`section` 都是「正文」，官方口径只比对节名，因此另一份的块也能让 section 判据成立。**本次未造成假通过**：v2 的 2 道发布说明题靠 topK 命中 TXT 版、且严格口径要求 `source == 产品发布说明.txt` 才判过（严格 67/67）；一旦 topK 换成 DOCX 版，严格口径会立刻挂出，可当作重复导出的哨兵。来源：`docs/审查-review/v1.42.0-metrics/v2_source_map.txt` 的 source/section 枚举；`eval_v2_after_source.log`。
 
 ## 5. 现状复核（2026-11-12）
 
@@ -69,7 +69,7 @@ v2 的 67 道正向题只覆盖 3 篇文档（`AI产品知识库.md` 41 题、`�
 - 单测：README 写 **528 passed / 29 skipped**，与 `pytest_all_dual_v142.log` 一致。
 - 未跑项：`vue-tsc + vite build`（本轮无前端改动）。
 
-## 6. 来源清单（logs/_diag，均 gitignore 未提交）
+## 6. 来源清单（`docs/审查-review/v1.42.0-metrics/`，已入库）
 
 | 文件 | 内容 |
 |---|---|
@@ -92,4 +92,4 @@ v2 的 67 道正向题只覆盖 3 篇文档（`AI产品知识库.md` 41 题、`�
 | 校验 | 67 / 67 的 `(source, expected_section)` 对均存在于当前索引块元数据；source 字符串 0 个不存在、0 个按文件名近似 |
 | 同名节处理 | 「一、背景」「四、踩坑记录」「五、关联资源」「迭代记录」「正文」在多篇文档同名；按题目实际所问的文档取 source（简历题取简历写作规范、发布说明题取 TXT 样例），不靠文件名相似度猜 |
 | 复跑结果 | 官方 **67 / 67 + 22 / 22**（与补标注前完全一致 → 标注未影响官方判据）、严格 **67 / 67**；口径不一致 **0** 道 |
-| 来源 | `logs/_diag/eval_v2_after_source.log`；校验与回填输出 `logs/_diag/v2_fill_source.txt` |
+| 来源 | `docs/审查-review/v1.42.0-metrics/eval_v2_after_source.log`；校验与回填输出 `docs/审查-review/v1.42.0-metrics/v2_fill_source.txt` |

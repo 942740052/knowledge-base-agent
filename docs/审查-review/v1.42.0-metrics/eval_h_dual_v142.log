@@ -1,0 +1,57 @@
+﻿python.exe : 2026-11-12 00:58:54,260 | INFO  | main | 启动 mode=eval offline=False
+所在位置 行:15 字符: 2379
++ ... l_v142.log; & .\.venv\Scripts\python.exe src\main.py eval --dataset d ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-11-12 00:5...l offline=False:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-11-12 00:58:59,264 | INFO  | retrieval.hybrid | 混合检索上下文就绪：BM25 语料 2532 块
+Building prefix dict from the default dictionary ...
+Loading model from cache C:\Users\ASUS\AppData\Local\Temp\jieba.cache
+Loading model cost 0.420 seconds.
+Prefix dict has been built successfully.
+2026-11-12 00:59:02,193 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:02,897 | INFO  | qa.answerability | 可答性判定：answerable=False missing=具体数值（703ms，token in/out=1064/11，nar
+row_rules=True prompt_chars=1069）
+2026-11-12 00:59:03,936 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:04,472 | INFO  | qa.answerability | 可答性判定：answerable=False missing=步长（535ms，token in/out=1054/11，narro
+w_rules=True prompt_chars=1069）
+2026-11-12 00:59:07,346 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:07,877 | INFO  | qa.answerability | 可答性判定：answerable=False missing=字数总量陈述（531ms，token in/out=1225/13，n
+arrow_rules=True prompt_chars=1069）
+2026-11-12 00:59:08,765 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:09,292 | INFO  | qa.answerability | 可答性判定：answerable=False missing=具体算法名称（527ms，token in/out=1335/12，n
+arrow_rules=True prompt_chars=1069）
+2026-11-12 00:59:10,297 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:10,996 | INFO  | qa.answerability | 可答性判定：answerable=False missing=持久化目录路径（698ms，token in/out=1464/13，
+narrow_rules=True prompt_chars=1069）
+2026-11-12 00:59:13,281 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:13,816 | INFO  | qa.answerability | 可答性判定：answerable=False missing=导出格式（534ms，token in/out=1832/12，nar
+row_rules=True prompt_chars=1069）
+2026-11-12 00:59:14,762 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:15,253 | INFO  | qa.answerability | 可答性判定：answerable=False missing=选定依据（490ms，token in/out=1058/11，nar
+row_rules=True prompt_chars=1069）
+2026-11-12 00:59:16,693 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:17,108 | INFO  | qa.answerability | 可答性判定：answerable=False missing=制定者（414ms，token in/out=895/11，narro
+w_rules=True prompt_chars=1069）
+2026-11-12 00:59:18,366 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:18,965 | INFO  | qa.answerability | 可答性判定：answerable=False missing=规划策略名称（598ms，token in/out=1067/12，n
+arrow_rules=True prompt_chars=1069）
+2026-11-12 00:59:19,898 | INFO  | qa.answerability | 判定提示词：1069 字符（narrow_rules=True）
+2026-11-12 00:59:20,404 | INFO  | qa.answerability | 可答性判定：answerable=False missing=缺少解析器名称（505ms，token in/out=1064/13，
+narrow_rules=True prompt_chars=1069）
+[eval] 评测集：data\eval_dataset_h_v1.json | 模式：在线·混合检索
+评测报告：共 10 题 | 正向命中率 0.00%（官方口径，仅比对 section；目标 ≥ 75%） | 拒答正确率 100.00%
+------------------------------------------------------------------------
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.9146 | 已拒答 | 接入 RAG 后幻觉率降低了多少？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.9127 | 已拒答 | 拒答阈值网格调优时步长是多少？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.4909 | 已拒答 | 简历写作规范文档一共有多少字？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.8630 | 已拒答 | RAG 支持哪些向量检索算法？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.6743 | 已拒答 | Chroma 的持久化目录在哪里？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.8319 | 已拒答 | 简历支持哪些导出格式？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.5379 | 已拒答 | 向量维度 1024 是怎么选定的？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.7180 | 已拒答 | 简历写作规范是谁制定的？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.4742 | 已拒答 | 智能体支持哪些规划策略？
+[官方 PASS | 严格 PASS] 拒答题 | 口径 rerank 最高分 0.9605 | 已拒答 | 知识库支持哪些文档解析器？
+------------------------------------------------------------------------
+口径不一致：官方过/严格挂 0 道 | 官方挂/严格中 0 道

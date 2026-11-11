@@ -53,6 +53,8 @@ data/_test_seed_*.md
 # 运行日志
 logs/
 *.log
+# 例外：指标卡证据归档需要入库（v1.42.0-metrics，见该目录 README）
+!docs/审查-review/v1.42.0-metrics/*.log
 
 # Office 临时锁文件（Word/Excel 打开文档时生成的 ~$xxx.docx）
 ~$*

@@ -1,0 +1,100 @@
+
+========================================
+Agent 定义模板头部要求填写的「Agent 类型」有哪几个可选值？
+期望: Agent定义-模板-agent-definition-template.md :: Agent 定义 - [Agent 名称]
+
+-- S1 仅加标题通道: 送评 32 块，目标 RRF 名次=9
+  1. 0.3803 | Agent定义-模板-agent-definition-template.md#0 | Agent 定义 - [Agent 名称] <== 目标
+  2. 0.3437 | 项目护航Agent-project-guardian-agent.md#11 | 九、配套与来源
+  3. 0.2263 | 项目护航Agent-project-guardian-agent.md#11 | 九、配套与来源
+  4. 0.1619 | Agent定义-模板-agent-definition-template.md#2 | 二、System Prompt
+  目标分: [0.3801] | top1: 0.3803
+
+-- S2 标题通道+模板rerank文件名: 送评 32 块，目标 RRF 名次=9
+  1. 0.3359 | 项目护航Agent-project-guardian-agent.md#11 | 九、配套与来源
+  2. 0.2216 | 项目护航Agent-project-guardian-agent.md#11 | 九、配套与来源
+  3. 0.1695 | Agent定义-模板-agent-definition-template.md#0 | Agent 定义 - [Agent 名称] <== 目标
+  4. 0.1351 | Agent定义-模板-agent-definition-template.md#2 | 二、System Prompt
+  目标分: [0.1695] | top1: 0.3359
+
+-- S3 仅模板rerank文件名: 送评 32 块，目标 RRF 名次=32
+  1. 0.4124 | Agent定义-模板-agent-definition-template.md#0 | Agent 定义 - [Agent 名称] <== 目标
+  2. 0.2568 | 全栈开发经验库管理Agent-fullstack-experience-librarian-agent.md#0 | Agent 定义 - 全栈开发经验库管理 Agent
+  3. 0.2275 | 项目护航Agent-project-guardian-agent.md#0 | Agent 定义 - 项目护航 Agent
+  4. 0.2263 | 项目护航Agent-project-guardian-agent.md#11 | 九、配套与来源
+  目标分: [0.4035] | top1: 0.4124
+
+========================================
+经验文档模板的「五、关联资源」一节要求列出哪三类资源？
+期望: 经验文档-模板-experience-template.md :: 五、关联资源
+
+-- S1 仅加标题通道: 送评 32 块，目标 RRF 名次=3
+  1. 0.3998 | 经验文档-模板-experience-template.md#6 | 五、关联资源 <== 目标
+  2. 0.3759 | Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md#9 | 五、关联资源
+  3. 0.3633 | 纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md#18 | 五、关联资源
+  4. 0.3609 | Git工作流规范-git-workflow.md#7 | 五、关联资源
+  目标分: [0.4021, 0.1147] | top1: 0.3998
+
+-- S2 标题通道+模板rerank文件名: 送评 32 块，目标 RRF 名次=3
+  1. 0.3759 | Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md#9 | 五、关联资源
+  2. 0.3693 | Git工作流规范-git-workflow.md#7 | 五、关联资源
+  3. 0.3651 | 纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md#18 | 五、关联资源
+  4. 0.3619 | 经验文档-模板-experience-template.md#6 | 五、关联资源 <== 目标
+  目标分: [0.3639, 0.3576] | top1: 0.3759
+
+-- S3 仅模板rerank文件名: 送评 32 块，目标 RRF 名次=10
+  1. 0.4714 | 文档联动更新规范-doc-linkage-sync.md#12 | 五、关联资源
+  2. 0.3801 | Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md#9 | 五、关联资源
+  3. 0.3787 | Trae自定义智能体创建-trae-custom-agent-setup.md#9 | 五、关联资源
+  4. 0.3655 | 经验文档-模板-experience-template.md#6 | 五、关联资源 <== 目标
+  目标分: [0.3569] | top1: 0.4714
+
+========================================
+长项目计划模板的「里程碑」表固定列了哪三个里程碑？未完成状态用什么符号表示？
+期望: 长项目计划-模板-long-project-plan-template.md :: 里程碑
+
+-- S1 仅加标题通道: 送评 32 块，目标 RRF 名次=2
+  1. 0.9567 | 长项目计划-模板-long-project-plan-template.md#5 | 里程碑 <== 目标
+  2. 0.9535 | 长项目计划-模板-long-project-plan-template.md#5 | 里程碑 <== 目标
+  3. 0.3100 | 长项目计划-模板-long-project-plan-template.md#0 | 长期计划 - [项目名称]
+  4. 0.2657 | 项目护航Agent-project-guardian-agent.md#3 | 三、输入规范
+  目标分: [0.9573, 0.9527] | top1: 0.9567
+
+-- S2 标题通道+模板rerank文件名: 送评 32 块，目标 RRF 名次=2
+  1. 0.9737 | 长项目计划-模板-long-project-plan-template.md#5 | 里程碑 <== 目标
+  2. 0.9428 | 长项目计划-模板-long-project-plan-template.md#5 | 里程碑 <== 目标
+  3. 0.2621 | 项目护航Agent-project-guardian-agent.md#3 | 三、输入规范
+  4. 0.2302 | 长项目计划-模板-long-project-plan-template.md#0 | 长期计划 - [项目名称]
+  目标分: [0.974, 0.9431] | top1: 0.9737
+
+-- S3 仅模板rerank文件名: 送评 32 块，目标 RRF 名次=2
+  1. 0.9738 | 长项目计划-模板-long-project-plan-template.md#5 | 里程碑 <== 目标
+  2. 0.2190 | 项目护航Agent-project-guardian-agent.md#3 | 三、输入规范
+  3. 0.1666 | 项目护航Agent-project-guardian-agent.md#2 | 二、System Prompt
+  4. 0.0194 | 开发提示词经验总结文档.md#4 | 1.4 长项目流程
+  目标分: [0.9738] | top1: 0.9738
+
+========================================
+项目 TodoList 模板的「任务书」里，每个步骤条目下必须写哪两个属性？依赖字段允许填什么内容？
+期望: 项目TodoList-模板-project-todolist-template.md :: 任务书
+
+-- S1 仅加标题通道: 送评 32 块，目标 RRF 名次=3
+  1. 0.5579 | 项目TodoList-模板-project-todolist-template.md#1 | 任务书 <== 目标
+  2. 0.1757 | 项目TodoList-模板-project-todolist-template.md#1 | 任务书 <== 目标
+  3. 0.1540 | 开发提示词经验总结文档.md#3 | 1.3 短项目流程
+  4. 0.1112 | 开发提示词经验总结文档.md#3 | 1.3 短项目流程
+  目标分: [0.5625, 0.1757] | top1: 0.5579
+
+-- S2 标题通道+模板rerank文件名: 送评 32 块，目标 RRF 名次=3
+  1. 0.5774 | 项目TodoList-模板-project-todolist-template.md#1 | 任务书 <== 目标
+  2. 0.4343 | 项目TodoList-模板-project-todolist-template.md#1 | 任务书 <== 目标
+  3. 0.1560 | 开发提示词经验总结文档.md#3 | 1.3 短项目流程
+  4. 0.1103 | 开发提示词经验总结文档.md#3 | 1.3 短项目流程
+  目标分: [0.5774, 0.4413] | top1: 0.5774
+
+-- S3 仅模板rerank文件名: 送评 32 块，目标 RRF 名次=12
+  1. 0.5757 | 项目TodoList-模板-project-todolist-template.md#1 | 任务书 <== 目标
+  2. 0.1103 | 开发提示词经验总结文档.md#3 | 1.3 短项目流程
+  3. 0.0289 | 前端改造的验收顺序-code-build-gates-pytest-docs-git.md#7 | 两个容易偷懒的点
+  4. 0.0181 | Vue单文件组件不加scoped的代价与替代约束-vue-sfc-no-scoped.md#5 | 落地约束（写进规范的三条）
+  目标分: [0.5725] | top1: 0.5757
