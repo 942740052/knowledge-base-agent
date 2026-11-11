@@ -31,7 +31,9 @@ from retrieval.hybrid import build_hybrid_ctx, hybrid_retrieve
 class EvalReport:
     """评测报告（FR-040）。"""
 
-    hit_rate: float = 0.0                 # 正向题命中率
+    hit_rate: float = 0.0                 # 正向题命中率（官方口径，仅比对 section）
+    strict_hit_rate: float = 0.0          # 正向题严格命中率（v1.42.0：source + section 双命中）
+    strict_items: int = 0                 # 参与严格口径统计的正向题数（题集无 source 标注的不计）
     refusal_accuracy: float = 0.0         # 拒答题正确率
     total: int = 0                        # 总题数
     details: list = field(default_factory=list)  # 逐题明细
@@ -43,9 +45,14 @@ class EvalReport:
     def summary(self) -> str:
         base = (
             f"评测报告：共 {self.total} 题 | "
-            f"正向命中率 {self.hit_rate:.2%}（目标 ≥ 75%） | "
+            f"正向命中率 {self.hit_rate:.2%}（官方口径，仅比对 section；目标 ≥ 75%） | "
             f"拒答正确率 {self.refusal_accuracy:.2%}"
         )
+        if self.strict_items:
+            base += (
+                f" | 正向严格命中率 {self.strict_hit_rate:.2%}"
+                f"（source + section 双命中，{self.strict_items} 题）"
+            )
         if self.coverage_items:
             base += (
                 f" | 候选覆盖率（旧口径: topN 是否含必需块）{self.coverage:.2%}"
@@ -125,14 +132,27 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
         if _tr is not None:
             _tr.add("answerability", (time.perf_counter() - _t_ans) * 1000)
 
+    # v1.42.0 严格口径（并列指标，不替换官方 passed）：官方判据只比对 section
+    # 名，跨文档同节名会假通过；严格口径要求 topK 里同时命中 item.source 与
+    # expected_section。题集未标注 source 的正向题记为 None（不可判定）。
+    strict_hit = None       # topK 是否含「本 source 同节」块
+    strict_passed = None    # 严格口径是否通过（未拒答 且 strict_hit）
     if item.expect_refusal:
         ok = refused  # 拒答题：系统拒答 = 正确
+        strict_passed = ok  # 拒答题无文档命中概念，严格口径与官方一致
     else:
         # 正向题：未拒答 且 topK 的 section 集合含预期节标题
         hit_section = any(
             doc.metadata.get("section") == item.expected_section for doc, _ in scored
         )
         ok = (not refused) and hit_section
+        if item.source:
+            strict_hit = any(
+                doc.metadata.get("source") == item.source
+                and doc.metadata.get("section") == item.expected_section
+                for doc, _ in scored
+            )
+            strict_passed = (not refused) and strict_hit
 
     required = required_blocks(item.question)
     return {
@@ -144,6 +164,9 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
         "refused": refused,
         "refuse_signal": refuse_signal,   # v1.24.0 多信号审计：by=score/scope_miss/none…
         "passed": ok,
+        # v1.42.0 严格口径（并列指标）：None = 题集无 source 标注 / 拒答题不适用
+        "strict_hit": strict_hit,
+        "strict_passed": strict_passed,
         # v1.22.1 候选覆盖率：检索 topN 里是否含必需块（召回视角）
         "candidate_coverage": block_coverage(scored, required),
         # v1.24.0 可用覆盖率：prune_low_score 后是否仍含必需块（真实上下文）
@@ -162,6 +185,22 @@ def hit_rate(items: list[EvalItem], results: list[dict]) -> float:
     if not positives:
         return 0.0
     return sum(1 for r in positives if r["passed"]) / len(positives)
+
+
+def strict_hit_rate(items: list[EvalItem],
+                    results: list[dict]) -> tuple[float, int]:
+    """严格命中率 = source + section 双命中的正向题 / 可判定正向题数。
+
+    v1.42.0 并列指标：题集未标注 source、或该题未执行严格判定（拒答题）时
+    不计入分母，避免用 0 分冒充「严格未命中」。返回 (命中率, 参与题数)。
+    """
+    pairs = [
+        (r, it) for r, it in zip(results, items)
+        if not it.expect_refusal and r.get("strict_passed") is not None
+    ]
+    if not pairs:
+        return 0.0, 0
+    return sum(1 for r, _ in pairs if r["strict_passed"]) / len(pairs), len(pairs)
 
 
 def refusal_accuracy(items: list[EvalItem], results: list[dict]) -> float:
@@ -203,8 +242,11 @@ def run_eval(items: list[EvalItem], collection, config,
             progress_cb(len(results), total)
     cand, cand_items = coverage_rate(results, key="candidate_coverage")
     usable, usable_items = coverage_rate(results, key="usable_coverage")
+    strict, strict_items = strict_hit_rate(items, results)
     return EvalReport(
         hit_rate=hit_rate(items, results),
+        strict_hit_rate=strict,
+        strict_items=strict_items,
         refusal_accuracy=refusal_accuracy(items, results),
         total=len(items),
         details=results,
@@ -216,12 +258,18 @@ def run_eval(items: list[EvalItem], collection, config,
 
 
 def print_report(report: EvalReport) -> None:
-    """命中率报告输出（FR-040 验收：输出命中率报告）。"""
+    """命中率报告输出（FR-040 验收：输出命中率报告）。
+
+    v1.42.0：每行并列两个口径——官方（仅 section，历史可比）/ 严格
+    （source + section 双命中）；文末单列两口径不一致的题。
+    """
     print(report.summary())
     print("-" * 72)
     for d in report.details:
         tag = "拒答题" if d["expect_refusal"] else f"正向题（预期：{d['expected_section']}）"
         mark = "PASS" if d["passed"] else "FAIL"
+        sp = d.get("strict_passed")
+        strict_mark = "NA" if sp is None else ("PASS" if sp else "FAIL")
         cand = d.get("candidate_coverage") or {}
         usable = d.get("usable_coverage") or {}
         cov_note = ""
@@ -232,6 +280,19 @@ def print_report(report: EvalReport) -> None:
                 f"（保留 {usable.get('kept')}/{usable.get('candidates')}）"
             )
         print(
-            f"[{mark}] {tag} | 口径 {d['metric']} 最高分 {d['max_score']:.4f} | "
+            f"[官方 {mark} | 严格 {strict_mark}] {tag} | "
+            f"口径 {d['metric']} 最高分 {d['max_score']:.4f} | "
             f"{'已拒答' if d['refused'] else '未拒答'}{cov_note} | {d['question']}"
         )
+    # v1.42.0：两口径不一致的题单列（便于逐题解释差异来源）
+    false_pass = [d for d in report.details
+                  if d["passed"] and d.get("strict_passed") is False]
+    false_fail = [d for d in report.details
+                  if not d["passed"] and d.get("strict_hit") is True]
+    print("-" * 72)
+    print(f"口径不一致：官方过/严格挂 {len(false_pass)} 道 | 官方挂/严格中 {len(false_fail)} 道")
+    for d in false_pass:
+        print(f"  [官方过/严格挂] {d['question']} | 期望节 {d['expected_section']}")
+    for d in false_fail:
+        print(f"  [官方挂/严格中] {d['question']} | 期望节 {d['expected_section']}"
+              f" | 拒答={d['refused']} | {d.get('refuse_signal')}")

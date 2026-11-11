@@ -1,0 +1,910 @@
+[
+  {
+    "question": "未捕获异常返回 500 时，浏览器为什么一个字节都读不到响应体、前端只能把它归为网络层失败？",
+    "expected_section": "坑一（根因）：`Exception` 兜底处理器在 CORS 中间件之外",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI兜底错误吞原因与500缺CORS头-fastapi-error-handler-cors.md"
+  },
+  {
+    "question": "给兜底 500 响应手动补 Access-Control-Allow-Origin 时，为什么不能直接写 `*`，而要按请求 Origin 与白名单比对后回显？",
+    "expected_section": "修法（三处，缺一不可）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI兜底错误吞原因与500缺CORS头-fastapi-error-handler-cors.md"
+  },
+  {
+    "question": "测试里用 create_app(settings_with_tmp_db) 传入了临时库配置，请求却仍然打到真实库，根因是什么？",
+    "expected_section": "现象",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI分层与测试隔离三坑-fastapi-layering-and-test-isolation.md"
+  },
+  {
+    "question": "为什么 sqlite3 连接和 LangGraph 图编排实例都必须每请求新建，而不能跨请求共享？",
+    "expected_section": "连带坑：sqlite 连接与图实例不能共享",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/FastAPI分层与测试隔离三坑-fastapi-layering-and-test-isolation.md"
+  },
+  {
+    "question": "推理模型做连接测试时返回 HTTP 200 但 reply 为空、finish_reason=length，端点里哪两个设置导致了这次「假通过」？",
+    "expected_section": "1.2 连接测试「假通过」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LLM用量键名与连接测试假通过-usage-alias-and-empty-reply-false-positive.md"
+  },
+  {
+    "question": "离线自检的假模型为什么始终匹配不到提示词里的「【参考资料】」标记、静默降级成闲聊模板？",
+    "expected_section": "五、自定义假模型（离线自检）实现要点",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangChain1x迁移坑-langchain-migration.md"
+  },
+  {
+    "question": "分叉会话怎样让新会话首轮就带上原会话的前 N 轮问答？播种 2 条消息后，首轮与次轮的检查点各有多少条消息？",
+    "expected_section": "坑一：SqliteSaver 检查点无法跨 thread 复制 → 分叉会话用「图输入播种」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph会话分叉图输入播种与E2E中文编码坑-langgraph-fork-seed-and-e2e-encoding.md"
+  },
+  {
+    "question": "多轮对话中改写节点的 LLM chunk 被当成回答打印后，为什么真正的拒答文案会消失？靠哪个字段过滤来源？",
+    "expected_section": "坑一：messages 通道会回放「非生成节点」的 LLM chunk，改写回显吞掉拒答文案",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph流式输出与CLI自动化坑三则-langgraph-stream-cli-automation.md"
+  },
+  {
+    "question": "把节点函数第二个参数改名为 run_config 并注解成 RunnableConfig，为什么仍然报 missing argument？LangGraph 注入 config 到底按什么匹配？",
+    "expected_section": "一、背景",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/LangGraph节点config注入坑-langgraph-config-injection.md"
+  },
+  {
+    "question": "同步代码里直接对 MCP 转换出来的工具调用 tool.invoke() 会抛什么错？正确的同步驱动判据和写法是什么？",
+    "expected_section": "坑二：MCP 转换工具是 async-only，直接 `invoke` 抛 NotImplementedError",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/MCP工具调用三坑-mcp-adapters-pitfalls.md"
+  },
+  {
+    "question": "向量通道排第 10 的正确切片，为什么经 RRF 融合后会掉到第 18、连重排候选集都进不去？",
+    "expected_section": "2.2 为什么「向量排第 10」会掉到「融合后排第 18」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG召回候选截断与统计口径漂移-rerank-candidate-truncation-and-stats-drift.md"
+  },
+  {
+    "question": "数据分析师回答「2 篇 / 17 分块」，而 /api/spaces 显示 4 篇 / 28 分块，这个统计口径漂移的根因是什么？",
+    "expected_section": "3.1 根因",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG召回候选截断与统计口径漂移-rerank-candidate-truncation-and-stats-drift.md"
+  },
+  {
+    "question": "为什么用领域词白名单判断「用户是否已说明对象」会误判？换成什么判据后连「红烧肉怎么做」都不会被反问？",
+    "expected_section": "坑一：用领域词白名单判断「用户是否已说明对象」会误判",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG拒答与澄清分流判据设计-rag-refuse-clarify-routing.md"
+  },
+  {
+    "question": "澄清轮落库时 refused 应该记 0 还是 1？若记成 1 会带来什么后果？",
+    "expected_section": "坑三：澄清轮不能计入拒答率",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG拒答与澄清分流判据设计-rag-refuse-clarify-routing.md"
+  },
+  {
+    "question": "为什么文档教程里的 0.30 相似度阈值不能照抄？「红烧肉怎么做才好吃」与「什么是 Agent 智能体」的实测相似度各是多少？",
+    "expected_section": "二、核心认知：域外底噪现象（最重要）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md"
+  },
+  {
+    "question": "rerank 失败降级回 cosine 链路时拒答阈值要取多少？系统里三种分数口径分别对应什么阈值？",
+    "expected_section": "8.3 「分数口径绑定阈值」设计模式（降级的关键）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG检索质量调优-rag-retrieval-tuning.md"
+  },
+  {
+    "question": "读分段计时剖面时，为什么各段的 p50 不能直接相加？什么情况下相加会大于 total？",
+    "expected_section": "3. 读剖面的三个坑",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/RAG链路分段计时与容器化-rag-observability-docker.md"
+  },
+  {
+    "question": "给只读 SQL 工具做安全闸，为什么只靠正则禁写关键字或只用 mode=ro 都不够？四层防护分别是什么？",
+    "expected_section": "坑 6：只读闸必须是四层叠加，缺一层就有洞",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Text2SQL安全闸与预校验四坑-text2sql-guard-and-precheck-pitfalls.md"
+  },
+  {
+    "question": "问「列出所有表并给出每张表行数」时，单轮 ReAct 为什么必然断在第二步？有界多轮的轮数上限设为几轮？",
+    "expected_section": "坑 7：单轮 ReAct 做不了两步取数，「查表清单 → 逐表计数」必断",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Text2SQL安全闸与预校验四坑-text2sql-guard-and-precheck-pitfalls.md"
+  },
+  {
+    "question": "一条订单有 3 条明细时，净销售额预测 872061、标准答案 963902，退款金额为什么会被多减两次？正确的指标注入方式是什么？",
+    "expected_section": "⑥ 【最隐蔽】聚合粒度不一致 → 退款/退货类指标系统性偏小",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Text2SQL真实准确率5类失败模式-text2sql-ex-failure-modes.md"
+  },
+  {
+    "question": "「最近 N 天」写成 >= date(max,'-N days') 时多算了一天，当场挂掉哪四题？改成什么写法后全部恢复？",
+    "expected_section": "4.5 第二轮加固战绩（把上述 ⑥ 修掉之后）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Text2SQL真实准确率5类失败模式-text2sql-ex-failure-modes.md"
+  },
+  {
+    "question": "编排图所有节点都执行成功、报告却恒为空并陷入无限重规划，Supervisor 读状态的那行代码错在哪？",
+    "expected_section": "二、根因：`getattr()` 读 TypedDict 读不到东西",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/TypedDict状态在Agent编排里的陷阱getattr读dict会读到全默认值-langgraph-typeddict-state.md"
+  },
+  {
+    "question": "文档卡原来显示「索引进度 30%」，但后端根本没有索引进度字段；按规定的决策顺序应怎么处置，改后的百分比代表什么含义？",
+    "expected_section": "一、三类假指标与处置口径",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/UI指标真实口径与网格断点验算-ui-metric-truthfulness-and-grid-breakpoints.md"
+  },
+  {
+    "question": "vite build 零报错，打开 dist 页面却完全没有样式，请求 /css/tokens.css 返回的是 index.html 本身，原因是什么、正确做法在哪里注册样式？",
+    "expected_section": "坑 1（最坑）：`index.html` 里写 `/css/x.css` → 构建后 404，样式整站丢失",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Vue3-Vite前端工程五坑-vue3-vite-frontend-pitfalls.md"
+  },
+  {
+    "question": "ECharts 既静态 import 又在渲染函数里动态 import 会有什么后果？改正后 AskView 路由 chunk 与 echarts 包各多大？",
+    "expected_section": "坑 3：ECharts 静态 import 与动态 import 混用 → 拆包失效 + 构建告警",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Vue3-Vite前端工程五坑-vue3-vite-frontend-pitfalls.md"
+  },
+  {
+    "question": "禁用 scoped 后，两个组件都想叫 `.head` 以及只想微调单个组件时，分别用什么办法表达差异？",
+    "expected_section": "代价与应对",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/Vue单文件组件不加scoped的代价与替代约束-vue-sfc-no-scoped.md"
+  },
+  {
+    "question": "用 Bash 工具的 heredoc 写文件，内容多长开始有截断风险、多大体积基本必现？写入失败后第一个动作应该是什么？",
+    "expected_section": "坑：Bash 工具的 heredoc 在长内容下被静默截断",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/ZCode-Bash工具heredoc截断坑与规避-heredoc-truncation.md"
+  },
+  {
+    "question": "生成任务失败时界面毫无提示、进度条永远停在「生成中」，为什么调用这层 try/catch 捕获不到异常？",
+    "expected_section": "根因",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/fire-and-forget异步体内throw无人接-fire-forget-async-error.md"
+  },
+  {
+    "question": "侧栏 50 条会话（内容高 2758px）后，列表区与底部导航分别被压成多高，元凶是哪个 CSS 值？",
+    "expected_section": "根因",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/flex长列表把兄弟区压扁与分层滚动-flex-shrink-basis-and-nested-scroll.md"
+  },
+  {
+    "question": "调用 similarity_search_with_score 时传 where={\"source\": ...} 报 multiple values for keyword argument 'where'，应该改传哪个参数名？",
+    "expected_section": "二、根因",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/langchain-chroma过滤参数filter非where-langchain-chroma-filter-pitfall.md"
+  },
+  {
+    "question": "给切片传入预计算向量时 Chroma.from_documents(..., embeddings=vecs) 报 unexpected keyword argument 'embeddings'，应该改用什么写法写入？",
+    "expected_section": "坑一：langchain-chroma 的 `from_documents` 不支持 `embeddings` 透传",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/langchain-chroma预计算向量与真实库老schema坑-chroma-upsert-and-legacy-schema.md"
+  },
+  {
+    "question": "清洗脚本的幂等为什么必须靠 `WHERE id=? AND title=?` 这种精确更新，而不是靠「只跑一次就没人再跑」？",
+    "expected_section": "规则三：幂等靠「精确更新」，不是靠\"跑一次就没人再跑\"",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/一次性数据清洗固化为幂等CLI脚本-dry-run-and-idempotent-cleanup-cli.md"
+  },
+  {
+    "question": "employee 的 kb_ids 过滤结果为空时，如果按「空就回退全量」处理会发生什么？正确做法是什么？",
+    "expected_section": "2.3 「空集合」不能回退全量（最容易踩的越权坑）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/列举型与统计型意图分工-按请求构造受限工具实例-list-vs-stats-intent-and-request-scoped-tools.md"
+  },
+  {
+    "question": "并发聚合后断言 providers == ['mock_a','mock_b']，实际只拿到 ['mock_a']，根因是什么？",
+    "expected_section": "二、坑：在聚合循环内就地写入多源痕迹",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/并发聚合的多源痕迹要两趟回填-asyncio-gather-ordering-pitfall.md"
+  },
+  {
+    "question": "asyncio.gather 的结果按什么顺序返回？当结果必须与来源一一对应时，正确写法是什么？",
+    "expected_section": "4.1 「并发结果按完成顺序返回」是 asyncio 的既定语义",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/并发聚合的多源痕迹要两趟回填-asyncio-gather-ordering-pitfall.md"
+  },
+  {
+    "question": "旧指标 block_coverage 出现 66.67% 到 100% 的「提升」，它统计的到底是哪一层？候选口径 79.17% 与可用口径 54.17% 差 25 个百分点，原因是什么？",
+    "expected_section": "现象",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/指标口径分层与小样本对照实验-metric-layering-and-ab-test.md"
+  },
+  {
+    "question": "推荐问题「统计一下知识库里各类文档的数量」点下去只有通用框架、拿不到数字，四层根因分别是什么？",
+    "expected_section": "2. 根因：推荐问题与工具能力是两个独立清单",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/推荐问题必须有对应工具-tool-catalog-coverage.md"
+  },
+  {
+    "question": "多轮对话里用户只说「按文件类型分别统计一下」会被漏判成 fallback，意图正则需要补哪一类分支？",
+    "expected_section": "4.2 意图正则三分支",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/推荐问题必须有对应工具-tool-catalog-coverage.md"
+  },
+  {
+    "question": "引用卡里的链接点开是 404，但对这个 URL 实测状态码却是 200，为什么加 HTTP 状态校验也拦不住？",
+    "expected_section": "2. 取证：三步定位，别猜",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/搜索源不可信-软404与过滤前重编号-web-source-filtering.md"
+  },
+  {
+    "question": "employee 拿着别人的 thread_id 调 /api/sessions/{id}/history 能拿到完整原文，接口有登录鉴权，缺的是哪一层校验？",
+    "expected_section": "2.1 列表过滤 ≠ 明细鉴权（IDOR 的典型形态）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/明细接口归属校验与引用完整性-session-ownership-and-folder-fk.md"
+  },
+  {
+    "question": "四个内置智能体回答几乎一样，三层根因分别是什么？",
+    "expected_section": "2.1 先查「共享提示词」，再查「配置差异」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md"
+  },
+  {
+    "question": "kimi-k3-free 正常结束流式响应却返回 0 token、日志无异常，护栏应该怎么做？",
+    "expected_section": "2.3 免费模型的「正常结束但 0 token」必须显式护栏",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体差异化要落在行为列而不是名字-agent-behavior-differentiation.md"
+  },
+  {
+    "question": "怎么判断一个智能体配置字段是不是「空壳」？验收标准是什么？",
+    "expected_section": "2.1 每个配置字段必须能回答「谁在运行时读它」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/智能体配置必须全链路有消费点-agent-config-runtime-consumption.md"
+  },
+  {
+    "question": "缺参数白名单为什么宁窄勿宽？白名单只允许哪六个槽位？",
+    "expected_section": "一、触发面要窄：多值冲突为主，缺参数白名单宁窄勿宽",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/条件触发式追问澄清-多值冲突判据与降级附注-conditional-clarify-with-fallback-note.md"
+  },
+  {
+    "question": "判定器异常后已经造了 degraded 结果，为什么 blocking 模式下用户仍被空反问卡住？正解应把降级判断排在什么位置？",
+    "expected_section": "三、坑：降级分支写了却没生效——blocking 模式下异常仍阻断",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/条件触发式追问澄清-多值冲突判据与降级附注-conditional-clarify-with-fallback-note.md"
+  },
+  {
+    "question": "total_ms 里那 1412.5ms（30.2%）的「未归段」实际是什么？哪些节点的模型调用被 messages 通道一起吐了出来？",
+    "expected_section": "2.1 `graph.stream(stream_mode=\"messages\")` 会捕获图内所有模型调用",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/流式观测三段时间轴与token通道污染-streaming-timing-segments-and-token-channel-pollution.md"
+  },
+  {
+    "question": "把 DataTransfer.files 赋给 input.files 后组件仍收不到文件，还必须补哪一步？监听挂在父容器时要注意什么？",
+    "expected_section": "结论（可复用模板）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/浏览器E2E文件上传免选择器注入法-datatransfer-file-inject.md"
+  },
+  {
+    "question": "离线 Mock 语料为什么必须故意植入矛盾与近重复？每个主题的 8 篇里固定要埋哪几类样本？",
+    "expected_section": "2.6.3 Mock 语料要「故意植入矛盾与近重复」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md"
+  },
+  {
+    "question": "Supervisor 规则表里，连续 2 轮检索结果与子问题语义不相关会命中哪条规则、执行什么动作？",
+    "expected_section": "2.4.2 决策规则必须可执行，不能是含糊描述",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md"
+  },
+  {
+    "question": "辅助文字令牌 --ink-45 在浅色主题下实测对比度是多少、门槛是多少？改成什么颜色后才达标？",
+    "expected_section": "2.13 设计令牌的对比度必须实测，不能目测",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/深度研究多Agent编排项目框架搭建-deep-research-multi-agent-framework.md"
+  },
+  {
+    "question": "用户问知识库外的实时比赛，系统只回「知识库暂无相关内容 + 通用知识」，实际是哪三层叠加导致完全不联网？",
+    "expected_section": "2. 根因：三重口径叠加，缺一不可",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/知识库未命中不联网的三重口径-knowledge-miss-web-fallback.md"
+  },
+  {
+    "question": "检索参数用 dataclasses.replace 生成请求级快照，参数优先级链是什么？温度这类参数还要显式并入哪里？",
+    "expected_section": "2.3 请求级参数用 `dataclasses.replace` 生成快照",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/空间授权视图与请求级参数快照-space-view-and-per-request-config.md"
+  },
+  {
+    "question": "重建切分后阈值为什么取 0.39：负样本主体上界、正样本低尾各是多少？为什么说 0.50 被 0.39 严格支配？",
+    "expected_section": "四、阈值重标：找分隔带中点，不找指标最大值",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/结构化切分重建-表格碎片与父子块溯源-structured-split-and-parent-child.md"
+  },
+  {
+    "question": "同一句比赛问题，只把「202610月24号」加一个「年」字就召回了比分，原因是什么？",
+    "expected_section": "2. 根因一：查询词决定召回集（真正的主因）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/联网检索答查不到先查查询词-web-query-normalization.md"
+  },
+  {
+    "question": "深度推理答不出、快速问答却能答出，三条检索参数差异分别是什么？",
+    "expected_section": "5. 进阶：查询词对了还查不到 → 查检索参数（v1.9.3）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/联网检索答查不到先查查询词-web-query-normalization.md"
+  },
+  {
+    "question": "为什么检索分、词覆盖、同 section 数都不能判断「有没有答案」？那批近域题的 Top-1 分数落在什么区间？",
+    "expected_section": "1. 先给判据，再谈实现",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/证据可答性闸门-答案槽判据与延迟治理-answerability-gate.md"
+  },
+  {
+    "question": "四个模型实测后为什么选 14B？7B、32B、deepseek-chat 各自卡在哪？",
+    "expected_section": "4. 模型选型：同任务四模型实测",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/证据可答性闸门-答案槽判据与延迟治理-answerability-gate.md"
+  },
+  {
+    "question": "拒答阈值确实配了、最高分也过线，引用卡里为什么仍混进 score≈0.0001 的片段？阈值被误用成了什么？",
+    "expected_section": "1. 现象：阈值\"存在\"但引用卡里还是噪声",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/AI应用开发-ai-app-dev/阈值判定与片段过滤是两件事-引用噪声与联网引用分流-threshold-vs-chunk-filter-and-citation-kind.md"
+  },
+  {
+    "question": "登录端点里已经注入了 response: Response 并调用了 response.set_cookie，但函数最后 return {\"user\": ..., \"token\": ...}，为什么响应里完全没有 set-cookie 头？",
+    "expected_section": "2.1 根因：`return {...}` 时 FastAPI **重建响应**",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/FastAPI返回dict会丢弃set-cookie-FastAPI返回dict丢弃响应头.md"
+  },
+  {
+    "question": "从 v0.1.0 更新到 v0.2.0 的标准推送 6 步里，第 2 步「备份上一版本」执行的完整命令是什么？第 6 步推送的又是什么？",
+    "expected_section": "2.2 标准推送 6 步（从 v0.1.0 更新到 v0.2.0 为例）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Git工作流规范-git-workflow.md"
+  },
+  {
+    "question": "Gradle 报「找不到符号 MovieUpdatesResponse」但文件存在、语法与编码都正常时，三层定位法里哪一步靠 exit 0 排除了文件本身的问题，最终又靠哪一步锁定根因？",
+    "expected_section": "2.3 诊断方法：三层定位法（从快到慢）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/IDE自动删除未使用import导致编译找不到符号-ide-unused-import-deletion.md"
+  },
+  {
+    "question": "obsidian 命令无法识别时，连接测试三步走里的第 2 步用什么方式直测，从而区分「CLI 未启用」与「PATH 未注册」两类问题？",
+    "expected_section": "2.1 连接测试三步走",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Obsidian-CLI连接测试与配置-obsidian-cli-connection-setup.md"
+  },
+  {
+    "question": "PowerShell 5.1 用 Set-Content -Encoding UTF8 写出的 JSON，为什么 Python 用 encoding=\"utf-8\" 读取会报 Unexpected UTF-8 BOM？推荐的 Python 侧一劳永逸修法是什么？",
+    "expected_section": "坑二：Set-Content -Encoding UTF8 必写 BOM",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/PowerShell5编码坑全集-ps5-encoding-pitfalls.md"
+  },
+  {
+    "question": "用 Invoke-RestMethod 创建名为「DeepSeek 对话」的模型配置，为什么库里会落成 DeepSeek ?? 且无法还原？项目落地了什么服务端兜底判据？",
+    "expected_section": "坑五：Invoke-RestMethod POST JSON 含中文 → 服务端落库成 `?`",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/PowerShell5编码坑全集-ps5-encoding-pitfalls.md"
+  },
+  {
+    "question": "用 re.sub 想在生成的代码里插入字面量 \\r\\n，按文档为什么替换串要写四层反斜杠？文档更推荐用什么替代正则替换？",
+    "expected_section": "③ 必须做正则替换时，注意替换串也吃转义",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python批量写前端文件的转义陷阱-vue-js-escape-pitfall.md"
+  },
+  {
+    "question": "read_text(encoding=\"utf-8\") 之后用含 \\n 的 old 串做 replace，在 CRLF 文件上为什么一个字都没改却也不报错？",
+    "expected_section": "根因",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python文本替换在CRLF文件上静默失配-crlf-replace-silent-miss.md"
+  },
+  {
+    "question": "文档最后给出的可复用片段 patch_lines 在命中行数少于待替换项时怎么处理？这个设计对应哪条原则？",
+    "expected_section": "附：本次最终可复用片段",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python文本替换在CRLF文件上静默失配-crlf-replace-silent-miss.md"
+  },
+  {
+    "question": "logs/run.log 里只有 main 模块的日志，agent 编排链路的日志只在控制台出现，为什么？这两个叠加原因分别是什么？",
+    "expected_section": "坑 1：模块级初始化 + 配置缓存短路",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python日志logging模块级初始化不落文件坑-logging-module-init-pitfall.md"
+  },
+  {
+    "question": "修复后的 get_logger 用什么判断「同一路径的文件 handler 已经挂过」？同路径重复调用和不同路径调用分别是什么行为？",
+    "expected_section": "1. get_logger 语义分离「首配」与「补挂」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python日志logging模块级初始化不落文件坑-logging-module-init-pitfall.md"
+  },
+  {
+    "question": "旧版 _role_of 对未定义角色 return \"researcher\"，为什么 has_permission({\"role\": \"root\"}, \"task.create\") 会返回 True？这样写的实际危害是什么？",
+    "expected_section": "一、问题：一句「最小权限原则」写成了越权漏洞",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/RBAC的回落最小角色是fail-open认不出的角色必须没有任何权限-rbac-fail-closed.md"
+  },
+  {
+    "question": "doc_visibility 只建了普通索引 idx_vis_source(source) 时，为什么每次授权都插入新行、rowcount 恒等于 1？OR IGNORE 真正的触发条件是什么？",
+    "expected_section": "二、根因",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/SQLite-INSERT-OR-IGNORE-幂等依赖唯一索引-insert-or-ignore-unique-index.md"
+  },
+  {
+    "question": "命名检查正则里的 (?:[A-Za-z]{1,4})? 为什么把合法的 Agent编排设计-agent-orchestration.md 判成非法？这个 bug 只在什么条件下暴露？",
+    "expected_section": "2.1 现象拆解",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python正则贪婪不回溯导致合法文件名被误报-python-re-no-backtrack.md"
+  },
+  {
+    "question": "把命名正则改成三段式时，ASCII 前缀段和中文段分别用了什么量词写法才避免回溯问题？同一处附带修掉的第二个缺陷是什么？",
+    "expected_section": "三、解法：三段式 + 无上界懒惰",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Python正则贪婪不回溯导致合法文件名被误报-python-re-no-backtrack.md"
+  },
+  {
+    "question": "AppTest 里给 toggle 设置勾选状态要用哪个方法？为什么用 at.text_input[\"x\"] 定位 widget 会直接报错？",
+    "expected_section": "四、配套要点（同批踩坑，一并记录）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/StreamlitAppTest单测三坑-streamlit-apptest-pitfalls.md"
+  },
+  {
+    "question": "3D 翻转卡片里背面已设 visibility: hidden，为什么正面的按钮仍然点不动？除了 visibility 之外还必须补哪两条 pointer-events 规则？",
+    "expected_section": "坑 2：隐藏的那一面会**拦截点击**",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit交互与状态驱动五坑-脚本不执行与3D翻转-streamlit-interaction-state-pitfalls.md"
+  },
+  {
+    "question": "密码框右侧「眼睛」按钮周围的黑块究竟挂在哪个元素上？只改按钮样式为什么无效？",
+    "expected_section": "坑 5：输入框外壳自带**黑底**（不是按钮，是外壳）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit交互与状态驱动五坑-脚本不执行与3D翻转-streamlit-interaction-state-pitfalls.md"
+  },
+  {
+    "question": "浅色主题下按钮变纯黑方块有哪两层叠加原因？Streamlit 1.66 的按钮实际 DOM 链是什么，为什么 .stButton > button 一条都选不中？",
+    "expected_section": "2.1 坑 1：浅色主题下按钮变黑方块（CSS 选不中 + 主题色未覆写）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit企业级UI改造七坑-浅色主题与统一导航-streamlit-enterprise-ui-light-theme.md"
+  },
+  {
+    "question": "流式生成时点「停止生成」为什么永远不会生效？为什么绝不能在 for 循环里调用 st.rerun？务实的实现方式是什么？",
+    "expected_section": "2.6 坑 6：流式生成 + 「停止生成」按钮 → 永远停在\"生成中\"",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit企业级UI改造七坑-浅色主题与统一导航-streamlit-enterprise-ui-light-theme.md"
+  },
+  {
+    "question": "表头用 HTML table、数据行用 st.columns 必然列错位，正解是什么？文档用什么视口和列权重实测、靠哪条 flex 公式保证两侧天然对齐？",
+    "expected_section": "2.3.1 附：表格列宽对齐的正解（量化依据）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit企业级UI改造七坑-浅色主题与统一导航-streamlit-enterprise-ui-light-theme.md"
+  },
+  {
+    "question": "给路由写 url_path=\"admin/docs\" 会怎样？比直接抛异常更隐蔽的表现是什么，原因是什么？正确写法是什么？",
+    "expected_section": "2.1 坑 1：`url_path` 不支持嵌套路径（会整页白屏）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md"
+  },
+  {
+    "question": "三栏外壳里 _RAIL_W 与 _SIDE_W 分别取多少、对应原型多少像素、实测渲染多少？侧栏渲染函数为什么必须接受 container 参数？",
+    "expected_section": "3.1 完整的三栏外壳（活动栏 | 侧栏 | 主区）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端双端布局与主题切换坑-streamlit-two-end-layout-theming.md"
+  },
+  {
+    "question": "自绘 fixed 顶栏样式明明正确、按钮却完全点不动，用 elementFromPoint 命中的是谁？要改哪几个 z-index / pointer-events 值才能修好？",
+    "expected_section": "坑 2：自绘 fixed 顶栏被 Streamlit 自带的 `stHeader` 盖住",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端精修十一坑-设计令牌与自绘布局-streamlit-frontend-refinement-pitfalls.md"
+  },
+  {
+    "question": "页面里写了 transition: all var(--dur) var(--ease) 却完全没有过渡效果，为什么？文档要求用哪条单测把两边的值锁住？",
+    "expected_section": "坑 4：CSS 变量没登记 → 整条 `transition` 静默失效",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Streamlit前端精修十一坑-设计令牌与自绘布局-streamlit-frontend-refinement-pitfalls.md"
+  },
+  {
+    "question": "Trae 自定义智能体开启「可被其他智能体调用」后必须补哪两个子项？目前哪种内置智能体才能调用自定义智能体？",
+    "expected_section": "2.2 参数配置要点",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Trae自定义智能体创建-trae-custom-agent-setup.md"
+  },
+  {
+    "question": "pip install -e \".[dev]\" 报 WinError 32 时，为什么文档说这不算安装失败？首选解法要加哪个参数、加它的理由是什么？",
+    "expected_section": "解法 1：直接重试（最有效，90% 一次过）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/Windows下pip安装WinError32文件锁坑-pip-winerror32-file-lock.md"
+  },
+  {
+    "question": "全部 24 篇语料的 published_at 都是 None 却没有任何报错，这条根因链路是怎样的？为什么下游 FR-014 的可靠性分会集体虚高？",
+    "expected_section": "根因链路",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/isinstance守卫漏import导致字段静默丢失-silent-field-loss-missing-import.md"
+  },
+  {
+    "question": "后端改动后浏览器报 ERR_CONNECTION_REFUSED、后台 job 以 exit -1 消失，原因是什么？验证后端改动时应该怎样启动？",
+    "expected_section": "2.4 dev server 的自动重载在工具宿主后台会被杀",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/企业级全功能E2E检验七坑-enterprise-e2e-verification-pitfalls.md"
+  },
+  {
+    "question": "测试里 monkeypatch.setattr(\"src.utils.text.now_iso\", ...) 明明成功，为什么 src/db.py 里写下的 created_at 仍是真实时间？正确写法是什么？",
+    "expected_section": "错误写法",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/假时钟假UUID必须运行时查找才能被monkeypatch替换-fake-clock-uuid-monkeypatch.md"
+  },
+  {
+    "question": "种子派生的 UUID 实测出现 ae2adb55-5a93-5f38-... 为什么会被契约校验器拒绝？文档怎么在派生后强制修正 version 与 variant？",
+    "expected_section": "四、第三个坑：UUID 的 version 位",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/假时钟假UUID必须运行时查找才能被monkeypatch替换-fake-clock-uuid-monkeypatch.md"
+  },
+  {
+    "question": "evidence 表里写了 CONSTRAINT uq_evidence_task_hash UNIQUE (task_id, content_hash)，为什么机检脚本没法按这个名字断言？PRAGMA index_list 能看到什么？",
+    "expected_section": "二、问题：SQLite 的表级 UNIQUE 约束是「匿名自动索引」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/唯一索引要表级约束与具名索引双份-sqlite-unique-dual-declaration.md"
+  },
+  {
+    "question": "幂等实测为什么会「假绿」？测试数据应该怎样构造、断言应该查什么才算真正证明目标唯一索引生效？",
+    "expected_section": "五、必须配套的「真实重复插入」实证",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/唯一索引要表级约束与具名索引双份-sqlite-unique-dual-declaration.md"
+  },
+  {
+    "question": "9 个节点、7 个条件边，漏给哪个节点写 add_conditional_edges，导致评审定稿不执行、报告不落库、citation 表 0 条，而所有测试仍然全绿？",
+    "expected_section": "一、背景",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/图编排的每个节点必须有出边-图编排的每个节点必须有出边.md"
+  },
+  {
+    "question": "v0.4.0 推送几分钟后又要补一批修正，为什么不能 git tag -f + push --force？按正确做法远端最后保留哪些 tag？",
+    "expected_section": "三、正确做法",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/已推送的tag不要force-move用新版本号承载修正-git-tag-immutability.md"
+  },
+  {
+    "question": "在 graph 节点函数内部写 from ..agents import supervisor 为什么仍被「graph 不得 import agents」的评审断言判负？延迟导入解决了什么、没解决什么？",
+    "expected_section": "2.1 延迟导入和依赖注入解决的是**两个不同问题**",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md"
+  },
+  {
+    "question": "注入袋的装配入口为什么必须放在 agents 层内？放 graph 层与放 utils 层分别会出什么问题？谁来填袋？",
+    "expected_section": "2.2 当架构规则与功能需求冲突时，**加一个机制**而不是**绕过去**",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/延迟导入不能替代依赖注入-延迟导入不能替代依赖注入.md"
+  },
+  {
+    "question": "README 与 AGENTS.md 里写的 uvicorn src.api.server:app --reload 报 Attribute \"app\" not found，为什么 pytest、ruff、门禁脚本此前全是绿的？",
+    "expected_section": "一、背景",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/文档写了启动命令不代表跑得起来-文档写了启动命令不代表跑得起来.md"
+  },
+  {
+    "question": "功能清单里增/删/改一项时，按联动映射表必须连带检查哪 5 处？为什么这些联动改动必须和触发改动放在同一个 commit？",
+    "expected_section": "2.2 触发清单：改 X 必查 Y（联动映射表）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/文档联动更新规范-doc-linkage-sync.md"
+  },
+  {
+    "question": "Vue 模板照抄旧类名后「结构对了、样式全丢」，迁移前用什么脚本判据列出「用了但从未定义」的 class？缺口类补进哪里、为什么禁止写进 SFC 的 style？",
+    "expected_section": "① 迁移前先做「类名 ↔ 定义」交叉审计",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/文档说零改动不等于实现零改动-doc-says-zero-change.md"
+  },
+  {
+    "question": "只判「期望 section 是否出现在 Top-k」的旧指标漏测了什么？新指标 coverage 的分子分母怎么定、哪几类题不计入分母？",
+    "expected_section": "三、新增指标：必需块覆盖率",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/标签由语料决定而非指标-评测标签取证与必需块覆盖率.md"
+  },
+  {
+    "question": "让 Agent 自己拼带 Cookie 的 cURL 为什么必然 401？实测看到的占位符是什么、有几个字符？用什么信号可以判定是占位符而不是代码 bug？",
+    "expected_section": "2.3 反面教训：不要试图把 Cookie 塞进 Agent 构造的 cURL",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/登录态平台数据接入与内置浏览器选型-logged-in-session-data-access-and-browser-policy.md"
+  },
+  {
+    "question": "离线替身下证据抽取只产出 0 条、章节正文是固定占位，根因是提示词缺了什么标记、路由回落到了哪个角色？为什么解析器反而报「解析成功」？",
+    "expected_section": "2.1 替身返回的 JSON **形状**对了，不等于**内容**对",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/离线替身必须按角色按输入产出-离线替身必须按角色按输入产出.md"
+  },
+  {
+    "question": "一次 40 分钟浏览器真机实测挖出多少个阻断级缺陷、其中多少个是修完前一个才暴露？报告页 404 对应的 _find_report_by_task「假兜底」为什么永远不抛异常？",
+    "expected_section": "连环缺陷链（按暴露顺序）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/端到端真机实测挖出五层连环缺陷-每层单测都绿-e2e-reveals-layered-defects.md"
+  },
+  {
+    "question": "dataScope 为 self 的角色访问不可见记录时返回 404 还是 403？存量记录没有 createdBy 字段时如何兼容、为什么不需要数据迁移？",
+    "expected_section": "二、后端权限体系（角色 + 三维权限点）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/管理后台重构方法论-admin-refactor-playbook.md"
+  },
+  {
+    "question": "改密吊销全部令牌时，epoch 取「改密时刻」和取「改密时刻 +1 秒」分别会造成漏杀还是误杀？为什么这两种实现会让测试 flaky？",
+    "expected_section": "2.1 时间戳方案（epoch）有两个都不可接受的边界",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/纯无状态JWT的吊销全部令牌要靠版本号-纯无状态JWT吊销靠版本号而非时间戳.md"
+  },
+  {
+    "question": "20 条评测首次跑出 18 通过 / 2 失败，却暴露出 6 个缺陷；其中「报告落库 20 条引用有 15 条 evidence_id 找不到」的根因是什么？为什么单条自检从未触发它？",
+    "expected_section": "1 现象：自检全绿，评测集一上就崩",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/评测集逼出单条自检掩盖的缺陷-冒烟测试的六类盲区-eval-set-vs-smoke-test.md"
+  },
+  {
+    "question": "只改一行业务代码也要重装 npm 依赖、构建极慢，根因是哪条 Dockerfile 指令的位置？正确的三步 COPY/install 顺序是什么？",
+    "expected_section": "2.2 正确做法：先 COPY 依赖清单，再 install，最后 COPY 源码",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/部署运维-devops/Docker镜像分层缓存-COPY顺序优化-docker-layer-cache-copy-order.md"
+  },
+  {
+    "question": "budget_guard 逻辑正确且确实被调用，为什么 supervisor→replan 仍会无限循环、单次任务产出 5800+ 个事件？修法把判定放到哪个函数、命中后返回什么？",
+    "expected_section": "2.2 判定点必须放在「回路的唯一出口」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/通用开发-task-dev/防御机制存在不等于生效-防御机制存在不等于生效.md"
+  },
+  {
+    "question": "mock 第三方 MCP client 验证故障隔离时，除了「坏服务工具不出现、健康服务工具全返回」，还必须断言哪条数量关系，才能证明是逐服务独立建连而不是一次性打包？",
+    "expected_section": "4. mock 第三方 client：用\"建连次数\"证明故障隔离",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/P1补测试的分层模板-源码断言mock外部层与SSE契约-p1-test-layering-template.md"
+  },
+  {
+    "question": "删除一次性补丁脚本前「先证后删」的第 4 步要验证脚本没有运行时职责，具体依据哪些特征来判断？",
+    "expected_section": "2. 删除前取证四步（先证后删）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/一次性补丁脚本清理与文档追补取证-patch-script-cleanup-and-doc-backfill.md"
+  },
+  {
+    "question": "做 rAF 帧率采样时，为什么必须在帧数之外额外记录渲染器？用哪个 WebGL 扩展取什么参数，headless 环境取到的常见值意味着什么？",
+    "expected_section": "2.3 帧率采样（rAF）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/人工走查的机器代验-截图帧率与几何量证据链-manual-audit-machine-proxy.md"
+  },
+  {
+    "question": "前端改造验收中「三道门禁」的固定执行顺序是什么？三道门禁各自的通过判据分别是什么？",
+    "expected_section": "六步顺序（每步不通过就停）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/前端改造的验收顺序-code-build-gates-pytest-docs-git.md"
+  },
+  {
+    "question": "多 Agent 并行开发时，派单必含的六要素分别是什么？",
+    "expected_section": "6.1 派单必含六要素",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/多Agent并行开发的越权与编排纪律-multi-agent-scope-discipline.md"
+  },
+  {
+    "question": "Lead 发现某个 Agent 越权（例如评审 Agent 写起了代码）后，标准处置四步是什么？为什么不能直接 git checkout 全回退？",
+    "expected_section": "6.2 Lead 的巡检节奏",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/多Agent并行开发的越权与编排纪律-multi-agent-scope-discipline.md"
+  },
+  {
+    "question": "P0 用例模板要求每个写端点的权限矩阵至少写三行断言，这三行分别对应用户态与什么状态码？读端点的两段式口径是什么？",
+    "expected_section": "3.1 权限矩阵（每个写端点至少三行）",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/测试覆盖缺口分级与P0用例模板-test-coverage-gap-triage-and-p0-template.md"
+  },
+  {
+    "question": "浏览器 E2E 用哪个环境变量做整目录门控？未设置该变量时全量 pytest 的输出数字是什么，一键脚本又给它设了什么默认值？",
+    "expected_section": "2 环境门控：用环境变量开关整目录",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/浏览器E2E分层与真实类名枚举模板-browser-e2e-layering-and-selector-enumeration.md"
+  },
+  {
+    "question": "拖拽侧栏的 `.zk-drag-bar` 为什么不能用 boundingBox 中心点做起点？正确起点怎么算，拖拽后要同时断言哪三处状态？",
+    "expected_section": "4.2 拖拽手柄：取点要落在手柄热区内",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/浏览器E2E分层与真实类名枚举模板-browser-e2e-layering-and-selector-enumeration.md"
+  },
+  {
+    "question": "补 `POST /api/tasks/clarify` 后跑全量 pytest，唯一变红的是哪条用例？这条用例除了端点数量还断言了什么，因此能拦住哪种「数量对但内容错」？",
+    "expected_section": "实录一：端点总数断言拦下了「加了端点忘了改口径」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/门禁脚本会抓到自己写的代码-gate-catches-your-own-code.md"
+  },
+  {
+    "question": "打印样式被样式红线拦下后，正确修法是把打印当成第几态主题、写在哪个文件里？`--paper` 与 `--ink` 分别改成什么值，组件层又该怎么写？",
+    "expected_section": "正确的修法：把打印当成一个「主题」",
+    "expect_refusal": false,
+    "source": "经验仓库/01-文档-docs/SOP工作流-sop-workflow/门禁脚本会抓到自己写的代码-gate-catches-your-own-code.md"
+  },
+  {
+    "question": "Agent 定义模板头部要求填写的「Agent 类型」有哪几个可选值？",
+    "expected_section": "Agent 定义 - [Agent 名称]",
+    "expect_refusal": false,
+    "source": "经验仓库/04-模板-templates/Agent定义-模板-agent-definition-template.md"
+  },
+  {
+    "question": "经验文档模板的「五、关联资源」一节要求列出哪三类资源？",
+    "expected_section": "五、关联资源",
+    "expect_refusal": false,
+    "source": "经验仓库/04-模板-templates/经验文档-模板-experience-template.md"
+  },
+  {
+    "question": "长项目计划模板的「里程碑」表固定列了哪三个里程碑？未完成状态用什么符号表示？",
+    "expected_section": "里程碑",
+    "expect_refusal": false,
+    "source": "经验仓库/04-模板-templates/长项目计划-模板-long-project-plan-template.md"
+  },
+  {
+    "question": "项目 TodoList 模板的「任务书」里，每个步骤条目下必须写哪两个属性？依赖字段允许填什么内容？",
+    "expected_section": "任务书",
+    "expect_refusal": false,
+    "source": "经验仓库/04-模板-templates/项目TodoList-模板-project-todolist-template.md"
+  },
+  {
+    "question": "Code Review 编排 Agent 的三个子 Agent 分别是否始终调用？各自的具体触发条件是什么？",
+    "expected_section": "五、子 Agent 清单",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/CodeReview编排Agent-code-review-orchestrator.md"
+  },
+  {
+    "question": "Diff 审查 Agent 与评审 Agent 的分工边界是什么？它自身在什么时机被调用？",
+    "expected_section": "五、协作关系",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/Diff审查Agent-diff-agent.md"
+  },
+  {
+    "question": "交叉验证 Agent 的 consistency 计算公式是什么？official / academic / media / forum / unknown 五档来源权重各是多少？",
+    "expected_section": "二、System Prompt",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/交叉验证Agent-verifier-agent.md"
+  },
+  {
+    "question": "信息研究 Agent 的三条底线分别是什么？全部检索源失败时它返回什么状态、能不能返回空结果而不作说明？",
+    "expected_section": "一、角色定位",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/信息研究Agent-researcher-agent.md"
+  },
+  {
+    "question": "全栈开发经验库管理 Agent 的细分能力矩阵覆盖几大领域、多少个子方向、多少能力模块？",
+    "expected_section": "三、细分能力矩阵（完整版 · 三层细化）",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/全栈开发经验库管理Agent-fullstack-experience-librarian-agent.md"
+  },
+  {
+    "question": "当某条结论 verdict=contested 时，报告写作 Agent 必须在正文怎么呈现？哪两种处理方式被明令禁止？",
+    "expected_section": "二、System Prompt",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/报告写作Agent-writer-agent.md"
+  },
+  {
+    "question": "深度研究编排 Agent 的决策规则表里，「预算余量 ≤ 0」和「全部检索源失败」分别命中哪条规则、执行什么 action、产物怎么处理？",
+    "expected_section": "二、System Prompt",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/深度研究编排Agent-deep-research-supervisor-agent.md"
+  },
+  {
+    "question": "研究规划 Agent 要求把一个主题拆成几个子问题？high / medium / low 三档优先级的判定含义分别是什么？",
+    "expected_section": "二、System Prompt",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/研究规划Agent-planner-agent.md"
+  },
+  {
+    "question": "评审 Agent 的报告对输出顺序、问题排序和语气有哪些硬性规则？",
+    "expected_section": "二、System Prompt",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/评审Agent-review-agent.md"
+  },
+  {
+    "question": "项目护航 Agent 的 G0~G5 六个 Gate 中，哪个允许带 P1/P2 缺陷通过？哪个一旦不通过就禁止进入拍摄/交付准备？",
+    "expected_section": "五、护航检查点（Gate 定义）",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/项目护航Agent-project-guardian-agent.md"
+  },
+  {
+    "question": "验证 Agent 的最终判定分哪三档？规则要求不通过项必须附带什么，量化指标与定性指标谁优先？",
+    "expected_section": "二、System Prompt",
+    "expect_refusal": false,
+    "source": "经验仓库/02-Agents-agents/验证Agent-verify-agent.md"
+  },
+  {
+    "question": "文档切分的 chunk_size 与 chunk_overlap 默认值分别是多少（chunk_size 从多少收敛而来）？设置重叠是为了防止什么问题，超长时按什么层级降级？",
+    "expected_section": "知识库切分策略",
+    "expect_refusal": false,
+    "source": "AI产品知识库.md"
+  },
+  {
+    "question": "年假天数按累计工作年限如何计算？满 1 年、满 10 年、满 20 年分别是多少天？",
+    "expected_section": "年假怎么算",
+    "expect_refusal": false,
+    "source": "faq.md"
+  },
+  {
+    "question": "这份 Word 样例文档用哪个加载器解析、验证的目标是什么？支持的四种格式统一挂载哪个元数据字段？",
+    "expected_section": "正文",
+    "expect_refusal": false,
+    "source": "产品发布说明.docx"
+  },
+  {
+    "question": "TXT 样例标注的发布版本号是什么？它列出的核心能力有哪六项？",
+    "expected_section": "正文",
+    "expect_refusal": false,
+    "source": "产品发布说明.txt"
+  },
+  {
+    "question": "求职场景四个 Agent 各自的类型、职责与触发阶段分别是什么？",
+    "expected_section": "5.3 Agent 协作架构",
+    "expect_refusal": false,
+    "source": "经验仓库/开发提示词经验总结文档.md"
+  },
+  {
+    "question": "公司员工体检套餐包含哪些检查项目？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司食堂的午饭供应时间是几点到几点？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "连接公司内网 VPN 的服务器地址和端口是多少？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司停车场月卡怎么办理、多少钱？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司邮箱的 SMTP 服务器地址是多少？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司年会抽奖的一等奖是什么？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "员工工牌丢失后去哪里补办？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司一共有几个事业部，分别负责什么业务？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司考勤打卡的补卡流程是怎样的？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司班车的路线和发车时间是怎样的？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司员工每月有几天带薪病假？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司内部的技术分享会多久举办一次？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司给员工购买补充医疗保险吗？覆盖哪些项目？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司年会在几月举办？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "公司年假可以结转到下一年吗？",
+    "expected_section": "",
+    "expect_refusal": true
+  },
+  {
+    "question": "差旅报销的发票抬头必须写什么？",
+    "expected_section": "",
+    "expect_refusal": true
+  }
+]

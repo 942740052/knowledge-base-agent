@@ -19,11 +19,14 @@ class EvalItem:
         question: 评测问题。
         expected_section: 正向题预期命中的节标题（metadata.section）。
         expect_refusal: 拒答题标记（True = 系统应当拒答）。
+        source: 正向题预期命中的文档来源（metadata.source，v1.42.0 严格口径用；
+            题集未标注时为空串，严格口径对该题记为「不可判定」）。
     """
 
     question: str
     expected_section: str = ""
     expect_refusal: bool = False
+    source: str = ""
 
 
 def load_dataset(path: str) -> list[EvalItem]:
@@ -35,6 +38,7 @@ def load_dataset(path: str) -> list[EvalItem]:
             question=row["question"],
             expected_section=row.get("expected_section", ""),
             expect_refusal=row.get("expect_refusal", False),
+            source=row.get("source", ""),
         )
         for row in rows
     ]

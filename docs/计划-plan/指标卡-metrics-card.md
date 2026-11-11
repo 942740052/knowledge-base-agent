@@ -1,0 +1,77 @@
+# 项目指标卡（口径快照：v1.42.0 / 2026-11-12）
+
+> 用途：对外引用（论文 / 汇报 / 评审）时直接抄这张表。**表内每个数字都必须能在「来源」列指到的日志或文件里找到**；没有实跑来源的数字不进来。
+> 维护规则：新增指标必须同时写口径与来源；历史数字继续按官方口径引用，不改历史报告与历史日志。
+
+## 1. 口径定义
+
+| 口径 | 定义 | 用途 |
+|---|---|---|
+| **官方口径** | `passed` = 未拒答 且 topK 中存在 `metadata.section == expected_section` 的块（**只比对节名，不比对文档**） | 历史可比基线；`src/eval/metrics.py` 原判据，v1.42.0 未改动 |
+| **严格口径** | `strict_passed` = 未拒答 且 topK 中存在 `source == item.source` **且** `section == expected_section` 的块 | 真实命中；v1.42.0 新增并列字段，**不替换**官方口径 |
+| 分数口径 | hybrid 正常 = rerank `relevance_score`（0~1）；降级 = cosine 相似度；拒答阈值 `rerank_refuse_threshold=0.39`（本轮未改） | 判断「答不答」 |
+| NA | 题集未标注 `source`，或该题是负向题（无文档命中概念）→ 严格口径记 `None`，不计入严格分母 | 防止用 0 分冒充「严格未命中」 |
+
+## 2. 主指标表（全部为 2026-11-12 实跑）
+
+| 指标 | 数值 | 口径 | 来源（实跑 / 日志） |
+|---|---|---|---|
+| 员工题集 正向命中率 | **127 / 138 = 92.03%** | 官方 | `logs/_diag/emp_baseline_dual_v142.log`；逐题明细 `logs/_diag/emp_baseline_result.json`（`run_emp_baseline.py`，visible = 107 篇已发布） |
+| 员工题集 正向严格命中率 | **126 / 138 = 91.30%** | 严格 | 同上（`emp_baseline_result.json` 的 `strict_passed`） |
+| 员工题集 拒答正确率 | **16 / 16 = 100%** | 官方 | 同上 |
+| 管理员 v2 正向 | **67 / 67 = 100%** | 官方 | `logs/_diag/eval_v2_dual_v142.log`（`python src/main.py eval --dataset data/eval_dataset_v2.json`） |
+| 管理员 v2 负向 | **22 / 22 = 100%** | 官方 | 同上 |
+| 管理员 v2 严格 | **67 题 NA（不可判定）** | 严格 | 同上：`data/eval_dataset_v2.json` 无 `source` 标注，报告行显示 `严格 NA` |
+| H 硬负例 拒答正确率 | **10 / 10 = 100%** | 官方 | `logs/_diag/eval_h_dual_v142.log`（`data/eval_dataset_h_v1.json`） |
+| L 长尾负例 拒答正确率 | **15 / 15 = 100%** | 官方 | `logs/_diag/eval_l_dual_v142.log`（`data/eval_dataset_l_v1.json`） |
+| 单元测试 | **528 passed / 29 skipped** | — | `logs/_diag/pytest_all_dual_v142.log`（v1.42.0 双口径改动后全量 `pytest -q`） |
+| 语料规模（全量索引） | **127 篇 / 2,540 块** | — | 2026-11-12 直接读 Chroma 三库（`kb_collection` 2,532 / `kb_FAQ_hezk` 2 / `kb_clarify_demo` 6） |
+| 已发布（员工可见） | **107 篇 / 2,164 块** | — | 同上；`doc_visibility` 107 行，可见集与索引 source 完全对齐（缺 0 / 幽灵 0） |
+| 未发布 | **20 篇 / 376 块** | — | 同上（2,540 − 2,164 = 376） |
+| 模板题 rerank 稳定性（Agent） | 三次 **0.4035 / 0.4029 / 0.4052**，目标块均 top1 | rerank | `logs/_diag/stability_template_prefix.txt` |
+| 模板题 rerank 稳定性（TodoList） | 三次 **0.5756 / 0.5725 / 0.5756**，目标块均 top1 | rerank | 同上 |
+
+## 3. 必须单列的项
+
+### 3.1 H06 是口径冲突题
+
+H06 在不同历史口径下「该答」与「该拒」的标注解释不一致（v1.41.0 交接 §78.8 记录：剔除后按 9/9 统计）。本轮 H **10/10 全过**，但 **H06 仍单列**，不与其它 9 道混算趋势；引用 H 指标时必须注明这一点。
+
+### 3.2 L 有判定抖动，不宣称稳定满分
+
+L 项历史区间为 **14–15 / 15**（v1.40.1 交接已注明 L9 抖动），本轮实跑 **15/15**。**单次满分不等于稳定**，对外表述用「14–15/15 区间，本轮 15/15」。
+
+### 3.3 模板类改动后 Agent 题余量仅 +0.0129
+
+Agent 定义模板题三次最低 rerank 分 **0.4029**，阈值 **0.39**，余量 **+0.0129**；比改动前的 0.4066 更薄。任何影响候选池（`hybrid_candidate_k` / `RERANK_CANDIDATE_FACTOR`）或重排模型的改动都必须重跑该题。来源：`stability_template_prefix.txt`。
+
+### 3.4 v2 严格口径不可判定
+
+v2 题集（67 正 + 22 负）无 `source` 标注，严格口径对 67 道正向题输出 NA。若需要 v2 严格数，必须先补标注（本轮硬约束禁止改题集），**不得用推算值替代**。
+
+## 4. 已知弱点（必须与成绩一起引用）
+
+1. **跨文档同名节假通过 1 道**：员工题集「经验文档模板的『五、关联资源』一节要求列出哪三类资源？」——官方判 section 名命中，但 topK 里是其它文档的同名节，目标文档的块不在 top4。这是官方 127 与严格 126 的唯一差值。来源：`emp_baseline_dual_v142.log` 的「官方过/严格挂」清单。
+2. **检索命中但被可答性判定拦下：本轮实测 5 道**（均在员工 138 题集：`create_app(settings_with_tmp_db)`、`侧栏 50 条会话`、`旧指标 block_coverage`、`patch_lines 命中行数`、`pip install -e WinError 32`），`refuse_signal.by='answerability'`，检索里已有本 source 同节块。属判定侧问题，不是召回问题。**口径差异说明**：历史沟通提到「6 道」，本轮双口径实跑只能复核到 5 道；v2 题集无 `source` 标注（严格口径 NA）无法判定第 6 道，故此处按实测写 5，待补 `source` 标注后再核。来源：`emp_baseline_result.json` 的 `strict_hit=True & passed=False` 记录。
+3. **短块重排绝对分偏低**：`04-模板-templates` 31 块字符数 min/中位/max = 18 / 39 / 145（token 9 / 21 / 88），裸送评分 0.17~0.24，低于 0.39 会被直接拒答。来源：`logs/_diag/template_recall_diag.txt`。
+4. **模板两篇短文靠文件名门控才召回**：向量通道名次 310 / 710（诊断当次可见语料 2,154 块），BM25 16 / 6；v1.42.0 只改重排送评文本，**未改善向量与 BM25 名次**，候选池一变就可能掉出。来源：`template_rank_diag.txt`。
+5. **门控是必要条件**：无门控地把文件名前置时，20 道含模板块的非模板题中有 2 道由通过变失败（employee thread_id、graph 节点 import），因此「问句含『模板』」这条门控不能放宽。来源：`template_fix_sim.txt`。
+
+## 5. 现状复核（2026-11-12）
+
+- 版本号：README 与交接文档头部均为 **v1.42.0**；`git log -1` = `fix(retrieval): template docs get filename context in rerank input (v1.42.0)`。
+- 发布态：**107 篇 / 2,164 块**已发布、**20 篇 / 376 块**未发布、全量 **127 篇 / 2,540 块** —— 与 README「发布授权」小节及本次直接读库结果一致。
+- 单测：README 写 **528 passed / 29 skipped**，与 `pytest_all_dual_v142.log` 一致。
+- 未跑项：`vue-tsc + vite build`（本轮无前端改动）。
+
+## 6. 来源清单（logs/_diag，均 gitignore 未提交）
+
+| 文件 | 内容 |
+|---|---|
+| `emp_baseline_dual_v142.log` / `emp_baseline_result.json` | 员工 154 题双口径逐题明细与汇总 |
+| `eval_v2_dual_v142.log` | 管理员 v2 89 题双口径 |
+| `eval_h_dual_v142.log` / `eval_l_dual_v142.log` | H 10 / L 15 双口径 |
+| `pytest_all_dual_v142.log` | 全量单测 |
+| `stability_template_prefix.txt` | 两道模板题各 3 次重排分数与名次 |
+| `template_recall_diag.txt` / `template_rank_diag.txt` / `template_fix_sim.txt` | 模板召回诊断、全量通道名次、方案模拟 |
+| `emp_baseline_result_before_v142.json` | 改动前员工基线（用于 125→127 逐题对比） |

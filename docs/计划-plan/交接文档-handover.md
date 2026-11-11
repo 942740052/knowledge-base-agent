@@ -4022,7 +4022,7 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 
 - 员工题集（visible = 107 篇已发布）：正向 **127/138 = 92.03%**（改动前 125/138），负向 **16/16 = 100%**；逐题 **+2 变过 / 0 变挂**，新过的就是上面两道模板题。
 - 管理员 v2：**67/67 正 + 22/22 负**；H **10/10**；L **15/15**。
-- pytest 全量：**528 passed / 29 skipped**（281.89 s）。
+- pytest 全量：**528 passed / 29 skipped**（281.89 s；双口径改动后复跑 282.68 s，同为 528/29）。
 
 **79.4 风险点（必须如实交接）**
 
@@ -4035,7 +4035,14 @@ README 顶部 + 版本历史、本交接 §75.5/§75.6/§76、v1.39.0 报告 §4
 - 方案 2 = 入库侧根治：切分时把「文档：<文件名>」写进块头（或写进 `page_content`），让文档身份进入向量与 BM25 的建库文本。
 - 放弃原因：需**重建全量索引**（本轮硬约束禁止），会改动全部块的送评/向量文本，影响面覆盖 2,164 块，无法在本轮用两条基线闭环验证；收益是能同时修向量通道 310/710 的名次，比方案 1 更彻底。列为后续候选，重启前须先完成全量索引重建与四条基线复跑。
 
-**证据**：`logs/_diag/template_recall_diag.txt`、`template_rank_diag.txt`、`template_fix_sim.txt`、`stability_template_prefix.txt`、`emp_baseline_result.json`（改动前备份 `emp_baseline_result_before_v142.json`）、`eval_v2_v142.log`、`eval_h_v142.log`、`eval_l_v142.log`、`pytest_all_v142.log`（均在 gitignore 的 `logs/_diag/`，未提交）。
+**79.6 双口径指标（同批交付，官方判据未动）**
+
+- `src/eval/metrics.py`：`_judge` 新增并列字段 `strict_hit`（topK 是否含「item.source 同节」块）与 `strict_passed`（未拒答 且 strict_hit）；`EvalReport` 新增 `strict_hit_rate` / `strict_items`；`print_report` 每行改为 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`，文末单列「官方过/严格挂」「官方挂/严格中」。**官方 `passed` 的计算逻辑一个字未改**。
+- `src/eval/dataset.py`：`EvalItem` 增 `source` 字段（`row.get("source", "")`）；题集无该字段时严格口径记 `None`（NA），不计入分母。
+- 实测（2026-11-12，同一天重跑）：员工官方 **127/138**、严格 **126/138**（差 1 道：经验文档模板「五、关联资源」跨文档同名节假通过）；口径不一致还有 5 道「官方挂/严格中」，均被 `by='answerability'` 拦下（检索已含本 source 同节）。v2 正向 **67/67**，但题集无 `source` 标注 → 严格口径 **67 题 NA**，不可判定；H **10/10**、L **15/15**，两口径等价。
+- 指标卡见 `docs/计划-plan/指标卡-metrics-card.md`（所有数字带来源）。
+
+**证据**：`logs/_diag/template_recall_diag.txt`、`template_rank_diag.txt`、`template_fix_sim.txt`、`stability_template_prefix.txt`、`emp_baseline_result.json`（改动前备份 `emp_baseline_result_before_v142.json`）、`emp_baseline_dual_v142.log`、`eval_v2_dual_v142.log`、`eval_h_dual_v142.log`、`eval_l_dual_v142.log`、`pytest_all_dual_v142.log`（均在 gitignore 的 `logs/_diag/`，未提交）。
 
 
 
