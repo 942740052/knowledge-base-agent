@@ -150,7 +150,7 @@
 | FR-041 | 幻觉治理验证 | 中 |
 | FR-042 | 参数调优 | 中 |
 
-> 注记（v1.42.0）：FR-040 在官方 `passed` 之外**并列**严格口径 `strict_hit` / `strict_passed` 与 `EvalReport.strict_hit_rate`；官方判据不变，严格口径不替代官方指标。无 `source` 标注的题集（如 v2）严格列记 `NA`。HTTP 接口层顶层未透出严格率，按现状登记为遗留。
+> 注记（v1.42.0）：FR-040 在宽松判据 `passed` 之外**并列**严格判据 `strict_hit` / `strict_passed` 与 `EvalReport.strict_hit_rate`；宽松判据不变，严格判据不替代宽松判据指标。无 `source` 标注的题集（如 v2）严格列记 `NA`。HTTP 接口层顶层未透出严格率，按现状登记为遗留。
 
 #### 3.8.1 FR-039 评测集管理（v1.22.0 细化）
 

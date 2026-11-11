@@ -949,15 +949,15 @@ B 单条扩展请求 +103%，超过 50% 成本上限；但触发面仅限被拒�
 
 ### 27.2 v1.42.0 评测双口径
 
-- **范围**：`src/eval/metrics.py` 新增 `EvalItem.source`、`_judge` 返回 `strict_hit` / `strict_passed`、`EvalReport.strict_hit_rate` / `strict_items`、`strict_hit_rate(items, results)`，`print_report` 输出两列 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`；**官方 `passed` 判据未改**。
+- **范围**：`src/eval/metrics.py` 新增 `EvalItem.source`、`_judge` 返回 `strict_hit` / `strict_passed`、`EvalReport.strict_hit_rate` / `strict_items`、`strict_hit_rate(items, results)`，`print_report` 输出两列 `[官方 PASS/FAIL | 严格 PASS/FAIL/NA]`；**宽松判据 `passed` 未改**。
 - **用例**：
   - v2 题集（89 题 = 67 正 + 22 负，无 `source` 标注）→ 严格列全 `NA`；
-  - 员工题集（138 正 + 16 负，有 `source`）→ 同时输出官方与严格两列，负向 16/16。
+  - 员工题集（138 正 + 16 负，有 `source`）→ 同时输出宽松判据与严格判据两列，负向 16/16。
 - **实测（2026-11-12）**：
   | 项 | 结果 |
   |---|---|
   | 全量 pytest | **528 passed / 29 skipped**（`docs/审查-review/v1.42.0-metrics/pytest_all_dual_v142.log`；29 skip 为未设 `E2E_BASE_URL` 时的 E2E） |
-  | v2 题集 | 官方正向 **67/67**、负向 **22/22**；严格 **NA**（题集无 `source`） |
-  | 员工题集 | 官方 **127/138（92.03%）**、严格 **126/138（91.30%）**、负向 **16/16** |
+  | v2 题集 | 宽松判据正向 **67/67**、负向 **22/22**；严格判据 **NA**（题集无 `source`） |
+  | 员工题集 | 宽松判据 **127/138（92.03%）**、严格判据 **126/138（91.30%）**、负向 **16/16** |
   | H / L | H **10/10**、L **15/15**（L 历史存在 14–15/15 抖动，不宣称稳定满分） |
 - **已知遗留**：HTTP 层 `/api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层未透出 `strict_hit_rate`，仅在 `details[]` 内含 `strict_hit` / `strict_passed`；按现状登记为遗留，不改 API 契约。

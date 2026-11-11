@@ -3198,9 +3198,9 @@ def python_repl(code: str) -> str
 
 | 元素 | 设计 |
 |---|---|
-| `EvalItem.source` | 条目新增来源标注字段；无 `source` 时严格口径记 `NA` |
-| `_judge` | 返回值在原有 `passed` 之外并列 `strict_hit` / `strict_passed`；**官方 `passed` 判据不变** |
-| `EvalReport.strict_hit_rate` / `strict_items` | 严格口径聚合，仅对可严格判定项统计，官方指标并行保留 |
+| `EvalItem.source` | 条目新增来源标注字段；无 `source` 时严格判据记 `NA` |
+| `_judge` | 返回值在原有 `passed` 之外并列 `strict_hit` / `strict_passed`；**宽松判据 `passed` 不变** |
+| `EvalReport.strict_hit_rate` / `strict_items` | 严格判据聚合，仅对可严格判定项统计，宽松判据指标并行保留 |
 | `strict_hit_rate(items, results)` | 独立计算函数，供报告与脚本复用 |
 | `print_report` | 每题输出 `[官方 PASS/FAIL \| 严格 PASS/FAIL/NA]` 两列 |
 | 接口层 | `POST /api/eval-sets/{id}/run` 与 `/api/eval-tasks/*` 顶层**未透出** `strict_hit_rate`，`details[]` 内已含 `strict_hit` / `strict_passed`；按现状登记为**遗留**，不改 API 契约 |
