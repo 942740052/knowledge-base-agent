@@ -73,6 +73,28 @@ def _publish_after_build(cfg, chunks, args) -> None:
           f"（其余按发布策略清单保持未发布）")
 
 
+def _revoke_removed_auth(cfg, before: set[str], chunks) -> None:
+    """v1.42.1：全量重建后撤销「已从 data/ 消失」来源的发布授权。
+
+    `--rebuild` 会整库删向量再按磁盘文件重建，磁盘上已删除的文档不会回来；
+    `doc_visibility` 无外键级联，不主动撤销就会留下孤儿授权行（与
+    `DELETE /api/docs/{source}` 同口径）。
+    """
+    if not before:
+        return
+    after = {str((c.metadata or {}).get("source") or "") for c in chunks}
+    gone = sorted(s for s in before - after if s)
+    if not gone:
+        return
+    from db import init_db
+    from document.visibility import apply_visibility
+
+    init_db(cfg.db_path_abs)  # 授权写 doc_visibility，老库先幂等补表
+    for src in gone:
+        apply_visibility(cfg.db_path_abs, src, False)
+    print(f"[build] 已撤销 {len(gone)} 份已移除文档的发布授权")
+
+
 def cmd_build(cfg, args, user: dict | None = None) -> None:
     """build 模式：文档入库与管理（FR-005 全量 / FR-006 增量 / FR-007 删除 / FR-008 列表）。
 
@@ -113,7 +135,10 @@ def cmd_build(cfg, args, user: dict | None = None) -> None:
 
     # ---- FR-007 删除：支持文件名模糊定位到唯一 source ----
     if args.remove is not None:
+        from db import init_db
         from document.indexer import delete_by_source, list_sources
+        from document.visibility import apply_visibility
+
         rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, embedder)
         key = args.remove.replace("\\", "/")
         exact = [r["source"] for r in rows if r["source"] == key]
@@ -124,13 +149,21 @@ def cmd_build(cfg, args, user: dict | None = None) -> None:
             sys.exit(f"[删除失败] 库中不存在来源「{args.remove}」（可先 --list-sources 查看）")
         if len(matches) > 1:
             sys.exit(f"[删除失败] 「{args.remove}」匹配到多个来源，请用完整 source 指定：\n  " + "\n  ".join(matches))
+        # v1.42.1：先撤授权再删向量——doc_visibility 无外键级联，反序会留孤儿行
+        init_db(cfg.db_path_abs)
+        apply_visibility(cfg.db_path_abs, matches[0], False)
         removed = delete_by_source(matches[0], cfg.collection_name, cfg.persist_dir_abs, embedder)
         print(f"[build] 已删除「{Path(matches[0]).name}」{removed} 块")
         return
 
     # ---- FR-006 增量 / FR-005 全量：加载 → 切分 → 入库 ----
+    removed_before: set[str] = set()
     if args.rebuild:
+        from document.indexer import list_sources
         logger.info("rebuild：清空 collection「%s」", cfg.collection_name)
+        # v1.42.1：先记下重建前来源，重建后仍缺席者 = 磁盘上已删除的文档
+        removed_before = {r["source"] for r in list_sources(
+            cfg.collection_name, cfg.persist_dir_abs, embedder)}
         reset_collection(cfg.collection_name, cfg.persist_dir_abs)
 
     docs = load_directory(cfg.data_dir_abs)
@@ -162,11 +195,13 @@ def cmd_build(cfg, args, user: dict | None = None) -> None:
             f" | 向量化：{mode}"
         )
         _publish_after_build(cfg, chunks, args)
+        _revoke_removed_auth(cfg, removed_before, chunks)
         return
     build_index(chunks, embedder, cfg.collection_name, cfg.persist_dir_abs)
     mode = "离线自检（哈希向量器）" if cfg.offline else "bge-m3（1024 维）"
     print(f"[build] 入库完成：{len(chunks)} 块 | 向量化：{mode}")
     _publish_after_build(cfg, chunks, args)
+    _revoke_removed_auth(cfg, removed_before, chunks)
 
 
 def cmd_chat(cfg, thread_id: str, user: dict | None = None) -> None:

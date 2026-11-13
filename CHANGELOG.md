@@ -6,6 +6,15 @@
 > - [README.md](README.md) 只放**当前状态**；历史版本全部放这里，两边互相链接。
 > - 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [v1.42.1] - 2026-11-13
+
+### 修复
+
+- **删除文档残留授权行**：`DELETE /api/docs/{source}` 原先只删向量 / `chunk` / `doc_meta` / 源文件，未调用 `remove_visibility`，删除一篇已发布文档会在 `doc_visibility` 留下 1 条孤儿授权。现改为**先撤授权再删数据**（`src/api/docs.py` → `apply_visibility(db_path, source, False)`），中途失败最坏是「文档还在但转为未发布」，不会出现「文档已删、授权仍挂着」。修复前库内无此类脏数据（107 条授权与 Chroma source 集合 107/107 全命中），属代码缺口兜底。
+- **同类删除路径补齐**：CLI `build --remove`（`src/main.py`）删向量前先撤授权；CLI `build --rebuild` 先记录重建前来源，重建后对「已从 `data/` 消失」的来源撤授权（新增 `_revoke_removed_auth`）。
+- **已核对、无需撤授权的删除入口**：`DELETE /api/docs/folders/{id}` 只删文件夹，文档归位「未分类」（`db.delete_folder` 不删文档，授权仍对应真实文档）；`DELETE /api/kb/{id}` 有「库内仍有文档则 400 拒删」守卫，不删文档；空间移出（`DELETE /spaces/{key}/docs/{source}/visibility`）本身就是撤授权动作；`DELETE /api/wiki/pages/{id}` 只删 Wiki 页面，不涉知识文档。
+- **回归**：`tests/test_visibility_unified.py` 新增 3 条（API 发布→删除→授权行消失；CLI `--remove` 撤授权；`--rebuild` 撤已移除来源授权），全量 pytest **531 passed / 29 skipped**（新增 3 条；检索链路零改动，未重跑四条基线）。
+
 ## [v1.42.0] - 2026-11-12
 
 ### 变更

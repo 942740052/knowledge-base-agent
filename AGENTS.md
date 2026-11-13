@@ -121,7 +121,7 @@
 ├── src/                              # config / main(CLI 六模式) / db / auth / document / retrieval / qa / guard / agent / eval / api(FastAPI 网关：REST + SSE + JWT) / utils —— web(Streamlit) 已于 v1.2 移除
 ├── frontend/                         # Vue 3 SPA（v1.1：Vite + Element Plus + Pinia，唯一 Web 形态）
 ├── data/                             # 知识库素材 + 评测集
-└── tests/                            # pytest 557 收集 / 528 passed / 29 skipped（v1.42.0 实测，全离线）
+└── tests/                            # pytest 560 收集 / 531 passed / 29 skipped（v1.42.1 实测，全离线）
 ```
 
 ### 4.1 ~~`src/web/` 展示层模块职责~~（历史存档：v1.2 起整目录已移除，主入口唯一为 FastAPI :8000）
@@ -143,7 +143,7 @@
 
 ## 5. 当前版本与下一步（详见交接文档 §6）
 
-- 当前 **v1.42.0**（2026-11-12）：模板短文档重排补充文档身份（`_rerank_text` 前置 `文档：<文件名主干>`）+ 评测双口径（`strict_hit` / `strict_passed` / `EvalReport.strict_hit_rate`，宽松判据 `passed` 未改）；前序 v1.41.0（发布授权统一到唯一写入点 `src/document/visibility.py`）；全量 pytest **528 passed / 29 skipped**（557 收集）；README / 交接文档 §79 为权威明细
+- 当前 **v1.42.1**（2026-11-13）：删除文档同步撤销发布授权——`DELETE /api/docs/{source}`、CLI `build --remove`、`build --rebuild` 三路删文档入口先撤 `doc_visibility` 再删向量/文件；前序 v1.42.0（模板短文档重排补充文档身份 + 评测双口径）、v1.41.0（发布授权统一到唯一写入点 `src/document/visibility.py`）；全量 pytest **531 passed / 29 skipped**（560 收集）；README / 交接文档 §80 为权威明细
 - 历史 **v1.2**（2026-10-22）：**Streamlit 表示层彻底移除**——`src/web/` + `.streamlit/` 删除、streamlit 依赖与 6 个 web 测试文件移除；依赖内聚归一（JWT 权威实现 → `src/api/auth_jwt.py`，`stream_answer` → `api/chat.py`）；回归 pytest **86/86** 全绿；主入口**唯一**为 `uvicorn src.api.app:app --port 8000`（FastAPI 静态托管 Vue SPA）。历史迭代：v1.1 前后端分离落地（FastAPI 网关 + Vue 3 SPA + 静态托管联调）→ v1.1.1 Vue 登录页企业级改版（左右分栏 + 视口锁定 + EP 主色对齐 + 第三方登录占位）→ v1.2 Streamlit 移除
 - 历史 **v0.8.0**（Streamlit 形态终版）：42 项功能已实现 40 项，CLI 层 + Web 层功能全部收口（认证/RBAC/可见性 + 配置/空间/日志 + Streamlit **前端第三轮精修**：**登录页单卡片 3D 翻转**（45:55 分栏 + ≥80px 安全边距）+ **组件风格统一**（设计系统 v3）+ **信息层级分层** + **卡片化** + **文字可读性治理** + **JWT 无状态登录态** + **历史遗留 `<script>` 死代码清理**；v0.7.0 / v0.6.0 的设计令牌统一 / 48px 顶栏 / 240px 侧栏 / 统一设计系统 / 注册安全修复等全部随 v1.2 形态退役，设计资产由 Vue SPA 沿用（tokens.css 同源令牌））
 - 下一步顺序：**论文（等学校模板，素材已备齐）**；可选补 FR-013 追问澄清（LLM 提示词层独立小功能）

@@ -28,7 +28,7 @@
 | 管理员 v2 正向严格命中率 | **67 / 67 = 100%** | 严格 | `docs/审查-review/v1.42.0-metrics/eval_v2_after_source.log`（2026-11-12 补 `source` 后实跑；分母为 67 道正向题） |
 | H 硬负例 拒答正确率 | **10 / 10 = 100%** | 宽松 | `docs/审查-review/v1.42.0-metrics/eval_h_dual_v142.log`（`data/eval_dataset_h_v1.json`） |
 | L 长尾负例 拒答正确率 | **15 / 15 = 100%** | 宽松 | `docs/审查-review/v1.42.0-metrics/eval_l_dual_v142.log`（`data/eval_dataset_l_v1.json`） |
-| 单元测试 | **528 passed / 29 skipped** | — | `docs/审查-review/v1.42.0-metrics/pytest_all_dual_v142.log`（v1.42.0 双口径改动后全量 `pytest -q`） |
+| 单元测试 | **531 passed / 29 skipped** | — | 2026-11-13 全量 `pytest -q`（v1.42.1；v1.42.0 基线 528/29 见 `docs/审查-review/v1.42.0-metrics/pytest_all_dual_v142.log`） |
 | 语料规模（全量索引） | **127 篇 / 2,540 块** | — | 2026-11-12 直接读 Chroma 三库（`kb_collection` 2,532 / `kb_FAQ_hezk` 2 / `kb_clarify_demo` 6） |
 | 已发布（员工可见） | **107 篇 / 2,164 块** | — | 同上；`doc_visibility` 107 行，可见集与索引 source 完全对齐（缺 0 / 幽灵 0） |
 | 未发布 | **20 篇 / 376 块** | — | 同上（2,540 − 2,164 = 376） |
@@ -74,9 +74,9 @@ v2 的 67 道正向题只覆盖 3 篇文档（`AI产品知识库.md` 41 题、`�
 
 ## 5. 现状复核（2026-11-12）
 
-- 版本号：README 与交接文档头部均为 **v1.42.0**；`git log -1` = `docs(eval): v2 题集补 source 标注，严格口径覆盖管理员侧`（`77641c8`，指标卡本次对齐时的 HEAD）。
+- 版本号：README 与交接文档头部均为 **v1.42.1**（2026-11-13，删除文档同步撤销发布授权）；v1.42.0 复核时 `git log -1` = `docs(eval): v2 题集补 source 标注，严格口径覆盖管理员侧`（`77641c8`）。
 - 发布态：**107 篇 / 2,164 块**已发布、**20 篇 / 376 块**未发布、全量 **127 篇 / 2,540 块** —— 与 README「发布授权」小节及本次直接读库结果一致。
-- 单测：README 写 **528 passed / 29 skipped**，与 `pytest_all_dual_v142.log` 一致。
+- 单测：README 写 **531 passed / 29 skipped**（v1.42.1 全量实跑）；v1.42.0 基线 528/29 与 `pytest_all_dual_v142.log` 一致。
 - 未跑项：`vue-tsc + vite build`（本轮无前端改动）。
 
 ## 6. 来源清单（`docs/审查-review/v1.42.0-metrics/`，已入库）

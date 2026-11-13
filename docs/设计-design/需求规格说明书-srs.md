@@ -239,7 +239,7 @@
 ### 4.4 可维护性
 - 模块分层清晰（document/retrieval/qa/guard/agent/eval/utils/db/auth/api/frontend + obs/automation/wiki）
 - 参数集中配置，调优无需改代码（FR-035）；启动期校验非法值（FR-050）
-- pytest 557 条用例（528 passed / 29 skipped，v1.42.0 实测）；GitHub Actions CI（FR-052）
+- pytest 560 条用例（531 passed / 29 skipped，v1.42.1 实测）；GitHub Actions CI（FR-052）
 - 结构化日志 + 分段计时 + 请求 ID，故障可定位到段（FR-049/053）
 
 ### 4.5 可靠性与容错

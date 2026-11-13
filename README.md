@@ -1,6 +1,6 @@
 # 企业知识库 Agent
 
-一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统；当前版本 **v1.42.0**（2026-11-12）。
+一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统；当前版本 **v1.42.1**（2026-11-13）。
 
 ## 这是什么
 
@@ -13,7 +13,7 @@
 
 ## 能力概览
 
-- **文档处理**：md / txt / pdf / docx 加载、中文分隔符 + 节标题块头切分、幂等入库、增量更新、按来源删除。
+- **文档处理**：md / txt / pdf / docx 加载、中文分隔符 + 节标题块头切分、幂等入库、增量更新、按来源删除（同步撤销发布授权）。
 - **检索增强**：BM25（jieba 分词）+ bge-m3 向量双通道，RRF 融合后由 bge-reranker-v2-m3 重排，双分数口径联动拒答。
 - **智能问答**：查询改写（指代消解）、提示词构建、带引用 SSE 流式生成、多轮对话（SqliteSaver 检查点）。
 - **Agent 编排**：LangGraph StateGraph 意图路由（知识库 / 闲聊 / 兜底 / 拒答 / 工具），自动审计落库。
@@ -101,7 +101,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 ├── frontend/                        # Vue 3 SPA（Vite + Element Plus + Pinia）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（v1.42.0 实测 528 passed / 29 skipped）
+└── tests/                           # pytest（v1.42.1 实测 531 passed / 29 skipped）
 ```
 
 ## 当前指标
@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 | v2 题集 | **67/67 正 + 22/22 负**（无 source 标注，严格判据 NA） | `logs/_diag/eval_v2_dual_v142.log` |
 | H 小测集 | **10/10** | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.1 |
 | L 小测集 | **15/15**（历史区间 **14–15/15**） | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.2 |
-| pytest | **528 passed / 29 skipped** | `python -m pytest tests/ -v` |
+| pytest | **531 passed / 29 skipped** | `python -m pytest tests/ -v` |
 | 幻觉编造率 | 裸调 **25%** → RAG + 拒答闸 **0%**（8 题） | `python src/main.py experiment` |
 | 员工可见 / 未发布 | **107 篇 / 2,164 块**、**20 篇 / 376 块** | 指标卡 §6 |
 | 全量 / 默认库语料 | **127 篇 / 2,540 块**、**124 来源 / 2532 块** | 指标卡 §6 |
@@ -175,5 +175,5 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 
 ## 变更记录
 
-历史版本与逐版改动全部在 [CHANGELOG.md](CHANGELOG.md)（最新 v1.42.0，向下追溯至 v0.1.0）。
+历史版本与逐版改动全部在 [CHANGELOG.md](CHANGELOG.md)（最新 v1.42.1，向下追溯至 v0.1.0）。
 每次迭代同时改两处：本文件「当前状态」+ `CHANGELOG.md` 顶部一条。

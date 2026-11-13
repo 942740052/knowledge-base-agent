@@ -2,7 +2,8 @@
 
 文档：`GET /api/docs` 来源列表（合并 doc_meta 状态，按可见性过滤）；
 `POST /api/docs` 上传入库（admin，切片双写 SQLite + 问题增强嵌入 + 后台
-摘要标签）；`DELETE /api/docs/{source}` 按来源删除（admin，同步清理元数据）；
+摘要标签）；`DELETE /api/docs/{source}` 按来源删除（admin，先撤销发布授权，
+再同步清理向量 / 元数据 / 源文件）；
 `POST /api/docs/reindex` 批量重新入库（admin，BackgroundTasks 后台执行）；
 `GET /api/docs/{source}/chunks` 切片真身列表；`POST /api/docs/preview-split`
 切分预览（v1.11，不入库）；`POST /api/docs/{source}/refresh-meta` 重新生成
@@ -629,6 +630,9 @@ def doc_chunks(source: str, user: dict = Depends(get_current_user)):
 def delete(source: str, user: dict = Depends(require_admin)):
     cfg = get_cfg()
     task_id = create_task(cfg.db_path_abs, source, "delete")
+    # v1.42.1：先撤销发布授权，再删向量 / 元数据 / 源文件——doc_visibility
+    # 无外键级联，反序会在中途失败时留下「文档已删、授权仍在」的孤儿行
+    apply_visibility(cfg.db_path_abs, source, False)
     # v1.17：按文档归属库删向量（跨库文档不在默认 collection）
     deleted = delete_by_source(
         source, _resolve_collection_name(cfg, source),

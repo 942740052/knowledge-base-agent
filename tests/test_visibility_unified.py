@@ -152,3 +152,69 @@ def test_policy_matching(tmp_path):
     assert should_publish("私人/c.md", tmp_path) is False
     assert should_publish("a/c.md", tmp_path) is True
     assert should_publish("a/b.md.bak", tmp_path) is True
+
+
+# ---------- v1.42.1：删除文档必须同步撤销授权（防 doc_visibility 孤儿行）----------
+
+
+def test_docs_delete_revokes_visibility(client, vis_cfg):
+    """发布一篇 → API 删除 → 授权行同时消失（员工侧也不再可见）。"""
+    from db import get_visibility
+
+    adm, emp = _seed_users(vis_cfg, client)
+    source = "待删文档.md"
+    up = client.post("/api/docs", headers=adm,
+                     files={"file": (source, "临时内容：删除回归。".encode(), "text/markdown")})
+    assert up.status_code == 200, up.text
+    assert up.json()["visible"] is True
+    assert source in get_visibility(vis_cfg.db_path_abs, "employee")
+    assert source in _employee_sources(client, emp)
+
+    gone = client.delete(f"/api/docs/{source}", headers=adm)
+    assert gone.status_code == 200, gone.text
+    assert source not in get_visibility(vis_cfg.db_path_abs, "employee"), \
+        "删除后不得残留 doc_visibility 授权行"
+    assert source not in _employee_sources(client, emp)
+
+
+def test_cli_build_remove_revokes_visibility(vis_cfg):
+    """CLI `build --remove`：删向量前先撤授权，不留孤儿行。"""
+    from api.docs import _list_sources_all
+    from document.visibility import is_published
+    from main import cmd_build
+
+    source = "cli待删.md"
+    (Path(vis_cfg.data_dir_abs) / source).write_text("# 待删\n\n正文。\n", encoding="utf-8")
+    admin = {"id": 1, "username": "cli_user", "role": "admin"}
+    cmd_build(vis_cfg, SimpleNamespace(add=False, rebuild=False, remove=None,
+                                       list_sources=False, draft=False), admin)
+    assert is_published(vis_cfg.db_path_abs, source) is True
+
+    cmd_build(vis_cfg, SimpleNamespace(add=False, rebuild=False, remove=source,
+                                       list_sources=False, draft=False), admin)
+    assert source not in {r["source"] for r in _list_sources_all(vis_cfg)}
+    assert is_published(vis_cfg.db_path_abs, source) is False, \
+        "CLI 删除后不得残留 doc_visibility 授权行"
+
+
+def test_cli_rebuild_revokes_removed_source(vis_cfg):
+    """CLI `build --rebuild`：磁盘上已删除的文档，授权随重建一并撤销。"""
+    from document.visibility import is_published
+    from main import cmd_build
+
+    data_dir = Path(vis_cfg.data_dir_abs)
+    keep, gone = "保留文档.md", "已删文档.md"
+    (data_dir / keep).write_text("# 保留\n\n正文。\n", encoding="utf-8")
+    (data_dir / gone).write_text("# 已删\n\n正文。\n", encoding="utf-8")
+    admin = {"id": 1, "username": "cli_user", "role": "admin"}
+    cmd_build(vis_cfg, SimpleNamespace(add=False, rebuild=True, remove=None,
+                                       list_sources=False, draft=False), admin)
+    assert is_published(vis_cfg.db_path_abs, keep) is True
+    assert is_published(vis_cfg.db_path_abs, gone) is True
+
+    (data_dir / gone).unlink()
+    cmd_build(vis_cfg, SimpleNamespace(add=False, rebuild=True, remove=None,
+                                       list_sources=False, draft=False), admin)
+    assert is_published(vis_cfg.db_path_abs, gone) is False, \
+        "重建后被移除文档的授权行也应消失"
+    assert is_published(vis_cfg.db_path_abs, keep) is True
