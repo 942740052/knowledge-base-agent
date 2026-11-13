@@ -1,7 +1,7 @@
 # 详细设计说明书（LLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.3（对齐项目 v1.43.0：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1；**§6.21/§6.22 只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**；§18 覆盖 v1.43.0 员工端模型归属）
+> 版本：v1.3（对齐项目 v1.44.0：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1；**§6.21/§6.22 只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**；§18 覆盖 v1.43.0 员工端模型归属，§19 覆盖 v1.44.0 员工端快速添加模型）
 > 状态：撰写中（待评审）
 > 前置：概要设计说明书-hld.md
 > 后置：数据库设计说明书-database.md / 接口设计说明书-api.md
@@ -3904,5 +3904,57 @@ v1.8 起 `model_config` 全表仅 admin 可管（`require_admin`），员工在�
 - api_key 脱敏口径不变（永不回显，仅 key_configured）。
 - 对话模型优先级链（显式 model_id → agent.model_config_id → DB 默认行 → .env）顺序不变，仅在取行后加可见性闸。
 - 版本迁移幂等：重复 `init_db` 不重复加列。
+
+## 19 员工端快速添加模型（v1.44.0，2026-11-13）
+
+### 19.1 问题
+
+v1.43.0 员工已能经「模型管理」页私有建模型，但对话页模型弹层仍只有切换/空态引导（「暂无第三方配置，可到『模型管理』新建」），切换页面打断对话心流。对齐 Trae 参照：模型弹层底部放「添加模型」入口，弹窗首层为服务商卡片网格（快速添加）+「自定义模型」卡片（手填表单），保存即用，全程不离开对话页。
+
+### 19.2 预设服务商表（前端常量，不入库不落表）
+
+| 卡片 | base_url 预填 | 模型 ID 预填 | provider |
+|---|---|---|---|
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | `deepseek` |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V3` | `siliconflow` |
+| 自定义模型 | 空 | 空 | `openai-compatible` |
+
+- 预填值均可编辑（卡片只省去查文档的成本，不是锁死）；模型 ID 预填仅作占位示例。
+- `provider` 由前端按所选卡片写入，后端仅 trim 宽松透传（不做白名单，见 19.6）。
+
+### 19.3 组件（新增 `frontend/src/components/ModelQuickAddDialog.vue`）
+
+| 项 | 设计 |
+|---|---|
+| 结构 | 两层单弹窗：`step="provider"` 服务商卡片网格 → `step="form"` 表单；自定义卡片直接跳 form；快速卡片带预填跳 form |
+| 表单字段 | base_url（必填）/ 模型 ID（必填）/ 显示名称（选填，默认取模型 ID）/ API 密钥（password，选填）/ 连通性测试按钮 |
+| props / emits | `props: { visible }`；`emits: ['close', 'saved']`——saved 携带新配置完整对象供父级选中 |
+| 测试 | 调 `POST /api/model-configs/test`（传临时字段而非 config_id），复用既有 404 自动补 `/v1` 重试逻辑；结果内联展示（成功/失败原因） |
+| 保存 | 调 `POST /api/model-configs`（员工私有归属、is_default=False 由后端强制，前端无需特殊处理）；成功后 emit saved 并关闭 |
+| 复用样式 | 弹窗骨架对齐 ModelsView 的 `md-mask/md-dialog/md-form/md-field` 类名风格，独立组件避免两页样式耦合 |
+
+### 19.4 对话页接入（`frontend/src/views/ChatView.vue`）
+
+| 项 | 设计 |
+|---|---|
+| 弹层入口 | 模型弹层（Teleport `.model-pop`）底部新增「+ 添加模型」条目（对齐智能体弹层 mp-manage 的样式位）；点击打开 ModelQuickAddDialog 并收起弹层 |
+| 空态 | 空态文案保留引导语义，但同样可点开弹窗（空态整块可点） |
+| 保存后 | `@saved` → `loadModelConfigs()` 刷新 → 对新配置执行 `pickModel`（写 localStorage `zhiku_model_id` 并收起弹层）→ 按钮标签即时切到新模型 |
+| 边界 | 弹窗打开期间模型弹层强制关闭（防层级叠压）；弹窗关闭不改动当前选中模型 |
+
+### 19.5 模型管理页（`frontend/src/views/ModelsView.vue`）
+
+条目元信息区展示 `provider`（如 `deepseek` / `siliconflow` / `openai-compatible`），仅展示不改表单（表单不加 provider 下拉，避免增加认知负担；自定义添加的行 provider 由 ChatView 弹窗写入）。
+
+### 19.6 后端（`src/api/model_configs.py`）
+
+`provider` 清洗：仅 `strip()` 去首尾空白 + 长度 ≤ 32 截断，**不做白名单**——宽松透传保证未来新增服务商无需改后端；空值回落 `'openai-compatible'`。其余端点（POST/PATCH/test 权限与归属逻辑）v1.43.0 语义全部不变。
+
+### 19.7 边界与不变项
+
+- 后端只改 provider 清洗一处 + pytest 新用例；连通性测试、404 补 `/v1` 重试、api_key 脱敏、owner 归属/可见性逻辑均不动。
+- 快速添加的配置与「模型管理」页建的配置完全同构（同一张表同一条 POST 链路），两处可见可改可删。
+- 测试按钮的临时字段测试**不落库**（config_id 为空即走临时字段分支，既有语义）。
+- 离线模式 / .env 默认模型链路不受影响：快速添加只增不改默认行，员工侧 is_default 恒 False。
 
 

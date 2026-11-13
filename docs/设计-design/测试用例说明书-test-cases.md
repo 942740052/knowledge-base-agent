@@ -2097,4 +2097,18 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 **自动化**：`tests/test_api.py` 新增 `test_ownership_visibility_and_default`（覆盖 TC-067-01~06）；TC-067-03/07 为 `test_crud_admin_gate_and_sanitization` 断言更新。**全量 pytest：532 passed / 29 skipped**。
 
+## 66 员工端快速添加模型（TC-068，v1.44.0，2026-11-13）
+
+> 口径声明：本节只回填 v1.44.0；检索链路零改动，不重跑四条基线。
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-068-01 | provider strip | 任意员工 | `POST /api/model-configs`，`provider="  deepseek  "` | 200；响应 `provider=="deepseek"` |
+| TC-068-02 | provider 超长截断 | 任意员工 | `provider` 传 100 字符 | 200；`provider` 截断为前 32 字符 |
+| TC-068-03 | 空白串回落默认 | 任意员工 | `provider="   "` | 200；`provider=="openai-compatible"` |
+| TC-068-04 | 缺省字段回落默认 | 任意员工 | 不传 `provider` | 200；`provider=="openai-compatible"` |
+| TC-068-05 | 弹层入口与保存即选中 | 员工登录，无第三方模型配置 | 对话页点模型弹层空态 / 底部「添加模型」→ 选服务商 → 表单测连通 → 保存 | 弹窗关闭，新配置出现在列表且自动选中；ModelsView 显示 provider 徽标（前端交互，人工 E2E） |
+
+**自动化**：`tests/test_api.py` 新增 `test_provider_lenient_sanitization`（覆盖 TC-068-01~04；TC-068-05 为前端交互路径，`npm run build` 通过）。**全量 pytest：533 passed / 29 skipped**。
+
 

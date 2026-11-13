@@ -91,6 +91,7 @@
               <span v-if="c.owner_id == null" class="md-cfg-owner">公共</span>
               <span v-else-if="c.owner_id === me.id" class="md-cfg-owner is-mine">我的</span>
               <span v-else class="md-cfg-owner is-other">他人</span>
+              <span v-if="c.provider" class="md-cfg-provider">{{ c.provider }}</span>
               <span class="md-key-badge" :class="c.key_configured ? 'is-ok' : 'is-missing'">
                 {{ c.key_configured ? '密钥已配置' : '密钥未配置' }}
               </span>
@@ -535,6 +536,16 @@ onMounted(loadAll)
 }
 .md-cfg-owner.is-mine { background: #eef6ff; color: #1d4ed8; }
 .md-cfg-owner.is-other { background: #fdf1f1; color: #b91c1c; }
+/* v1.44.0 provider 徽标（服务商标识，如 deepseek / siliconflow） */
+.md-cfg-provider {
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-ink-3);
+}
 .md-cfg-meta { flex: 1; min-width: 0; font-size: 11.5px; color: var(--zhiku-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-cfg-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .md-cfg-btn {

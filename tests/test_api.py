@@ -676,6 +676,32 @@ class TestModelConfigs:
         assert get_default_model_config(
             api_cfg.db_path_abs, owner_id=uid_peer) is None
 
+    def test_provider_lenient_sanitization(self, offline_cfg, sample_data_dir,
+                                            client, api_cfg):
+        """v1.44.0 provider 宽松校验：strip / 超 32 截断 / 空白串与缺省回落默认标识。
+
+        provider 仅作前端展示/分组标识（不入对话链路），不做硬拒绝：
+        脏值清洗后落库，POST 响应经 create_model_config 回查直接可断言。
+        """
+        from auth import register
+
+        from db import init_db
+        init_db(api_cfg.db_path_abs)
+        register(api_cfg.db_path_abs, "prov_u", "pw123456")
+        h = {"Authorization": f"Bearer {_token(client, 'prov_u', 'pw123456')}"}
+        base = {"name": "p 测试", "base_url": "https://api.deepseek.com/v1",
+                "model_name": "deepseek-chat", "api_key": "sk-p"}
+        cases = [
+            ({"provider": "  deepseek  "}, "deepseek"),           # 首尾空白 strip
+            ({"provider": "x" * 100}, "x" * 32),                  # 超长截断到 32
+            ({"provider": "   "}, "openai-compatible"),           # 空白串回落默认
+            ({}, "openai-compatible"),                            # 缺省字段回落默认
+        ]
+        for extra, expect in cases:
+            r = client.post("/api/model-configs", json={**base, **extra}, headers=h)
+            assert r.status_code == 200, r.text
+            assert r.json()["provider"] == expect
+
 
 def _sse_final(text: str) -> dict:
     """SSE 文本 → final 事件 payload（TestClient 同步收全流）。"""

@@ -79,6 +79,15 @@ def _clean_api_key(value: str) -> str:
     return v
 
 
+def _clean_provider(value: str | None) -> str:
+    """v1.44.0 provider 宽松校验：strip + ≤32 截断 + 空值回落默认标识。
+
+    provider 只是前端展示/分组用的标识符（不入对话链路），不做硬拒绝，
+    脏值截断落库即可；编辑端点不更新 provider，无需在此处理。
+    """
+    return (value or "").strip()[:32] or "openai-compatible"
+
+
 def _resolve_effective(cfg, row: dict | None) -> dict:
     """生效模型解析（v1.8.5）：与 chat.py 的优先级链同口径。
 
@@ -166,7 +175,7 @@ def create_config(body: ModelConfigBody, user: dict = Depends(get_current_user))
     return create_model_config(
         cfg.db_path_abs, name=name, base_url=base_url,
         model_name=model_name, api_key=api_key,
-        provider=body.provider, temperature=body.temperature,
+        provider=_clean_provider(body.provider), temperature=body.temperature,
         is_default=body.is_default if admin else False,
         creator_id=user["id"],
         owner_id=None if admin else user["id"],

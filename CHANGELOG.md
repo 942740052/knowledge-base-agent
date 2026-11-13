@@ -6,6 +6,18 @@
 > - [README.md](README.md) 只放**当前状态**；历史版本全部放这里，两边互相链接。
 > - 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [v1.44.0] - 2026-11-13
+
+### 新增
+
+- **员工端快速添加模型（对齐 Trae 交互）**：对话页模型弹层空态整块可点 + 底部「添加模型」按钮，打开新组件 `ModelQuickAddDialog.vue`（两层单弹窗：服务商卡片 → 预填表单）。预设 **DeepSeek / 硅基流动 / 自定义** 三个服务商卡片（`base_url` / `model_name` / `provider` 前端常量预填、均可编辑，自定义走 `openai-compatible`）；表单支持连通性测试（`POST /api/model-configs/test`，成功回显 `latency_ms` + 模型回复，规范化 `base_url` 自动回填）；保存即 `POST /api/model-configs` 创建员工私有配置（v1.43.0 归属语义），成功后刷新列表并**自动选中**该模型进入对话。
+- **模型管理页 provider 徽标**：`ModelsView.vue` 配置卡片新增 provider 标识（如 `deepseek` / `siliconflow` / `openai-compatible`）。
+
+### 变更
+
+- **后端 provider 宽松校验**：`src/api/model_configs.py` 新增 `_clean_provider`（strip + ≤32 字符截断 + 空值回落 `openai-compatible`；仅 create 生效，PATCH 不更新 provider——provider 只是前端展示/分组标识，不入对话链路，故不做硬拒绝）。
+- **测试**：`tests/test_api.py` 新增 `test_provider_lenient_sanitization`（strip / 超 32 截断 / 空白串回落 / 缺省回落四分支，断言 POST 响应 `provider`），全量 pytest **533 passed / 29 skipped**（基线 532/29，净增 1 条）；`npm run build` 通过。
+
 ## [v1.43.0] - 2026-11-13
 
 ### 新增

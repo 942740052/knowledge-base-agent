@@ -387,11 +387,27 @@
           <span class="mp-meta">{{ c.model_name }}</span>
           <AppIcon v-if="modelId === String(c.id)" name="check" :size="13" class="mp-check" />
         </button>
-        <div v-if="!modelConfigs.length" class="mp-empty">
-          暂无第三方配置，可到「模型管理」新建
+        <!-- v1.44.0：空态整块可点 → 直接打开快速添加弹窗（不强制跳模型管理页） -->
+        <div
+          v-if="!modelConfigs.length" class="mp-empty mp-empty-act"
+          @click="openQuickAdd"
+        >
+          暂无第三方配置，点此快速添加
         </div>
+        <!-- v1.44.0：弹层底部「添加模型」入口（对齐 Trae 参照，样式位同 mp-manage） -->
+        <button type="button" class="mp-manage mp-add" @click="openQuickAdd">
+          <AppIcon name="plus" :size="12" />
+          添加模型
+        </button>
       </div>
     </Teleport>
+
+    <!-- v1.44.0：快速添加模型弹窗（服务商预设 + 自定义表单 + 连通性测试） -->
+    <ModelQuickAddDialog
+      :visible="quickAddOpen"
+      @close="quickAddOpen = false"
+      @saved="onQuickSaved"
+    />
 
     <!-- 智能体选择弹层（v1.8 StageB）：内置 + 自定义列表 + 管理入口，选择持久化 -->
     <Teleport to="body">
@@ -538,6 +554,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
+import ModelQuickAddDialog from '../components/ModelQuickAddDialog.vue'
 import { chatStream, fetchRetrievalDefaults, uploadChatAttachment, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
 import { maskSecrets } from '../utils/secrets'
 
@@ -713,6 +730,17 @@ function pickModel(c: any | null) {
   if (c) localStorage.setItem('zhiku_model_id', String(c.id))
   else localStorage.removeItem('zhiku_model_id')
   modelPop.value = null
+}
+
+// v1.44.0 员工端快速添加模型：弹层底部入口 → 快速添加弹窗，保存后刷新并自动选中
+const quickAddOpen = ref(false)
+function openQuickAdd() {
+  modelPop.value = null
+  quickAddOpen.value = true
+}
+async function onQuickSaved(cfg: any) {
+  await loadModelConfigs()
+  pickModel(cfg)
 }
 
 // 智能体选择器（v1.8 StageB）：/agents 驱动（内置 + 自定义），选中 id 持久化；
@@ -2020,6 +2048,14 @@ watch(
   text-decoration: none;
 }
 .mp-manage:hover { filter: brightness(0.95); }
+/* v1.44.0 添加模型入口：复用 mp-manage 形态，占满弹层宽度 */
+.mp-add {
+  width: calc(100% - 12px);
+  border: none; background: transparent;
+  font-family: inherit; cursor: pointer;
+}
+.mp-empty-act { cursor: pointer; border-radius: 6px; }
+.mp-empty-act:hover { background: var(--zhiku-surface-2, #f1f5f9); color: var(--zhiku-brand-mid, #059669); }
 
 /* ============ @ 限定文档（v1.8 StageC） ============ */
 .pw-mention, .pgt-mention {
