@@ -638,7 +638,7 @@
 | 接口 | 签名 | 逻辑 |
 |---|---|---|
 | `GET/POST /api/docs` | `(user=Depends(get_current_user))` | GET `list_sources`（按可见性）；POST 上传 → `load_document` → `split_documents` → `add_documents` → 清图缓存 |
-| `DELETE /api/docs/{source}` | `(user=Depends(require_admin))` | `delete_by_source` + 清图缓存 |
+| `DELETE /api/docs/{source}` | `(user=Depends(require_admin))` | **v1.42.1：先 `apply_visibility(db_path, source, False)` 撤发布授权**，再 `delete_by_source` + `delete_doc_meta` + `data/` 内源文件 unlink + 清图缓存（顺序保证中途失败不留 `doc_visibility` 孤儿行） |
 | `POST /api/docs/move` | `(body: MoveBody, user=Depends(require_admin))` | 文档归类：`folder_id=None` 移出；**v1.9.7 目标校验**：`folder_exists` 为假 → 400「目标文件夹不存在」，杜绝悬空外键 |
 | `GET /api/sessions` `/api/sessions/{id}/history` | `(user=Depends(get_current_user))` | `list_sessions`（user_id 过滤）/ `get_history`；**v1.9.7 明细归属校验**：先 `get_session_user` 取归属，会话不存在或非 admin 且非本人 → 404（防猜 thread_id 越权读他人问答） |
 | `GET /api/admin/users` `/spaces` `/logs` | `(user=Depends(require_admin))` | 复用 `bootstrap.log_lines` / chromadb 列举 / 用户表（与 SSR 管理端同源） |

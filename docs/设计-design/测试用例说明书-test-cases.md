@@ -2068,4 +2068,17 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 **证据**：`docs/审查-review/v1.42.0-metrics/pytest_all_dual_v142.log`。
 
+## 64 删除文档同步撤销授权（TC-066，v1.42.1，2026-11-13）
+
+> 口径声明：本节只回填 v1.42.1，**v1.29–v1.40 未逐条回填**；检索链路零改动，不重跑四条基线。
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-066-01 | API 删除撤授权 | 临时库，已发布 source | `POST /api/docs` 上传 → `DELETE /api/docs/{source}` | 响应 200；`doc_visibility` 无该 source 的 employee 行；员工文档列表不再出现 |
+| TC-066-02 | CLI 删除撤授权 | 临时库，`build` 已入库 source | `build --remove <source>` | 向量清零；`doc_visibility` 无 employee 行 |
+| TC-066-03 | 重建撤已移除来源 | 临时库，两篇已入库 | 删除其中一篇源文件 → `build --rebuild` | 保留文档仍发布；已删文档无 employee 行 |
+| TC-066-04 | 不删文档的入口不撤授权 | 临时库 | 删除文件夹 / 有文档的知识库 / Wiki 页面 | 均不删文档；授权行保持不变（知识库删除被 400 拦截） |
+
+**自动化**：`tests/test_visibility_unified.py` 新增 3 条（`test_docs_delete_revokes_visibility` / `test_cli_build_remove_revokes_visibility` / `test_cli_rebuild_revokes_removed_source`）；TC-066-04 为代码核对项（`db.delete_folder` 文档归位未分类、`kb.remove` 有 `count_kb_docs` 守卫、wiki 只删页面）。**全量 pytest：531 passed / 29 skipped**。
+
 
