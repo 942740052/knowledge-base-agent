@@ -6,6 +6,17 @@
 > - [README.md](README.md) 只放**当前状态**；历史版本全部放这里，两边互相链接。
 > - 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [v1.43.0] - 2026-11-13
+
+### 新增
+
+- **员工端模型归属**：员工（employee）可创建并使用自己的私有模型配置，此前只有 admin 可配置模型。`model_config` 表新增 `owner_id` 列（NULL = 公共行）：admin 见全部模型，员工见「公共行 + 本人私有行」；员工建模自动归属本人且 `is_default` 固定 False；改 / 删仅 admin 或 owner（越权 403「无权修改/删除该模型配置」）；「设为默认」仅 admin 可操作；对话链路显式 `model_id` 指向不可见行时 403「无权使用该模型配置」；`GET /effective` 与默认行解析按视角取值（员工视角下他人私有默认行视为无默认行，回落 `.env`）；`init_db` 幂等 `ALTER TABLE` 迁移老库（存量行全部为公共行，行为不变）。
+- **前端模型管理页对员工开放**：`/models` 路由去掉 admin guard，员工可进入；列表带归属徽标（公共 / 我的 / 他人），员工只对自己创建的配置显示编辑 / 删除按钮，「设为默认」按钮仅 admin 可见。
+
+### 变更
+
+- **测试**：`tests/test_api.py` 员工建模断言由 POST 403 改为 200 + `owner_id=本人` + `is_default=False`；新增 `test_ownership_visibility_and_default`（视角过滤 / 越权改删 403 / 员工 PATCH 自己 / admin 可设他人私有行为默认 / 同事 chat 引用他人私有模型 403 / `get_default_model_config` 视角直测），全量 pytest **532 passed / 29 skipped**（基线 531/29，净增 1 条）。
+
 ## [v1.42.1] - 2026-11-13
 
 ### 修复

@@ -147,10 +147,11 @@ CREATE TABLE IF NOT EXISTS model_config (
     model_name  TEXT NOT NULL,
     temperature REAL,
     is_default  INTEGER NOT NULL DEFAULT 0,
+    -- v1.43.0 员工端模型归属：NULL=公共（全员可见），非 NULL=仅本人与 admin 可见
+    owner_id    INTEGER REFERENCES user(id),
     creator_id  INTEGER REFERENCES user(id),
     created_at  TEXT NOT NULL
 );
--- ===== v1.8 StageB：自定义智能体（对齐 WeKnora 智能体管理）=====
 -- description 用全称避免 SQL 关键字 DESC；bindings 存 JSON 数组
 -- （文档 source 列表，非空时对话检索限定在该范围内）；is_builtin=1
 -- 为内置行（启动种子，禁止删除、允许改 prompt）。
@@ -391,6 +392,7 @@ def init_db(db_path: str) -> None:
         with conn:
             conn.executescript(_DDL)
             _migrate_agent(conn)  # v1.8.2：老库 agent 表配置列补齐（幂等）
+            _ensure_columns(conn, "model_config", [("owner_id", "INTEGER")])  # v1.43.0
             for table, cols in _ENRICH_COLUMNS.items():  # v1.11.0：入库增强列
                 _ensure_columns(conn, table, cols)
             if conn.execute("SELECT COUNT(*) FROM user").fetchone()[0] == 0:
@@ -1908,8 +1910,13 @@ def create_model_config(db_path: str, name: str, base_url: str, model_name: str,
                         api_key: str = "", provider: str = "openai-compatible",
                         temperature: float | None = None,
                         is_default: bool = False,
-                        creator_id: int | None = None) -> dict:
-    """新建模型配置；is_default=True 时清掉其他行的默认标记。"""
+                        creator_id: int | None = None,
+                        owner_id: int | None = None) -> dict:
+    """新建模型配置；is_default=True 时清掉其他行的默认标记。
+
+    v1.43.0：owner_id=NULL 为公共模型（全员可见），int 为仅本人与 admin 可见
+    （调用方——API 层——负责按角色决定归属，db 层只落库）。
+    """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
     try:
@@ -1918,15 +1925,16 @@ def create_model_config(db_path: str, name: str, base_url: str, model_name: str,
         cur = conn.execute(
             """INSERT INTO model_config
                (name, provider, base_url, api_key, model_name,
-                temperature, is_default, creator_id, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?)""",
+                temperature, is_default, owner_id, creator_id, created_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
             (name, provider, base_url, api_key, model_name,
-             temperature, int(is_default), creator_id, now),
+             temperature, int(is_default), owner_id, creator_id, now),
         )
         conn.commit()
         row = conn.execute(
             """SELECT id, name, provider, base_url, model_name, temperature,
-                      is_default, created_at, (api_key != '') AS _has_key
+                      is_default, owner_id, created_at,
+                      (api_key != '') AS _has_key
                FROM model_config WHERE id = ?""", (cur.lastrowid,)
         ).fetchone()
         return _sanitize_model_config(row)
@@ -1934,15 +1942,27 @@ def create_model_config(db_path: str, name: str, base_url: str, model_name: str,
         conn.close()
 
 
-def list_model_configs(db_path: str) -> list[dict]:
-    """全部模型配置（脱敏）：默认行排最前，其余按创建倒序。"""
+def list_model_configs(db_path: str, owner_id: int | None = None) -> list[dict]:
+    """模型配置列表（脱敏）：默认行排最前，其余按创建倒序。
+
+    v1.43.0 视角过滤：owner_id=None 返回全量（admin 视角）；传入 int 时
+    只返回公共行（owner_id IS NULL）与本人行（owner_id = ?）。
+    """
     conn = get_conn(db_path)
     try:
+        where = ""
+        params: tuple = ()
+        if owner_id is not None:
+            where = "WHERE (owner_id IS NULL OR owner_id = ?)"
+            params = (owner_id,)
         rows = conn.execute(
-            """SELECT id, name, provider, base_url, model_name, temperature,
-                      is_default, created_at, (api_key != '') AS _has_key
+            f"""SELECT id, name, provider, base_url, model_name, temperature,
+                      is_default, owner_id, created_at,
+                      (api_key != '') AS _has_key
                FROM model_config
-               ORDER BY is_default DESC, id DESC"""
+               {where}
+               ORDER BY is_default DESC, id DESC""",
+            params,
         ).fetchall()
         return [_sanitize_model_config(r) for r in rows]
     finally:
@@ -1961,12 +1981,21 @@ def get_model_config(db_path: str, config_id: int) -> dict | None:
         conn.close()
 
 
-def get_default_model_config(db_path: str) -> dict | None:
-    """默认模型配置（is_default=1）；用于 chat 未显式选模型时的缺省。"""
+def get_default_model_config(db_path: str, owner_id: int | None = None) -> dict | None:
+    """默认模型配置（is_default=1）；用于 chat 未显式选模型时的缺省。
+
+    v1.43.0 视角过滤：owner_id=int 时若默认行是他人私有（owner_id 非空且
+    非本人），视为「无默认行」返回 None——调用方回退 .env 配置。
+    """
     conn = get_conn(db_path)
     try:
+        where = "WHERE is_default = 1"
+        params: tuple = ()
+        if owner_id is not None:
+            where += " AND (owner_id IS NULL OR owner_id = ?)"
+            params = (owner_id,)
         row = conn.execute(
-            "SELECT * FROM model_config WHERE is_default = 1 LIMIT 1"
+            f"SELECT * FROM model_config {where} LIMIT 1", params
         ).fetchone()
         return dict(row) if row else None
     finally:

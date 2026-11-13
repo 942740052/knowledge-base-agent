@@ -9,7 +9,8 @@
           <AppIcon name="alert-circle" :size="13" />
           离线演示模式
         </span>
-        <button v-if="isAdmin" type="button" class="md-add-btn" @click="openForm()">
+        <!-- v1.43.0 员工端模型归属：员工也可新建自己的私有模型 -->
+        <button type="button" class="md-add-btn" @click="openForm()">
           <AppIcon name="plus" :size="14" />
           新建模型配置
         </button>
@@ -60,7 +61,8 @@
         </div>
       </div>
 
-      <!-- 第三方模型配置（v1.8）：全员可读，admin 可管 -->
+      <!-- 第三方模型配置（v1.8）：v1.43.0 起按视角过滤——admin 全量，
+           员工见公共行 + 本人私有行；操作区按 owner / admin 显示 -->
       <div class="md-card md-card-wide">
         <div class="md-card-head">
           <span class="md-card-ic"><AppIcon name="plug" :size="15" /></span>
@@ -85,15 +87,20 @@
             <div class="md-cfg-main">
               <span class="md-cfg-name">{{ c.name }}</span>
               <span v-if="c.is_default" class="md-cfg-default">默认</span>
+              <!-- v1.43.0 归属徽标：公共=全员可见；我的=本人私有；他人=admin 视角下的别人私有行 -->
+              <span v-if="c.owner_id == null" class="md-cfg-owner">公共</span>
+              <span v-else-if="c.owner_id === me.id" class="md-cfg-owner is-mine">我的</span>
+              <span v-else class="md-cfg-owner is-other">他人</span>
               <span class="md-key-badge" :class="c.key_configured ? 'is-ok' : 'is-missing'">
                 {{ c.key_configured ? '密钥已配置' : '密钥未配置' }}
               </span>
             </div>
             <span class="md-cfg-meta md-mono">{{ c.model_name }} · {{ c.base_url }}</span>
-            <div v-if="isAdmin" class="md-cfg-acts">
+            <!-- v1.43.0：owner 本人或 admin 可操作；「设为默认」仅 admin -->
+            <div v-if="isAdmin || c.owner_id === me.id" class="md-cfg-acts">
               <button type="button" class="md-cfg-btn" @click="openForm(c)">编辑</button>
               <button
-                v-if="!c.is_default" type="button" class="md-cfg-btn"
+                v-if="isAdmin && !c.is_default" type="button" class="md-cfg-btn"
                 @click="setDefault(c)"
               >设为默认</button>
               <button type="button" class="md-cfg-btn is-danger" @click="removeCfg(c)">删除</button>
@@ -142,7 +149,8 @@
               <span>温度（可选）</span>
               <input v-model.number="form.temperature" type="number" step="0.1" min="0" max="2" placeholder="0.1" />
             </label>
-            <label class="md-field md-field-check">
+            <!-- v1.43.0：仅 admin 可设默认（员工私有行 is_default 固定 False） -->
+            <label v-if="isAdmin" class="md-field md-field-check">
               <span>设为默认</span>
               <input v-model="form.is_default" type="checkbox" />
             </label>
@@ -193,10 +201,12 @@ const effectiveSource = computed(() => {
   if (e.source === 'offline') return '离线模式，不调用外部模型'
   return ''
 })
-const isAdmin = (() => {
-  try { return JSON.parse(sessionStorage.getItem('zhiku_user') || '{}')?.role === 'admin' }
-  catch { return false }
+// v1.43.0 员工端模型归属：当前登录用户（归属判定需要本人 id）
+const me = (() => {
+  try { return JSON.parse(sessionStorage.getItem('zhiku_user') || '{}') || {} }
+  catch { return {} }
 })()
+const isAdmin = me?.role === 'admin'
 
 const formOpen = ref(false)
 const editing = ref<any>(null)
@@ -513,6 +523,18 @@ onMounted(loadAll)
   background: var(--zhiku-brand-wash);
   color: var(--zhiku-brand-mid);
 }
+/* v1.43.0 归属徽标 */
+.md-cfg-owner {
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-ink-3);
+}
+.md-cfg-owner.is-mine { background: #eef6ff; color: #1d4ed8; }
+.md-cfg-owner.is-other { background: #fdf1f1; color: #b91c1c; }
 .md-cfg-meta { flex: 1; min-width: 0; font-size: 11.5px; color: var(--zhiku-ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-cfg-acts { display: flex; gap: 6px; flex-shrink: 0; }
 .md-cfg-btn {

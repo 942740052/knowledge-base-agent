@@ -1,9 +1,13 @@
 """模型配置路由（v1.8 StageA，对齐 WeKnora 模型设置页）。
 
 第三方 OpenAI 兼容模型的连接配置 CRUD：GET 全员可读（对话内模型
-选择器数据源，api_key 脱敏只回 key_configured）；POST / PATCH / DELETE
-仅 admin。对话请求按 model_id 取本表行构建 ChatOpenAI（config.py
-build_chat_model_from_config），不改变 .env 全局配置。
+选择器数据源，api_key 脱敏只回 key_configured）。
+
+v1.43.0 员工端模型归属：员工（employee）可创建自己的私有模型并在
+对话中使用；列表按视角过滤（admin 全量，员工见公共行 + 本人行）；
+改/删仅 admin 或 owner；「设为默认」仅 admin；对话链路按 model_id
+取本表行构建 ChatOpenAI（config.py build_chat_model_from_config），
+不改变 .env 全局配置。
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,6 +20,24 @@ from db import (create_model_config, delete_model_config, get_default_model_conf
 router = APIRouter()
 
 _CTRL_CHARS = {chr(i) for i in range(32)}
+
+
+def _is_admin(user: dict) -> bool:
+    return user.get("role") == "admin"
+
+
+def _view_owner_id(user: dict) -> int | None:
+    """视角过滤参数：admin 传 None（全量），员工传本人 id。"""
+    return None if _is_admin(user) else user["id"]
+
+
+def _can_view(row: dict | None, user: dict) -> bool:
+    """v1.43.0 可见性判定：admin 全量；员工可见公共行与本人私有行。"""
+    if row is None:
+        return False
+    if _is_admin(user):
+        return True
+    return row.get("owner_id") in (None, user.get("id"))
 
 
 def _clean_text(label: str, value: str, max_len: int = 200) -> str:
@@ -102,10 +124,13 @@ class ModelConfigBody(BaseModel):
 
 @router.get("")
 def list_configs(user: dict = Depends(get_current_user)):
-    """模型配置列表（脱敏）：对话内选择器与模型管理页共用数据源。"""
+    """模型配置列表（脱敏）：对话内选择器与模型管理页共用数据源。
+
+    v1.43.0 视角过滤：admin 全量；员工只见公共行 + 本人私有行。
+    """
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容：model_config 表可能尚未建（幂等）
-    return list_model_configs(cfg.db_path_abs)
+    return list_model_configs(cfg.db_path_abs, owner_id=_view_owner_id(user))
 
 
 @router.get("/effective")
@@ -114,25 +139,37 @@ def effective(user: dict = Depends(get_current_user)):
 
     只回 base_url、model_name 与 key_configured，不回显密钥；warnings 供
     前端直接提示（如默认行缺 Key、无默认行且无 .env 密钥）。
+    v1.43.0：默认行按视角解析——员工视角下默认行为他人私有行时视为
+    无默认行（回退 .env）。
     """
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容：model_config 表可能尚未建（幂等）
-    return _resolve_effective(cfg, get_default_model_config(cfg.db_path_abs))
+    return _resolve_effective(
+        cfg, get_default_model_config(cfg.db_path_abs, owner_id=_view_owner_id(user)))
 
 
 @router.post("")
-def create_config(body: ModelConfigBody, user: dict = Depends(require_admin)):
+def create_config(body: ModelConfigBody, user: dict = Depends(get_current_user)):
+    """新建模型配置（v1.43.0 开放全员）。
+
+    admin：owner_id=NULL（公共），is_default 按 body（可设为全局默认）。
+    employee：强制 owner_id=本人（私有），is_default 忽略（固定 False，
+    默认模型仅 admin 可定）。
+    """
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
     name = _clean_text("name", body.name)
     base_url = _clean_base_url(body.base_url)
     model_name = _clean_text("model_name", body.model_name, max_len=120)
     api_key = _clean_api_key(body.api_key)
+    admin = _is_admin(user)
     return create_model_config(
         cfg.db_path_abs, name=name, base_url=base_url,
         model_name=model_name, api_key=api_key,
         provider=body.provider, temperature=body.temperature,
-        is_default=body.is_default, creator_id=user["id"],
+        is_default=body.is_default if admin else False,
+        creator_id=user["id"],
+        owner_id=None if admin else user["id"],
     )
 
 
@@ -145,7 +182,7 @@ class TestBody(BaseModel):
 
 
 @router.post("/test")
-def test_connection(body: TestBody, user: dict = Depends(require_admin)):
+def test_connection(body: TestBody, user: dict = Depends(get_current_user)):
     """连通性测试（v1.8 收口，v1.19.5 判定加固）：按给定配置真实调一次
     /chat/completions。
 
@@ -165,9 +202,13 @@ def test_connection(body: TestBody, user: dict = Depends(require_admin)):
     init_db(cfg.db_path_abs)
     base = body.base_url.strip().rstrip("/")
     api_key = body.api_key
-    if not api_key and body.config_id is not None:
+    if body.config_id is not None:
+        # v1.43.0：引用已存配置时校验可见性（员工不能借他人配置测密钥）
         row = get_model_config(cfg.db_path_abs, body.config_id)
-        api_key = (row or {}).get("api_key") or ""
+        if not _can_view(row, user):
+            raise HTTPException(403, "无权访问该模型配置")
+        if not api_key:
+            api_key = (row or {}).get("api_key") or ""
     key = api_key or "EMPTY"
     max_tokens = max(512, int(getattr(cfg, "model_test_max_tokens", 512) or 512))
 
@@ -219,9 +260,19 @@ def test_connection(body: TestBody, user: dict = Depends(require_admin)):
 
 @router.patch("/{config_id}")
 def patch_config(config_id: int, body: ModelConfigBody,
-                 user: dict = Depends(require_admin)):
+                 user: dict = Depends(get_current_user)):
+    """编辑模型配置（v1.43.0 收紧为 admin 或 owner）。
+
+    owner（非 admin）可改基本字段，但 is_default 忽略（None = 不改动
+    原默认标记——默认模型仅 admin 可定）；owner_id 编辑不变更。
+    """
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
+    row = get_model_config(cfg.db_path_abs, config_id)
+    if row is None:
+        raise HTTPException(404, "模型配置不存在")
+    if not _can_view(row, user):
+        raise HTTPException(403, "无权修改该模型配置")
     name = _clean_text("name", body.name)
     base_url = _clean_base_url(body.base_url)
     model_name = _clean_text("model_name", body.model_name, max_len=120)
@@ -229,7 +280,8 @@ def patch_config(config_id: int, body: ModelConfigBody,
     ok = update_model_config(
         cfg.db_path_abs, config_id, name=name, base_url=base_url,
         model_name=model_name, api_key=api_key or None,
-        temperature=body.temperature, is_default=body.is_default,
+        temperature=body.temperature,
+        is_default=body.is_default if _is_admin(user) else None,
     )
     if not ok:
         raise HTTPException(404, "模型配置不存在")
@@ -237,9 +289,15 @@ def patch_config(config_id: int, body: ModelConfigBody,
 
 
 @router.delete("/{config_id}")
-def remove_config(config_id: int, user: dict = Depends(require_admin)):
+def remove_config(config_id: int, user: dict = Depends(get_current_user)):
+    """删除模型配置（v1.43.0 收紧为 admin 或 owner）。"""
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
+    row = get_model_config(cfg.db_path_abs, config_id)
+    if row is None:
+        raise HTTPException(404, "模型配置不存在")
+    if not _can_view(row, user):
+        raise HTTPException(403, "无权删除该模型配置")
     if not delete_model_config(cfg.db_path_abs, config_id):
         raise HTTPException(404, "模型配置不存在")
     return {"deleted": True}

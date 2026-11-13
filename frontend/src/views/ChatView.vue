@@ -364,7 +364,7 @@
     <!-- 模型选择弹层（v1.8）：内置默认 + 第三方模型配置列表，选择持久化 -->
     <Teleport to="body">
       <div
-        v-if="modelPop" class="model-pop is-up"
+        v-if="modelPop" class="model-pop is-up mp-scroll"
         :style="{ left: modelPop.x + 'px', top: modelPop.y + 'px' }"
       >
         <div class="mp-head">选择对话模型</div>
@@ -396,7 +396,7 @@
     <!-- 智能体选择弹层（v1.8 StageB）：内置 + 自定义列表 + 管理入口，选择持久化 -->
     <Teleport to="body">
       <div
-        v-if="agentPop" class="model-pop is-up"
+        v-if="agentPop" class="model-pop is-up mp-scroll"
         :style="{ left: agentPop.x + 'px', top: agentPop.y + 'px' }"
       >
         <div class="mp-head">选择智能体</div>
@@ -1928,6 +1928,16 @@ watch(
 }
 /* 向上展开变体（v1.8 收口）：输入卡贴近视口底部，弹层从按钮上缘向上翻出 */
 .model-pop.is-up { transform: translateY(-100%); }
+/* 列表型弹层限高（v1.43.0）：模型/智能体条目多时内部滚动，避免整屏遮挡 */
+.model-pop.mp-scroll {
+  max-height: min(320px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.model-pop.mp-scroll::-webkit-scrollbar { width: 6px; }
+.model-pop.mp-scroll::-webkit-scrollbar-thumb {
+  background: var(--zhiku-border); border-radius: 3px;
+}
 /* ============ 检索参数面板（v1.9） ============ */
 .param-pop { width: 320px; padding: 0; gap: 0; cursor: default; }
 .pp-head {

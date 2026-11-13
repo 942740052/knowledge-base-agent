@@ -493,11 +493,16 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         row = get_model_config(cfg.db_path_abs, model_id)
         if row is None:
             raise HTTPException(400, "模型配置不存在")
+        # v1.43.0 归属校验：员工只能用公共模型或本人私有模型（admin 全量）
+        if user["role"] != "admin" and row.get("owner_id") not in (None, user["id"]):
+            raise HTTPException(403, "无权使用该模型配置")
         from config import build_chat_model_from_config
         chat_model = build_chat_model_from_config(cfg, row, overrides)
     elif not cfg.offline:
         from db import get_default_model_config
-        default_row = get_default_model_config(cfg.db_path_abs)
+        # v1.43.0 默认行按视角解析：员工视角下他人私有默认行视为无默认行（回退 .env）
+        default_row = get_default_model_config(
+            cfg.db_path_abs, owner_id=None if user["role"] == "admin" else user["id"])
         if default_row:
             from config import build_chat_model_from_config
             chat_model = build_chat_model_from_config(cfg, default_row, overrides)

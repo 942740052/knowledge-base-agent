@@ -56,10 +56,10 @@ const router = createRouter({
           meta: { admin: true },
         },
         {
+          // v1.43.0 员工端模型归属：员工也可进入模型页（管理自己的私有模型）
           path: 'models',
           name: 'models',
           component: () => import('../views/ModelsView.vue'),
-          meta: { admin: true },
         },
         {
           path: 'wiki',

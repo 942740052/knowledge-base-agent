@@ -1,7 +1,7 @@
 # 详细设计说明书（LLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.3（对齐项目 v1.42.0：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1；**§6.21/§6.22 只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**）
+> 版本：v1.3（对齐项目 v1.43.0：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1；**§6.21/§6.22 只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**；§18 覆盖 v1.43.0 员工端模型归属）
 > 状态：撰写中（待评审）
 > 前置：概要设计说明书-hld.md
 > 后置：数据库设计说明书-database.md / 接口设计说明书-api.md
@@ -3845,5 +3845,64 @@ route = tools                → 工具调用 · 无知识库依据
 - **阈值 0.39、投票策略、题面与标注、检索参数、判定规则文本、分支顺序、生成内容**：全部不动。
 - 评测 CLI 不消费 `route`，因此四条基线逐题 diff 为 0（v2 0 / H 0 / L 0）——只证明判定链未变，不证明前端文案正确，前端另有 DOM 取证。
 - `prune_low_score` 非空时保留 top1，「引用被 prune 清空」不可达；`web` 来源被过滤为空是可述路径，按零引用处理。
+
+## 18 员工端模型归属（v1.43.0，2026-11-13）
+
+### 18.1 问题
+
+v1.8 起 `model_config` 全表仅 admin 可管（`require_admin`），员工在对话页模型选择器里只能看到目录（`GET /api/models` 返回 `configs` 同源），自己建不了模型、也看不到别人的私有模型；员工若拿到他人 `model_id` 直接发对话，chat 解析链不校验归属，存在越权使用（消耗他人密钥额度）。
+
+### 18.2 数据模型：`model_config.owner_id`
+
+| 项 | 设计 |
+|---|---|
+| 新列 | `owner_id INTEGER NULL`——NULL=公共（全员可见）；非 NULL=仅 owner 本人及 admin 可见 |
+| 迁移 | `init_db` 内 `PRAGMA table_info(model_config)` 检查缺列后 `ALTER TABLE model_config ADD COLUMN owner_id INTEGER`（幂等，老库自动补列，存量行=NULL=公共） |
+| 兼容 | 无外键约束（与本项目其它表口径一致）；owner 用户删除后孤儿行回退为「仅 admin 可见的私有行」（`owner_id` 悬空不再是 employee 可见项，因 `owner_id IS NULL OR owner_id=本人` 均不命中） |
+
+### 18.3 db 层签名变更（`src/db.py`）
+
+| 函数 | 签名 | 语义 |
+|---|---|---|
+| `list_model_configs` | `(db_path, owner_id=None) -> list[dict]` | `owner_id=None` → 全部（admin 口径）；`owner_id=int` → `WHERE (owner_id IS NULL OR owner_id = ?)`（employee 口径）；排序不变（is_default DESC, id DESC） |
+| `get_model_config` | `(db_path, config_id) -> dict \| None` | 不变（SELECT * 自然含 owner_id）；归属校验在 API 层做 |
+| `get_default_model_config` | `(db_path, owner_id=None) -> dict \| None` | 默认行也按同一可见性过滤：employee 视角下默认行若私有且非本人 → 视为无默认行（回退 .env / 提示未配置） |
+| `create_model_config` | `(..., owner_id=None) -> dict` | 新增落库字段 |
+| `update_model_config` / `delete_model_config` | 不变 | is_default 唯一性仍由应用层保证 |
+
+### 18.4 API 层（`src/api/model_configs.py`）
+
+| 端点 | 权限 | v1.43.0 行为 |
+|---|---|---|
+| `GET /api/model-configs` | `get_current_user` | 按 user 过滤：admin 全量，employee 仅公共+本人 |
+| `GET /api/model-configs/effective` | `get_current_user` | `get_default_model_config` 按同一视角过滤（admin `owner_id=None`，employee `owner_id=user.id`） |
+| `POST /api/model-configs` | `get_current_user`（原 `require_admin`） | employee 强制 `owner_id=user.id`、`is_default` 忽略（强制 False）；admin 默认 `owner_id=None`、`is_default` 生效 |
+| `POST /api/model-configs/test` | `get_current_user`（原 `require_admin`） | `config_id` 非空且非 admin 时校验归属（不可见 → 403），其余不变 |
+| `PATCH /api/model-configs/{id}` | owner-or-admin | admin：全字段含 `is_default`；owner（非 admin）：可改 name/base_url/model_name/api_key/temperature，**`is_default` 强制忽略**；不可见 → 403 |
+| `DELETE /api/model-configs/{id}` | owner-or-admin | 不可见 → 403；「设为默认」仅在 PATCH 时受 admin 限制，删除默认行后回退 .env（与旧行为一致） |
+
+可见性判定统一函数：`_can_view(row, user) -> bool`（admin 全 True；否则 `row["owner_id"] in (None, user["id"])`），list 走 SQL 过滤、单条（test/patch/delete/chat）走该函数。
+
+### 18.5 chat 链路（`src/api/chat.py`）
+
+`model_id` 解析处（显式 model_id → agent.model_config_id）取到行后校验 `_can_view`：employee 使用他人私有模型 → `HTTPException(403, "无权使用该模型配置")`；admin 或公共模型放行。agent.model_config_id 指向已删配置仍为 400「模型配置不存在」（不变）。
+
+### 18.6 前端（`frontend/src/views/ModelsView.vue` + `router/index.ts`）
+
+| 项 | 设计 |
+|---|---|
+| 路由守卫 | `/models` 由 admin-only 放开为全员（员工可进入模型页） |
+| 新建按钮 | 移除 `v-if="isAdmin"`，全员可见 |
+| 条目归属徽标 | 公共（owner 为空）/ 我的（owner_id === 当前用户） |
+| 条目操作 | admin：编辑/设为默认/删除；owner（非 admin）：编辑/删除；他人条目无操作区 |
+| 表单 | 「设为默认」checkbox 仅 admin 渲染（员工提交恒为 false，与后端强制忽略双保险） |
+| effective 提示 | 员工视角默认行不可见时后端已回退，前端无需改动 |
+
+### 18.7 边界与不变项
+
+- 内置三模型目录（`GET /api/models` 主体）与检索参数展示不动；员工仍只读。
+- api_key 脱敏口径不变（永不回显，仅 key_configured）。
+- 对话模型优先级链（显式 model_id → agent.model_config_id → DB 默认行 → .env）顺序不变，仅在取行后加可见性闸。
+- 版本迁移幂等：重复 `init_db` 不重复加列。
 
 

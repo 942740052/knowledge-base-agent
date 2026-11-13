@@ -478,16 +478,31 @@ class TestModelConfigs:
         return {"Authorization": f"Bearer {_token(client, 'mc_admin', 'admin123456')}"}
 
     def test_crud_admin_gate_and_sanitization(self, offline_cfg, sample_data_dir, client, api_cfg):
-        """CRUD：admin 可管，employee 403，未登录 401；api_key 永不回显。"""
+        """CRUD：admin 全量可管，未登录 401；api_key 永不回显。
+
+        v1.43.0：employee 可创建私有行（owner_id=本人，is_default 忽略为 False）。
+        """
         ah = self._admin_headers(client, api_cfg, sample_data_dir)
         et = _token(client, "zhangsan", "pw123456")
         eh = {"Authorization": f"Bearer {et}"}
-        # employee / 未登录 403 / 401
+        # 未登录 401
+        assert client.get("/api/model-configs").status_code == 401
         assert client.post("/api/model-configs", json={
             "name": "x", "base_url": "https://x/v1", "model_name": "m"
-        }, headers=eh).status_code == 403
-        assert client.get("/api/model-configs").status_code == 401
-        # admin 创建（默认行）
+        }).status_code == 401
+        # v1.43.0：employee 创建 → 200，强制归属本人，is_default 忽略（固定 False）
+        made_by_emp = client.post("/api/model-configs", json={
+            "name": "zhangsan 私有", "base_url": "https://api.deepseek.com/v1",
+            "model_name": "deepseek-chat", "api_key": "sk-emp-1", "is_default": True,
+        }, headers=eh)
+        assert made_by_emp.status_code == 200
+        from db import get_conn
+        uid = get_conn(api_cfg.db_path_abs).execute(
+            "SELECT id FROM user WHERE username='zhangsan'").fetchone()[0]
+        emp_row = made_by_emp.json()
+        assert emp_row["owner_id"] == uid
+        assert emp_row["is_default"] is False
+        # admin 创建（公共默认行）
         made = client.post("/api/model-configs", json={
             "name": "GLM 5.3 Flash", "base_url": "https://open.bigmodel.cn/api/paas/v4",
             "model_name": "glm-5.3-flash", "api_key": "sk-test-abc",
@@ -604,6 +619,62 @@ class TestModelConfigs:
         # 不带 model_id（离线模式跳过默认行查询，行为不变）
         assert client.post("/api/chat", json={"question": "你好"},
                            headers=h).status_code == 200
+
+    def test_ownership_visibility_and_default(self, offline_cfg, sample_data_dir,
+                                              client, api_cfg):
+        """v1.43.0 员工端模型归属：视角过滤 / 越权改删 403 / 员工设默认无效 /
+        chat 用他人模型 403 / 默认行按视角解析（db 层直测）。"""
+        ah = self._admin_headers(client, api_cfg, sample_data_dir)
+        from auth import register
+
+        from db import get_conn
+        register(api_cfg.db_path_abs, "mc_peer", "pw123456")
+        uid_peer = get_conn(api_cfg.db_path_abs).execute(
+            "SELECT id FROM user WHERE username='mc_peer'").fetchone()[0]
+        ph = {"Authorization": f"Bearer {_token(client, 'mc_peer', 'pw123456')}"}
+        et = _token(client, "zhangsan", "pw123456")
+        eh = {"Authorization": f"Bearer {et}"}
+        # 员工 A（zhangsan）建私有行
+        made = client.post("/api/model-configs", json={
+            "name": "zs 私有", "base_url": "https://api.deepseek.com/v1",
+            "model_name": "deepseek-chat", "api_key": "sk-zs",
+        }, headers=eh)
+        assert made.status_code == 200
+        row_id = made.json()["id"]
+        # 视角过滤：peer 列表不见他人私有行；admin 与本人可见
+        peer_ids = [c["id"] for c in client.get("/api/model-configs", headers=ph).json()]
+        assert row_id not in peer_ids
+        assert row_id in [c["id"] for c in client.get(
+            "/api/model-configs", headers=ah).json()]
+        assert row_id in [c["id"] for c in client.get(
+            "/api/model-configs", headers=eh).json()]
+        # peer 越权改 / 删 → 403
+        assert client.patch(f"/api/model-configs/{row_id}", json={
+            "name": "hijack", "base_url": "https://evil/v1", "model_name": "m",
+        }, headers=ph).status_code == 403
+        assert client.delete(f"/api/model-configs/{row_id}", headers=ph).status_code == 403
+        # 员工 PATCH 自己的行（不带 is_default）→ 成功且默认标记不变（False）
+        assert client.patch(f"/api/model-configs/{row_id}", json={
+            "name": "zs 私有", "base_url": "https://api.deepseek.com/v1",
+            "model_name": "deepseek-chat", "api_key": "",
+        }, headers=eh).status_code == 200
+        mine = {c["id"]: c for c in client.get("/api/model-configs", headers=eh).json()}
+        assert mine[row_id]["is_default"] is False
+        # admin 将他人私有行设为全局默认后，peer chat 用它 → 403
+        assert client.patch(f"/api/model-configs/{row_id}", json={
+            "name": "zs 私有", "base_url": "https://api.deepseek.com/v1",
+            "model_name": "deepseek-chat", "api_key": "", "is_default": True,
+        }, headers=ah).status_code == 200
+        resp = client.post("/api/chat", json={
+            "question": "知识库里有什么？", "model_id": row_id,
+        }, headers=ph)
+        assert resp.status_code == 403 and "无权使用" in resp.json()["detail"]
+        # 默认行按视角解析（离线环境 /effective 恒回 offline，直测 db 层）：
+        # 全量视角（admin/系统侧）见该默认行；peer 视角下他人私有行不可作默认 → None
+        from db import get_default_model_config
+        assert get_default_model_config(api_cfg.db_path_abs)["id"] == row_id
+        assert get_default_model_config(
+            api_cfg.db_path_abs, owner_id=uid_peer) is None
 
 
 def _sse_final(text: str) -> dict:

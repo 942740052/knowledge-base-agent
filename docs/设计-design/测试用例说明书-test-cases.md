@@ -2081,4 +2081,20 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 **自动化**：`tests/test_visibility_unified.py` 新增 3 条（`test_docs_delete_revokes_visibility` / `test_cli_build_remove_revokes_visibility` / `test_cli_rebuild_revokes_removed_source`）；TC-066-04 为代码核对项（`db.delete_folder` 文档归位未分类、`kb.remove` 有 `count_kb_docs` 守卫、wiki 只删页面）。**全量 pytest：531 passed / 29 skipped**。
 
+## 65 员工端模型归属（TC-067，v1.43.0，2026-11-13）
+
+> 口径声明：本节只回填 v1.43.0；检索链路零改动，不重跑四条基线。
+
+| 编号 | 用例 | 前置 | 步骤 | 预期 |
+|---|---|---|---|---|
+| TC-067-01 | 列表视角过滤 | admin 建公共模型 + 两个员工各建私有模型 | 三个身份分别 `GET /api/model-configs` | admin 见全部；员工只见公共行 + 本人私有行，看不到他人私有行 |
+| TC-067-02 | 越权改删 403 | 员工 A 私有模型 | 员工 B `PATCH` / `DELETE` 该行 | 均 403「无权修改/删除该模型配置」 |
+| TC-067-03 | 员工建模归属本人 | 任意员工 | `POST /api/model-configs`（不传 owner_id，伪造 `is_default`） | 200；`owner_id=本人`；`is_default=False`（employee 侧强制） |
+| TC-067-04 | 设默认仅 admin | 他人私有行 | admin `PATCH is_default=true`；employee 对他人行设默认 | admin 200 生效；employee 403 |
+| TC-067-05 | chat 显式越权 403 | 他人私有模型 id | 员工 chat 请求带该 `model_id` | 403「无权使用该模型配置」 |
+| TC-067-06 | 默认行按视角解析 | DB 内 admin 默认公共行 + 员工私有默认行 | `get_default_model_config(db_path, owner_id=...)` 直测 | 员工视角取本人私有默认，admin 视角取公共默认，互不串行 |
+| TC-067-07 | CRUD 断言更新 | employee 身份 | `POST /api/model-configs` | 由旧 403 改为 200 + `owner_id=本人` + `is_default=False` |
+
+**自动化**：`tests/test_api.py` 新增 `test_ownership_visibility_and_default`（覆盖 TC-067-01~06）；TC-067-03/07 为 `test_crud_admin_gate_and_sanitization` 断言更新。**全量 pytest：532 passed / 29 skipped**。
+
 
