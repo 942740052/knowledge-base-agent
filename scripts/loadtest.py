@@ -62,7 +62,7 @@ import requests
 
 ROOT = Path(__file__).resolve().parent.parent
 LOGS = ROOT / "logs"
-PY = str(ROOT / ".venv" / "Scripts" / "python.exe")
+PY = os.environ.get("KB_LOADTEST_PY", "").strip() or sys.executable
 DB_PATH = ROOT / "app.db"
 
 # 预检通过的一组正向题：均稳定 route=kb，且引用命中评测集 expected_section。

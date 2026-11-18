@@ -64,3 +64,7 @@ logs/
 docs/论文-thesis/
 # 个人面试准备材料（个人求职材料，仅本地保存，不随仓库分发）
 docs/计划-plan/面试叙事-interview-story.md
+# 个人管理端优化笔记（仅本地保存，不入库/不入镜像）
+管理端优化方案.md
+# 容器部署环境变量（含密钥，经 --env-file 注入）
+.env.docker
