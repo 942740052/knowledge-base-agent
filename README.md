@@ -1,6 +1,6 @@
 # 企业知识库 Agent
 
-一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统；当前版本 **v1.44.0**（2026-11-13）。
+一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统；当前版本 **v1.50.2**（2026-11-18）。
 
 ## 这是什么
 
@@ -101,7 +101,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 ├── frontend/                        # Vue 3 SPA（Vite + Element Plus + Pinia）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（v1.44.0 实测 533 passed / 29 skipped）
+└── tests/                           # pytest（v1.50.2 实测 555 passed / 29 skipped）
 ```
 
 ## 当前指标
@@ -114,7 +114,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 | v2 题集 | **67/67 正 + 22/22 负**（无 source 标注，严格判据 NA） | `logs/_diag/eval_v2_dual_v142.log` |
 | H 小测集 | **10/10** | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.1 |
 | L 小测集 | **15/15**（历史区间 **14–15/15**） | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.2 |
-| pytest | **533 passed / 29 skipped** | `python -m pytest tests/ -v` |
+| pytest | **555 passed / 29 skipped** | `python -m pytest tests/ -v` |
 | 幻觉编造率 | 裸调 **25%** → RAG + 拒答闸 **0%**（8 题） | `python src/main.py experiment` |
 | 员工可见 / 未发布 | **107 篇 / 2,164 块**、**20 篇 / 376 块** | 指标卡 §6 |
 | 全量 / 默认库语料 | **127 篇 / 2,540 块**、**124 来源 / 2532 块** | 指标卡 §6 |
@@ -175,5 +175,5 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 
 ## 变更记录
 
-历史版本与逐版改动全部在 [CHANGELOG.md](CHANGELOG.md)（最新 v1.44.0，向下追溯至 v0.1.0）。
+历史版本与逐版改动全部在 [CHANGELOG.md](CHANGELOG.md)（最新 v1.50.2，向下追溯至 v0.1.0）。
 每次迭代同时改两处：本文件「当前状态」+ `CHANGELOG.md` 顶部一条。

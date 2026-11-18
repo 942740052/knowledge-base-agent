@@ -6,6 +6,44 @@
 > - [README.md](README.md) 只放**当前状态**；历史版本全部放这里，两边互相链接。
 > - 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [v1.50.2] - 2026-11-18
+
+> 补记说明：v1.45.0–v1.50.2 为一次累积开发批次（未按版本逐次提交），本条以代码注释中的版本标记为据归纳补记，随提交 `dcd303d` 一并入库。
+
+### 新增
+
+- **v1.47.0 服务商预设与协议分发**：`src/api/model_configs.py` 新增 `PROVIDER_PRESETS`（与前端 `frontend/src/constants/modelProviders.ts` 严格对齐）；内置服务商（DeepSeek / 硅基流动等）**服务端权威预填 BaseURL**（前端传空串），仅自定义服务商需填 URL；`build_chat_model_from_config` 按 `api_format` 协议分发：`openai-chat`（默认）/ `openai-responses`（Responses API）/ `anthropic`（Messages，base_url 归一去 /v1），未知格式回落 `openai-chat` 兼容老数据；模型连通性测试与对话链路同口径。
+- **v1.47.0 快速添加模型弹窗按设计稿重构**：`ModelQuickAddDialog.vue` 重写（+355 行）——「添加模型」入口移出滚动列表，固定渲染在模型列表下方独立 footer；服务商选择卡片内置服务商自动预填 BaseURL 只读展示。
+- **v1.48.0 文件夹分类规则与自动归类**：文件夹新增 `rules` 字段（逗号分隔关键词，`db.set_folder_rules`）；`POST /api/docs/auto-classify` 一键按规则归类；上传/入库链路 `_auto_classify_source` 依文件名与文档元信息命中关键词自动归入规则文件夹。
+- **v1.48.0 管理端数据可视化**：管理总览新增文档状态环图 + 会话趋势柱状图（纯 CSS 实现，无图表库依赖）。
+- **v1.46.0 管理端仪表盘增强**：核心功能入口宫格（复用现有管理端路由，高频页面直达）+ 系统状态概览（数据源 `/api/health`：服务健康 + 运行模式/离线标识）。
+- **v1.49.0 会话趋势服务端聚合**：`db.session_trend_stats` 新增近 14 天按日聚合端点（响应约 200B），管理总览不再拉全量会话列表（原 limit=500 截断失真），近 7 天活跃改为趋势序列末 7 桶求和；会话列表仅取最近 5 条。
+- **v1.45.0 起管理端体系化迭代**：`AdminDashboardView`（+357 行）、`DocsView`（+168 行）、`MainLayout`（+121 行）等管理端页面成批增强。
+
+### 变更
+
+- **v1.45.0 模型管理页口径收敛**：仅展示系统默认模型行（`is_default`），用户自建模型不在管理端列表出现。
+- **v1.47.2 知识库列表全员可读**：`GET /kbs` 开放给全部登录用户，员工可按库限定检索（对话页 KB 多选联动）。
+- **v1.48.0 管理总览设为默认落地页**（核心指标先行，原为通用页）+ **用户下拉卡片重设计**（popper teleport 到 body、宽度动态对齐账号卡、圆角卡片）。
+- **v1.46.0 状态语义色令牌化**：状态色统一走 `--zhiku-state-*` CSS 变量（浅色底/浅边框为派生色）。
+- **ruff lint 规范落地**：新增 `ruff.toml`，全仓按规则清理（`src/` 多文件小幅修正：未用导入、异常链 `from`、行宽等）。
+- **`scripts/start-local.ps1` 微调**；`tests/e2e/test_frontend_p2.py`、`test_weknora_v117.py` 适配同步。
+- **测试**：新增 `tests/test_pre_release.py`（388 行，上线前验证阶段 2：异常输入 / 并发调用 / 重复提交三大类，覆盖 v1.50.0 修复回归口径）；`tests/test_api.py` 扩充归属与协议相关断言。全量 pytest **555 passed / 29 skipped**（基线 533/29，净增 22 条）；`npm run build` 通过（仅历史既有 chunk 体积警告）；冷启动冒烟 w1×6 **6/6 通过**（offset 3.5–3.6s，`logs/v1391_coldstart_232840.jsonl`）。
+
+### 修复
+
+- **v1.50.0 上线前评审修复（含 3 项高危）**：
+  1. `SqliteSaver` 连接按 `db_path` 进程内复用缓存（原每轮新建连接，潜在锁竞争）；
+  2. **越权防线**：非 admin 续聊他人会话一律 404（原可越权访问）；
+  3. 同名文档重传**先删该 source 旧向量切片**（向量库为追加写，原会残留旧切片）；
+  4. 问题长度上限：超 4000 字直接 400，不进 prompt 不落库；
+  5. 上传大小上限 50MB（原 `file.read()` 全量进内存）；
+  6. SQLite `busy_timeout` 3s（多线程并发短写）；
+  7. SSE 流中途异常显式发 `error` 事件，而非无提示截断。
+- **v1.50.1 JWT_SECRET 在线模式强校验（高危，接管级）**：`validate_config` 在在线模式下强制 `JWT_SECRET` 非空——缺省回退源码内开发默认值时任何拿到源码者可伪造 admin JWT；离线自检不受影响。部署实测凭此校验拦下未配置即可启动的风险（`README.md` 快速开始与 `.env.example` 已要求生产必配）。
+- **v1.47.1 历史数据兼容**：历史行 `provider='openai-compatible'` 不在 v1.47.0 服务商白名单内的兼容处理。
+- **v1.50.2 `MainLayout` el-dropdown 根 div 修复**（用户下拉卡片样式挂载点）。
+
 ## [v1.44.0] - 2026-11-13
 
 ### 新增
