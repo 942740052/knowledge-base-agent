@@ -30,11 +30,9 @@ from pydantic import BaseModel
 
 from api.deps import get_cfg, get_current_user, require_admin
 from config import get_embedder
-from document.visibility import apply_visibility, is_published, publish_on_ingest
 from db import (
     clear_doc_enrich,
     create_folder,
-    init_db,
     create_task,
     delete_doc_meta,
     delete_folder,
@@ -43,13 +41,15 @@ from db import (
     get_chunk,
     get_chunks,
     get_visibility,
+    init_db,
     list_doc_meta,
     list_folders,
     list_tasks,
     rename_folder,
     replace_chunks,
-    set_doc_folder,
     set_doc_enrich,
+    set_doc_folder,
+    set_folder_rules,
     update_chunk_content,
     upsert_doc_meta,
 )
@@ -67,12 +67,13 @@ from document.indexer import (
     list_sources,
 )
 from document.loader import is_supported, load_document, resolve_source
-from retrieval.hybrid import invalidate_bm25_cache
 from document.splitter import build_splitter, split_documents
 from document.structured_splitter import (
     split_documents_structured,
     structured_params,
 )
+from document.visibility import apply_visibility, is_published, publish_on_ingest
+from retrieval.hybrid import invalidate_bm25_cache
 from utils.logger import get_logger
 
 logger = get_logger("api.docs")
@@ -101,6 +102,7 @@ class DeleteBody(BaseModel):
 class FolderBody(BaseModel):
     name: str
     parent_id: int | None = None
+    rules: str | None = None  # v1.48.0：分类规则（逗号分隔关键词；None = 不改/新建无规则）
 
 
 class ReindexBody(BaseModel):
@@ -230,6 +232,15 @@ def _split_and_add(cfg, source: str, stages: list, kb: dict | None = None) -> li
                         doc.metadata["questions"] = json.dumps(qs, ensure_ascii=False)
         stages.append({"stage": "questions", "at": _now(),
                        "enhanced": embeddings is not None})
+    # v1.50.0（上线前评审修复）：入库前先删该 source 的旧向量切片——向量库
+    # 为追加写，同名重传/重索引若不清理会残留过期切片并污染检索结果
+    # （SQLite 侧 replace_chunks 本就幂等，仅需处理向量库）
+    try:
+        from document.indexer import delete_by_source
+        delete_by_source(_source_key(cfg, Path(source)), collection_name,
+                         cfg.persist_dir_abs, get_embedder(cfg))
+    except Exception as e:  # noqa: BLE001 —— 旧库无对应 collection 时降级继续
+        logger.warning("清理旧向量切片失败（降级继续）：%s", e)
     add_documents(chunks, get_embedder(cfg), collection_name, cfg.persist_dir_abs,
                   embeddings=embeddings)
     stages.append({"stage": "embed", "at": _now()})
@@ -384,6 +395,10 @@ def upload(file: UploadFile, background: BackgroundTasks,
         if kb is None or not kb.get("enabled"):
             raise HTTPException(400, "目标知识库不存在或已停用")
     name = Path(file.filename or "").name or "unnamed"
+    # v1.50.0（上线前评审修复）：上传大小上限 50MB——file.read() 全量进内存，
+    # 不设限会被超大文件拖垮服务
+    if (file.size or 0) > 50 * 1024 * 1024:
+        raise HTTPException(400, "文件过大（上限 50MB）")
     dest = Path(cfg.data_dir_abs) / name
     dest.write_bytes(file.file.read())
     key = _source_key(cfg, dest)  # v1.31.0：全局统一相对 data/ 的 source 键
@@ -393,12 +408,17 @@ def upload(file: UploadFile, background: BackgroundTasks,
         chunks = _split_and_add(cfg, str(dest), stages, kb=kb)
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, key, "indexed", chunk_count=len(chunks))
+        # v1.48.0：入库后按文件夹规则自动归类（未命中保持未分类，不阻塞）
+        try:
+            _auto_classify_source(cfg, key)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("上传自动归类失败（降级跳过）：%s", e)
         if kb:
             set_doc_kb(cfg.db_path_abs, key, kb["id"])
         finish_task(cfg.db_path_abs, task_id, "done", stages)
         # v1.12.0：任务收口通知（管理员）
         _notify_admins(cfg, f"文档入库完成：{name}", f"共 {len(chunks)} 个切片")
-    except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
+    except Exception as e:
         upsert_doc_meta(cfg.db_path_abs, key, "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         _notify_admins(cfg, f"文档入库失败：{name}", str(e)[:200])
@@ -441,7 +461,7 @@ async def preview_split(file: UploadFile, user: dict = Depends(require_admin)):
                 )
             else:
                 chunks = split_documents(docs, build_splitter(cfg.chunk_size, cfg.chunk_overlap))
-        except Exception as e:  # noqa: BLE001 —— 解析失败原样提示
+        except Exception as e:
             raise HTTPException(400, f"文档解析失败：{e}") from e
     return {
         "count": len(chunks),
@@ -515,13 +535,18 @@ def add_folder(body: FolderBody, user: dict = Depends(require_admin)):
     name = (body.name or "").strip()
     if not name:
         raise HTTPException(400, "文件夹名不能为空")
-    return create_folder(get_cfg().db_path_abs, name, body.parent_id)
+    rules = (body.rules or "").strip() or None  # v1.48.0
+    return create_folder(get_cfg().db_path_abs, name, body.parent_id, rules=rules)
 
 
 @router.patch("/folders/{folder_id}")
 def patch_folder(folder_id: int, body: FolderBody, user: dict = Depends(require_admin)):
-    if not rename_folder(get_cfg().db_path_abs, folder_id, body.name):
+    cfg = get_cfg()
+    if not rename_folder(cfg.db_path_abs, folder_id, body.name):
         raise HTTPException(404, "文件夹不存在或名称为空")
+    # v1.48.0：rules 传 None = 保持不变；显式字符串（含空串）= 更新/清除规则
+    if body.rules is not None:
+        set_folder_rules(cfg.db_path_abs, folder_id, body.rules.strip() or None)
     return {"updated": True}
 
 
@@ -530,6 +555,76 @@ def remove_folder(folder_id: int, user: dict = Depends(require_admin)):
     if not delete_folder(get_cfg().db_path_abs, folder_id):
         raise HTTPException(404, "文件夹不存在")
     return {"deleted": True}
+
+
+def _folder_rules_list(rules: str | None) -> list[str]:
+    """folder.rules（逗号/中文逗号分隔关键词）→ 去空关键词列表。"""
+    return [k.strip() for k in (rules or "").replace("，", ",").split(",") if k.strip()]
+
+
+def _auto_classify_source(cfg, source: str, rule_folders: list[dict],
+                          meta: dict | None = None) -> dict | None:
+    """单文档按规则自动归类（v1.48.0）：命中首个规则文件夹即落位。
+
+    匹配域 = 完整路径 + 文件名 + 摘要 + 标签（大小写不敏感的包含匹配）；
+    v1.48.0 补：hay 加入完整 source 路径——历史文档（tests/fixtures、
+    经验仓库子目录等）靠路径段命中规则关键词（如 'sop-workflow'）；
+    未命中或已归类返回 None。
+    """
+    if meta is None:
+        meta = list_doc_meta(cfg.db_path_abs).get(source) or {}
+    if meta.get("folder_id"):
+        return None
+    name = Path(source).name
+    hay = " ".join([
+        source.replace("\\", "/"),
+        name,
+        meta.get("summary") or "",
+        " ".join(_parse_tags(meta.get("tags"))),
+    ]).lower()
+    for f in rule_folders:
+        kws = _folder_rules_list(f.get("rules"))
+        if kws and any(k.lower() in hay for k in kws):
+            if set_doc_folder(cfg.db_path_abs, source, f["id"]):
+                return {"source": source, "name": name, "folder_id": f["id"],
+                        "folder_name": f["name"]}
+            return None
+    return None
+
+
+@router.post("/auto-classify")
+def auto_classify(user: dict = Depends(require_admin)):
+    """一键按规则归类（v1.48.0）：未分类文档逐个匹配文件夹规则关键词。
+
+    v1.48.0 补：遍历范围从 doc_meta 扩到全量索引来源（_list_sources_all）
+    ——历史入库的文档（老版本未写 doc_meta）先 upsert_doc_meta 补建
+    indexed 记录再参与匹配，确保「未分类 122 篇」这类存量数据可被归类。
+    匹配优先级 = 文件夹创建顺序（list_folders 排序）；已归类的文档不动。
+    返回移动明细与剩余未分类数。
+    """
+    cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库兼容：folder.rules 列幂等补齐
+    rule_folders = [f for f in list_folders(cfg.db_path_abs)
+                    if _folder_rules_list(f.get("rules"))]
+    metas = list_doc_meta(cfg.db_path_abs)
+    moved: list[dict] = []
+    unsorted_total = 0
+    # 全量来源遍历（doc_meta 缺失的历史文档补建后再归类）
+    for row in _list_sources_all(cfg):
+        source = row["source"]
+        meta = metas.get(source)
+        if meta is None:
+            upsert_doc_meta(cfg.db_path_abs, source, "indexed")
+            meta = list_doc_meta(cfg.db_path_abs).get(source) or {}
+        if not meta.get("folder_id"):
+            unsorted_total += 1
+        got = _auto_classify_source(cfg, source, rule_folders, meta)
+        if got:
+            moved.append(got)
+            unsorted_total -= 1
+    return {"moved": moved, "classified": len(moved),
+            "unsorted_before": unsorted_total + len(moved),
+            "unsorted_after": unsorted_total}
 
 
 @router.get("/chunk")

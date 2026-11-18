@@ -60,7 +60,7 @@ def create(body: SkillBody, user: dict = Depends(require_admin)):
     sid, name, prompt = _validate(body, cfg=cfg)
     try:
         row = create_custom_skill(cfg.db_path_abs, sid, name, body.desc.strip(), prompt)
-    except Exception as e:  # noqa: BLE001 —— UNIQUE 冲突转 400
+    except Exception as e:
         raise HTTPException(400, f"技能标识「{sid}」已存在") from e
     return {**row, "builtin": False}
 

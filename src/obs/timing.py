@@ -30,8 +30,18 @@ _ERROR_COUNT = 0
 class RequestTrace:
     """单次请求的分段计时容器。"""
 
-    __slots__ = ("request_id", "kind", "question", "segments", "calls",
-                 "tokens", "marks", "phases", "started_at", "_t0")
+    __slots__ = (
+        "_t0",
+        "calls",
+        "kind",
+        "marks",
+        "phases",
+        "question",
+        "request_id",
+        "segments",
+        "started_at",
+        "tokens",
+    )
 
     def __init__(self, request_id: str, question: str, kind: str = "chat"):
         self.request_id = request_id
@@ -187,9 +197,8 @@ def finish(trace: RequestTrace | None, route: str | None = None,
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         line = json.dumps(record, ensure_ascii=False)
-        with _WRITE_LOCK:
-            with path.open("a", encoding="utf-8") as fh:
-                fh.write(line + "\n")
+        with _WRITE_LOCK, path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
     except Exception:  # noqa: BLE001 —— 观测失败不影响主链路
         _ERROR_COUNT += 1
     _TRACE.set(None)
@@ -239,7 +248,7 @@ def stats(records: list[dict]) -> dict:
         vals = sorted(values)
         if not vals:
             return {}
-        idx = min(len(vals) - 1, int(round(0.95 * (len(vals) - 1))))
+        idx = min(len(vals) - 1, round(0.95 * (len(vals) - 1)))
         return {
             "n": len(vals),
             "p50": round(statistics.median(vals), 2),

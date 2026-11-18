@@ -28,9 +28,15 @@
       <aside class="docs-side">
         <div class="ds-head">
           <span class="ds-title">目录</span>
-          <button type="button" class="ds-add" title="新建根文件夹" @click="createFolder(null)">
-            <AppIcon name="folder-plus" :size="13" />
-          </button>
+          <div class="ds-head-btns">
+            <!-- v1.48.0：分类规则管理（关键词规则 + 自动归类） -->
+            <button type="button" class="ds-add" title="分类规则" @click="openRules">
+              <AppIcon name="sparkles" :size="13" />
+            </button>
+            <button type="button" class="ds-add" title="新建根文件夹" @click="createFolder(null)">
+              <AppIcon name="folder-plus" :size="13" />
+            </button>
+          </div>
         </div>
         <FolderTree
           v-model="folderId" :folders="folders" :total="rows.length"
@@ -43,6 +49,13 @@
           <AppIcon name="inbox" :size="13" />
           <span>未分类</span>
           <span class="ftree-count">{{ unsortedCount }}</span>
+        </button>
+        <button
+          v-if="unsortedCount > 0" type="button" class="ds-autoclassify"
+          :disabled="classifying" @click="runAutoClassify()"
+        >
+          <AppIcon name="sparkles" :size="12" />
+          <span>{{ classifying ? '归类中…' : `一键归类 ${unsortedCount} 篇` }}</span>
         </button>
         <div class="ds-note">删除文件夹不删除文档，文档自动归入「未分类」</div>
       </aside>
@@ -160,6 +173,33 @@
         </div>
       </div>
     </div>
+    <!-- ===== 分类规则管理对话框（v1.48.0：关键词规则 + 自动归类） ===== -->
+    <div v-if="ruleOpen" class="move-mask" @click.self="ruleOpen = false">
+      <div class="move-card rule-card">
+        <div class="move-title">分类规则<span class="pv-sub">（按关键词自动归类：文件名 / 摘要 / 标签命中即落位）</span></div>
+        <div class="rule-list">
+          <div v-for="f in ruleDraft" :key="f.id" class="rule-row">
+            <span class="rule-name" :title="f.name">{{ f.name }}</span>
+            <input
+              v-model.trim="f.rules" class="rule-input"
+              placeholder="关键词，逗号分隔，如：制度,规范,流程（留空 = 不参与）"
+            >
+          </div>
+          <div v-if="!ruleDraft.length" class="dk-empty">暂无文件夹——先新建文件夹再配置规则</div>
+        </div>
+        <div class="rule-tip">未分类文档将按「文件名 / 摘要 / 标签」包含关键词匹配，命中首个文件夹即归类</div>
+        <div class="move-bar">
+          <button type="button" class="dk-btn is-primary" :disabled="savingRules" @click="saveRules">
+            {{ savingRules ? '保存中…' : '保存规则' }}
+          </button>
+          <button type="button" class="dk-btn" :disabled="classifying" @click="runAutoClassify(true)">
+            {{ classifying ? '归类中…' : '一键归类' }}
+          </button>
+          <button type="button" class="dk-btn" @click="ruleOpen = false">关闭</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ===== 切分预览对话框（v1.11：上传前看切分效果，不入库） ===== -->
     <div v-if="previewOpen" class="move-mask" @click.self="previewOpen = false">
       <div class="move-card preview-card">
@@ -381,6 +421,60 @@ async function removeFolder(f: Folder) {
   }
 }
 
+// ===== 分类规则管理（v1.48.0：关键词规则 + 一键自动归类）=====
+interface RuleDraft { id: number; name: string; rules: string }
+const ruleOpen = ref(false)
+const ruleDraft = ref<RuleDraft[]>([])
+const savingRules = ref(false)
+const classifying = ref(false)
+
+function openRules() {
+  ruleDraft.value = folders.value.map((f) => ({
+    id: f.id, name: f.name, rules: (f as any).rules || '',
+  }))
+  ruleOpen.value = true
+}
+
+async function saveRules() {
+  savingRules.value = true
+  try {
+    await Promise.all(ruleDraft.value.map((f) =>
+      api.patch(`/docs/folders/${f.id}`, {
+        name: f.name,
+        parent_id: folders.value.find((x) => x.id === f.id)?.parent_id ?? null,
+        rules: f.rules, // 空串 = 清除规则
+      }),
+    ))
+    ElMessage.success('分类规则已保存')
+    ruleOpen.value = false
+    load()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    savingRules.value = false
+  }
+}
+
+async function runAutoClassify(fromDialog = false) {
+  classifying.value = true
+  try {
+    const { data } = await api.post('/docs/auto-classify')
+    if (data.classified > 0) {
+      ElMessage.success(`已自动归类 ${data.classified} 篇${data.unsorted_after ? `，剩余 ${data.unsorted_after} 篇未命中规则` : ''}`)
+    } else if (data.unsorted_before > 0) {
+      ElMessage.warning('没有文档命中任何规则——可到「分类规则」里调整关键词')
+    } else {
+      ElMessage.success('所有文档均已归类')
+    }
+    if (fromDialog) ruleOpen.value = false
+    load()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    classifying.value = false
+  }
+}
+
 // ===== 文档操作 =====
 async function del(row: DocRow) {
   try {
@@ -524,6 +618,74 @@ onMounted(async () => {
   cursor: pointer;
 }
 .ds-add:hover { background: var(--zhiku-surface-2); color: var(--zhiku-brand-mid); }
+.ds-head-btns { display: inline-flex; align-items: center; gap: 2px; }
+/* v1.48.0 一键归类快捷按钮 */
+.ds-autoclassify {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 9px;
+  border: 1px dashed var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--zhiku-brand-mid);
+  cursor: pointer;
+  transition: opacity .15s;
+}
+.ds-autoclassify:hover { opacity: .85; }
+.ds-autoclassify:disabled { opacity: .55; cursor: wait; }
+/* v1.48.0 分类规则对话框 */
+.rule-card { width: 560px; max-width: calc(100vw - 48px); }
+.rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 12px 0 8px;
+}
+.rule-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rule-name {
+  flex-shrink: 0;
+  width: 110px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--zhiku-ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rule-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--zhiku-border);
+  border-radius: 7px;
+  background: var(--zhiku-card);
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--zhiku-ink);
+}
+.rule-input:focus { outline: none; border-color: var(--zhiku-brand-mid); }
+.rule-tip {
+  padding: 8px 9px;
+  background: var(--zhiku-surface-2);
+  border-radius: 7px;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--zhiku-ink-3);
+}
 .ftree-unsorted {
   display: flex;
   align-items: center;

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from api.deps import get_cfg, require_admin
+from automation.scheduler import parse_daily_time, run_one
 from db import (
     create_automation,
     delete_automation,
@@ -20,7 +21,6 @@ from db import (
     list_automations,
     update_automation,
 )
-from automation.scheduler import parse_daily_time, run_one
 
 router = APIRouter()
 

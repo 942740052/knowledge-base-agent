@@ -147,8 +147,8 @@ def run_one(cfg, auto: dict, now: datetime) -> dict:
                 db_path, auto["creator_id"], "automation",
                 f"自动化「{auto['name']}」执行失败", str(e)[:200],
             )
-        except Exception:  # noqa: BLE001 —— 收口失败只留日志
-            logger.exception("自动化失败收口异常：%s", e)
+        except Exception:
+            logger.exception("自动化失败收口异常")
         logger.warning("自动化「%s」执行失败：%s", auto.get("name"), e)
         return {"status": "failed", "run_id": run_id, "error": str(e)}
 
@@ -183,7 +183,7 @@ def start_scheduler(cfg) -> threading.Thread:
         while True:
             try:
                 run_due(cfg)
-            except Exception:  # noqa: BLE001 —— 单轮异常不断线程
+            except Exception:
                 logger.exception("自动化调度轮询异常")
             time.sleep(max(10, int(cfg.automation_check_seconds)))
 

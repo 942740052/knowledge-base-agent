@@ -1,0 +1,9 @@
+# 上线前静态扫描基线（阶段3，ruff 0.17.5）
+line-length = 100
+
+[lint]
+ignore = [
+    # B008：FastAPI 依赖注入的标准写法就是「函数调用作为默认参数」（Depends(...) /
+    # Depends(get_current_user)），非真实缺陷，全项目豁免。
+    "B008",
+]

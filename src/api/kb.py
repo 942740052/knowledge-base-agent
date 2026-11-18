@@ -8,7 +8,7 @@ api/chat.py、api/knowledge.py）。
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from api.deps import get_cfg, require_admin
+from api.deps import get_cfg, get_current_user, require_admin
 from db import (
     count_kb_docs,
     create_kb,
@@ -52,7 +52,9 @@ def _validate(cfg, body: KbBody, exclude_id: int | None = None) -> None:
 
 
 @router.get("")
-def list_all(enabled: int | None = None, user: dict = Depends(require_admin)):
+def list_all(enabled: int | None = None, user: dict = Depends(get_current_user)):
+    """v1.47.2：只读列表开放给全部登录用户（对话页 @ 限定知识库需要库元数据）；
+    增删改仍 require_admin。只回库元数据（名称/描述/类型/chunk 参数），无敏感内容。"""
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容：knowledge_base 表 + 默认种子幂等
     return list_kbs(cfg.db_path_abs, enabled_only=bool(enabled))

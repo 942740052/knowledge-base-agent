@@ -194,7 +194,7 @@ def get_weather(city: str) -> str:
     try:
         if load_config().offline:
             return _weather_demo_text(city)
-    except Exception:  # noqa: BLE001 —— 配置读取失败按在线处理，交由后续降级兜底
+    except Exception:  # noqa: BLE001, S110 —— 配置读取失败按在线处理，交由后续降级兜底
         pass
     resolved = _resolve_region(city)
     if resolved is None:
@@ -323,7 +323,6 @@ def _resolve_region(city: str) -> tuple[str, float, float] | None:
     for cand in candidates:
         if len(cand) < 3:
             continue
-        head_variants = {cand} | set(_normalize_region_name(cand))
         for cut in range(2, len(cand) - 1):
             head, tail = cand[:cut], cand[cut:]
             for h in ({head} | set(_normalize_region_name(head))):
@@ -452,7 +451,7 @@ def get_doc_stats(group_by: str = "all") -> str:
     try:
         folders = {r["id"]: r["name"] for r in
                    conn.execute("SELECT id, name FROM folder").fetchall()}
-    except sqlite3.Error as e:  # noqa: BLE001 —— 文件夹表异常时降级为「未归类」
+    except sqlite3.Error as e:
         logger.warning("文件夹表读取失败（降级为未归类）：%s", e)
         folders = {}
     finally:
@@ -682,7 +681,7 @@ def query_db(sql: str) -> str:
         stmt += " LIMIT 100"
     try:
         conn = sqlite3.connect(_sqlite_ro_uri(db_path), uri=True)
-    except sqlite3.Error as e:  # noqa: BLE001 —— 连接失败降级为文本提示
+    except sqlite3.Error as e:
         logger.warning("只读查询连接失败（降级提示）：%s", e)
         return f"数据库连接失败：{e}"
     try:
@@ -691,7 +690,7 @@ def query_db(sql: str) -> str:
         visible = [(i, c) for i, c in enumerate(cols)
                    if not _SQL_SENSITIVE.search(c)]
         rows = cur.fetchmany(101)
-    except sqlite3.Error as e:  # noqa: BLE001 —— SQL 错误降级并给出表清单
+    except sqlite3.Error as e:
         logger.warning("只读查询失败（降级提示）：%s", e)
         return f"SQL 执行失败：{e}。可查表：{_sql_table_hint()}。"
     finally:
@@ -1112,10 +1111,10 @@ def python_repl(code: str) -> str:
     try:
         # -I 隔离模式（无 site-packages 用户路径）；-X utf8 强制子进程 UTF-8 输出
         #（Windows 控制台默认 GBK，中文 print 会乱码；-I 会忽略 PYTHONIOENCODING）
-        r = subprocess.run(
+        r = subprocess.run(  # check=False：returncode 由下方分支显式检查
             [sys.executable, "-I", "-X", "utf8", "-c", code],
             capture_output=True, text=True, timeout=_PY_TIMEOUT_SECONDS,
-            encoding="utf-8", errors="replace",
+            encoding="utf-8", errors="replace", check=False,
         )
     except subprocess.TimeoutExpired:
         return f"代码执行超时（>{_PY_TIMEOUT_SECONDS} 秒），已终止。"
@@ -1355,7 +1354,7 @@ def expand_mcp_services(db_path: str, servers: list[dict]) -> list[dict]:
         try:
             args = _json.loads(row.get("args") or "[]")
             env = _json.loads(row.get("env_vars") or "{}")
-        except (json.JSONDecodeError, TypeError):
+        except (_json.JSONDecodeError, TypeError):
             args, env = [], {}
         out.append({
             "name": row["name"],

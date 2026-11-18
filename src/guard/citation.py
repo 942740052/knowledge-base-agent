@@ -35,7 +35,7 @@ def extract_source(doc: Document) -> str:
     try:
         from pathlib import Path
         source = Path(source).name
-    except Exception:  # noqa: BLE001 —— source 非路径形态时原样展示
+    except Exception:  # noqa: BLE001, S110 —— source 非路径形态时原样展示
         pass
     section = doc.metadata.get("section", "")
     return f"{source}#{section}" if section else source

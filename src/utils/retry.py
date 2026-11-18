@@ -7,8 +7,9 @@
 """
 
 import time
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 from utils.logger import get_logger
 
@@ -41,7 +42,7 @@ def with_retry(
         while True:
             try:
                 return fn(*args, **kwargs)
-            except Exception as e:  # noqa: BLE001 —— 是否可重试逐类判定
+            except Exception as e:
                 if not _is_retryable(e) or attempt >= retries:
                     raise
                 wait = backoff[min(attempt, len(backoff) - 1)]
@@ -65,9 +66,5 @@ def _is_retryable(e: Exception) -> bool:
     if "timeout" in name or "connection" in name or "network" in name:
         return True
     # 限流与服务器错误：httpx/http 标准异常名 + 状态码特征
-    if "429" in msg or "rate limit" in msg:
-        return True
-    if any(code in msg for code in ("500", "502", "503", "504", "internal server")):
-        return True
-    # 其余 4xx（鉴权失败、参数错误等）不重试
-    return False
+    return ("429" in msg or "rate limit" in msg
+            or any(code in msg for code in ("500", "502", "503", "504", "internal server")))

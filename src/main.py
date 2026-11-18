@@ -36,8 +36,8 @@ from pathlib import Path
 # 保证「python src/main.py」运行时，src 下各包可按顶层名导入
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from config import get_embedder, load_config  # noqa: E402
-from utils.logger import get_logger  # noqa: E402
+from config import get_embedder, load_config
+from utils.logger import get_logger
 
 
 def _init_logs(cfg) -> None:

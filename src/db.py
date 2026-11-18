@@ -142,6 +142,8 @@ CREATE TABLE IF NOT EXISTS model_config (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     name        TEXT NOT NULL,
     provider    TEXT NOT NULL DEFAULT 'openai-compatible',
+    -- v1.47.0 API 协议格式：openai-chat / openai-responses / anthropic
+    api_format  TEXT NOT NULL DEFAULT 'openai-chat',
     base_url    TEXT NOT NULL,
     api_key     TEXT NOT NULL DEFAULT '',
     model_name  TEXT NOT NULL,
@@ -320,7 +322,10 @@ def get_conn(db_path: str) -> sqlite3.Connection:
     注意：调用方负责 close（每函数短连接，见模块 docstring）。
     """
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    # v1.50.0（上线前评审修复）：busy timeout 3s——多线程并发短写
+    # （qa_record / usage / checkpoint）不再立刻抛 database is locked，
+    # 避免叠加 audit 静默降级导致并发下静默丢数据
+    conn = sqlite3.connect(db_path, timeout=3.0)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -378,6 +383,8 @@ _ENRICH_COLUMNS: dict[str, list[tuple[str, str]]] = {
     # v1.18.1：回答反馈（👍1 / 👎-1 / NULL 未评；对齐 WeKnora 点赞/踩）
     # v1.38.0：意图路由列（可空；旧记录 NULL，前端按 citations 反推兜底）
     "qa_record": [("feedback", "INTEGER"), ("route", "TEXT")],
+    # v1.48.0：folder.rules 分类规则（逗号分隔关键词，auto-classify 按此自动归类）
+    "folder": [("rules", "TEXT")],
 }
 
 
@@ -392,7 +399,11 @@ def init_db(db_path: str) -> None:
         with conn:
             conn.executescript(_DDL)
             _migrate_agent(conn)  # v1.8.2：老库 agent 表配置列补齐（幂等）
-            _ensure_columns(conn, "model_config", [("owner_id", "INTEGER")])  # v1.43.0
+            # v1.47.0：老库补 api_format 列（内置服务商按协议预填 base_url）
+            _ensure_columns(conn, "model_config", [
+                ("owner_id", "INTEGER"),  # v1.43.0
+                ("api_format", "TEXT NOT NULL DEFAULT 'openai-chat'"),
+            ])
             for table, cols in _ENRICH_COLUMNS.items():  # v1.11.0：入库增强列
                 _ensure_columns(conn, table, cols)
             if conn.execute("SELECT COUNT(*) FROM user").fetchone()[0] == 0:
@@ -743,6 +754,40 @@ def list_sessions(
         conn.close()
 
 
+def session_trend_stats(db_path: str, days: int = 14) -> dict:
+    """会话趋势统计（v1.49.0，管理总览）：近 N 天按 updated_at 落日的每日
+    活跃会话数 + 会话总数，服务端聚合。
+
+    替代总览页 `GET /sessions?limit=500` 全量拉取 + 前端遍历聚合的旧实现：
+    响应从 O(500 行) 降到 N 个数字，且消除 500 行截断失真（14 天会话总数
+    超过 500 时旧实现更早的天数被截断，柱状图呈假性下降）。日期口径用
+    Python 本地时间计算 since，与 updated_at 的落库时区（本地 now）一致，
+    避免 SQLite date('now')（UTC）在 0-8 点产生跨日偏移。
+    """
+    days = max(1, min(days, 90))
+    since = (datetime.now() - timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT date(updated_at) AS day, COUNT(*) AS n
+               FROM session
+               WHERE date(updated_at) >= ?
+               GROUP BY day""",
+            (since,),
+        ).fetchall()
+        total = conn.execute("SELECT COUNT(*) FROM session").fetchone()[0]
+    finally:
+        conn.close()
+    by_day = {r["day"]: r["n"] for r in rows}
+    out = []
+    for i in range(days - 1, -1, -1):
+        dt = datetime.now() - timedelta(days=i)
+        day = dt.strftime("%Y-%m-%d")
+        out.append({"day": day, "label": dt.strftime("%m-%d"),
+                    "n": by_day.get(day, 0)})
+    return {"total": total, "days": out}
+
+
 def get_history(db_path: str, session_id: str) -> list[dict]:
     """单会话历史（FR-014）：按提问顺序（id 升序），citations 反序列化。
 
@@ -1040,7 +1085,7 @@ _ARTIFACT_TYPE_BY_EXT = {
 def _artifact_type(source: str) -> str:
     """按来源推断产物类型：URL → 网页（联网检索引用）；扩展名映射；兜底「文档」。"""
     s = (source or "").strip()
-    if s.startswith("http://") or s.startswith("https://"):
+    if s.startswith(("http://", "https://")):
         return "网页"
     ext = s.rsplit(".", 1)[-1].lower() if "." in s else ""
     return _ARTIFACT_TYPE_BY_EXT.get(f".{ext}", "文档")
@@ -1410,27 +1455,29 @@ def folder_exists(db_path: str, folder_id: int) -> bool:
         conn.close()
 
 
-def create_folder(db_path: str, name: str, parent_id: int | None = None) -> dict:
-    """创建文件夹（v1.7）→ 返回含 id 的完整行。"""
+def create_folder(db_path: str, name: str, parent_id: int | None = None,
+                  rules: str | None = None) -> dict:
+    """创建文件夹（v1.7；v1.48.0 支持 rules 分类规则）→ 返回含 id 的完整行。"""
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
     try:
         with conn:
             cur = conn.execute(
-                "INSERT INTO folder (name, parent_id, created_at) VALUES (?, ?, ?)",
-                (name, parent_id, now),
+                "INSERT INTO folder (name, parent_id, rules, created_at) VALUES (?, ?, ?, ?)",
+                (name, parent_id, rules, now),
             )
-        return {"id": cur.lastrowid, "name": name, "parent_id": parent_id, "created_at": now}
+        return {"id": cur.lastrowid, "name": name, "parent_id": parent_id,
+                "rules": rules, "created_at": now}
     finally:
         conn.close()
 
 
 def list_folders(db_path: str) -> list[dict]:
-    """文件夹列表（v1.7）：附带各文件夹直接挂载的文档数。"""
+    """文件夹列表（v1.7）：附带各文件夹直接挂载的文档数；v1.48.0 附 rules。"""
     conn = get_conn(db_path)
     try:
         rows = conn.execute(
-            """SELECT f.id, f.name, f.parent_id, f.created_at,
+            """SELECT f.id, f.name, f.parent_id, f.rules, f.created_at,
                       COUNT(m.source) AS doc_count
                FROM folder f
                LEFT JOIN doc_meta m ON m.folder_id = f.id
@@ -1452,6 +1499,19 @@ def rename_folder(db_path: str, folder_id: int, name: str) -> bool:
         with conn:
             cur = conn.execute(
                 "UPDATE folder SET name = ? WHERE id = ?", (name, folder_id)
+            )
+        return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def set_folder_rules(db_path: str, folder_id: int, rules: str | None) -> bool:
+    """设置文件夹分类规则（v1.48.0）：逗号分隔关键词；None/空串 = 清除规则。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cur = conn.execute(
+                "UPDATE folder SET rules = ? WHERE id = ?", (rules, folder_id)
             )
         return cur.rowcount > 0
     finally:
@@ -1911,11 +1971,13 @@ def create_model_config(db_path: str, name: str, base_url: str, model_name: str,
                         temperature: float | None = None,
                         is_default: bool = False,
                         creator_id: int | None = None,
-                        owner_id: int | None = None) -> dict:
+                        owner_id: int | None = None,
+                        api_format: str = "openai-chat") -> dict:
     """新建模型配置；is_default=True 时清掉其他行的默认标记。
 
     v1.43.0：owner_id=NULL 为公共模型（全员可见），int 为仅本人与 admin 可见
     （调用方——API 层——负责按角色决定归属，db 层只落库）。
+    v1.47.0：api_format 记录该配置的 API 协议格式（对话链路按此分发实例构建）。
     """
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -1924,16 +1986,16 @@ def create_model_config(db_path: str, name: str, base_url: str, model_name: str,
             conn.execute("UPDATE model_config SET is_default = 0")
         cur = conn.execute(
             """INSERT INTO model_config
-               (name, provider, base_url, api_key, model_name,
+               (name, provider, api_format, base_url, api_key, model_name,
                 temperature, is_default, owner_id, creator_id, created_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?)""",
-            (name, provider, base_url, api_key, model_name,
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (name, provider, api_format, base_url, api_key, model_name,
              temperature, int(is_default), owner_id, creator_id, now),
         )
         conn.commit()
         row = conn.execute(
-            """SELECT id, name, provider, base_url, model_name, temperature,
-                      is_default, owner_id, created_at,
+            """SELECT id, name, provider, api_format, base_url, model_name,
+                      temperature, is_default, owner_id, created_at,
                       (api_key != '') AS _has_key
                FROM model_config WHERE id = ?""", (cur.lastrowid,)
         ).fetchone()
@@ -1956,8 +2018,8 @@ def list_model_configs(db_path: str, owner_id: int | None = None) -> list[dict]:
             where = "WHERE (owner_id IS NULL OR owner_id = ?)"
             params = (owner_id,)
         rows = conn.execute(
-            f"""SELECT id, name, provider, base_url, model_name, temperature,
-                      is_default, owner_id, created_at,
+            f"""SELECT id, name, provider, api_format, base_url, model_name,
+                      temperature, is_default, owner_id, created_at,
                       (api_key != '') AS _has_key
                FROM model_config
                {where}
@@ -2008,12 +2070,21 @@ def update_model_config(db_path: str, config_id: int,
                         model_name: str | None = None,
                         api_key: str | None = None,
                         temperature: float | None = None,
-                        is_default: bool | None = None) -> bool:
-    """更新模型配置；api_key=None 表示不改（编辑时留空=保留旧 key）。"""
+                        is_default: bool | None = None,
+                        api_format: str | None = None,
+                        provider: str | None = None) -> bool:
+    """更新模型配置；api_key=None 表示不改（编辑时留空=保留旧 key）。
+
+    v1.47.0：api_format 可随编辑更新（自定义模型的协议格式可修正）。
+    v1.47.1：provider 可随编辑更新（用户切换服务商时同步落库，
+    避免出现 provider 与 base_url 不一致的数据错位）。
+    """
     fields: list[str] = []
     values: list = []
     if name is not None:
         fields.append("name = ?"); values.append(name)
+    if provider is not None:
+        fields.append("provider = ?"); values.append(provider)
     if base_url is not None:
         fields.append("base_url = ?"); values.append(base_url)
     if model_name is not None:
@@ -2022,6 +2093,8 @@ def update_model_config(db_path: str, config_id: int,
         fields.append("api_key = ?"); values.append(api_key)
     if temperature is not None:
         fields.append("temperature = ?"); values.append(temperature)
+    if api_format is not None:
+        fields.append("api_format = ?"); values.append(api_format)
     conn = get_conn(db_path)
     try:
         if is_default is True:

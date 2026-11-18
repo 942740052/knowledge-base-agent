@@ -6,6 +6,7 @@ require_admin）在此定义，业务内核（agent/auth/db/document 等）原�
 启动：`uvicorn src.api.app:app --port 8000`。
 """
 
+import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,12 +15,12 @@ SRC = Path(__file__).resolve().parent.parent  # api/ 的父目录 = src/
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fastapi import Depends, FastAPI, HTTPException, Request  # noqa: E402
-from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.staticfiles import StaticFiles  # noqa: E402
-from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from api.deps import get_cfg, get_current_user, require_admin  # noqa: E402
+from api.deps import get_cfg
 
 
 @asynccontextmanager
@@ -110,10 +111,16 @@ def create_app() -> FastAPI:
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return resp
 
-    # CORS：开发默认全放行；生产收紧为白名单（见接口设计说明书 §8.3）
+    # CORS（v1.50.1 安全专项收紧）：默认同源（前端由本服务静态托管，无需跨域）；
+    # 需要跨域部署时通过环境变量 CORS_ORIGINS 配置逗号分隔白名单。
+    # "*" 与 allow_credentials=True 组合本就无效（浏览器规范禁止），
+    # 全放行只会误导配置者，改为显式白名单口径。
+    _cors_origins = [
+        o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
+    ]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=_cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -130,7 +137,6 @@ def create_app() -> FastAPI:
         eval_sets,
         eval_tasks,
         favorites,
-        kb as kb_registry,
         knowledge,
         mcp_services,
         memories,
@@ -142,8 +148,13 @@ def create_app() -> FastAPI:
         skills,
         spaces,
         timings,
-        tools as toolsreg,
         wiki,
+    )
+    from api import (
+        kb as kb_registry,
+    )
+    from api import (
+        tools as toolsreg,
     )
     app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
     app.include_router(chat.router, prefix="/api", tags=["chat"])

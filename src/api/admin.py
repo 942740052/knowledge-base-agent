@@ -11,7 +11,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from api.deps import get_cfg, require_admin
-from db import get_conn, get_user_by_id, get_visibility, list_users, update_user_password, update_user_role
+from db import (
+    get_conn,
+    get_user_by_id,
+    get_visibility,
+    list_users,
+    update_user_password,
+    update_user_role,
+)
 from document.indexer import chroma_init_guard
 
 router = APIRouter()
@@ -100,8 +107,6 @@ def reset_password(user_id: int, body: UserPasswordBody, user: dict = Depends(re
     """密码重置（v1.19.4）：管理员在用户与权限页重置任意账号（含自己）。
     密码规则沿用注册口径：非空、需同时包含字母和数字。"""
     import re
-
-    from db import update_user_password
 
     cfg = get_cfg()
     pwd = body.new_password or ""

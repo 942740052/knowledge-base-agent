@@ -160,9 +160,7 @@ def is_high_confidence_answerable(query: str, scored, cfg) -> bool:
     if float(score) < getattr(cfg, "answerability_skip_min_score", 0.80):
         return False
     anchor = _entity_anchor(text)
-    if anchor and anchor not in (doc.page_content or ""):
-        return False
-    return True
+    return not (anchor and anchor not in (doc.page_content or ""))
 
 
 def build_evidence(scored, k: int = 3, cap: int = 650) -> str:

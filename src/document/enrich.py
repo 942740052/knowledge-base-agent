@@ -19,6 +19,7 @@ import json
 import re
 
 from langchain_core.documents import Document
+
 from utils.logger import get_logger
 
 logger = get_logger("document.enrich")

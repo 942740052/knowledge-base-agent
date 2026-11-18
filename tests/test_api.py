@@ -676,12 +676,12 @@ class TestModelConfigs:
         assert get_default_model_config(
             api_cfg.db_path_abs, owner_id=uid_peer) is None
 
-    def test_provider_lenient_sanitization(self, offline_cfg, sample_data_dir,
-                                            client, api_cfg):
-        """v1.44.0 provider 宽松校验：strip / 超 32 截断 / 空白串与缺省回落默认标识。
+    def test_provider_strict_whitelist(self, offline_cfg, sample_data_dir,
+                                       client, api_cfg):
+        """v1.47.1 provider 收口（替换 v1.44.0 宽松校验）：白名单严格校验。
 
-        provider 仅作前端展示/分组标识（不入对话链路），不做硬拒绝：
-        脏值清洗后落库，POST 响应经 create_model_config 回查直接可断言。
+        strip 后命中白名单可用；白名单外 / 空白串一律 400；缺省回落
+        custom；内置服务商 base_url 由服务端权威预填（忽略用户传入）。
         """
         from auth import register
 
@@ -692,15 +692,16 @@ class TestModelConfigs:
         base = {"name": "p 测试", "base_url": "https://api.deepseek.com/v1",
                 "model_name": "deepseek-chat", "api_key": "sk-p"}
         cases = [
-            ({"provider": "  deepseek  "}, "deepseek"),           # 首尾空白 strip
-            ({"provider": "x" * 100}, "x" * 32),                  # 超长截断到 32
-            ({"provider": "   "}, "openai-compatible"),           # 空白串回落默认
-            ({}, "openai-compatible"),                            # 缺省字段回落默认
+            ({"provider": "  deepseek  "}, 200, "deepseek"),      # 首尾空白 strip 命中白名单
+            ({"provider": "x" * 100}, 400, None),                 # 白名单外 → 400
+            ({"provider": "   "}, 400, None),                     # 空白串 → 白名单外 400
+            ({}, 200, "custom"),                                  # 缺省回落 custom（保留传入 URL）
         ]
-        for extra, expect in cases:
+        for extra, expect, provider in cases:
             r = client.post("/api/model-configs", json={**base, **extra}, headers=h)
-            assert r.status_code == 200, r.text
-            assert r.json()["provider"] == expect
+            assert r.status_code == expect, r.text
+            if provider is not None:
+                assert r.json()["provider"] == provider
 
 
 def _sse_final(text: str) -> dict:

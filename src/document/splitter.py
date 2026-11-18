@@ -13,7 +13,7 @@ import re
 from langchain_core.documents import Document
 
 # markdown 标题行（# / ## / ###）
-_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.M)
+_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$", re.MULTILINE)
 
 # 中文分隔符层级：段落 → 换行 → 句号 → 逗号（递归降级，块内已无分隔符时按长度硬切）
 _SEPARATORS = ["\n\n", "\n", "。", "！", "？", "；", "，", " ", ""]

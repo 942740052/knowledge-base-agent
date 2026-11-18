@@ -78,9 +78,12 @@
         <div v-if="!sessions.length" class="zk-sess-empty">暂无会话</div>
       </div>
 
-      <!-- 底部用户卡 -->
-      <el-dropdown trigger="click" class="zk-user-drop" @command="onCommand">
-        <button type="button" class="zk-user">
+      <!-- 底部用户卡（v1.48.0：圆角卡片 + 下拉卡片等宽重设计） -->
+      <el-dropdown
+        trigger="click" class="zk-user-drop" popper-class="zk-user-popper"
+        @command="onCommand" @visible-change="onUserPopVisible"
+      >
+        <button ref="userBtn" type="button" class="zk-user">
           <span class="zk-avatar" aria-hidden="true"><AppIcon name="user-round" :size="14" /></span>
           <span class="zk-user-col">
             <span class="zk-user-row">
@@ -91,11 +94,26 @@
           </span>
         </button>
         <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item v-if="!isAdmin" command="sessions">会话列表</el-dropdown-item>
-            <el-dropdown-item command="profile">个人中心</el-dropdown-item>
-            <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
-          </el-dropdown-menu>
+          <div class="zk-udrop">
+            <div class="zk-udrop-head">
+              <span class="zk-udrop-avatar" aria-hidden="true"><AppIcon name="user-round" :size="16" /></span>
+              <span class="zk-udrop-info">
+                <span class="zk-udrop-name">{{ user?.username }}</span>
+                <span class="zk-udrop-role">{{ isAdmin ? '管理员账号' : '员工账号' }}</span>
+              </span>
+            </div>
+            <el-dropdown-menu class="zk-udrop-menu">
+              <el-dropdown-item v-if="!isAdmin" command="sessions">
+                <AppIcon name="clock" :size="13" class="zk-udrop-ic" /> 会话列表
+              </el-dropdown-item>
+              <el-dropdown-item command="profile">
+                <AppIcon name="user-round" :size="13" class="zk-udrop-ic" /> 个人中心
+              </el-dropdown-item>
+              <el-dropdown-item command="logout" divided>
+                <AppIcon name="logout" :size="13" class="zk-udrop-ic" /> 退出登录
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </div>
         </template>
       </el-dropdown>
 
@@ -135,7 +153,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
 import OnboardingGuide from '../components/OnboardingGuide.vue'
@@ -203,8 +221,8 @@ const mainNav = [
   { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
 ]
 // 管理区 9 项（仅 admin 可见；v1.7 新增任务中心；v1.19.3 工具箱并入）
+// v1.48.0：管理总览移至最前（默认落地页，核心指标先行）
 const adminNav = [
-  { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
   { name: 'admin-dashboard', to: '/admin/dashboard', icon: 'layout-dashboard', label: '管理总览' },
   { name: 'admin-docs', to: '/admin/docs', icon: 'file-text', label: '文档管理' },
   { name: 'admin-tasks', to: '/admin/tasks', icon: 'clock', label: '任务中心' },
@@ -212,6 +230,7 @@ const adminNav = [
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库发布' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
   { name: 'automations', to: '/automations', icon: 'zap', label: '自动化' },
+  { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
   { name: 'integrations', to: '/integrations', icon: 'plug', label: '集成中心' },
   { name: 'models', to: '/models', icon: 'cpu', label: '模型目录' },
 ]
@@ -301,6 +320,16 @@ function onCommand(cmd: string) {
     auth.logout()
     router.push('/login')
   }
+}
+
+// ===== v1.48.0 用户下拉卡片：popper teleport 到 body，宽度动态对齐账号卡 =====
+const userBtn = ref<HTMLElement | null>(null)
+function onUserPopVisible(visible: boolean) {
+  if (!visible) return
+  nextTick(() => {
+    const pop = document.querySelector<HTMLElement>('.zk-user-popper')
+    if (pop && userBtn.value) pop.style.width = `${userBtn.value.offsetWidth}px`
+  })
 }
 
 // ChatView 问答落库后广播事件，侧栏会话列表随之刷新
@@ -475,21 +504,28 @@ function onDocClick(e: MouseEvent) {
 .zk-sess-meta { font-size: 11px; line-height: 1.4; color: var(--zhiku-ink-3); }
 .zk-sess-empty { font-size: 12px; color: var(--zhiku-ink-3); padding: 10px 12px; }
 
-/* 底部用户卡 */
-.zk-user-drop { margin-top: auto; width: 100%; outline: none; }
+/* 底部用户卡（v1.48.0：圆角卡片浮于侧栏内；v1.50.2：el-dropdown 根 div
+   默认 inline-flex 收缩包紧——强制块级 + 宽度 100%，把左右 8px 内缩移到
+   drop 层，按钮 width:100% 拉伸，随 --zhiku-shell-sidebar 拖拽联动） */
+.zk-user-drop { display: block !important; margin: auto 8px 10px; width: auto; outline: none; }
 .zk-user {
-  margin-top: auto;
+  margin: 0;
   width: 100%;
   display: flex; align-items: center; gap: 10px;
-  padding: 12px 16px;
-  border: none;
-  border-top: 1px solid var(--zhiku-border);
-  background: transparent;
+  padding: 10px 12px;
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-lg, 12px);
+  background: var(--zhiku-card);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
-.zk-user:hover { background: var(--zhiku-surface-2); }
+.zk-user:hover {
+  background: var(--zhiku-surface-2);
+  border-color: var(--zhiku-brand-mid, var(--zhiku-border));
+  box-shadow: var(--zhiku-shadow-1, 0 1px 4px rgba(0, 0, 0, .06));
+}
 .zk-avatar {
   width: 26px; height: 26px; flex-shrink: 0;
   border-radius: 999px;
@@ -542,6 +578,7 @@ function onDocClick(e: MouseEvent) {
 .zk-sidebar.is-collapsed .zk-brand-row { justify-content: center; padding: 14px 12px 10px; }
 .zk-sidebar.is-collapsed .zk-navgroup { padding: 8px 12px; }
 .zk-sidebar.is-collapsed .zk-nav { justify-content: center; padding: 10px 0; }
+.zk-sidebar.is-collapsed .zk-user-drop { margin: auto 12px 10px; }
 .zk-sidebar.is-collapsed .zk-user { justify-content: center; padding: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -593,4 +630,52 @@ function onDocClick(e: MouseEvent) {
 }
 .zk-notif-time { font-family: var(--zhiku-font-mono); font-size: 10px; color: var(--zhiku-ink-3); }
 .zk-notif-empty { padding: 28px 14px; text-align: center; font-size: 12.5px; color: var(--zhiku-ink-3); }
+</style>
+
+<!-- v1.48.0 用户下拉卡片：popper teleport 到 body，样式须放全局块；
+     宽度由 onUserPopVisible 动态对齐 .zk-user 实测宽度 -->
+<style>
+.zk-user-popper.el-popper {
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid var(--zhiku-border);
+  box-shadow: var(--zhiku-shadow-2, 0 8px 24px rgba(0, 0, 0, .12));
+  overflow: hidden;
+  min-width: 0;
+}
+.zk-user-popper .zk-udrop-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px;
+  background: var(--zhiku-surface-2, #f6f7f9);
+  border-bottom: 1px solid var(--zhiku-border);
+}
+.zk-user-popper .zk-udrop-avatar {
+  width: 32px; height: 32px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  color: var(--zhiku-ink-2);
+}
+.zk-user-popper .zk-udrop-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.zk-user-popper .zk-udrop-name {
+  font-size: 13.5px; font-weight: 600; color: var(--zhiku-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.zk-user-popper .zk-udrop-role { font-size: 11px; color: var(--zhiku-ink-3); }
+.zk-user-popper .zk-udrop-menu.el-dropdown-menu { padding: 6px; }
+.zk-user-popper .zk-udrop-menu .el-dropdown-menu__item {
+  display: flex; align-items: center; gap: 8px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.zk-user-popper .zk-udrop-ic { color: var(--zhiku-ink-3); }
+.zk-user-popper .zk-udrop-menu .el-dropdown-menu__item:not(.is-disabled):hover {
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-ink);
+}
+.zk-user-popper .zk-udrop-menu .el-dropdown-menu__item:not(.is-disabled):hover .zk-udrop-ic {
+  color: var(--zhiku-ink-2);
+}
 </style>

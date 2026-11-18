@@ -17,7 +17,6 @@ import hashlib
 import math
 import re
 
-from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -61,7 +60,7 @@ class OfflineChatModel(BaseChatModel):
     每次按 6 字符一块 yield，模拟真实流式节奏（FR-011 链路验证）。
     """
 
-    _REF_MARK = re.compile(r"【参考资料】(.*?)【问题】", re.S)  # 全角括号（与 qa.prompt 一致）
+    _REF_MARK = re.compile(r"【参考资料】(.*?)【问题】", re.DOTALL)  # 全角括号（与 qa.prompt 一致）
     _SNIPPET = re.compile(r"\[(\d+)\]\s*(.+)")
 
     @property

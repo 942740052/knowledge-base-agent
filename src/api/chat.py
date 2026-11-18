@@ -27,8 +27,8 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from api.deps import get_cfg, get_current_user
 from agent.graph import build_graph, export_citations
+from api.deps import get_cfg, get_current_user, require_admin
 from obs import timing as obs_timing
 from utils.logger import get_logger
 
@@ -237,7 +237,7 @@ def retrieval_defaults(user: dict = Depends(get_current_user)):
 @router.get("/usage/summary")
 def usage_summary_api(
     days: int = 30,
-    all: bool = False,  # noqa: A002 —— 查询参数名对齐前端语义
+    all: bool = False,
     user: dict = Depends(get_current_user),
 ):
     """消息用量统计（v1.10.0，对齐 WeKnora message_usage / chat-history-stats）。
@@ -254,6 +254,34 @@ def usage_summary_api(
         user_id=user["id"] if not (all and user["role"] == "admin") else None,
         days=max(1, min(days, 90)),
     )
+
+
+# v1.49.0 会话趋势统计缓存：(db_path, days) → (取数时刻, payload)。
+# 管理总览对实时性要求低，进程内 TTL 60s：管理员重复进入总览页不重复
+# 聚合查询；今日桶最多延迟 60s，可接受。
+_TREND_CACHE: dict[tuple, tuple] = {}
+_TREND_TTL = 60
+
+
+@router.get("/stats/session-trend")
+def session_trend_api(days: int = 14, user: dict = Depends(require_admin)):
+    """会话趋势统计（v1.49.0，管理总览）：近 N 天每日活跃会话数 + 总数。
+
+    服务端聚合（db.session_trend_stats，SQL GROUP BY + 零填充），替代总览
+    页 `GET /sessions?limit=500` 全量拉取的前端聚合——响应 ~200 字节，
+    并消除 500 行截断导致的趋势失真。进程内 TTL 缓存 60s。
+    """
+    days = max(1, min(days, 90))
+    cfg = get_cfg()
+    key = (cfg.db_path_abs, days)
+    now = time.monotonic()
+    cached = _TREND_CACHE.get(key)
+    if cached and now - cached[0] < _TREND_TTL:
+        return cached[1]
+    from db import session_trend_stats
+    data = session_trend_stats(cfg.db_path_abs, days)
+    _TREND_CACHE[key] = (now, data)
+    return data
 
 
 def _resolve_agent(cfg, agent_id: int | None) -> dict | None:
@@ -318,12 +346,16 @@ async def upload_attachment(file: UploadFile, user: dict = Depends(get_current_u
     name = Path(file.filename or "").name or "unnamed"
     if not is_supported(name):
         raise HTTPException(400, "不支持的附件格式（支持：.md/.txt/.pdf/.docx）")
+    # v1.50.1（安全专项）：附件同样 50MB 上限——file.read() 全量进内存，
+    # 与 docs 上传口径一致
+    if (file.size or 0) > 50 * 1024 * 1024:
+        raise HTTPException(400, "附件过大（上限 50MB）")
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / name
         tmp.write_bytes(await file.read())
         try:
             docs = load_document(str(tmp))
-        except Exception as e:  # noqa: BLE001 —— 解析失败原样提示
+        except Exception as e:
             raise HTTPException(400, f"附件解析失败：{e}") from e
     text = "\n".join(d.page_content for d in docs).strip()
     if not text:
@@ -447,6 +479,10 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     question = body.question.strip()
     if not question:
         raise HTTPException(400, "问题不能为空")
+    # v1.50.0（上线前评审修复）：问题长度上限——超长文本直接进 prompt 与
+    # 落库，会拖垮上游模型并污染会话记录
+    if len(question) > 4000:
+        raise HTTPException(400, "问题过长（上限 4000 字）")
     cfg = get_cfg()
     # v1.9 检索参数：先校验再生成请求级配置快照（dataclasses.replace），
     # 图每请求重建，参数以闭包进 classify_node / 混合检索，无全局污染
@@ -518,6 +554,14 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                         kb_ids=body.kb_ids or None,
                         defer_memory=True)
     tid = body.thread_id or str(uuid.uuid4())
+    # v1.50.0（上线前评审修复，高危）：非 admin 续聊他人会话一律 404，
+    # 不泄露存在性（与 /sessions/{id}/history 口径一致）。新会话 tid 尚未
+    # 落库（audit_node 首轮写入），get_session_user 返回 None 放行。
+    if body.thread_id and user["role"] != "admin":
+        from db import get_session_user
+        _owner = get_session_user(cfg.db_path_abs, tid)
+        if _owner is not None and _owner != user["id"]:
+            raise HTTPException(404, "会话不存在")
     # ===== v1.10.0 分叉会话上下文播种（对齐 WeKnora session_fork）=====
     # 检查点无历史但 qa_record 有轮次 = 分叉会话（复制了问答记录而无
     # 检查点）。把历史 QA 对经图输入播种进 messages 通道（add_messages
@@ -526,6 +570,7 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     seed_messages = None
     try:
         from langchain_core.messages import AIMessage, HumanMessage
+
         from db import count_turns, get_history
         state_msgs = graph.get_state(
             {"configurable": {"thread_id": tid}}
@@ -551,11 +596,26 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         # 不同的工作线程上下文副本里执行，contextvar 不能跨 next() 保留；
         # 故逐步用 activated(trace) 重新挂载，保证节点内 current() 取到同一 trace。
         while True:
+            # v1.50.1：error 事件不得在 activated(trace) 的 with 块内 yield——
+            # SSE 生成器由 Starlette 跨线程驱动，yield 挂起后再恢复时 finally
+            # 的 _TRACE.reset(token) 在不同 Context 执行会抛 ValueError。
+            # 因此 except 内仅记 flag，yield 移到 with 外（与 token/stage 一致）。
+            _error_payload: str | None = None
             with obs_timing.activated(trace):
                 try:
                     item = next(gen)
                 except StopIteration:
                     break
+                except Exception:
+                    # error 事件再收口，前端不再收到无提示的截断流
+                    # （except 内不 yield 不 break：yield 不能发生在 with 内
+                    # （跨线程 contextvar reset 会炸），break 会跳过下方 yield）
+                    logger.exception("问答流式执行异常（thread=%s）", tid)
+                    _error_payload = json.dumps(
+                        {"message": "服务执行异常，请稍后重试"}, ensure_ascii=False)
+            if _error_payload is not None:
+                yield ("event: error\ndata: " + _error_payload + "\n\n")
+                break
             if item[0] == "stage":
                 data = {"stage": item[1], "status": item[2]}
                 if len(item) > 3 and item[3]:

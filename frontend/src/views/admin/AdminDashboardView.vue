@@ -23,6 +23,74 @@
       </div>
     </section>
 
+    <!-- v1.48.0 数据可视化：文档状态环图 + 会话趋势柱状图（纯 CSS 实现） -->
+    <section class="pg-charts" aria-label="数据图表">
+      <div class="pg-card">
+        <div class="pg-card-head">
+          <h2 class="pg-card-title">文档状态分布</h2>
+          <span v-if="unsortedCount > 0" class="pg-donut-warn">未分类 {{ unsortedCount }} 篇</span>
+        </div>
+        <div class="pg-donut-wrap">
+          <div class="pg-donut" :style="{ background: donutStyle }">
+            <span class="pg-donut-hole"><b>{{ statDocs }}</b><i>文档</i></span>
+          </div>
+          <div class="pg-donut-legend">
+            <div v-for="(n, k) in docStatusSegs" :key="k" class="pg-legend-row" :class="{ 'is-zero': !n }">
+              <span class="pg-legend-dot" :class="'is-' + k"></span>
+              <span class="pg-legend-label">{{ statusLabel(String(k)) }}</span>
+              <span class="pg-legend-num">{{ n }}</span>
+            </div>
+            <div class="pg-legend-row is-unsorted">
+              <span class="pg-legend-dot is-unsorted-dot"></span>
+              <span class="pg-legend-label">未分类</span>
+              <span class="pg-legend-num">{{ unsortedCount }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pg-card">
+        <div class="pg-card-head">
+          <h2 class="pg-card-title">会话趋势（近 14 天）</h2>
+          <span class="pg-trend-sum">共 {{ trendTotal }} 个会话</span>
+        </div>
+        <div class="pg-trend">
+          <div v-for="d in sessionTrend" :key="d.day" class="pg-trend-col" :title="`${d.label} · ${d.n} 个会话`">
+            <span class="pg-trend-bar" :style="{ height: trendBar(d.n) }"></span>
+            <span class="pg-trend-label">{{ d.label }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- v1.46.0 核心功能入口：管理端高频页面直达（仪表盘整合诉求） -->
+    <section class="pg-card" aria-label="核心功能入口">
+      <div class="pg-card-head">
+        <h2 class="pg-card-title">核心功能入口</h2>
+      </div>
+      <div class="pg-quick">
+        <router-link v-for="q in quickLinks" :key="q.to" :to="q.to" class="pg-quick-item">
+          <span class="pg-quick-ic"><AppIcon :name="q.icon" :size="15" /></span>
+          <span class="pg-quick-txt">
+            <span class="pg-quick-name">{{ q.name }}</span>
+            <span class="pg-quick-desc">{{ q.desc }}</span>
+          </span>
+        </router-link>
+      </div>
+    </section>
+
+    <!-- v1.46.0 系统状态概览：服务健康 + 运行模式（数据源 /api/health） -->
+    <section class="pg-card pg-status" aria-label="系统状态">
+      <div class="pg-status-item">
+        <span class="pg-status-dot" :class="healthOk ? 'is-ok' : 'is-bad'"></span>
+        <span class="pg-status-label">服务状态</span>
+        <span class="pg-status-value">{{ healthOk ? '正常' : '不可达' }}</span>
+      </div>
+      <div class="pg-status-item">
+        <span class="pg-status-label">运行模式</span>
+        <span class="pg-status-value">{{ healthOk ? (health.offline ? '离线演示' : '在线') : '—' }}</span>
+      </div>
+    </section>
+
     <!-- Token 用量卡（v1.10.0，对齐 WeKnora message_usage / chat-history-stats） -->
     <section class="pg-card" aria-label="Token 用量">
       <div class="pg-card-head">
@@ -101,9 +169,14 @@
 import { computed, onMounted, ref } from 'vue'
 import api from '../../api/client'
 import PageHeader from '../../components/PageHeader.vue'
+import AppIcon from '../../components/AppIcon.vue'
 
 const docs = ref<any[]>([])
+// v1.49.0 会话数据源收敛：总览页不再拉全量会话（limit=500 有截断失真），
+// 趋势/总数走服务端聚合 /stats/session-trend；sessions 仅存最近 5 条用于
+// 「最近会话」卡片
 const sessions = ref<any[]>([])
+const trend = ref<any>({ total: 0, days: [] })
 const users = ref<any[]>([])
 const logs = ref<any[]>([])
 // v1.10.0 Token 用量（admin 全量口径，all=true）
@@ -111,6 +184,20 @@ const usage = ref<any>({
   totals: { turns: 0, with_tokens: 0, total_tokens: 0, avg_duration_ms: 0 },
   by_route: [], by_day: [],
 })
+
+// v1.46.0 仪表盘增强：核心功能入口（复用现有管理端路由）+ 系统状态概览
+const health = ref<any>(null)
+const healthOk = computed(() => !!health.value)
+const quickLinks = [
+  { to: '/admin/docs', icon: 'file-text', name: '文档管理', desc: '上传入库与切块维护' },
+  { to: '/admin/tasks', icon: 'inbox', name: '任务队列', desc: '解析任务进度监控' },
+  { to: '/admin/users', icon: 'users', name: '用户管理', desc: '账号与角色维护' },
+  { to: '/admin/spaces', icon: 'shield-check', name: '空间权限', desc: '知识空间与成员' },
+  { to: '/admin/logs', icon: 'scroll-text', name: '系统日志', desc: '运行日志检索' },
+  { to: '/models', icon: 'cpu', name: '模型管理', desc: '系统默认模型配置' },
+  { to: '/automations', icon: 'zap', name: '自动化', desc: '定时任务与规则' },
+  { to: '/integrations', icon: 'plug', name: '集成中心', desc: 'MCP 与搜索源' },
+]
 
 const usageDays = computed(() => usage.value.by_day.slice(-14))
 const maxDayTokens = computed(() => Math.max(1, ...usageDays.value.map((d: any) => d.total_tokens || 0)))
@@ -125,15 +212,58 @@ function barWidth(n: number) {
 
 const statDocs = computed(() => docs.value.length)
 const statChunks = computed(() => docs.value.reduce((a, d) => a + (d.chunks || 0), 0))
-const statSessions = computed(() => sessions.value.length)
+const statSessions = computed(() => trend.value.total || 0)
 const statUsers = computed(() => users.value.length)
-const statWeek = computed(() => {
-  const weekAgo = Date.now() - 7 * 86400000
-  return sessions.value.filter((s) => (parseTime(s.updated_at)?.getTime() ?? 0) >= weekAgo).length
+
+// ===== v1.48.0 数据可视化 =====
+const STATUS_LABELS: Record<string, string> = {
+  indexed: '已入库', pending: '待处理', indexing: '处理中', failed: '失败',
+}
+function statusLabel(s: string) { return STATUS_LABELS[s] || s }
+
+// 文档状态计数（环图数据源）
+const docStatusSegs = computed<Record<string, number>>(() => {
+  const c: Record<string, number> = { indexed: 0, pending: 0, indexing: 0, failed: 0 }
+  docs.value.forEach((d) => { c[d.status] = (c[d.status] || 0) + 1 })
+  return c
+})
+const unsortedCount = computed(() => docs.value.filter((d) => !d.folder_id).length)
+
+// conic-gradient 环图（按状态占比顺时针铺开；无文档时灰环占位）
+const donutStyle = computed(() => {
+  const colors: Record<string, string> = {
+    indexed: 'var(--zhiku-brand-mid, #4a6df0)',
+    pending: 'var(--zhiku-state-warning, #f59e0b)',
+    indexing: '#8b5cf6',
+    failed: 'var(--zhiku-state-error, #ef4444)',
+  }
+  const total = docs.value.length
+  const entries = Object.entries(docStatusSegs.value).filter(([, n]) => n > 0)
+  if (!total || !entries.length) return 'conic-gradient(var(--zhiku-surface-2) 0 100%)'
+  let acc = 0
+  const stops = entries.map(([k, n]) => {
+    const from = (acc / total) * 360
+    acc += n
+    const to = (acc / total) * 360
+    return `${colors[k]} ${from.toFixed(1)}deg ${to.toFixed(1)}deg`
+  })
+  return `conic-gradient(${stops.join(', ')})`
 })
 
-// 最近 5 条（接口按时间升序返回，取尾部倒序）
-const recentSessions = computed(() => sessions.value.slice(-5).reverse())
+// 会话趋势（近 14 天，按 updated_at 落日）—— v1.49.0 改为服务端聚合
+// （/stats/session-trend，SQL GROUP BY + 零填充），前端只做展示
+const sessionTrend = computed<{ day: string; label: string; n: number }[]>(
+  () => trend.value.days || [])
+const maxTrend = computed(() => Math.max(1, ...sessionTrend.value.map((d) => d.n)))
+const trendTotal = computed(() =>
+  sessionTrend.value.reduce((a: number, d: { n: number }) => a + d.n, 0))
+function trendBar(n: number) { return `${Math.max(2, Math.round((n / maxTrend.value) * 100))}%` }
+// 近 7 天活跃 = 趋势序列最后 7 个桶求和（v1.49.0 前为全量会话前端过滤）
+const statWeek = computed(() =>
+  sessionTrend.value.slice(-7).reduce((a: number, d: { n: number }) => a + d.n, 0))
+
+// 最近 5 条（接口按 pinned + updated_at 倒序返回，取前 5）
+const recentSessions = computed(() => sessions.value.slice(0, 5))
 const recentLogs = computed(() => logs.value.slice(-5).reverse())
 
 function parseTime(v?: string) {
@@ -163,19 +293,25 @@ function fmtClock(v?: string) {
 }
 
 onMounted(async () => {
-  const [d, s, u, l, usageResp] = await Promise.all([
+  // v1.49.0：会话趋势/总数走服务端聚合端点（~200B），会话列表仅取最近 5 条
+  const [d, t, s, u, l, usageResp, healthResp] = await Promise.all([
     api.get('/docs'),
-    api.get('/sessions', { params: { limit: 500 } }),
+    api.get('/stats/session-trend', { params: { days: 14 } }).catch(() => null),
+    api.get('/sessions', { params: { limit: 5 } }),
     api.get('/admin/users'),
     api.get('/admin/logs'),
     // v1.10.0：admin 全量用量（本接口本人/全量双口径，非 admin 传 all 403）
     api.get('/usage/summary', { params: { all: true, days: 30 } }).catch(() => null),
+    // v1.46.0：系统状态概览（服务健康 + 离线模式标识）
+    api.get('/health').catch(() => null),
   ])
   docs.value = d.data
+  if (t) trend.value = t.data
   sessions.value = s.data
   users.value = u.data
   logs.value = l.data
   if (usageResp) usage.value = usageResp.data
+  if (healthResp) health.value = healthResp.data
 })
 </script>
 
@@ -411,4 +547,209 @@ onMounted(async () => {
   border-top: 1px solid var(--zhiku-border);
 }
 .pg-usage-routes:empty { display: none; }
+
+/* ---- v1.48.0 数据图表区 ---- */
+.pg-charts {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 20px;
+  align-items: start;
+}
+.pg-donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 6px 0;
+}
+.pg-donut {
+  flex-shrink: 0;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pg-donut-hole {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--zhiku-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.pg-donut-hole b {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--zhiku-ink);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.pg-donut-hole i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--zhiku-ink-3);
+}
+.pg-donut-warn {
+  font-size: 12px;
+  color: var(--zhiku-state-warning);
+  font-weight: 500;
+}
+.pg-donut-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.pg-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.pg-legend-row.is-zero { opacity: .45; }
+.pg-legend-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--zhiku-surface-2);
+}
+.pg-legend-dot.is-indexed { background: var(--zhiku-brand-mid, #4a6df0); }
+.pg-legend-dot.is-pending { background: var(--zhiku-state-warning, #f59e0b); }
+.pg-legend-dot.is-indexing { background: #8b5cf6; }
+.pg-legend-dot.is-failed { background: var(--zhiku-state-error, #ef4444); }
+.pg-legend-dot.is-unsorted-dot {
+  background: var(--zhiku-surface-2);
+  border: 1px dashed var(--zhiku-ink-3);
+}
+.pg-legend-label { color: var(--zhiku-ink-2); flex: 1; min-width: 0; }
+.pg-legend-num {
+  font-family: var(--zhiku-font-mono);
+  font-size: 12px;
+  color: var(--zhiku-ink);
+  font-variant-numeric: tabular-nums;
+}
+.pg-trend-sum { font-size: 12px; color: var(--zhiku-ink-3); }
+.pg-trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 168px;
+  padding: 10px 4px 0;
+}
+.pg-trend-col {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.pg-trend-bar {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--zhiku-brand-mid);
+  opacity: .85;
+  transition: opacity .15s;
+}
+.pg-trend-col:hover .pg-trend-bar { opacity: 1; }
+.pg-trend-label {
+  flex-shrink: 0;
+  font-family: var(--zhiku-font-mono);
+  font-size: 10px;
+  color: var(--zhiku-ink-3);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ---- v1.46.0 核心功能入口宫格 ---- */
+.pg-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.pg-quick-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-lg);
+  background: var(--zhiku-card);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+.pg-quick-item:hover {
+  border-color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+}
+.pg-quick-ic {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--zhiku-surface-2);
+  color: var(--zhiku-brand-mid);
+}
+.pg-quick-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pg-quick-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--zhiku-ink);
+}
+.pg-quick-desc {
+  font-size: 11px;
+  color: var(--zhiku-ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 860px) {
+  .pg-quick { grid-template-columns: repeat(2, 1fr); }
+  .pg-charts { grid-template-columns: 1fr; }
+}
+
+/* ---- v1.46.0 系统状态概览 ---- */
+.pg-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 48px;
+  padding: 14px 20px;
+}
+.pg-status-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pg-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--zhiku-state-success); /* v1.46.0 状态成功色令牌 */
+}
+.pg-status-dot.is-bad { background: var(--zhiku-state-error); }
+.pg-status-label { font-size: 12px; color: var(--zhiku-ink-3); }
+.pg-status-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--zhiku-ink);
+}
 </style>

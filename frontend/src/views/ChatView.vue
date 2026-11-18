@@ -364,41 +364,47 @@
     <!-- 模型选择弹层（v1.8）：内置默认 + 第三方模型配置列表，选择持久化 -->
     <Teleport to="body">
       <div
-        v-if="modelPop" class="model-pop is-up mp-scroll"
+        v-if="modelPop" class="model-pop is-up mp-fixed"
         :style="{ left: modelPop.x + 'px', top: modelPop.y + 'px' }"
       >
         <div class="mp-head">选择对话模型</div>
-        <button
-          type="button" class="mp-item" :class="{ on: !modelId }"
-          @click="pickModel(null)"
-        >
-          <AppIcon name="zap" :size="13" class="mp-ic" />
-          <span class="mp-name">默认（内置）</span>
-          <span class="mp-meta">{{ builtinMeta }}</span>
-          <AppIcon v-if="!modelId" name="check" :size="13" class="mp-check" />
-        </button>
-        <button
-          v-for="c in modelConfigs" :key="c.id" type="button"
-          class="mp-item" :class="{ on: modelId === String(c.id) }"
-          @click="pickModel(c)"
-        >
-          <AppIcon name="cpu" :size="13" class="mp-ic" />
-          <span class="mp-name">{{ c.name }}</span>
-          <span class="mp-meta">{{ c.model_name }}</span>
-          <AppIcon v-if="modelId === String(c.id)" name="check" :size="13" class="mp-check" />
-        </button>
-        <!-- v1.44.0：空态整块可点 → 直接打开快速添加弹窗（不强制跳模型管理页） -->
-        <div
-          v-if="!modelConfigs.length" class="mp-empty mp-empty-act"
-          @click="openQuickAdd"
-        >
-          暂无第三方配置，点此快速添加
+        <!-- v1.47.0 需求1：「添加模型」入口移出滚动列表，固定渲染在所有模型
+             列表项下方的独立 div 容器（mp-foot）——列表滚动时该区域位置固定 -->
+        <div class="mp-list mp-scroll">
+          <button
+            type="button" class="mp-item" :class="{ on: !modelId }"
+            @click="pickModel(null)"
+          >
+            <AppIcon name="zap" :size="13" class="mp-ic" />
+            <span class="mp-name">默认（内置）</span>
+            <span class="mp-meta">{{ builtinMeta }}</span>
+            <AppIcon v-if="!modelId" name="check" :size="13" class="mp-check" />
+          </button>
+          <button
+            v-for="c in modelConfigs" :key="c.id" type="button"
+            class="mp-item" :class="{ on: modelId === String(c.id) }"
+            @click="pickModel(c)"
+          >
+            <AppIcon name="cpu" :size="13" class="mp-ic" />
+            <span class="mp-name">{{ c.name }}</span>
+            <span class="mp-meta">{{ c.model_name }}</span>
+            <AppIcon v-if="modelId === String(c.id)" name="check" :size="13" class="mp-check" />
+          </button>
+          <!-- v1.44.0：空态整块可点 → 直接打开快速添加弹窗（不强制跳模型管理页） -->
+          <div
+            v-if="!modelConfigs.length" class="mp-empty mp-empty-act"
+            @click="openQuickAdd"
+          >
+            暂无第三方配置，点此快速添加
+          </div>
         </div>
-        <!-- v1.44.0：弹层底部「添加模型」入口（对齐 Trae 参照，样式位同 mp-manage） -->
-        <button type="button" class="mp-manage mp-add" @click="openQuickAdd">
-          <AppIcon name="plus" :size="12" />
-          添加模型
-        </button>
+        <!-- v1.47.0：列表下方固定 footer（不随列表滚动），承载「添加模型」入口 -->
+        <div class="mp-foot">
+          <button type="button" class="mp-manage mp-add" @click="openQuickAdd">
+            <AppIcon name="plus" :size="12" />
+            添加模型
+          </button>
+        </div>
       </div>
     </Teleport>
 
@@ -883,7 +889,7 @@ async function toggleParamPop(e: MouseEvent) {
 interface MentionDoc { source: string; name: string }
 const mentionDocs = ref<MentionDoc[]>([])     // 已选
 const mentionDocsAll = ref<MentionDoc[]>([])  // 候选全集
-// v1.18 对话 KB 多选（chat kb_ids；employee 403 时隐藏选择区）
+// v1.18 对话 KB 多选（chat kb_ids；v1.47.2 起 GET /kbs 全员可读，员工也可按库限定）
 const kbOptions = ref<any[]>([])
 const selectedKbIds = ref<Set<number>>(new Set())
 
@@ -892,7 +898,9 @@ async function loadKbOptions() {
     const { data } = await api.get('/kbs', { params: { enabled: 1 } })
     kbOptions.value = data || []
   } catch {
-    kbOptions.value = []  // 非 admin：隐藏 KB 区（kb_ids 不下发 = 全部库）
+    // v1.47.2：GET /kbs 已开放给全部登录用户（员工也能按库限定检索）；
+    // 仅接口异常时兜底空态（不隐藏 KB 区，避免员工误以为功能不存在）
+    kbOptions.value = []
   }
 }
 
@@ -1956,6 +1964,22 @@ watch(
 }
 /* 向上展开变体（v1.8 收口）：输入卡贴近视口底部，弹层从按钮上缘向上翻出 */
 .model-pop.is-up { transform: translateY(-100%); }
+/* v1.44.1：模型弹层结构收口——头部与底部「添加模型」固定，仅列表区滚动 */
+.model-pop.mp-fixed {
+  max-height: min(320px, 42vh);
+  overflow: visible;
+}
+.model-pop.mp-fixed .mp-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.model-pop.mp-fixed::-webkit-scrollbar { width: 6px; }
+.model-pop.mp-fixed .mp-list::-webkit-scrollbar { width: 6px; }
+.model-pop.mp-fixed .mp-list::-webkit-scrollbar-thumb {
+  background: var(--zhiku-border); border-radius: 3px;
+}
 /* 列表型弹层限高（v1.43.0）：模型/智能体条目多时内部滚动，避免整屏遮挡 */
 .model-pop.mp-scroll {
   max-height: min(320px, 42vh);
@@ -2048,9 +2072,18 @@ watch(
   text-decoration: none;
 }
 .mp-manage:hover { filter: brightness(0.95); }
-/* v1.44.0 添加模型入口：复用 mp-manage 形态，占满弹层宽度 */
+/* v1.47.0 需求1：模型弹层 footer——固定渲染在所有列表项下方的独立容器，
+   不随 mp-list 滚动（列表内部滚动时该区域位置恒定） */
+.mp-foot {
+  flex-shrink: 0;
+  margin: 2px 6px 6px;
+  border-top: 1px solid var(--zhiku-border);
+}
+/* v1.44.0 添加模型入口：复用 mp-manage 形态，占满弹层宽度；
+   v1.47.0 移入 mp-foot 后去掉自带 margin / border-top（容器已带） */
 .mp-add {
-  width: calc(100% - 12px);
+  width: 100%;
+  margin: 0; border-top: none;
   border: none; background: transparent;
   font-family: inherit; cursor: pointer;
 }

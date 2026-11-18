@@ -17,8 +17,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
-from eval.completeness import (block_coverage, coverage_rate, required_blocks,
-                               usable_block_coverage)
+from eval.completeness import block_coverage, coverage_rate, required_blocks, usable_block_coverage
 from eval.dataset import EvalItem
 from guard.refuse import should_refuse_multi
 from obs import timing as obs_timing
@@ -103,7 +102,7 @@ def _judge(item: EvalItem, collection, config, hybrid_ctx) -> dict:
                     scored, metric, threshold = scored_x, metric_x, thr_x
                     refused, refuse_signal = False, signal_x
                     max_score = max((s for _, s in scored), default=0.0)
-        except Exception:  # noqa: BLE001 —— 增强路径失败按基础检索判定
+        except Exception:  # noqa: BLE001, S110 —— 增强路径失败按基础检索判定
             pass
         finally:
             if _tr is not None:

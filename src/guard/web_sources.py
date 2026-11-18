@@ -42,18 +42,18 @@ _ERROR_TITLE_RE = re.compile(
     r"error\s+page|"
     r"页面不存在|页面未找到|找不到(该)?页面|网页不存在|访问的页面不存在|"
     r"错误页|页面走丢|エラーページ)",
-    re.I,
+    re.IGNORECASE,
 )
 # 教程/科普类标题即使含 404 也不应被当成错误页
 _TUTORIAL_HINTS = re.compile(
     r"(教程|详解|原理|指南|排查|如何处理|状态码|how\s+to|guide|tutorial|"
     r"explain|troubleshoot|understand)",
-    re.I,
+    re.IGNORECASE,
 )
 # 正文兜底：仅看前 200 字符，且要求完整错误短语
 _ERROR_CONTENT_RE = re.compile(
     r"(404\s+not\s+found|page\s+not\s+found|页面不存在|页面未找到|找不到该页面)",
-    re.I,
+    re.IGNORECASE,
 )
 
 _UA = (
@@ -84,7 +84,7 @@ def is_blocked_domain(url: str, blocked_domains: str) -> bool:
 _STRONG_ERROR_RE = re.compile(
     r"(not\s*found|gone|页面不存在|页面未找到|找不到(该)?页面|网页不存在|"
     r"访问的页面不存在|错误页|页面走丢)",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -95,15 +95,13 @@ def looks_like_error_page(title: str, content: str = "") -> bool:
     或标题很短（错误页标题通常很短，如「404 Error Page」）。
     """
     t = (title or "").strip()
-    if t and _ERROR_TITLE_RE.search(t) and not _TUTORIAL_HINTS.search(t):
-        if _STRONG_ERROR_RE.search(t) or re.match(
-            r"[\W_]*(404|410|error|页面|网页|访问)", t, re.I
-        ):
-            return True
-    head = (content or "")[:200]
-    if head and _ERROR_CONTENT_RE.search(head) and not _TUTORIAL_HINTS.search(head[:80]):
+    if (t and _ERROR_TITLE_RE.search(t) and not _TUTORIAL_HINTS.search(t)
+            and (_STRONG_ERROR_RE.search(t) or re.match(
+                r"[\W_]*(404|410|error|页面|网页|访问)", t, re.IGNORECASE))):
         return True
-    return False
+    head = (content or "")[:200]
+    return bool(head and _ERROR_CONTENT_RE.search(head)
+                and not _TUTORIAL_HINTS.search(head[:80]))
 
 
 def check_url_status(url: str, timeout: float = 2.0) -> int | None:

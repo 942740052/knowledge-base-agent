@@ -13,9 +13,7 @@ from auth import visible_sources
 from config import get_embedder
 from db import init_db
 from document.indexer import get_collection
-from guard.refuse import distance_to_similarity
 from utils.logger import get_logger
-from retrieval.retriever import search_with_score
 
 router = APIRouter()
 
@@ -50,9 +48,9 @@ def search(body: SearchBody, user: dict = Depends(get_current_user)):
         try:
             collections.append(get_collection(
                 kb["collection_name"], cfg.persist_dir_abs, get_embedder(cfg)))
-        except Exception as e:  # noqa: BLE001 —— 单库不可达跳过
+        except Exception:
             # v1.39.1：ERROR + 堆栈留痕，不再静默降级。
-            logger.error("知识库「%s」向量库不可达，跳过：%s", kb["name"], e, exc_info=True)
+            logger.exception("知识库「%s」向量库不可达，跳过", kb["name"])
     if not collections:
         try:
             collections = [get_collection(

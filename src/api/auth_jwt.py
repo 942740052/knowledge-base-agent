@@ -4,22 +4,23 @@
 前端存 localStorage，每次请求经 `Authorization: Bearer <token>` 头携带，
 deps.get_current_user 调 verify_token 校验还原登录态（过期 / 篡改自动 401）。
 
-密钥：环境变量 `JWT_SECRET`（生产必须配置，不入 Git）；缺省使用开发默认值，
-保证无 .env 的离线自检 / 本地体验可跑。
+密钥：环境变量 `JWT_SECRET`（生产必须配置，不入 Git）；开发默认值仅
+供离线自检 / 本地体验——在线模式启动期由 config.validate_config 强制
+要求 JWT_SECRET（v1.50.1 安全专项），缺失即启动失败，不再静默回退。
 """
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
 JWT_ALG = "HS256"          # 签名算法
 TOKEN_TTL_HOURS = 24       # 令牌有效期（小时）
-DEFAULT_SECRET = "zhiku-jwt-dev-secret-0123456789abcdef"  # 32 字节；开发默认值（生产必须配置 JWT_SECRET）
+DEFAULT_SECRET = "zhiku-jwt-dev-secret-0123456789abcdef"  # 32 字节；仅离线自检兜底（在线模式启动校验强制 JWT_SECRET）
 
 
 def _secret(secret: str | None) -> str:
-    """解析签名密钥：显式传参 > 环境变量 JWT_SECRET > 开发默认值。"""
+    """解析签名密钥：显式传参 > 环境变量 JWT_SECRET > 离线自检默认值。"""
     return secret or os.getenv("JWT_SECRET") or DEFAULT_SECRET
 
 
@@ -33,7 +34,7 @@ def create_token(user: dict, secret: str | None = None) -> str:
     Returns:
         可 URL 安全的 JWT 字符串。
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": str(user["id"]),       # subject：用户 ID
         "username": user["username"],

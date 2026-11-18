@@ -291,7 +291,7 @@ def run_set(eval_set_id: int, body: RunBody | None = None,
         report = run_eval(items, collection, cfg)
     except HTTPException:
         raise
-    except Exception as exc:  # 向量库缺失 / 检索异常 → 400，避免裸 500
+    except Exception as exc:  # noqa: BLE001 —— 统一降级为 400，避免裸 500
         logger.warning("评测执行失败：%s", exc)
         raise HTTPException(400, f"评测执行失败：{exc}")
     logger.info("评测触发：id=%s kb=%s total=%d", eval_set_id, collection_name,

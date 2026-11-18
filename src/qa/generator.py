@@ -9,7 +9,7 @@
 本函数只负责把消息流式喂给模型。
 """
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from langchain_core.messages import BaseMessage
 
@@ -61,8 +61,7 @@ def stream_answer_safe(model, messages: list[BaseMessage], retries: int = 1) -> 
     for attempt in range(retries + 1):
         parts: list[str] = []
         try:
-            for chunk in stream_answer(model, messages):
-                parts.append(chunk)
+            parts.extend(stream_answer(model, messages))
         except Exception as e:  # noqa: BLE001 —— 生成中断降级，不向上抛
             # 统一 get_logger（v0.4.7，FR-037）：_init_logs 已补挂文件 handler，
             # 降级 WARN 落 logs/run.log 可追踪（原生 getLogger 只进控制台）

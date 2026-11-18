@@ -6,9 +6,10 @@ LLM 输出 Markdown 百科页面，其中 [[页面标题]] 语法关联既有页
 单页失败落 failed 可重试——不引入后台 worker（简化决策见迭代计划 §七）。
 """
 
-from utils.logger import get_logger
 from qa.generator import generate_answer
+from utils.logger import get_logger
 from wiki.prompt import build_wiki_messages
+
 logger = get_logger("wiki.generator")
 
 # 单文档切片注入上限：每文档最多 4000 字、总量 8000 字（防 prompt 爆炸）

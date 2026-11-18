@@ -109,8 +109,8 @@ const router = createRouter({
   ],
 })
 
-// 管理台默认落地页（v1.29.0）：文档管理是知识入库运维的起点，管理动作最先落在这里
-export const ADMIN_HOME = '/admin/docs'
+// 管理台默认落地页（v1.29.0；v1.48.0 改为管理总览——核心指标图表是管理动作的起点）
+export const ADMIN_HOME = '/admin/dashboard'
 
 // 路由守卫：未登录 → /login；admin 页面对非 admin 拦截；
 // v1.29.0 员工侧页面对管理员显式拦截（不只靠菜单隐藏），直敲 URL 也会被重定向

@@ -30,6 +30,7 @@ State.messages 经 add_messages reducer 增量累积历史（FR-012 消费，
 
 import re
 import sqlite3
+import threading
 import time
 from typing import Annotated, TypedDict
 
@@ -64,12 +65,23 @@ from db import (
     save_qa_record,
 )
 from document.indexer import get_collection
-from guard.citation import (citation_details, extract_source, number_docs,
-                            prune_low_score, web_citations)
-from guard.clarify import (CLARIFY_ROUTE, append_clarify_note,
-                           build_clarify_question, detect_clarify,
-                           is_instruction_question, parse_slot_whitelist,
-                           polish_clarify_question)
+from document.structured_splitter import expand_to_parent
+from guard.citation import (
+    citation_details,
+    extract_source,
+    number_docs,
+    prune_low_score,
+    web_citations,
+)
+from guard.clarify import (
+    CLARIFY_ROUTE,
+    append_clarify_note,
+    build_clarify_question,
+    detect_clarify,
+    is_instruction_question,
+    parse_slot_whitelist,
+    polish_clarify_question,
+)
 from guard.refuse import (
     ANSWERABILITY_MESSAGE,
     INTERNAL_ORG_MESSAGE,
@@ -82,17 +94,19 @@ from guard.refuse import (
 )
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from obs import timing as obs_timing
-from qa.generator import stream_answer_safe
 from qa.answerability import is_high_confidence_answerable, judge_answerability
-from document.structured_splitter import expand_to_parent
+from qa.generator import stream_answer_safe
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.query_expand import expand_and_retrieve
 from qa.rewrite import rewrite_query
-from retrieval.hybrid import (build_hybrid_ctx, build_hybrid_ctx_multi,
-                              hybrid_retrieve)
+from retrieval.hybrid import build_hybrid_ctx, build_hybrid_ctx_multi, hybrid_retrieve
 from utils.logger import get_logger
 
 logger = get_logger("agent.graph")
+
+# v1.50.0：SqliteSaver 连接进程内复用缓存（key = db_path）
+_SAVERS: dict[str, SqliteSaver] = {}
+_SAVER_LOCK = threading.Lock()
 
 # 闲聊关键词（意图分类第二优先级，工具意图之后；命中即走 casual）
 _CASUAL_PATTERNS = [
@@ -296,7 +310,8 @@ def build_graph(config: Config, user: dict | None = None,
     """
     from auth import visible_sources
     from config import get_chat_model, get_embedder
-    from db import get_kb, init_db as _init_db, list_kbs
+    from db import init_db as _init_db
+    from db import list_kbs
 
     # v1.17：注册表读取前幂等建表（老测试临时库未先 init_db——时序兜底）
     _init_db(config.db_path_abs)
@@ -313,13 +328,10 @@ def build_graph(config: Config, user: dict | None = None,
         try:
             collections.append(get_collection(
                 kb["collection_name"], config.persist_dir_abs, embedder))
-        except Exception as e:  # noqa: BLE001 —— 单库不可达跳过（FR-026）
+        except Exception:
             # v1.39.1：不再静默降级——ERROR + 堆栈留痕，便于发现初始化失败
             # 被误当成「库不存在」。首次构造已由 indexer.chroma_init_guard 串行化。
-            logger.error(
-                "知识库「%s」向量库不可达，跳过（FR-026 降级）：%s",
-                kb["name"], e, exc_info=True,
-            )
+            logger.exception("知识库「%s」向量库不可达，跳过（FR-026 降级）", kb["name"])
     if not collections:
         collection = get_collection(
             config.collection_name, config.persist_dir_abs, embedder
@@ -348,9 +360,17 @@ def build_graph(config: Config, user: dict | None = None,
                 }
         except Exception as e:  # noqa: BLE001 —— 注册表读失败按无 FAQ 处理
             logger.warning("FAQ 优先源表读取失败（跳过加权）：%s", e)
-    checkpointer = SqliteSaver(
-        sqlite3.connect(config.db_path_abs, check_same_thread=False)
-    )
+    # v1.50.0（上线前评审修复，高危）：SqliteSaver 连接按 db_path 进程内
+    # 复用——原实现每请求新建 sqlite3.connect 且从不关闭，长期运行会句柄/
+    # 内存泄漏。SqliteSaver 内部以 threading.Lock 串行化检查点读写，
+    # 单连接跨请求复用安全；测试用临时库各自独立 key，互不影响。
+    with _SAVER_LOCK:
+        checkpointer = _SAVERS.get(config.db_path_abs)
+        if checkpointer is None:
+            checkpointer = SqliteSaver(
+                sqlite3.connect(config.db_path_abs, check_same_thread=False)
+            )
+            _SAVERS[config.db_path_abs] = checkpointer
     # 业务表（session / qa_record 等）首次构建时幂等建表（LLD §1.8）
     # db_path 预先取好：audit_node 参数名须为 config（LangGraph 按参数名
     # 注入 RunnableConfig），会遮蔽外层 Config 对象，故节点内只可用 db_path
@@ -1000,7 +1020,7 @@ def build_graph(config: Config, user: dict | None = None,
         # v1.19.4：从检索结果解析结构化来源（标题 + URL），供审计落库 →
         # 产物聚合（网页类）。web_search 输出格式："N. 标题（URL）\n   内容"
         web_sources: list[dict] = []
-        for m in re.finditer(r"^\s*\d+\.\s*(.+?)（(https?://[^）]+)）", result, re.M):
+        for m in re.finditer(r"^\s*\d+\.\s*(.+?)（(https?://[^）]+)）", result, re.MULTILINE):
             web_sources.append({"source": m.group(2).strip(), "section": m.group(1).strip()[:80]})
         messages = [SystemMessage(content=_sys(_WEB_SYSTEM))]
         if agent_prompt:

@@ -11,11 +11,11 @@ SRC = Path(__file__).resolve().parent.parent  # api/ 的父目录 = src/
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fastapi import Depends, HTTPException  # noqa: E402
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer  # noqa: E402
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from config import load_config as _load_config  # noqa: E402
-from api.auth_jwt import verify_token  # noqa: E402
+from api.auth_jwt import verify_token
+from config import load_config as _load_config
 
 _security = HTTPBearer(auto_error=False)
 

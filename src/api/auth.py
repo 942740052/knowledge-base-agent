@@ -7,8 +7,8 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.deps import get_cfg
 from api.auth_jwt import create_token
+from api.deps import get_cfg
 
 router = APIRouter()
 

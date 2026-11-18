@@ -14,14 +14,14 @@ from api.deps import get_cfg, get_current_user
 from db import (
     SESSION_TITLE_LEN,
     delete_session,
-    rename_session,
-    set_session_pinned,
-    set_qa_feedback,
     fork_session,
     get_history,
     get_session_user,
     list_sessions,
+    rename_session,
     search_qa_records,
+    set_qa_feedback,
+    set_session_pinned,
     strip_pin,
 )
 

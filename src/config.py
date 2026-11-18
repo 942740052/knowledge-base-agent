@@ -391,6 +391,11 @@ def validate_config(cfg: Config, require_keys: bool = True) -> None:
             errors.append("DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）")
         if not (cfg.siliconflow_api_key or "").strip():
             errors.append("SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）")
+        # v1.50.1（上线前安全专项，高危）：在线模式强制独立 JWT_SECRET——
+        # 缺省回退到源码内开发默认值时，任何拿到源码者可伪造 admin JWT，
+        # 属接管级风险；离线自检（offline=True）不受影响。
+        if not (os.getenv("JWT_SECRET") or "").strip():
+            errors.append("JWT_SECRET 未配置（在线模式登录令牌签名必需，禁止使用默认密钥）")
 
     if cfg.retrieval_mode not in ("hybrid", "vector"):
         errors.append(
@@ -496,24 +501,54 @@ def build_chat_model_from_config(cfg: Config, row: dict,
     """按 model_config 行构建对话模型（v1.8 StageA）。
 
     row：db.get_model_config 返回的完整行（含 api_key，服务端内部使用）。
-    离线模式下忽略行配置返回离线假模型（自检链路不受第三方配置影响）；
-    在线模式按行构建 OpenAI 兼容 ChatOpenAI（provider 目前仅此一种）。
+    离线模式下忽略行配置返回离线假模型（自检链路不受第三方配置影响）。
     overrides（v1.8.2）：智能体级采样参数优先于行内 temperature。
+
+    v1.47.0 协议分发（与 /model-configs/test 同口径）：
+    - openai-chat（默认）：OpenAI Chat Completions —— ChatOpenAI；
+    - openai-responses：OpenAI Responses API —— ChatOpenAI + use_responses_api；
+    - anthropic：Anthropic Messages —— ChatAnthropic（base_url 归一去 /v1）。
+    未知 / 缺失 api_format 回落 openai-chat（老数据兼容）。
     """
     if cfg.offline:
         from utils.offline import OfflineChatModel
         return OfflineChatModel()
-    from langchain_openai import ChatOpenAI
     ov = overrides or {}
     row_temp = row["temperature"] if row.get("temperature") is not None \
         else cfg.chat_temperature
+    sampling = _sampling_kwargs(
+        ov.get("temperature", row_temp),
+        ov.get("top_p"), ov.get("max_tokens"),
+    )
+    api_format = (row.get("api_format") or "openai-chat").strip()
+    if api_format == "openai-responses":
+        from langchain_openai import ChatOpenAI
+        return ChatOpenAI(
+            model=row["model_name"],
+            api_key=row.get("api_key") or "EMPTY",
+            base_url=row["base_url"],
+            streaming=True,
+            use_responses_api=True,
+            **sampling,
+        )
+    if api_format == "anthropic":
+        from langchain_anthropic import ChatAnthropic
+        base = (row["base_url"] or "").rstrip("/")
+        # SDK 自动拼 /v1/messages，用户填到 /v1 时去掉
+        base = base.removesuffix("/v1")
+        return ChatAnthropic(
+            model=row["model_name"],
+            api_key=row.get("api_key") or "EMPTY",
+            base_url=base,
+            streaming=True,
+            max_tokens=sampling.pop("max_tokens", None) or 2048,
+            **sampling,
+        )
+    from langchain_openai import ChatOpenAI
     return ChatOpenAI(
         model=row["model_name"],
         api_key=row.get("api_key") or "EMPTY",
         base_url=row["base_url"],
         streaming=True,
-        **_sampling_kwargs(
-            ov.get("temperature", row_temp),
-            ov.get("top_p"), ov.get("max_tokens"),
-        ),
+        **sampling,
     )

@@ -18,7 +18,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFi
 
 from api.deps import get_cfg, require_admin
 from api.docs import _enrich_doc_meta, _now, _source_key, _split_and_add, _sync_chunks
-from config import get_embedder
 from db import (
     create_task,
     finish_task,
@@ -26,7 +25,6 @@ from db import (
     list_doc_meta,
     upsert_doc_meta,
 )
-from document.indexer import list_sources
 from document.loader import resolve_source
 from document.visibility import publish_on_ingest
 
@@ -153,7 +151,7 @@ def upload_to_space(key: str, file: UploadFile, background: BackgroundTasks,
         _sync_chunks(cfg, chunks)
         upsert_doc_meta(cfg.db_path_abs, key_name, "indexed", chunk_count=len(chunks))
         finish_task(cfg.db_path_abs, task_id, "done", stages)
-    except Exception as e:  # noqa: BLE001 —— 失败落元数据与任务后原样抛出
+    except Exception as e:
         upsert_doc_meta(cfg.db_path_abs, key_name, "failed", error=str(e))
         finish_task(cfg.db_path_abs, task_id, "failed", stages, error=str(e))
         raise

@@ -136,7 +136,12 @@ class TestKbApi:
         except ValueError:
             pass
         emp = client.post("/api/auth/login", json={"username": "emp17", "password": "pw123456"}).json()["token"]
-        assert client.get("/api/kbs", headers={"Authorization": f"Bearer {emp}"}).status_code == 403
+        # v1.47.2：GET 只读列表开放给登录用户（对话页 @ 限定知识库数据源）；
+        # 写操作（POST/PUT/DELETE）仍 require_admin
+        emp_headers = {"Authorization": f"Bearer {emp}"}
+        assert client.get("/api/kbs", headers=emp_headers).status_code == 200
+        assert client.post("/api/kbs", json={
+            "name": "x", "collection_name": "kb_emp"}, headers=emp_headers).status_code == 403
         # 默认种子在列
         rows = client.get("/api/kbs", headers=headers).json()
         assert any(r["collection_name"] == "kb_collection" for r in rows)

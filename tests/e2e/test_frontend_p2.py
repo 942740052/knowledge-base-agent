@@ -4,7 +4,8 @@
 1. v1.14 / v1.15：设计令牌、登录页、欢迎态、知识库页、智能体页、Onboarding；
 2. v1.18.4：侧栏收起与拖拽展开（真实渲染，非源码断言）；
 3. v1.19.0：3D Trae 办公室路由、HUD 与机柜简介卡（真实 canvas 拾取）；
-4. v1.19.3：工具箱归位、员工端不请求 /api/kbs、会话草稿、产物页签。
+4. v1.19.3：工具箱归位、会话草稿、产物页签（v1.47.2 起 GET /api/kbs 全员可读，
+   原「员工端不请求 /api/kbs」断言移除）。
 
 前置：后端 127.0.0.1:8000（在线库，不带 --reload）+ 前端 127.0.0.1:5173（Vite dev）。
 运行：tests/e2e/run_e2e.ps1；证据落在 tests/e2e/artifacts/。
@@ -459,21 +460,20 @@ def test_toolbox_admin_placement_and_tabs(page):
     page.wait_for_selector("text=新建评测集")
 
 
-def test_employee_toolbox_redirect_and_no_kbs_request(page):
-    """前置：员工；断言 /toolbox 被守卫重定向、管理区导航不可见、全程不请求 /api/kbs。"""
+def test_employee_toolbox_redirect(page):
+    """前置：员工；断言 /toolbox 被守卫重定向、管理区导航不可见。
+    v1.47.2 注：GET /api/kbs 已全员可读（对话页 @ 限定知识库数据源），
+    原「员工端不请求 /api/kbs」断言随之移除。"""
     login(page, "emp")
     assert page.locator(".zk-navgroup-admin").count() == 0
     emp_labels = [s.strip() for s in page.locator(".zk-nav-label").all_inner_texts()]
     assert "工具箱" not in emp_labels
 
-    requests = []
-    page.on("request", lambda req: requests.append(req.url) if "/api/kbs" in req.url else None)
     page.goto("/toolbox")
     page.wait_for_timeout(1500)
 
     assert page.evaluate("() => location.pathname") == "/"
     assert page.locator(".tbv-root").count() == 0
-    assert requests == [], f"员工端出现 /api/kbs 请求：{requests}"
 
     # 员工端常规问答页正常渲染（未被重定向破坏）
     assert page.locator(".zk-sidebar").is_visible()

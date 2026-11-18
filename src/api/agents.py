@@ -21,8 +21,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from api.deps import get_cfg, get_current_user, require_admin
-from db import (create_agent, delete_agent, get_agent, get_model_config, init_db,
-                list_agents, seed_builtin_agents, update_agent)
+from db import (
+    create_agent,
+    delete_agent,
+    get_agent,
+    get_model_config,
+    init_db,
+    list_agents,
+    seed_builtin_agents,
+    update_agent,
+)
 
 router = APIRouter()
 

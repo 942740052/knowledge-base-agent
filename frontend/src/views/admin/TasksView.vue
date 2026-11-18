@@ -75,7 +75,8 @@ onMounted(load)
 
 <style scoped>
 .tasks-page {
-  max-width: 900px;
+  /* v1.48.0：与其他管理页统一 1120px 内容宽度 */
+  max-width: 1120px;
   margin: 0 auto;
   width: 100%;
   padding: 0 28px 28px;
