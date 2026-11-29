@@ -18,7 +18,9 @@
 ┌─────────────────────────────────────────────┐
 │  前端展示层（Vue 3 SPA）                       │  登录 / 问答 / 会话 / 管理端视图（HTTP/JSON + SSE）
 ├─────────────────────────────────────────────┤
-│  API 服务层（FastAPI 网关）                    │  路由 / 鉴权（JWT Authorization 头）/ SSE 流式 / CORS
+│  接入层网关（nginx，:8080，v1.51.0）           │  两级限流 / 真实转发头 / SSE 免缓冲 / 访问日志 / TLS 终结位
+├─────────────────────────────────────────────┤
+│  API 服务层（FastAPI 网关，:8000）             │  路由 / 鉴权（JWT Authorization 头）/ SSE 流式 / CORS / 缓存头 / SPA 托管
 ├─────────────────────────────────────────────┤
 │  编排层（Agent 编排）                          │  LangGraph 意图路由 / 多轮记忆 / 工具调用
 ├─────────────────────────────────────────────┤
@@ -29,9 +31,12 @@
 ```
 
 > **形态说明**：演进前曾为 Streamlit SSR 单进程形态（v0.8.0 前，已废弃）；当前唯一 Web 形态为 **FastAPI :8000 + Vue 3 SPA**（v1.2 起 `src/web/` 已删除），业务内核（编排/检索/存储层）与表示层完全解耦。
+>
+> **✅ v1.51.0 两级网关**：新增接入层 nginx 网关（`docker/nginx.conf` + `docker-compose.yml` 双容器，宿主 :8080 → 内网 app :8000）——限流（auth 5r/m + api 20r/s，超限 429）、SSE 免缓冲（`location = /api/chat`）、真实转发头（X-Real-IP / X-Forwarded-*）、访问日志与 TLS 终结位；应用层网关（JWT/CORS/缓存头/SPA 托管）仍在 FastAPI 内不变。直连开发模式（`scripts/start-local.ps1`）不经 nginx，端口 8000 直跑不受影响。
 
+- **接入层网关（v1.51.0）**：nginx 容器——接入层限流、SSE 免缓冲、转发头透传、访问日志聚合、TLS 终结位（上云时启用）
 - **前端展示层**：Vue 3 SPA（Vite + Element Plus），承载登录/问答/会话/管理端视图，通过 HTTP/JSON + SSE 与 API 服务交互，JWT 令牌经 `Authorization` 头携带（演进后）
-- **API 服务层**：FastAPI 网关——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
+- **API 服务层**：FastAPI 应用层网关——路由分发、JWT 鉴权中间件（`Depends(get_current_user)`）、SSE 流式问答、CORS 与静态托管
 - **编排层**：LangGraph 组织流程——意图分类 → 路由 → 生成/拒答，多轮记忆与工具调用
 - **检索层**：向量化、相似度检索、拒答阈值判定、引用编号
 - **存储层**：向量库（Chroma）+ 关系库（SQLite：用户/会话/审计/LangGraph 检查点）+ 原始文档

@@ -11,14 +11,14 @@
 | A3 | **JWT_SECRET** | 生产 `.env` 必须配置随机长串。v1.50.1 起在线模式启动即强校验，缺失直接起不来（本机体检时已实际踩过一次：冷启动第一轮全挂） | `src/config.py` L394-398 |
 | A4 | **API 密钥** | `DEEPSEEK_API_KEY` / `SILICONFLOW_API_KEY` 必需；`TAVILY_API_KEY` 可选（不填则联网兜底不可用，混合智能体降级走通用兜底） | `.env.example` |
 | A5 | **环境变量优先级** | 系统环境变量 > `.env`（FR-034）。云平台上若已注入同名变量，`.env` 中的值不生效——排查配置问题时先查这一条 | `.env.example` 头部说明 |
-| A6 | **前端构建** | `cd frontend && npm install && npm run build` → `frontend/dist`，FastAPI 同源托管，云上无需单独起 Nginx 托前端（反代仍可加） | README 快速开始 |
+| A6 | **前端构建** | `cd frontend && npm install && npm run build` → `frontend/dist`，FastAPI 同源托管（v1.51.0 网关模式下由 nginx :8080 反代到 app :8000 托管，仍无需单独起前端服务器） | README 快速开始 |
 
 ## B. 部署时
 
 | # | 事项 | 具体操作 | 依据 |
 |---|------|---------|------|
 | B1 | 运行时 | Python 3.11+，`pip install -r requirements.txt`，用 venv 隔离 | README |
-| B2 | **启动方式** | `uvicorn src.api.app:app --port 8000`。⚠️ `scripts/start-local.ps1` 是 Windows 专用，Linux 云机用 systemd unit 托管 uvicorn（`Restart=always`），不要照搬本机启动脚本 | README / scripts/ |
+| B2 | **启动方式** | `uvicorn src.api.app:app --port 8000`（直连模式，systemd 托管）；**v1.51.0 网关模式**：`docker compose up -d --build` 双容器（gateway nginx :8080 → app :8000，仅 8080 对外）。⚠️ `scripts/start-local.ps1` 是 Windows 专用，Linux 云机不要照搬 | README / scripts/ / 部署规范 §8 |
 | B3 | **worker 数** | 起始 1 worker。实测：单 worker 8 并发起 TTFT p95 +55%，16 并发吞吐不再增长（瓶颈 = 上游 LLM 排队 + GIL）；多 worker 内存 +354 MB/worker（未在本机验证）。加 worker 前先在云上重跑压测，不要直接开 4 | README 已知边界 #9 |
 | B4 | **数据迁移** | 随代码迁移的运行数据：`app.db`（会话/审计/检查点）、`chroma_db/`（向量库）、`data/`（语料+评测集）、`logs/` 可不迁。⚠️ chroma_db 与 app.db 必须成套迁移，半套会导致检索空转 | 架构-存储层 |
 | B5 | **auto_vacuum 重建** | 库文件 header 里的 `auto_vacuum=INCREMENTAL` 开关不随 `.env` 走——换机器/换库必须重新执行 `scripts/db_maintenance.py --enable-auto-vacuum`（脚本已内置紧跟 VACUUM） | `.env.example` app_db 增长治理段 |

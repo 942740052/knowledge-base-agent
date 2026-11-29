@@ -38,4 +38,4 @@ EXPOSE 8000
 
 ENTRYPOINT ["/entrypoint.sh"]
 # 单 worker 起步（README 已知边界 #9：加 worker 前先在目标机重跑压测）
-CMD ["python", "-m", "uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+CMD ["python", "-m", "uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]
