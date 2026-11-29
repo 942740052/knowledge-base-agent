@@ -1,7 +1,7 @@
 # 概要设计说明书（HLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.3（对齐项目 v1.42.0：v1.2 已移除 web(Streamlit) 模块、补 obs/automation/wiki 模块与 JWT 归一口径；**本次只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**——v1.41.0 发布授权收敛到 `document/visibility.py` 唯一写入点，v1.42.0 评测双口径在 `eval/metrics.py` 并列产出，模块边界无变化）
+> 版本：v1.4（对齐项目 v1.52.0：模块边界含 obs / automation / wiki / mcp。历史差异见 CHANGELOG.md 与 TodoList 版本记录）
 > 状态：撰写中（待评审）
 > 前置：系统架构说明书-architecture.md
 > 后置：详细设计说明书-lld.md

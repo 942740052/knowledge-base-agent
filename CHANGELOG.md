@@ -6,6 +6,18 @@
 > - [README.md](README.md) 只放**当前状态**；历史版本全部放这里，两边互相链接。
 > - 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [v1.53.0] - 2026-11-30
+
+### 修复
+
+- **MCP-only 工具集永远进不了 tools 路由**（FR-022 × FR-025 缺口，外接官方 filesystem MCP server 实测发现）：MCP 工具经 langchain-mcp-adapters 动态装载、不在 `TOOL_REGISTRY`，`is_tool_intent` 按「工具名 ∈ 工具集」匹配 `_TOOL_PATTERNS` 时恒 False——MCP-only 智能体问「列出 data 目录的文件」落入知识库检索 → 可答性拒答，MCP 链路形同虚设。修复（`src/agent/tools.py`）：工具集含非注册表工具时追加 `_MCP_TOOL_PATTERNS` 通用动作正则（文件/目录操作、读取/查找、网页/发送/转换/执行三类，IGNORECASE）判定，问句含「知识库/文档/资料/检索」主体词时反例保护不误路由。本地工具 pattern 优先、tools=None 全量语义、纯规则判定哲学（无 LLM 开销）、`select_tool_by_rule` 离线降级全部不变。
+
+### 测试与文档
+
+- `tests/test_mcp_route_v153.py` 新增 9 passed（MCP-only 意图命中 / 知识库反例保护 / 混合与纯本地工具集回归 / None 与空集边界）；全量 **577 passed / 29 skipped**；ruff 无告警。
+- 实调取证：MCP-only 智能体问「列出 data 目录里的文件」→ route=tools，`list_directory` 真实执行返回目录清单。
+- 文档联动：LLD §22、测试用例说明书 §68（TC-070）、功能规格 §28、TodoList。
+
 ## [v1.52.0] - 2026-11-29
 
 ### 新增

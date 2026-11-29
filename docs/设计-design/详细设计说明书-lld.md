@@ -1,7 +1,7 @@
 # 详细设计说明书（LLD）
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.3（对齐项目 v1.44.0：§6.14–§6.20 覆盖 v1.23–v1.27，§7/§8 覆盖 v1.28.0/v1.28.1；**§6.21/§6.22 只回填 v1.41/v1.42，v1.29–v1.40 未逐条回填**；§18 覆盖 v1.43.0 员工端模型归属，§19 覆盖 v1.44.0 员工端快速添加模型）
+> 版本：v1.4（对齐项目 v1.53.0：§18–§22 覆盖近期增量；v1.29–v1.40 未逐章回填。历史差异见 CHANGELOG.md 与 TodoList 版本记录）
 > 状态：撰写中（待评审）
 > 前置：概要设计说明书-hld.md
 > 后置：数据库设计说明书-database.md / 接口设计说明书-api.md
@@ -4060,6 +4060,34 @@ GET /api/timings/gateway-stats?hours=24
 ### 21.5 回归
 
 `tests/test_gateway_stats_v152.py`（全离线）：`db.route_stats` 聚合口径（含 NULL route → unknown、refused 计数、窗口钳制）；`gateway-stats` 端点直调（fake cfg + 临时 jsonl：窗口过滤、TTL 缓存命中、空数据不报错、路由注册顺序在通配路由之前）。
+
+## 22 MCP-only 工具集意图路由补口（v1.53.0，2026-11-30）
+
+**背景**：外接官方 filesystem MCP server 实测发现——MCP 工具经 langchain-mcp-adapters 动态装载，不在 `TOOL_REGISTRY`，而 `is_tool_intent` 按「工具名 ∈ 当前工具集」匹配 `_TOOL_PATTERNS`，MCP-only 工具集（不挂本地工具）的智能体任何问句都进不了 tools 路由，MCP 链路形同虚设。
+
+### 22.1 通用 MCP 工具意图（追加 `src/agent/tools.py`）
+
+| 常量 | 设计 |
+|---|---|
+| `_MCP_NO_INTENT` | `re.compile(r"知识库\|文档\|资料\|检索")` 反例保护：问句主体是知识库/文档/检索时不算工具意图（应走 kb 检索路由），避免与 list_docs / get_doc_stats 等本地工具的列举型问法混淆 |
+| `_MCP_TOOL_PATTERNS` | 3 组通用动作正则（IGNORECASE），与具体工具名解耦：①文件/目录操作（列出/创建/删除/移动/复制/重命名 + 目录里有什么）；②读取/查找类（读取/打开/搜索/查找 + 文件/目录在哪）；③网页/发送/转换/执行类（抓取网页 / 发送 / 转换 / 执行命令） |
+
+### 22.2 `is_tool_intent` 分支逻辑
+
+```
+tools is None            → 全量匹配 _TOOL_PATTERNS（原语义不变）
+本地 pattern 命中         → True（勾选工具名 ∈ _TOOL_PATTERNS 的照旧）
+工具集含非注册表工具      → not _MCP_NO_INTENT 命中 且 _MCP_TOOL_PATTERNS 任一命中
+纯本地工具集 + 无命中     → False（行为不变）
+```
+
+保持纯规则判定（FR-022 路由哲学，无 LLM 开销、离线可测）；`select_tool_by_rule`（FR-026 离线降级）只处理本地工具，MCP 工具离线态仍按空工具集降级，本版不动。
+
+### 22.3 回归
+
+`tests/test_mcp_route_v153.py` 新增 9 条（全离线，伪工具仅消费 `.name` 属性）：MCP-only 文件/网页/执行意图命中；知识库主体问句反例保护（不误入 tools）；混合工具集本地 pattern 优先；纯本地工具集行为不变（含「列出目录文件」不误判）；tools=None 全量与空工具集边界。全量 577 passed / 29 skipped。
+
+**实调取证**：MCP-only 智能体（mcp_servers=[官方filesystem]）问「列出 data 目录里的文件」→ route=tools，`list_directory` 真实执行返回目录清单（修复前 route=知识库 → 可答性拒答）。
 
 
 

@@ -177,6 +177,29 @@ _TOOL_PATTERNS: dict[str, re.Pattern] = {
         re.IGNORECASE),
 }
 
+# v1.53.0 MCP 通用工具意图（FR-025 补口）：MCP 工具经 langchain-mcp-adapters
+# 动态装载，不在 TOOL_REGISTRY，无法按名匹配 _TOOL_PATTERNS——此前 MCP-only
+# 工具集的智能体永远进不了 tools 路由（外接实测发现的缺口）。此处用一组与
+# 具体工具解耦的通用动作正则判定，保持纯规则、离线可测（与 FR-022 路由
+# 哲学一致，不引入 LLM 判定）。
+# 反例保护：问句主体是知识库/文档/检索时不算工具意图（应走 kb 检索路由），
+# 避免与 list_docs / get_doc_stats 等本地工具的列举型问法混淆。
+_MCP_NO_INTENT = re.compile(r"知识库|文档|资料|检索")
+_MCP_TOOL_PATTERNS: list[re.Pattern] = [
+    re.compile(p, re.IGNORECASE) for p in (
+        # 文件/目录操作（filesystem 类 MCP 工具典型动作）
+        (r"列出?.{0,6}(目录|文件夹|文件)|目录(树|结构|列表|清单)|"
+         r"(创建|新建|删除|移动|复制|重命名).{0,8}(目录|文件夹|文件)|"
+         r"(文件夹|目录)(里|中|下).{0,8}(有什么|哪些|啥)"),
+        # 读取/查找类
+        (r"(读取|打开|搜索|查找).{0,16}(文件|内容|目录|路径)|"
+         r"(文件|目录).{0,4}(在哪|路径|位置)"),
+        # 网页/发送/转换/执行类（fetch 等通用 MCP 工具）
+        (r"(抓取|爬取).{0,20}(网页|页面|网址|url)|网页.{0,2}(内容|正文)|"
+         r"(发送|转换).{0,6}(消息|邮件|格式|文件)|执行.{0,10}(命令|指令|脚本)"),
+    )
+]
+
 
 @tool
 def get_current_time() -> str:
@@ -1191,12 +1214,19 @@ def is_tool_intent(question: str, tools: list[BaseTool] | None = None) -> bool:
 
     tools 非空时只判定「当前可用工具集」对应关键词——智能体未勾选的
     工具即使问题命中词也不路由（v1.8.2 按配置生效）；None 保持全量判定。
+    v1.53.0：工具集含 MCP 外接工具（不在 TOOL_REGISTRY）时追加通用动作
+    意图判定（_MCP_TOOL_PATTERNS），知识库主体问句除外（应走 kb 路由）。
     """
     if tools is None:
         return any(p.search(question) for p in _TOOL_PATTERNS.values())
     names = {t.name for t in tools}
-    return any(p.search(question)
-               for name, p in _TOOL_PATTERNS.items() if name in names)
+    if any(p.search(question)
+           for name, p in _TOOL_PATTERNS.items() if name in names):
+        return True
+    if any(t.name not in TOOL_REGISTRY for t in tools):
+        return (not _MCP_NO_INTENT.search(question)
+                and any(p.search(question) for p in _MCP_TOOL_PATTERNS))
+    return False
 
 
 def select_tool_by_rule(question: str, tools: list[BaseTool]) -> tuple:

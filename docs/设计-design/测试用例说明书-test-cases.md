@@ -1,7 +1,7 @@
 # 测试用例说明书
 
 > 项目：基于大语言模型的企业知识库智能问答系统设计与实现
-> 版本：v1.0
+> 版本：v1.1（对齐项目 v1.53.0：§68 为最新增量用例。历史差异见 CHANGELOG.md 与 TodoList 版本记录）
 > 状态：撰写中（待评审）
 > 前置：测试计划说明书-test-plan.md
 
@@ -2127,5 +2127,24 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 | TC-069-08 前端页面 | 管理端「网关路由」页，24h/72h/7 天切换 | KPI 带 + SVG 四层静态拓扑（浏览器→nginx→FastAPI→数据/模型层）+ 路由分布条 + 七段 p50/p95 对比条；timing 关闭时显示警示条 | 通过（`npm run build` 零错误） |
 
 **自动化**：`tests/test_gateway_stats_v152.py` 新增 **6 passed**（TC-069-01~07）；TC-069-08 为前端交互路径，`npm run build` 通过。**全量 pytest：568 passed / 29 skipped**；ruff 无告警。
+
+## 68 MCP-only 工具集意图路由（TC-070，v1.53.0，2026-11-30）
+
+**背景**：MCP 工具不在 `TOOL_REGISTRY`，此前 MCP-only 工具集的智能体任何问句都进不了 tools 路由（外接 filesystem 实测缺口）。修复后 `is_tool_intent` 对含 MCP 工具的工具集追加 `_MCP_TOOL_PATTERNS` 通用动作判定，知识库主体问句反例保护。设计见 LLD §22。
+
+| 用例 | 输入 | 期望 | 结果 |
+|---|---|---|---|
+| TC-070-01 MCP-only 文件意图 | 工具集 [list_directory, read_file]（MCP 伪工具）+「列出 data 目录的文件」「帮我看看 data 文件夹里有什么」「读取 config.json 文件内容」 | 全部 True（修复前恒 False 的缺口） | 通过（单测） |
+| TC-070-02 知识库反例保护 | 同上工具集 +「知识库都收录了哪些文档」「帮我检索一下公司的考勤制度」「知识库里有多少份资料」 | 全部 False（应走 kb 检索路由） | 通过（单测） |
+| TC-070-03 MCP-only 无关问句 | 同上工具集 +「你好，你是谁」「什么是机器学习」 | False（不误入 tools） | 通过（单测） |
+| TC-070-04 网页/执行意图 | 工具集 [fetch] +「抓取 https://example.com 这个网页的内容」「执行 ls -la 命令」 | True | 通过（单测） |
+| TC-070-05 混合工具集本地优先 | [get_weather, list_directory] +「北京今天天气怎么样」 | True（本地 pattern 照常命中） | 通过（单测） |
+| TC-070-06 混合工具集 MCP 命中 | [get_weather, list_directory] +「列出 data 目录的文件」 | True（本地未命中时 MCP 意图补位） | 通过（单测） |
+| TC-070-07 本地 list_docs 语义不变 | [list_docs, read_file] +「知识库都收录了哪些文档」 | True（本地工具勾选时照旧走 tools） | 通过（单测） |
+| TC-070-08 纯本地工具集回归 | [get_weather] +「列出 data 目录的文件」 | False（无 MCP 正则误判） | 通过（单测） |
+| TC-070-09 None/空集边界 | `is_tool_intent("北京今天天气怎么样")`；空工具集 + MCP 问句 | True / False（None 全量语义与空集兜底不变） | 通过（单测） |
+| TC-070-10 实调取证 | MCP-only 智能体（mcp_servers=[官方filesystem]）+「列出 data 目录里的文件」 | route=tools，`list_directory` 真实执行返回目录清单 | 通过（实调） |
+
+**自动化**：`tests/test_mcp_route_v153.py` 新增 **9 passed**（TC-070-01~09）；TC-070-10 为服务实调路径。**全量 pytest：577 passed / 29 skipped**；ruff 无告警。
 
 
