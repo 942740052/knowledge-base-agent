@@ -27,4 +27,48 @@ api.interceptors.response.use(
   },
 )
 
+/* v1.52.0 网关调用路由可视化：GET /timings/gateway-stats（管理端 JWT 鉴权）
+   segment_stats 只含窗口内出现过的分段（rewrite/expand/retrieve/fuse/rerank/
+   answerability/generate），键缺失表示该段未触发；_user 为首字延迟等用户口径，
+   _total 为全链路汇总，键同样缺失时后端不返回 */
+export interface GatewaySegmentStat {
+  n: number
+  p50: number
+  p95: number
+  max: number
+  mean: number
+}
+
+export interface GatewayRouteStat {
+  route: string
+  count: number
+  ratio: number
+  refused: number
+  refuse_rate: number
+}
+
+export interface GatewayKpi {
+  total: number
+  timing_n: number
+  avg_ms: number
+  ttft_p50: number | null
+  refuse_rate: number
+}
+
+export interface GatewayStats {
+  window_hours: number
+  timing_enabled: boolean
+  n_records: number
+  route_total: number
+  route_stats: GatewayRouteStat[]
+  segment_stats: Record<string, GatewaySegmentStat>
+  kpi: GatewayKpi
+}
+
+export function gatewayStats(hours?: number) {
+  return api.get<GatewayStats>('/timings/gateway-stats', {
+    params: hours ? { hours } : undefined,
+  })
+}
+
 export default api

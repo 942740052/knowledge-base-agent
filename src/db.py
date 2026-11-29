@@ -788,6 +788,51 @@ def session_trend_stats(db_path: str, days: int = 14) -> dict:
     return {"total": total, "days": out}
 
 
+def route_stats(db_path: str, hours: int = 24) -> dict:
+    """路由分布统计（v1.52.0，管理端网关拓扑页）：近 N 小时 qa_record
+    按 route 聚合的次数 / 占比 / 拒答子计数，服务端聚合。
+
+    口径（LLD §21.1）：覆盖全部落库问答（与 timing.jsonl 只覆盖计时样本
+    分离，不双计）；v1.38.0 之前旧记录 route 为 NULL，归入 "unknown" 保留
+    透明度；时间比较用本地时间 ISO 字符串（与 created_at 落库格式一致，
+    同 session_trend_stats 的本地时区口径）。items 按 count 降序。
+    """
+    hours = max(1, min(hours, 720))
+    since = (datetime.now() - timedelta(hours=hours)).isoformat(timespec="seconds")
+    conn = get_conn(db_path)
+    try:
+        rows = conn.execute(
+            """SELECT route, COUNT(*) AS n, COALESCE(SUM(refused), 0) AS refused
+               FROM qa_record
+               WHERE created_at >= ?
+               GROUP BY route""",
+            (since,),
+        ).fetchall()
+        total = conn.execute(
+            "SELECT COUNT(*) FROM qa_record WHERE created_at >= ?", (since,)
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    refused_total = 0
+    items = []
+    for r in sorted(rows, key=lambda r: r["n"], reverse=True):
+        route = r["route"] if r["route"] else "unknown"
+        n, refused = int(r["n"]), int(r["refused"])
+        refused_total += refused
+        items.append({
+            "route": route,
+            "count": n,
+            "ratio": round(n / total, 4) if total else 0.0,
+            "refused": refused,
+            "refuse_rate": round(refused / n, 4) if n else 0.0,
+        })
+    return {
+        "total": total,
+        "refuse_rate": round(refused_total / total, 4) if total else 0.0,
+        "items": items,
+    }
+
+
 def get_history(db_path: str, session_id: str) -> list[dict]:
     """单会话历史（FR-014）：按提问顺序（id 升序），citations 反序列化。
 

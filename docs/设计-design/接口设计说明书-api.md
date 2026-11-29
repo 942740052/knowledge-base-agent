@@ -876,12 +876,13 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 
 ### 10.7 v1.28.0/1 分段计时观测（FR-049/053）
 
-挂载于 `/api/timings` 前缀；两个只读接口 + 一个按请求查询，均管理端专属。数据源为 `logs/timing.jsonl`（由 `src/obs/timing.py` 写入），本组接口只读不改写。
+挂载于 `/api/timings` 前缀；三个只读接口 + 一个按请求查询，均管理端专属。数据源为 `logs/timing.jsonl`（由 `src/obs/timing.py` 写入），本组接口只读不改写。
 
 | 方法 | 路径 | 请求要点 | 响应要点 |
 |---|---|---|---|
 | GET | `/api/timings` | `limit`（默认 50） | 最近 N 条原始记录（倒序）：`ts/request_id/kind/question/route/path/total_ms/segments/calls/tokens/marks/phases` |
 | GET | `/api/timings/stats` | `limit`（默认 500） | 按段聚合 `n/p50/p95/max/mean` 与 `_total`；v1.28.1 起新增 `_user`（ttft/stream/tail 三段）与 `_phases`（audit/memory/citations/usage/title/suggest） |
+| GET | `/api/timings/gateway-stats` | `hours`（默认 24，1–720） | v1.52.0 网关路由统计：`route_stats`（qa_record 按 route 聚合的 count/ratio/refused/refuse_rate，count 降序）+ `segment_stats`（timing.stats 原样）+ `kpi`（total/timing_n/avg_ms/ttft_p50/refuse_rate）+ `route_total/n_records/window_hours/timing_enabled`。进程内 TTL 缓存 60s；路由注册在 `/{request_id}` 通配之前 |
 | GET | `/api/timings/{request_id}` | request_id 可含 `/`（path 参数） | 按请求号精确取一条；不存在 404 |
 
 **七段口径**：`rewrite / expand / retrieve / fuse / rerank / answerability / generate`；同一请求内同名段累加（扩展路径会跑两遍检索）。`total_ms` 保留原口径（请求→图执行结束）并附 `total_note`——含图内拖尾、与用户体感不等价。

@@ -92,6 +92,13 @@ const router = createRouter({
           meta: { admin: true },
         },
         {
+          // v1.52.0 网关调用路由可视化（拓扑 + 路由分布 + 分段耗时）
+          path: 'admin/gateway',
+          name: 'admin-gateway',
+          component: () => import('../views/admin/GatewayTopologyView.vue'),
+          meta: { admin: true },
+        },
+        {
           path: 'automations',
           name: 'automations',
           component: () => import('../views/AutomationsView.vue'),

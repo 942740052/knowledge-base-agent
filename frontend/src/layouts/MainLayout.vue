@@ -229,6 +229,7 @@ const adminNav = [
   { name: 'admin-users', to: '/admin/users', icon: 'users', label: '用户与权限' },
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库发布' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
+  { name: 'admin-gateway', to: '/admin/gateway', icon: 'git-branch', label: '网关路由' },
   { name: 'automations', to: '/automations', icon: 'zap', label: '自动化' },
   { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
   { name: 'integrations', to: '/integrations', icon: 'plug', label: '集成中心' },

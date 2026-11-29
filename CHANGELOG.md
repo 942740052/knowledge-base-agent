@@ -6,6 +6,34 @@
 > - [README.md](README.md) 只放**当前状态**；历史版本全部放这里，两边互相链接。
 > - 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [v1.52.0] - 2026-11-29
+
+### 新增
+
+- **管理端网关调用路由可视化**（对齐 Magpie 类网关控制台形态，纯观测新增页，问答链路与 nginx 网关零改动）：
+  - 后端 `GET /api/timings/gateway-stats?hours=24`（1–720，管理端专属，进程内 TTL 缓存 60s，`src/api/timings.py`）：`route_stats` 走 qa_record SQL 聚合（count/ratio/refused/refuse_rate，count 降序，route=NULL 归 unknown，覆盖全部落库问答）；`segment_stats` 走 timing.jsonl 窗口样本（cap 1000，`timing.stats()` 原样）；`kpi`（total/timing_n/avg_ms/ttft_p50/refuse_rate）。双源分离不双计。新增 `db.route_stats()`（`src/db.py`）。
+  - 前端管理端新页 `/admin/gateway`「网关路由」（`frontend/src/views/admin/GatewayTopologyView.vue`）：时间窗切换（24h/72h/7d）→ KPI 带 → SVG 四层静态拓扑（浏览器→nginx:8080→FastAPI:8000→数据/模型层，hover 高亮）→ 路由分布横条（refuse 警示色）→ 七段 p50/p95 对比条。零新依赖，颜色全走 `--zhiku-*` 令牌；`timing_enabled=false` 时显示警示条（`frontend/src/api/client.ts` 新增 `gatewayStats()`）。
+
+### 变更
+
+- `src/api/timings.py`：端点清单 3→4；`/gateway-stats` 注册在通配路由 `/{request_id:path}` 之前（有单测断言防回归）。
+
+### 测试与文档
+
+- `tests/test_gateway_stats_v152.py` 新增 6 passed（聚合口径/窗口过滤/双源分离/TTL 缓存/空数据/路由注册顺序）；全量 **568 passed / 29 skipped**；ruff 无告警；`npm run build` 零错误。
+- 文档联动：LLD §21、接口说明书 §10.7、测试用例说明书 §67（TC-069）、功能规格 §27、TodoList。
+
+## [v1.51.0] - 2026-11-25
+
+### 新增
+
+- **接入层 nginx 网关（两级网关架构）**：新增 `docker/nginx.conf` + `docker-compose.yml`（app + gateway 双容器）——nginx :8080 承担接入层职责（两级限流：auth 5r/m 挂登录/注册 + api 20r/s 挂 `/api/`，超限 429；SSE 免缓冲 `location = /api/chat`（`proxy_buffering off` + 300s 读超时）；真实转发头 X-Real-IP/X-Forwarded-For/X-Forwarded-Proto/Host；`client_max_body_size 50m`；gzip；`/nginx-health` 探活；TLS 443 终结位注释保留），FastAPI :8000 应用层网关职责（JWT/CORS/缓存头/SPA 托管）不变。`Dockerfile` CMD 追加 `--proxy-headers --forwarded-allow-ips="*"` 透传真实客户端 IP。app 容器不绑宿主端口，gateway 8080 为唯一对外入口。直连开发模式（`scripts/start-local.ps1`）行为零变化。
+- **网关回归测试**：新增 `tests/test_gateway_v151.py` 7 条（纯配置文件解析，全离线）——SSE 免缓冲、两级限流、转发头与 upstream、基础加固、双服务编排、nginx.conf 挂载、proxy-headers。
+
+### 变更
+
+- **文档联动**：部署规范 §8 新增接入层网关章节并替换"Nginx 不安装"旧口径（防火墙放行 8080 替代 8000 直连公网）；上云清单 A6/B2 更新为网关模式口径；系统架构说明书拓扑加接入层网关层；LLD 新增 §20 部署拓扑签名表；README 快速开始加网关模式启动方式 + 架构表加接入层。
+
 ## [v1.50.2] - 2026-11-18
 
 > 补记说明：v1.45.0–v1.50.2 为一次累积开发批次（未按版本逐次提交），本条以代码注释中的版本标记为据归纳补记，随提交 `dcd303d` 一并入库。

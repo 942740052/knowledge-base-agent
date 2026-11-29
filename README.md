@@ -1,6 +1,6 @@
 # 企业知识库 Agent
 
-一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统；当前版本 **v1.50.2**（2026-11-18）。
+一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统；当前版本 **v1.52.0**（2026-11-29）。
 
 ## 这是什么
 
@@ -21,7 +21,7 @@
 - **容错降级**：检索 / 分类 / 改写 / 工具执行 / MCP / 生成中断 / rerank / 密钥检查 **8 处**全部 WARN 留痕不崩溃。
 - **幻觉治理**：拒答闸 + 引用约束 + 溯源，裸调 **25%** → RAG + 拒答闸 **0%**。
 - **权限与空间**：JWT 登录、RBAC 三级、文档可见性三通道、多知识库空间隔离；员工 **7 项**导航 / 管理员 **10 项**导航，路由与请求双向隔离；员工可配置**本人私有**模型并在对话中使用（admin 管公共模型），对话页模型弹层可直接「添加模型」（服务商预设 / 自定义 OpenAI 兼容）。
-- **前端**：Vue 3 SPA，**9 页**统一设计令牌；SSE 三通道流式、引用角标 / 切片浮层、会话管理、Wiki 图谱、集成中心。
+- **前端**：Vue 3 SPA，**9 页**统一设计令牌；SSE 三通道流式、引用角标 / 切片浮层、会话管理、Wiki 图谱、集成中心；管理端「网关路由」可视化页（v1.52.0：SVG 四层拓扑 + 路由分布 + 七段耗时 + KPI，零图表库依赖）。
 - **离线自检**：无 API 密钥时用哈希向量器 + 模板假模型跑通全链路（与真实库空间隔离）。
 
 ## 快速开始
@@ -51,8 +51,12 @@ python -m pytest tests/ -v
 uvicorn src.api.app:app --port 8000
 #    前端：cd frontend; npm install; npm run dev（:5173）/ npm run build（→ frontend/dist）
 
-# 5. 一键本地启动（v1.35.0 起替代 Docker）
+# 5. 一键本地启动（开发直连模式，uvicorn :8000 直跑不经网关）
 powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
+
+# 6. 网关模式（v1.51.0：nginx :8080 → app :8000 双容器，需 Docker 运行时）
+docker compose up -d --build
+#    验证：curl http://127.0.0.1:8080/api/health → 200；访问 http://127.0.0.1:8080
 ```
 
 **登录**：浏览器打开 `http://127.0.0.1:8000`。注册默认 `employee`；管理员用 `python src/main.py user --register boss --role admin` 创建。CLI 加 `--user 用户名` 注入登录态，检索按可见性过滤。
@@ -61,7 +65,8 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 
 | 层 | 职责 | 主要模块 |
 |------|------|---------|
-| 接入层 | FastAPI 网关 + Vue SPA，JWT 鉴权 | `src/api/`、`frontend/` |
+| 接入层网关 | nginx :8080——两级限流（auth 5r/m + api 20r/s）/ SSE 免缓冲 / 真实转发头 / 访问日志 / TLS 终结位（v1.51.0，docker compose 网关模式） | `docker/nginx.conf`、`docker-compose.yml` |
+| API 层 | FastAPI 应用层网关 + Vue SPA，JWT 鉴权 / CORS / 缓存头 / 静态托管 | `src/api/`、`frontend/` |
 | 编排层 | LangGraph 意图路由 / 多轮记忆 / 工具调度 | `src/agent/` |
 | 检索层 | BM25 + 向量 + RRF + 重排 + 双口径拒答判定 | `src/retrieval/`、`src/guard/` |
 | 生成层 | 查询改写 / Prompt / 流式生成 / 引用溯源 | `src/qa/` |
@@ -101,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 ├── frontend/                        # Vue 3 SPA（Vite + Element Plus + Pinia）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（v1.50.2 实测 555 passed / 29 skipped）
+└── tests/                           # pytest（v1.52.0 实测 568 passed / 29 skipped）
 ```
 
 ## 当前指标

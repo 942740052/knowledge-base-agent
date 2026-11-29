@@ -2111,4 +2111,21 @@ URL 实测：HEAD → 失败/405 回退 GET（跟随重定向），记录最终�
 
 **自动化**：`tests/test_api.py` 新增 `test_provider_lenient_sanitization`（覆盖 TC-068-01~04；TC-068-05 为前端交互路径，`npm run build` 通过）。**全量 pytest：533 passed / 29 skipped**。
 
+## 67 管理端网关调用路由可视化（TC-069，v1.52.0，2026-11-29）
+
+> 口径声明：本节只回填 v1.52.0；nginx 网关与检索链路零改动，不重跑四条基线。数据口径为双源分离——route_stats 走 qa_record SQL（覆盖全部落库问答），segment_stats 走 timing.jsonl（仅问答计时样本），不双计。
+
+| 用例 | 输入 / 操作 | 预期 | 结果 |
+|---|---|---|---|
+| TC-069-01 聚合口径 | `route_stats` 喂 kb×2（含 1 拒答）/ web×1 / refuse×1 / route=NULL×1 | kb=2（refused=1）、NULL 归 unknown=1、ratio/refuse_rate 保留 4 位小数、items 按 count 降序 | 通过（单测） |
+| TC-069-02 窗口过滤 | 同上 + 一条 48h 前旧记录，`hours=24` | total=5，旧记录不计入 | 通过（单测） |
+| TC-069-03 空库 | 空表调 `route_stats` | `{"total": 0, "refuse_rate": 0.0, "items": []}` | 通过（单测） |
+| TC-069-04 双源分离 | gateway-stats：qa_record 5 条 + timing.jsonl 窗口内 1 条 / 窗口外 1 条 | route_total=5、n_records=1；kpi.avg_ms/ttft_p50 取自 timing、refuse_rate 取自 qa_record | 通过（单测） |
+| TC-069-05 TTL 缓存 | 同参数 60s 内连续两次调用 | 第二次返回同一 payload 对象（缓存命中，不重复聚合） | 通过（单测） |
+| TC-069-06 空数据不报错 | 空库 + jsonl 不存在 + `timing_enabled=false` | segment_stats 无 `_total`、kpi 计时字段为 null、timing_enabled=false 回传 | 通过（单测） |
+| TC-069-07 路由注册顺序 | 解析 `api.timings` 的 router.routes | `/gateway-stats` 注册在通配路由 `/{request_id:path}` 之前（否则被吞） | 通过（单测） |
+| TC-069-08 前端页面 | 管理端「网关路由」页，24h/72h/7 天切换 | KPI 带 + SVG 四层静态拓扑（浏览器→nginx→FastAPI→数据/模型层）+ 路由分布条 + 七段 p50/p95 对比条；timing 关闭时显示警示条 | 通过（`npm run build` 零错误） |
+
+**自动化**：`tests/test_gateway_stats_v152.py` 新增 **6 passed**（TC-069-01~07）；TC-069-08 为前端交互路径，`npm run build` 通过。**全量 pytest：568 passed / 29 skipped**；ruff 无告警。
+
 

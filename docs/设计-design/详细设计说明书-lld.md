@@ -3957,4 +3957,109 @@ v1.43.0 员工已能经「模型管理」页私有建模型，但对话页模型
 - 测试按钮的临时字段测试**不落库**（config_id 为空即走临时字段分支，既有语义）。
 - 离线模式 / .env 默认模型链路不受影响：快速添加只增不改默认行，员工侧 is_default 恒 False。
 
+## 20 接入层 nginx 网关（v1.51.0，2026-11-25）
+
+### 20.1 部署拓扑（两级网关）
+
+```
+┌──────────── browser ────────────┐
+│  http://<host>:8080（同源）      │
+└──────────────┬──────────────────┘
+               │ HTTP/JSON + SSE（/api/*）
+┌──────────────▼──────────────────────────────┐
+│ gateway 容器（nginx:1.27-alpine，8080:80）    │   ← 接入层网关（docker/nginx.conf）
+│  ├─ 限流：auth 5r/m（login/register）        │
+│  │        api  20r/s（/api/）超限 429         │
+│  ├─ SSE：location = /api/chat 免缓冲 300s    │
+│  ├─ 转发头：X-Real-IP / X-Forwarded-* / Host │
+│  ├─ /nginx-health 200（LB 探活）             │
+│  └─ TLS 443 终结位（注释，上云启用）          │
+└──────────────┬──────────────────────────────┘
+               │ compose 内网 upstream app:8000
+┌──────────────▼──────────────────────────────┐
+│ app 容器（python:3.11-slim，仅内网暴露 8000）  │   ← 应用层网关（职责不变）
+│  ├─ uvicorn --proxy-headers                 │
+│  │   --forwarded-allow-ips "*"              │
+│  ├─ JWT / CORS / 缓存头中间件                │
+│  ├─ SPAStaticFiles：frontend/dist           │
+│  └─ /api/*：REST + SSE（StreamingResponse） │
+└─────────────────────────────────────────────┘
+```
+
+### 20.2 配置签名表
+
+| 文件 | 关键配置 | 语义 |
+|---|---|---|
+| `docker/nginx.conf` | `limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/m` / `zone=api:10m rate=20r/s` + `limit_req_status 429` | 两级限流：auth 挂 `/api/auth/login`、`/api/auth/register`（burst=5，防字典爆破）；api 挂 `/api/`（burst=40） |
+| `docker/nginx.conf` | `location = /api/chat { proxy_buffering off; proxy_cache off; proxy_read_timeout 300s; proxy_http_version 1.1; proxy_set_header Connection ""; }` | SSE 问答流式不被 nginx 缓冲成整块；HTTP/1.1 长连接关闭逐请求连接 |
+| `docker/nginx.conf` | `upstream app { server app:8000; keepalive 32; }` | compose 服务名解析（容器间经内网 DNS，非宿主端口） |
+| `docker/nginx.conf` | `proxy_set_header X-Real-IP / X-Forwarded-For / X-Forwarded-Proto / Host` | 真实客户端 IP 与协议透传到应用层 |
+| `docker/nginx.conf` | `server_tokens off` / `client_max_body_size 50m` / `gzip on` / `location = /nginx-health { return 200; }` | 基础加固 / 上传体积 / 文本压缩 / 独立探活 |
+| `docker-compose.yml` | `app`：`expose: 8000`（不绑宿主）+ healthcheck（python stdlib 探 `/api/health`，slim 镜像无 curl） | 应用容器只经网关对外 |
+| `docker-compose.yml` | `gateway`：`nginx:1.27-alpine`，`ports: 8080:80`，`./docker/nginx.conf:/etc/nginx/nginx.conf:ro`，`depends_on: app`，`restart: unless-stopped` | 网关为唯一对外入口 |
+| `Dockerfile` | `CMD ["python","-m","uvicorn","src.api.app:app","--host","0.0.0.0","--port","8000","--workers","1","--proxy-headers","--forwarded-allow-ips","*"]` | 应用信任 compose 内网转发头，日志/审计拿到真实客户端 IP |
+
+### 20.3 边界与不变项
+
+1. 应用层网关职责（JWT / CORS / 缓存头中间件 / SPA 静态托管）**全部留在 FastAPI 内不变**，nginx 不重复实现（限流除外——应用内无限流，职责唯一归网关，不引入 slowapi）。
+2. 直连开发/部署模式（`scripts/start-local.ps1`、云上 systemd）不经 nginx，端口 8000 直跑，行为零变化。
+3. TLS 证书配置不在本版交付，仅保留 nginx.conf 注释位。
+4. 回归：`tests/test_gateway_v151.py`（7 条，纯文件解析，全离线）。
+
+---
+
+## 21 管理端网关调用路由可视化（v1.52.0，2026-11-29）
+
+**背景**：v1.51.0 落地两级网关（nginx 接入层 + FastAPI 应用层）后，管理端缺少对「一次请求走哪条路由、每段耗时多少」的整体视图。本章对齐 Magpie 类网关控制台的拓扑页形态：**静态拓扑图（前端写死，nginx/FastAPI 拓扑结构不随请求变化）+ 动态请求数据（路由分布 + 分段耗时 + KPI）**。
+
+### 21.1 数据口径（双源分离，不双计）
+
+| 数据 | 来源 | 口径 |
+|---|---|---|
+| `route_stats` | `qa_record` SQL 聚合（`db.route_stats`） | 全部落库问答的路由分布（kb/web/fallback/tools/casual/direct/refuse/clarify；v1.38.0 之前旧记录 route 为 NULL → 归入 unknown），含 refused 拒答子计数 |
+| `segment_stats` / `_user` / `_phases` | `logs/timing.jsonl`（`timing.recent(1000)` + `timing.stats`） | 仅问答类计时样本（cap 1000 条），按 `ts` 过滤窗口，七段分位数口径与 §7.2 完全一致，不改写 |
+| `kpi` | 两者派生 | total/refuse_rate 来自 qa_record；avg_ms/ttft_p50 来自 timing |
+
+窗口参数 `hours` ∈ [1, 720]，默认 24；时间比较用本地时间 ISO 字符串（与 `created_at`/`ts` 落库格式一致，同 `db.session_trend_stats`（v1.49.0）的本地时区口径）。
+
+### 21.2 `db.route_stats` 签名（追加 `src/db.py`）
+
+| 函数 | 签名 | 逻辑 |
+|---|---|---|
+| `route_stats` | `(db_path: str, hours: int = 24) -> dict` | `hours` 钳制 [1,720]；`since = now - hours`（本地 ISO）；`GROUP BY route` 聚合 `COUNT(*)` + `SUM(refused)`，另查窗口总数；输出 `{"total", "refuse_rate", "items": [{"route","count","ratio","refused","refuse_rate"}...]}`，items 按 count 降序，route 为 NULL → `"unknown"`，ratio/refuse_rate 保留 4 位小数 |
+
+### 21.3 `GET /api/timings/gateway-stats` 端点（追加 `src/api/timings.py`）
+
+```
+GET /api/timings/gateway-stats?hours=24
+  → {
+      "window_hours": 24,
+      "timing_enabled": bool,
+      "n_records": 120,          # timing 样本数（窗口内，cap 1000）
+      "route_total": 350,        # qa_record 窗口总数
+      "route_stats": [...],      # §21.2 items
+      "segment_stats": {...},    # timing.stats(records) 原样
+      "kpi": {"total", "timing_n", "avg_ms", "ttft_p50", "refuse_rate"}
+    }
+```
+
+| 项 | 设计 |
+|---|---|
+| 路由位置 | **必须注册在 `@router.get("/{request_id:path}")` 之前**（FastAPI 按注册顺序匹配，否则被通配路由吞掉） |
+| 鉴权 | `Depends(require_admin)` + `Depends(get_cfg)`，与同文件既有 3 端点一致 |
+| 缓存 | 进程内 TTL 60s（`chat.py` `_TREND_CACHE` 同款模式），key = `(db_path_abs, hours)`；管理端对实时性要求低 |
+| 边界 | `timing.jsonl` 不存在 / `timing_enabled=false` → `segment_stats` 为空 dict、KPI 计时字段为 null，不报错 |
+
+### 21.4 前端 `GatewayTopologyView.vue`（管理端新页）
+
+| 项 | 设计 |
+|---|---|
+| 结构 | 时间窗切换（24h/72h/7d）→ KPI 带 → SVG 四层静态拓扑（浏览器 → nginx 接入层 → FastAPI 应用层 → 数据/模型层，hover 高亮）→ 路由分布横条 → 七段 p50/p95 对比条 |
+| 约束 | 零新依赖（纯 SVG/CSS）；颜色全部走 `--zhiku-*` 令牌；路由注册 `admin/gateway` + `meta:{admin:true}`；管理端菜单加「网关路由」入口 |
+
+### 21.5 回归
+
+`tests/test_gateway_stats_v152.py`（全离线）：`db.route_stats` 聚合口径（含 NULL route → unknown、refused 计数、窗口钳制）；`gateway-stats` 端点直调（fake cfg + 临时 jsonl：窗口过滤、TTL 缓存命中、空数据不报错、路由注册顺序在通配路由之前）。
+
+
 
