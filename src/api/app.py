@@ -4,6 +4,11 @@
 静态托管 `frontend/dist`（存在时）。JWT 鉴权中间件（get_current_user /
 require_admin）在此定义，业务内核（agent/auth/db/document 等）原样复用。
 启动：`uvicorn src.api.app:app --port 8000`。
+
+阶段3 演示环境：`KB_DEMO_MODE=1` 时路由级裁剪——只注册白名单路由
+（health / chat / knowledge / kb 列表 + models / agents / docs 的 **GET 只读**），
+其余写/管理路由（含 auth）不注册、访问自然 404；并对 POST /api/chat
+启用按 IP 额度熔断（api/ratelimit.py：每分钟 10 次 / 每日 50 次）。
 """
 
 import os
@@ -15,7 +20,7 @@ SRC = Path(__file__).resolve().parent.parent  # api/ 的父目录 = src/
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -91,6 +96,32 @@ class SPAStaticFiles(StaticFiles):
         return resp
 
 
+def include_readonly(app: FastAPI, router: APIRouter, prefix: str, tags: list[str]) -> None:
+    """只挂载源 router 的**只读**路由（演示环境用）。
+
+    遍历 `router.routes`，仅收录「含 GET 且不含任何写方法」的路由——HEAD /
+    OPTIONS 与 GET 同路由一并保留；POST / PUT / PATCH / DELETE 一律不重建，
+    因此写接口在演示环境仍然 404/405（不是 403 拦截，攻击面直接消失）。
+    重建到新 APIRouter 后再统一 include，避免把写路由挂进全局路由表。
+    """
+    write_methods = {"POST", "PUT", "PATCH", "DELETE"}
+    readonly = APIRouter()
+    for route in router.routes:
+        methods = getattr(route, "methods", None) or set()
+        if "GET" not in methods or methods & write_methods:
+            continue
+        readonly.add_api_route(
+            route.path,
+            route.endpoint,
+            methods=["GET"],
+            name=route.name,
+            tags=tags,
+            response_model=getattr(route, "response_model", None),
+            dependencies=getattr(route, "dependencies", None),
+        )
+    app.include_router(readonly, prefix=prefix, tags=tags)
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="知库 · 企业知识库 Agent API",
@@ -111,6 +142,15 @@ def create_app() -> FastAPI:
             resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         return resp
 
+    # 审计日志（阶段3 生产化）：非 GET /api/* 请求落 audit_log（append-only）
+    from api.audit import register as register_audit
+    register_audit(app)
+
+    # 演示模式额度熔断（阶段3 演示环境）：仅 KB_DEMO_MODE=1 生效，
+    # 非 demo 零开销；注册在审计之后 → 被熔断的请求不会再落审计
+    from api.ratelimit import register as register_ratelimit
+    register_ratelimit(app)
+
     # CORS（v1.50.1 安全专项收紧）：默认同源（前端由本服务静态托管，无需跨域）；
     # 需要跨域部署时通过环境变量 CORS_ORIGINS 配置逗号分隔白名单。
     # "*" 与 allow_credentials=True 组合本就无效（浏览器规范禁止），
@@ -126,69 +166,90 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    from api import (
-        admin,
-        agents,
-        artifacts,
-        auth,
-        automations,
-        chat,
-        docs,
-        eval_sets,
-        eval_tasks,
-        favorites,
-        knowledge,
-        mcp_services,
-        memories,
-        model_configs,
-        models,
-        notifications,
-        search_providers,
-        sessions,
-        skills,
-        spaces,
-        timings,
-        wiki,
-    )
-    from api import (
-        kb as kb_registry,
-    )
-    from api import (
-        tools as toolsreg,
-    )
-    app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
-    app.include_router(chat.router, prefix="/api", tags=["chat"])
-    app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"])
-    app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
-    app.include_router(docs.chunk_router, prefix="/api/chunks", tags=["docs"])
-    app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
-    app.include_router(spaces.router, prefix="/api/spaces", tags=["docs"])
-    app.include_router(memories.router, prefix="/api/memories", tags=["memories"])
-    app.include_router(agents.router, prefix="/api/agents", tags=["agents"])
-    app.include_router(models.router, prefix="/api/models", tags=["models"])
-    app.include_router(model_configs.router, prefix="/api/model-configs", tags=["models"])
-    app.include_router(wiki.router, prefix="/api/wiki", tags=["wiki"])
-    app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
-    app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"])
-    app.include_router(toolsreg.router, prefix="/api/tools", tags=["tools"])
-    # v1.12.0：自动化任务 / 通知中心 / 会话收藏
-    app.include_router(automations.router, prefix="/api/automations", tags=["automations"])
-    app.include_router(notifications.router, prefix="/api/notifications", tags=["notifications"])
-    app.include_router(favorites.router, prefix="/api/favorites", tags=["favorites"])
-    # v1.13.0：集成中心（MCP 服务注册中心 / 联网搜索提供商）
-    app.include_router(mcp_services.router, prefix="/api/mcp-services", tags=["integrations"])
-    app.include_router(search_providers.router, prefix="/api/search-providers", tags=["integrations"])
-    # v1.19.4：技能注册（内置 + 管理员自定义）
-    app.include_router(skills.router, prefix="/api/skills", tags=["skills"])
-    # v1.16.0：知识库语义搜索（对齐 WeKnora knowledge-search）
-    app.include_router(knowledge.router, prefix="/api/knowledge", tags=["knowledge"])
-    # v1.17.0：多知识库注册中心
-    app.include_router(kb_registry.router, prefix="/api/kbs", tags=["knowledge"])
-    # v1.22.0：评测集管理（FR-039 界面化）
-    app.include_router(eval_sets.router, prefix="/api/eval-sets", tags=["eval"])
-    # v1.28.0：评测异步任务（提交返回 task_id + 轮询进度/结果）
-    app.include_router(eval_tasks.router, prefix="/api", tags=["eval"])
-    app.include_router(timings.router, prefix="/api/timings", tags=["observability"])
+    # 阶段3 演示环境：KB_DEMO_MODE=1 时路由级裁剪——只注册白名单路由，
+    # 未注册的写/管理路由自然 404（不是 403 拦截，攻击面直接消失）。
+    # 白名单：/api/health（下方无条件注册）、chat 问答（含检索参数默认值 /
+    # 用量等 chat 辅助只读接口）、知识检索只读（knowledge GET、kb 列表），
+    # 以及前端首屏依赖的元数据只读路由——models / agents / docs 的 GET
+    # （经 include_readonly 挂载，上传 / 删除 / 改配置等写接口仍不注册）。
+    # sessions / admin / auth 等全部不注册；演示无需登录，
+    # get_current_user 经 dependency_overrides 注入匿名演示用户
+    # （admin 角色，保证库列表 / 默认模型行可见，最小改动）。
+    demo_mode = os.environ.get("KB_DEMO_MODE", "") == "1"
+    from api import chat, knowledge
+    from api import kb as kb_registry
+    from api.deps import get_current_user
+    if demo_mode:
+        from api import agents, docs, models
+        app.include_router(chat.router, prefix="/api", tags=["chat"])
+        app.include_router(knowledge.router, prefix="/api/knowledge", tags=["knowledge"])
+        app.include_router(kb_registry.router, prefix="/api/kbs", tags=["knowledge"])
+        # 前端 ChatView 首屏要读模型目录 / 智能体列表 / 文档列表，
+        # 演示环境只放行 GET，写入口（上传文档、智能体 CRUD）保持未注册
+        include_readonly(app, models.router, "/api/models", ["models"])
+        include_readonly(app, agents.router, "/api/agents", ["agents"])
+        include_readonly(app, docs.router, "/api/docs", ["docs"])
+        app.dependency_overrides[get_current_user] = lambda: {
+            "id": 0, "username": "demo", "role": "admin"}
+    else:
+        from api import (
+            admin,
+            agents,
+            artifacts,
+            auth,
+            automations,
+            docs,
+            eval_sets,
+            eval_tasks,
+            favorites,
+            mcp_services,
+            memories,
+            model_configs,
+            models,
+            notifications,
+            search_providers,
+            sessions,
+            skills,
+            spaces,
+            timings,
+            wiki,
+        )
+        from api import (
+            tools as toolsreg,
+        )
+        app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+        app.include_router(chat.router, prefix="/api", tags=["chat"])
+        app.include_router(sessions.router, prefix="/api/sessions", tags=["sessions"])
+        app.include_router(docs.router, prefix="/api/docs", tags=["docs"])
+        app.include_router(docs.chunk_router, prefix="/api/chunks", tags=["docs"])
+        app.include_router(docs.task_router, prefix="/api/tasks", tags=["docs"])
+        app.include_router(spaces.router, prefix="/api/spaces", tags=["docs"])
+        app.include_router(memories.router, prefix="/api/memories", tags=["memories"])
+        app.include_router(agents.router, prefix="/api/agents", tags=["agents"])
+        app.include_router(models.router, prefix="/api/models", tags=["models"])
+        app.include_router(model_configs.router, prefix="/api/model-configs", tags=["models"])
+        app.include_router(wiki.router, prefix="/api/wiki", tags=["wiki"])
+        app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
+        app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"])
+        app.include_router(toolsreg.router, prefix="/api/tools", tags=["tools"])
+        # v1.12.0：自动化任务 / 通知中心 / 会话收藏
+        app.include_router(automations.router, prefix="/api/automations", tags=["automations"])
+        app.include_router(notifications.router, prefix="/api/notifications", tags=["notifications"])
+        app.include_router(favorites.router, prefix="/api/favorites", tags=["favorites"])
+        # v1.13.0：集成中心（MCP 服务注册中心 / 联网搜索提供商）
+        app.include_router(mcp_services.router, prefix="/api/mcp-services", tags=["integrations"])
+        app.include_router(search_providers.router, prefix="/api/search-providers", tags=["integrations"])
+        # v1.19.4：技能注册（内置 + 管理员自定义）
+        app.include_router(skills.router, prefix="/api/skills", tags=["skills"])
+        # v1.16.0：知识库语义搜索（对齐 WeKnora knowledge-search）
+        app.include_router(knowledge.router, prefix="/api/knowledge", tags=["knowledge"])
+        # v1.17.0：多知识库注册中心
+        app.include_router(kb_registry.router, prefix="/api/kbs", tags=["knowledge"])
+        # v1.22.0：评测集管理（FR-039 界面化）
+        app.include_router(eval_sets.router, prefix="/api/eval-sets", tags=["eval"])
+        # v1.28.0：评测异步任务（提交返回 task_id + 轮询进度/结果）
+        app.include_router(eval_tasks.router, prefix="/api", tags=["eval"])
+        app.include_router(timings.router, prefix="/api/timings", tags=["observability"])
 
     @app.get("/api/health")
     def health():

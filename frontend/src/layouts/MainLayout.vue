@@ -12,8 +12,10 @@
       <div class="zk-brand-row">
         <span class="zk-brand-name">知库</span>
         <span class="zk-brand-badge">Lite</span>
+        <!-- 演示环境标识（demo 无登录、数据每日重置；收起态隐藏） -->
+        <span v-if="demo" class="zk-demo-badge" title="演示环境 · 数据每日自动重置">演示 · 每日重置</span>
         <div class="zk-brand-actions">
-          <button type="button" class="zk-icon-btn zk-bell" title="通知" @click="toggleNotif">
+          <button v-if="!demo" type="button" class="zk-icon-btn zk-bell" title="通知" @click="toggleNotif">
             <AppIcon name="bell" :size="16" />
             <span v-if="notifUnread > 0" class="zk-bell-badge">{{ notifUnread > 99 ? '99+' : notifUnread }}</span>
           </button>
@@ -43,7 +45,7 @@
           </router-link>
         </nav>
 
-        <!-- 管理区导航（仅 admin 可见，沿用主导航样式） -->
+        <!-- 管理区导航（仅 admin 可见；演示环境无管理端接口，isAdmin 已按成员态收敛） -->
         <template v-if="isAdmin">
           <div class="zk-nav-title">管理</div>
           <nav class="zk-navgroup zk-navgroup-admin" aria-label="管理区导航">
@@ -59,8 +61,8 @@
       </div>
 
       <!-- 会话列表区（v1.20：保底 180px 独立滚动，至少可见约 3 条会话）
-           v1.29.0：会话属员工侧功能，管理员不渲染 -->
-      <div v-if="!isAdmin" class="zk-sess-area" :data-ready="sessLoaded ? '1' : '0'">
+           v1.29.0：会话属员工侧功能，管理员不渲染；demo 无 sessions 接口，不渲染 -->
+      <div v-if="!isAdmin && !demo" class="zk-sess-area" :data-ready="sessLoaded ? '1' : '0'">
         <div class="zk-sess-head">
           <span class="zk-sess-label">会话</span>
           <button type="button" class="zk-icon-btn zk-sess-add" title="新建会话" @click="newChat">
@@ -103,13 +105,17 @@
               </span>
             </div>
             <el-dropdown-menu class="zk-udrop-menu">
-              <el-dropdown-item v-if="!isAdmin" command="sessions">
+              <!-- demo：无登录、无 sessions/个人中心接口——只留一行说明，不给死链 -->
+              <el-dropdown-item v-if="demo" disabled>
+                <AppIcon name="shield-check" :size="13" class="zk-udrop-ic" /> 演示环境 · 无需登录
+              </el-dropdown-item>
+              <el-dropdown-item v-if="!isAdmin && !demo" command="sessions">
                 <AppIcon name="clock" :size="13" class="zk-udrop-ic" /> 会话列表
               </el-dropdown-item>
-              <el-dropdown-item command="profile">
+              <el-dropdown-item v-if="!demo" command="profile">
                 <AppIcon name="user-round" :size="13" class="zk-udrop-ic" /> 个人中心
               </el-dropdown-item>
-              <el-dropdown-item command="logout" divided>
+              <el-dropdown-item v-if="!demo" command="logout" divided>
                 <AppIcon name="logout" :size="13" class="zk-udrop-ic" /> 退出登录
               </el-dropdown-item>
             </el-dropdown-menu>
@@ -159,13 +165,16 @@ import AppIcon from '../components/AppIcon.vue'
 import OnboardingGuide from '../components/OnboardingGuide.vue'
 import CommandPalette from '../components/CommandPalette.vue'
 import api from '../api/client'
+import { isDemoHost } from '../api/demo'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
+// 演示环境（demo.*）：后端只注册只读路由——管理端 / 会话 / 通知等入口一律不渲染
+const demo = isDemoHost
 const user = auth.user
-const isAdmin = auth.isAdmin
+const isAdmin = auth.isAdmin && !demo
 
 const collapsed = ref(false)
 // v1.20.1：窄视口（<960px）与 CSS 媒体查询同口径——强制进入图标栏收起态，
@@ -211,6 +220,8 @@ function onDragStart(e: MouseEvent) {
 // 主导航 7 项（v1.19.0 新增 Trae办公室——项目内 3D 知识库模拟页）
 // v1.19.3：工具箱移出主导航——它是 MCP/技能注册运维台，员工无使用场景，
 // 留在员工导航只会产生 403 噪音；管理区导航已承接
+// 演示环境只保留后端有接口的只读页（问答 / 知识搜索 / 3D 办公室）
+const DEMO_NAV = new Set(['chat', 'knowledge-search', 'trae-office'])
 const mainNav = [
   { name: 'chat', to: { name: 'chat' }, icon: 'message-square-plus', label: '新对话' },
   { name: 'kb-overview', to: '/kb-overview', icon: 'library', label: '知识库' },
@@ -219,7 +230,7 @@ const mainNav = [
   { name: 'agents', to: '/agents', icon: 'bot', label: '智能体' },
   { name: 'trae-office', to: '/office', icon: 'bot', label: 'Trae办公室' },
   { name: 'artifacts', to: '/artifacts', icon: 'package', label: '产物' },
-]
+].filter((n) => !demo || DEMO_NAV.has(n.name))
 // 管理区 9 项（仅 admin 可见；v1.7 新增任务中心；v1.19.3 工具箱并入）
 // v1.48.0：管理总览移至最前（默认落地页，核心指标先行）
 const adminNav = [
@@ -229,6 +240,7 @@ const adminNav = [
   { name: 'admin-users', to: '/admin/users', icon: 'users', label: '用户与权限' },
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库发布' },
   { name: 'admin-logs', to: '/admin/logs', icon: 'scroll-text', label: '运行日志' },
+  { name: 'admin-audit', to: '/admin/audit', icon: 'shield-check', label: '审计日志' },
   { name: 'admin-gateway', to: '/admin/gateway', icon: 'git-branch', label: '网关路由' },
   { name: 'automations', to: '/automations', icon: 'zap', label: '自动化' },
   { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
@@ -249,6 +261,7 @@ function fmtTime(v?: string) {
 
 async function loadSessions() {
   if (isAdmin) return  // v1.29.0：会话列表属员工侧，管理员不请求
+  if (demo) { sessLoaded.value = true; return }  // demo 无 sessions 接口，不发请求
   try {
     const { data } = await api.get('/sessions', { params: { limit: 50 } })
     sessions.value = data
@@ -279,6 +292,7 @@ const notifUnread = ref(0)
 const notifItems = ref<any[]>([])
 
 async function loadNotif() {
+  if (demo) return  // demo 无 notifications 接口，不发请求
   try {
     const { data } = await api.get('/notifications')
     notifUnread.value = data.unread || 0
@@ -344,7 +358,7 @@ onMounted(() => {
   loadSessions()
   loadNotif()
   window.addEventListener('zhiku:sessions-updated', onSessionsUpdated)
-  notifTimer = window.setInterval(loadNotif, 30000)  // v1.12：未读角标 30s 轮询
+  if (!demo) notifTimer = window.setInterval(loadNotif, 30000)  // v1.12：未读角标 30s 轮询
   document.addEventListener('click', onDocClick)
 })
 onBeforeUnmount(() => {
@@ -411,6 +425,15 @@ function onDocClick(e: MouseEvent) {
 }
 .zk-brand-name { font-size: 19px; font-weight: 700; letter-spacing: .05em; color: var(--zhiku-ink); }
 .zk-brand-badge { font-family: var(--zhiku-font-mono); font-size: 9px; letter-spacing: .5px; color: var(--zhiku-ink-3); border: 1px solid var(--zhiku-border); border-radius: 4px; padding: 0 5px; }
+/* 演示环境标识：低调的品牌色胶囊，不抢导航视觉焦点 */
+.zk-demo-badge {
+  font-size: 10px; line-height: 1.5;
+  color: var(--zhiku-brand-mid);
+  background: var(--zhiku-brand-wash);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
 .zk-brand-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
 
 /* 小图标按钮（28px 命中区） */
@@ -568,6 +591,7 @@ function onDocClick(e: MouseEvent) {
 .zk-sidebar.is-collapsed { width: 72px; }
 .zk-sidebar.is-collapsed .zk-brand-name,
 .zk-sidebar.is-collapsed .zk-brand-badge,
+.zk-sidebar.is-collapsed .zk-demo-badge,
 .zk-sidebar.is-collapsed .zk-nav-label,
 .zk-sidebar.is-collapsed .zk-nav-title,
 .zk-sidebar.is-collapsed .zk-sess-area,

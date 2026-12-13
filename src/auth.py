@@ -17,13 +17,18 @@
 
 import re
 import sqlite3
+from datetime import datetime, timedelta
 
 import bcrypt
 
-from db import create_user, get_user_by_username, get_visibility
+from db import create_user, get_conn, get_user_by_username, get_visibility
 
 # 角色白名单（与 user 表 CHECK 约束一致）
 VALID_ROLES = ("admin", "employee")
+
+# 登录失败锁定：同用户名连续失败 5 次 → 锁 15 分钟（阶段3 生产化）
+LOCK_THRESHOLD = 5
+LOCK_MINUTES = 15
 
 # 密码复杂度：须同时包含字母和数字（与前端强度门槛一致）
 _MIXED_RE = re.compile(r"[a-zA-Z]")
@@ -68,6 +73,64 @@ def login(db_path: str, username: str, password: str) -> dict | None:
     except ValueError:
         return None
     return None
+
+
+def is_locked(db_path: str, username: str) -> bool:
+    """账号是否处于锁定窗口内（login_attempt.locked_until 未到期）。"""
+    conn = get_conn(db_path)
+    try:
+        row = conn.execute(
+            "SELECT locked_until FROM login_attempt WHERE username = ?", (username,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None or not row["locked_until"]:
+        return False
+    try:
+        return datetime.fromisoformat(row["locked_until"]) > datetime.now()
+    except ValueError:
+        return False
+
+
+def record_login_failure(db_path: str, username: str) -> None:
+    """登录失败计数 +1（落库持久，阶段3）；达到阈值即写入 15 分钟锁定窗口。
+
+    已在锁定窗口内时不再累加（避免反复刷失败无限延长锁定期）。
+    """
+    if is_locked(db_path, username):
+        return
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO login_attempt (username, fail_count, locked_until) "
+                "VALUES (?, 1, NULL) "
+                "ON CONFLICT(username) DO UPDATE SET fail_count = fail_count + 1",
+                (username,),
+            )
+            row = conn.execute(
+                "SELECT fail_count FROM login_attempt WHERE username = ?", (username,)
+            ).fetchone()
+            if row and row["fail_count"] >= LOCK_THRESHOLD:
+                locked_until = (datetime.now() + timedelta(minutes=LOCK_MINUTES)).isoformat(
+                    timespec="seconds"
+                )
+                conn.execute(
+                    "UPDATE login_attempt SET locked_until = ? WHERE username = ?",
+                    (locked_until, username),
+                )
+    finally:
+        conn.close()
+
+
+def clear_failures(db_path: str, username: str) -> None:
+    """登录成功清零失败计数（删除计行，幂等）。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            conn.execute("DELETE FROM login_attempt WHERE username = ?", (username,))
+    finally:
+        conn.close()
 
 
 def visible_sources(db_path: str, user: dict | None) -> list[str] | None:

@@ -399,8 +399,25 @@ def upload(file: UploadFile, background: BackgroundTasks,
     # 不设限会被超大文件拖垮服务
     if (file.size or 0) > 50 * 1024 * 1024:
         raise HTTPException(400, "文件过大（上限 50MB）")
+    # 阶段3 生产化（上传安全）：扩展名白名单 + 魔数校验（防伪装扩展名上传）
+    data = file.file.read()
+    ext = Path(name).suffix.lower()
+    if ext not in {".pdf", ".md", ".docx", ".txt"}:
+        raise HTTPException(400, "不支持的文件类型：仅允许 pdf / md / docx / txt")
+    if ext == ".pdf":
+        content_ok = data[:4] == b"%PDF"
+    elif ext == ".docx":
+        content_ok = data[:4] == b"PK\x03\x04"  # docx 实为 zip 包
+    else:  # md / txt：须为可解码 UTF-8 文本
+        try:
+            data.decode("utf-8")
+            content_ok = True
+        except UnicodeDecodeError:
+            content_ok = False
+    if not content_ok:
+        raise HTTPException(400, "文件内容校验失败：内容与扩展名不符或已损坏")
     dest = Path(cfg.data_dir_abs) / name
-    dest.write_bytes(file.file.read())
+    dest.write_bytes(data)
     key = _source_key(cfg, dest)  # v1.31.0：全局统一相对 data/ 的 source 键
     task_id = create_task(cfg.db_path_abs, key, "upload")
     stages = [{"stage": "load", "at": _now()}]

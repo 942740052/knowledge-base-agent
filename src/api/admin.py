@@ -166,3 +166,46 @@ def logs(level: str | None = None, user: dict = Depends(require_admin)):
             continue
         lines.append({"time": time_, "level": lv, "module": module, "message": message})
     return lines[-300:]
+
+
+@router.get("/audit")
+def audit_logs(
+    username: str | None = None,
+    action: str | None = None,
+    limit: int = 100,
+    user: dict = Depends(require_admin),
+):
+    """审计日志检索（阶段3 生产化）：append-only audit_log，按 id 倒序。
+
+    过滤参数：username / action；limit 默认 100、上限 500（防大结果集拖垮接口）。
+    """
+    from db import init_db
+    cfg = get_cfg()
+    init_db(cfg.db_path_abs)  # 老库幂等补建 audit_log（IF NOT EXISTS）
+    limit = max(1, min(limit, 500))
+    sql = (
+        "SELECT id, ts_utc, user_id, username, ip, ua, action, resource"
+        " FROM audit_log WHERE 1=1"
+    )
+    params: list = []
+    if username:
+        sql += " AND username = ?"
+        params.append(username)
+    if action:
+        sql += " AND action = ?"
+        params.append(action)
+    sql += " ORDER BY id DESC LIMIT ?"
+    params.append(limit)
+    conn = get_conn(cfg.db_path_abs)
+    try:
+        rows = conn.execute(sql, params).fetchall()
+    finally:
+        conn.close()
+    return [
+        {
+            "id": r["id"], "ts_utc": r["ts_utc"], "user_id": r["user_id"],
+            "username": r["username"], "ip": r["ip"], "ua": r["ua"],
+            "action": r["action"], "resource": r["resource"],
+        }
+        for r in rows
+    ]

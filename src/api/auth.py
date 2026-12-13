@@ -2,12 +2,16 @@
 
 `POST /api/auth/login` / `register`：bcrypt 校验 → 签发 JWT（`api.auth_jwt`
 权威实现，v1.2 起唯一形态）。注册角色固定 employee（对齐现策略）。
+
+阶段3 生产化：
+- 登录失败锁定：同用户名连续失败 5 次锁 15 分钟（SQLite login_attempt 持久）；
+- 双令牌：access（2h）+ refresh（7d），POST /api/auth/refresh 换发新 access。
 """
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from api.auth_jwt import create_token
+from api.auth_jwt import create_refresh_token, create_token, verify_refresh_token
 from api.deps import get_cfg
 
 router = APIRouter()
@@ -28,14 +32,29 @@ class RegisterBody(BaseModel):
     password: str
 
 
+class RefreshBody(BaseModel):
+    refresh: str
+
+
 @router.post("/login")
 def login(body: LoginBody):
-    from auth import login as auth_login
-    user = auth_login(get_cfg().db_path_abs, body.username.strip(), body.password)
+    from auth import clear_failures, is_locked, login as auth_login, record_login_failure
+    db_path = get_cfg().db_path_abs
+    username = body.username.strip()
+    if is_locked(db_path, username):
+        # 锁定窗口内直接拒绝（阶段3 生产化：防暴力破解）
+        raise HTTPException(423, "账号已锁定，请15分钟后再试")
+    user = auth_login(db_path, username, body.password)
     if user is None:
+        record_login_failure(db_path, username)
         # 统一文案（防枚举），对齐接口设计说明书 §8.3
         raise HTTPException(401, "用户名不存在或密码错误")
-    return {"token": create_token(user), "user": _public_user(user)}
+    clear_failures(db_path, username)
+    return {
+        "token": create_token(user),
+        "refresh": create_refresh_token(user),
+        "user": _public_user(user),
+    }
 
 
 @router.post("/register")
@@ -48,4 +67,17 @@ def register(body: RegisterBody):
     except ValueError as e:
         raise HTTPException(400, str(e))
     # 注册即登录：签发 JWT（对齐 Web 注册行为）
-    return {"token": create_token(user), "user": _public_user(user)}
+    return {
+        "token": create_token(user),
+        "refresh": create_refresh_token(user),
+        "user": _public_user(user),
+    }
+
+
+@router.post("/refresh")
+def refresh(body: RefreshBody):
+    """refresh 令牌换发新 access（阶段3 生产化）：typ 必须为 "refresh"。"""
+    user = verify_refresh_token(body.refresh)
+    if user is None:
+        raise HTTPException(401, "refresh 令牌无效或已过期")
+    return {"token": create_token(user)}

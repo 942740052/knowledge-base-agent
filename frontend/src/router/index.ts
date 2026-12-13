@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { ensureDemoSession, isDemoHost } from '../api/demo'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -92,6 +93,12 @@ const router = createRouter({
           meta: { admin: true },
         },
         {
+          path: 'admin/audit',
+          name: 'admin-audit',
+          component: () => import('../views/admin/AuditView.vue'),
+          meta: { admin: true },
+        },
+        {
           // v1.52.0 网关调用路由可视化（拓扑 + 路由分布 + 分段耗时）
           path: 'admin/gateway',
           name: 'admin-gateway',
@@ -119,9 +126,18 @@ const router = createRouter({
 // 管理台默认落地页（v1.29.0；v1.48.0 改为管理总览——核心指标图表是管理动作的起点）
 export const ADMIN_HOME = '/admin/dashboard'
 
+// 演示环境只读白名单：仅这些页面后端注册了所需接口（问答 / 知识搜索 / 3D 办公室），
+// 其余页面（管理端、智能体、产物、会话、Wiki、模型目录…）一律回首页，避免 404 空页
+const DEMO_ROUTES = new Set(['/', '/knowledge-search', '/office'])
+
 // 路由守卫：未登录 → /login；admin 页面对非 admin 拦截；
 // v1.29.0 员工侧页面对管理员显式拦截（不只靠菜单隐藏），直敲 URL 也会被重定向
 router.beforeEach((to) => {
+  // 演示环境：无登录入口，先补齐占位登录态，再只放行只读白名单
+  if (isDemoHost) {
+    ensureDemoSession()
+    return DEMO_ROUTES.has(to.path) ? true : '/'
+  }
   // v1.30.0：登录态存 sessionStorage（标签页级隔离）；无 token 一律回 /login
   const token = sessionStorage.getItem('zhiku_token')
   const user = JSON.parse(sessionStorage.getItem('zhiku_user') || 'null')

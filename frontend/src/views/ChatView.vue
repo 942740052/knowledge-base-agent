@@ -61,6 +61,7 @@
               @click="toggleMentionPop($event)"
             >@</button>
             <button
+              v-if="!demo"
               type="button" class="pw-attach" :class="{ 'is-off': attachDisabled }"
               :title="attachDisabled ? '该智能体未开启附件上传' : '上传附件（.md/.txt/.pdf/.docx）'"
               @click="onAttach"
@@ -171,25 +172,29 @@
                   </div>
                 </template>
               </div>
-              <div v-if="m.citations?.length" class="ma-artifact">
+              <div v-if="m.citations?.length && !demo" class="ma-artifact">
                 <router-link to="/artifacts" class="ma-artifact-link">
                   查看产物 <AppIcon name="arrow-right" :size="12" />
                 </router-link>
               </div>
-              <!-- v1.18.1 消息操作条（对齐 WeKnora：复制 / 反馈 / 从这里分叉） -->
+              <!-- v1.18.1 消息操作条（对齐 WeKnora：复制 / 反馈 / 从这里分叉）
+                   demo 无 sessions 接口 → 反馈与分叉不渲染 -->
               <div v-if="!streaming" class="ma-actions">
                 <button type="button" class="ma-regen" title="复制回答" @click="copyAnswer(m)">
                   <AppIcon name="quote" :size="12" /> 复制
                 </button>
                 <button
+                  v-if="!demo"
                   type="button" class="ma-regen" :class="{ 'is-on': m.feedback === 1 }"
                   title="有用" @click="sendFeedback(m, 1)"
                 >👍</button>
                 <button
+                  v-if="!demo"
                   type="button" class="ma-regen" :class="{ 'is-on': m.feedback === -1 }"
                   title="内容有误" @click="sendFeedback(m, -1)"
                 >👎</button>
                 <button
+                  v-if="!demo"
                   type="button" class="ma-regen" title="从这条回答继续分叉新会话"
                   @click="forkFromMessage(i)"
                 >
@@ -307,6 +312,7 @@
               @click="toggleMentionPop($event)"
             >@</button>
             <button
+              v-if="!demo"
               type="button" class="pgt-attach" :class="{ 'is-off': attachDisabled }"
               :title="attachDisabled ? '该智能体未开启附件上传' : '上传附件（.md/.txt/.pdf/.docx）'"
               @click="onAttach"
@@ -392,14 +398,19 @@
           </button>
           <!-- v1.44.0：空态整块可点 → 直接打开快速添加弹窗（不强制跳模型管理页） -->
           <div
-            v-if="!modelConfigs.length" class="mp-empty mp-empty-act"
+            v-if="!modelConfigs.length && demo" class="mp-empty"
+          >
+            暂无第三方模型配置
+          </div>
+          <div
+            v-else-if="!modelConfigs.length" class="mp-empty mp-empty-act"
             @click="openQuickAdd"
           >
             暂无第三方配置，点此快速添加
           </div>
         </div>
         <!-- v1.47.0：列表下方固定 footer（不随列表滚动），承载「添加模型」入口 -->
-        <div class="mp-foot">
+        <div v-if="!demo" class="mp-foot">
           <button type="button" class="mp-manage mp-add" @click="openQuickAdd">
             <AppIcon name="plus" :size="12" />
             添加模型
@@ -445,7 +456,7 @@
         <div v-if="!agents.length" class="mp-empty">
           智能体加载中或暂无——可到「智能体」页查看
         </div>
-        <RouterLink to="/agents" class="mp-manage" @click="agentPop = null">
+        <RouterLink v-if="!demo" to="/agents" class="mp-manage" @click="agentPop = null">
           <AppIcon name="settings" :size="12" />
           管理智能体
         </RouterLink>
@@ -559,6 +570,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/client'
+import { isDemoHost } from '../api/demo'
 import AppIcon from '../components/AppIcon.vue'
 import ModelQuickAddDialog from '../components/ModelQuickAddDialog.vue'
 import { chatStream, fetchRetrievalDefaults, uploadChatAttachment, type Citation, type ChunkInfo, type FinalEvent } from '../api/chat'
@@ -578,6 +590,9 @@ interface Msg {
 
 const route = useRoute()
 const router = useRouter()
+// 演示环境（demo.*）：后端只注册只读路由——附件之外的写入口（反馈/分叉/
+// 添加模型/产物页/会话历史）一律隐藏或跳过请求，避免 404 报错弹窗
+const demo = isDemoHost
 const messages = ref<Msg[]>([])
 const threadId = ref('')
 const suggestChips = ref<string[]>([])  // v1.12 追问推荐（仅最后一轮展示）
@@ -1108,7 +1123,16 @@ function renderAnswer(text: string): string {
 
 // 拉取指定会话历史并按问答交错重建消息流
 async function loadHistory(id: string) {
-  const { data } = await api.get(`/sessions/${id}/history`)
+  // 接口不可用（demo 无 sessions 路由 / 会话已删除）→ 静默降级为空对话，不白屏
+  const resp = await api.get(`/sessions/${id}/history`).catch(() => null)
+  if (!resp) {
+    messages.value = []
+    openRefs.value = new Set()
+    openRefDocs.value = new Set()
+    chunkTexts.value = {}
+    return
+  }
+  const data = resp.data
   const merged: Msg[] = []
   data.forEach((h: any) => {
     merged.push({ role: 'user', content: h.question })
@@ -1461,8 +1485,8 @@ onMounted(async () => {
   // 智能体/模型元数据先就位（v1.8.2）：欢迎语、推荐问题、附件开关、
   // 智能体专属模型展示都依赖它，即使 URL 未带 ?agent 也要加载
   await Promise.all([loadAgents(), loadModelConfigs()])
-  // 续聊入口 1：会话列表「查看」写入 zhiku_thread
-  const pending = localStorage.getItem('zhiku_thread')
+  // 续聊入口 1：会话列表「查看」写入 zhiku_thread（demo 无 sessions 接口，跳过）
+  const pending = demo ? null : localStorage.getItem('zhiku_thread')
   if (pending) {
     localStorage.removeItem('zhiku_thread')
     threadId.value = pending
@@ -1470,7 +1494,7 @@ onMounted(async () => {
     await loadHistory(pending)
   }
   // 续聊入口 2：侧栏会话点击 → /?thread=<id>
-  const tid = route.query.thread as string | undefined
+  const tid = demo ? undefined : (route.query.thread as string | undefined)
   if (tid && tid !== threadId.value) {
     threadId.value = tid
     restoreDraft(tid)
@@ -1507,6 +1531,7 @@ watch(
   () => route.query.thread,
   async (tid) => {
     if (route.name !== 'chat') return
+    if (demo) return  // demo 无 sessions 接口：不拉历史，也不清空当前对话
     stashDraft() // 切走前保存当前会话的草稿
     if (tid && typeof tid === 'string' && tid !== threadId.value) {
       threadId.value = tid

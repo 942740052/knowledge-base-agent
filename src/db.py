@@ -313,6 +313,34 @@ CREATE TABLE IF NOT EXISTS employee (
     email       TEXT    NOT NULL DEFAULT '',
     created_at  TEXT    NOT NULL
 );
+-- ===== 阶段3 生产化：审计日志（append-only：触发器禁 UPDATE / DELETE）=====
+CREATE TABLE IF NOT EXISTS audit_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts_utc      TEXT NOT NULL,
+    user_id     INTEGER,
+    username    TEXT,
+    ip          TEXT,
+    ua          TEXT,
+    action      TEXT NOT NULL,
+    resource    TEXT,
+    before_json TEXT,
+    after_json  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_log(username, id);
+CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action);
+-- 触发器 DROP IF EXISTS 再 CREATE（幂等；防篡改：审计行只许追加）
+DROP TRIGGER IF EXISTS audit_no_update;
+CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_log
+BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+DROP TRIGGER IF EXISTS audit_no_delete;
+CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_log
+BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END;
+-- ===== 阶段3 生产化：登录失败锁定计数（连续 5 次失败锁 15 分钟）=====
+CREATE TABLE IF NOT EXISTS login_attempt (
+    username     TEXT PRIMARY KEY,
+    fail_count   INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT
+);
 """
 
 
