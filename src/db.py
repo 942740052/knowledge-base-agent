@@ -16,9 +16,14 @@
 import json
 import re
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
+
+# 阶段3修复：init_db 并发保护（同路径只建一次表，见 init_db docstring）
+_INIT_LOCK = threading.Lock()
+_INIT_DONE: set[str] = set()
 
 # CLI 无登录态时的默认归属用户（init_db 种子数据）
 DEFAULT_USER_ID = 1
@@ -420,7 +425,24 @@ def init_db(db_path: str) -> None:
     """建表（幂等，IF NOT EXISTS）+ 种子用户（user 表为空时）。
 
     SqliteSaver 的 checkpoints 表由 LangGraph 首次运行自动创建，不在此建。
+
+    阶段3修复：进程内锁 + 一次性缓存。此前每个请求都会重跑整段 DDL，
+    并发请求同时执行「DROP TRIGGER → CREATE TRIGGER」会撞车
+    （sqlite3.OperationalError: trigger audit_no_update already exists → 接口 500）。
+    现同一路径只初始化一次；库文件被删（如演示重置）则自动重跑。
     """
+    key = str(Path(db_path).resolve())
+    if key in _INIT_DONE and Path(db_path).exists():
+        return
+    with _INIT_LOCK:
+        if key in _INIT_DONE and Path(db_path).exists():
+            return
+        _init_db_once(db_path)
+        _INIT_DONE.add(key)
+
+
+def _init_db_once(db_path: str) -> None:
+    """init_db 的实际建表体（串行执行，不做并发保护）。"""
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
     try:

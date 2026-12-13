@@ -122,3 +122,37 @@ class TestRefreshToken:
     def test_garbage_token_none(self):
         assert verify_token("not-a-jwt") is None
         assert verify_refresh_token("not-a-jwt") is None
+
+
+class TestInitDbConcurrency:
+    """回归：并发 init_db 曾因 DROP/CREATE 触发器撞车导致接口 500。"""
+
+    def test_parallel_init_db_no_error(self, tmp_path):
+        import threading
+
+        db_path = str(tmp_path / "concurrent.db")
+        errors = []
+
+        def run():
+            try:
+                init_db(db_path)
+            except Exception as e:  # noqa: BLE001 —— 收集所有异常用于断言
+                errors.append(e)
+
+        threads = [threading.Thread(target=run) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        assert errors == []
+        conn = get_conn(db_path)
+        try:
+            n = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' "
+                "AND name IN ('audit_no_update','audit_no_delete')"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        assert n == 2  # 两个防篡改触发器各一份，无重复
+
