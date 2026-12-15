@@ -1459,6 +1459,12 @@ CREATE INDEX IF NOT EXISTS idx_usage_created ON message_usage(created_at);
 | `api/chat.ts` | `chatStream` 新增 `onMeta?: (data: {session_title?: string}) => void`（`event: meta` 分发）；`FinalEvent` 不变 |
 | `views/ChatView.vue` | 接 `onMeta`：更新侧栏当前会话标题（本地状态，刷新以接口为准） |
 | `views/SessionsView.vue` | ① 操作列新增「分叉」（确认弹窗 → `POST /sessions/{id}/fork` → 刷新列表）；② 页头搜索框升级：Enter 触发**内容搜索**（`GET /sessions/search`），命中显示「问答内容搜索结果」卡（问题摘要 + 所属会话 + 跳转查看），「返回列表」复原 |
+
+| v1.53.1 页面签名或入口 | 行为约定 |
+|---|---|
+| `runContentSearch(): Promise<void>` | 记录本次提交的序号。只允许最新提交写入结果。 |
+| `clearContentSearch(): void` | 编辑关键词或返回列表时递增序号并清空内容搜索状态，保留输入以筛选标题。 |
+| 会话链接 `/?thread=<id>` | 内容结果使用 `session_id`，普通列表使用 `id`。通过问答页已有的地址参数加载历史。 |
 | `views/admin/AdminDashboardView.vue` | 新增「Token 用量」统计卡（`GET /api/usage/summary`：总轮次 / 总 token / 均耗时 + 近 30 天 by_day 简表） |
 
 **6）app.py 路由注册**：`GET /api/usage/summary` 挂 chat 路由（`/api` 前缀，与 `/retrieval/defaults` 同层，登录即可、本人口径；admin 传 `all=true` 看全量）——`usage_summary(user_id=None if (user.role=='admin' and all) else user['id'])`。
@@ -2164,6 +2170,7 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
 | `build` | document 全链路：加载→切分→向量化→入库 |
 | `chat` | agent 编排：问题→（改写）→路由→检索→生成（流式）；audit_node 自动落库（FR-014/021） |
 | `sessions` | 会话历史（v0.4.4，FR-014）：默认列最近会话（标题/轮数/活跃时间）；`--thread-id` 查看单会话问答明细（含引用与拒答标记） |
+| `cmd_sessions(cfg, args, user=None)` | 首次独立运行同样支持空库。在列表、明细查询前调用 `init_db(cfg.db_path_abs)` 初始化表结构。命令仅读取本地历史，启动校验允许模型密钥留空。 |
 | `user` | 用户与权限管理（v0.4.6，FR-027/028/029）：`--register` 注册 / `--list-users` 列表 / `--grant`/`--revoke` 授权与收回 |
 | `eval` | eval 模块：加载评测集→跑分→输出报告 |
 | `experiment` | 幻觉治理对比实验（FR-041） |

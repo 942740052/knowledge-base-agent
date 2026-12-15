@@ -1,12 +1,12 @@
 # TodoList - 企业知识库 Agent
 
-> 创建日期：2026-10-19 · 最后更新：2026-11-30（v1.53.0）
+> 创建日期：2026-10-19 · 最后更新：2026-12-16（v1.53.1）
 > 本文件是迭代登记入口：**每个版本一行**，只记「做了什么」。逐版改动明细、验证数字、踩坑记录见 [CHANGELOG.md](../../CHANGELOG.md) 与 [交接文档-handover.md](交接文档-handover.md)；长期规矩见 [AGENTS.md](../../AGENTS.md)。历史阶段清单（含「未做/暂缓」口径）已在 git 历史归档，可随时找回。
 
 ## 当前状态与下一步
 
-- 当前版本：**v1.53.0**（MCP-only 工具集意图路由补口：is_tool_intent 追加 _MCP_TOOL_PATTERNS 通用动作判定，修复外接 MCP 智能体永远进不了 tools 路由的缺口）
-- 全量 pytest 全绿（577 passed / 29 skipped，全离线）
+- 当前版本：**v1.53.1**（会话搜索、续聊与命令行首次使用修复）
+- 全量 pytest 通过（启用离线浏览器回归，603 passed / 29 skipped）
 - 下一步：**论文初稿**（等学校模板，2026-12-25 截止，素材已备齐）
 
 ## 冻结期候选（功能冻结，v1.39.1 起）
@@ -121,6 +121,7 @@
 | v1.51.0 | 11-25 | **接入层 nginx 网关**（docker compose 双容器 8080→8000：两级限流 / SSE 免缓冲 / 转发头 / gzip；云端 systemd 直连退役，公网入口唯一 :8080） |
 | v1.52.0 | 11-29 | **管理端网关调用路由可视化**（/admin/gateway：SVG 四层拓扑 + 路由分布 + 七段耗时 + KPI；`GET /api/timings/gateway-stats` 双源聚合 qa_record + timing.jsonl，TTL 缓存 60s；零新依赖） |
 | v1.53.0 | 11-30 | **MCP-only 工具集路由补口**（`is_tool_intent` 追加 `_MCP_TOOL_PATTERNS` 通用动作正则 + 知识库主体反例保护；修复外接 MCP 智能体永远进不了 tools 路由的实测缺口；实调 `list_directory` 取证通过） |
+| v1.53.1 | 12-16 | 修复搜索命中续聊、旧请求覆盖当前结果和首次查询空库。 |
 
 ## 未决事项
 

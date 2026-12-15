@@ -870,6 +870,8 @@
 | 接口 | `GET /api/sessions/search?q=`；空词 400；非 admin 仅本人；按时间倒序，上限 100 条 |
 | 匹配 | `qa_record.question` / `answer` LIKE 双通道；返回 turn_id（qa_record.id）/ session_id / session_title / question / snippet（answer 前 80 字）/ refused / created_at |
 | 前端 | 会话页搜索框回车触发 → 结果卡替换会话表（命中问题 + 摘要 + 所属会话 + 查看会话跳转），「返回会话列表」复原 |
+| 切换与续聊 | 输入时按标题筛选，回车提交当前关键词。编辑关键词或返回列表后，旧请求失效。每条命中可按所属会话编号直接打开原对话，刷新后仍可继续查看。 |
+| 命令行查询历史 | `sessions` 在新数据库中提示暂无记录，默认与离线模式均支持无模型密钥查询。 |
 
 
 ---

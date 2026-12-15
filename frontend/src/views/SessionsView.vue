@@ -22,6 +22,7 @@
             <input
               v-model="search" class="pg-search-input" type="text"
               placeholder="搜会话标题；回车搜问答内容"
+              aria-label="搜索会话标题或问答内容"
               @keyup.enter="runContentSearch"
             >
           </label>
@@ -61,7 +62,7 @@
         <span class="pg-col-turns" :title="h.session_title">{{ h.session_title || '（无标题）' }}</span>
         <span class="pg-col-time">{{ fmtTime(h.created_at) }}</span>
         <span class="pg-col-action">
-          <a href="javascript:void(0)" class="pg-link" @click="continueChat(h)">查看会话</a>
+          <RouterLink class="pg-link" :to="{ name: 'chat', query: { thread: h.session_id } }">查看会话</RouterLink>
         </span>
       </div>
       <div v-if="!contentHits.length" class="pg-empty">没有命中的问答内容（仅搜索你可见的会话）</div>
@@ -80,7 +81,7 @@
         <span class="pg-col-turns">{{ s.turns }} 轮</span>
         <span class="pg-col-time">{{ fmtTime(s.updated_at) }}</span>
         <span class="pg-col-action">
-          <a href="javascript:void(0)" class="pg-link" @click="continueChat(s)">查看</a>
+          <RouterLink class="pg-link" :to="{ name: 'chat', query: { thread: s.id } }">查看</RouterLink>
           <a
             href="javascript:void(0)"
             :class="['pg-link', 'pg-link-pin', { 'is-pinned': !!s.pinned }]"
@@ -116,19 +117,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api/client'
 import AppIcon from '../components/AppIcon.vue'
 import PageHeader from '../components/PageHeader.vue'
 
-const router = useRouter()
 const sessions = ref<any[]>([])
 const filter = ref<'all' | 'week' | 'early'>('all')
 const search = ref('')
 // v1.10.0 问答内容搜索：null = 未触发（展示会话表）；[] = 已搜索无命中
-const contentHits = ref<any[] | null>(null)
+interface ContentHit {
+  turn_id: number
+  session_id: string
+  session_title: string
+  question: string
+  snippet: string
+  created_at: string
+}
+const contentHits = ref<ContentHit[] | null>(null)
+let searchVersion = 0
 const forkingId = ref('')
 // v1.12 会话收藏：星标切换 + 「只看收藏」筛选
 const favOnly = ref(false)
@@ -220,12 +228,6 @@ const statWeek = computed(() => {
   return sessions.value.filter((s) => (parseTime(s.updated_at)?.getTime() ?? 0) >= weekAgo).length
 })
 
-// 「查看」= 带回会话上下文进入问答页（ChatView onMounted 恢复）
-function continueChat(s: any) {
-  localStorage.setItem('zhiku_thread', s.id)
-  router.push('/')
-}
-
 async function reload() {
   const { data } = await api.get('/sessions', { params: { limit: 500 } })
   sessions.value = data
@@ -304,22 +306,26 @@ async function forkSession(s: any) {
 
 // v1.10.0 问答内容搜索（对齐 WeKnora messages/search）：回车触发
 async function runContentSearch() {
+  const version = ++searchVersion
   const q = search.value.trim()
   if (!q) {
     contentHits.value = null
     return
   }
   try {
-    const { data } = await api.get('/sessions/search', { params: { q } })
-    contentHits.value = data
+    const { data } = await api.get<ContentHit[]>('/sessions/search', { params: { q } })
+    if (version === searchVersion) contentHits.value = data
   } catch {
     /* 错误提示由 axios 拦截器统一弹出 */
   }
 }
 
 function clearContentSearch() {
+  searchVersion++
   contentHits.value = null
 }
+
+watch(search, clearContentSearch, { flush: 'sync' })
 
 onMounted(async () => {
   await reload()

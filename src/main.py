@@ -265,8 +265,9 @@ def cmd_sessions(cfg, args, user: dict | None = None) -> None:
     user（v0.4.6，FR-028）：--user 非 admin 仅见本人会话（user_id 过滤）；
     None / admin 不过滤。
     """
-    from db import get_history, list_sessions
+    from db import get_history, init_db, list_sessions
 
+    init_db(cfg.db_path_abs)
     if not args.thread_id:
         user_id = user["id"] if user and user["role"] != "admin" else None
         rows = list_sessions(cfg.db_path_abs, user_id=user_id)
@@ -508,9 +509,9 @@ def main() -> None:
 
     # 启动前检查（FR-026 降级链路第 8 项，LLD §1.12；v1.28.0 升级为统一校验）：
     # 在线模式密钥缺失 / 关键参数非法 → 启动即报错，避免跑到外部调用中途才失败。
-    # user / cleanup-sessions 模式纯 db 操作，不依赖 API 密钥，跳过密钥校验。
+    # 纯数据库命令只校验通用配置。
     from config import ConfigError, validate_config
-    need_keys = args.mode not in ("user", "cleanup-sessions") and not cfg.offline
+    need_keys = args.mode not in ("user", "sessions", "cleanup-sessions") and not cfg.offline
     try:
         validate_config(cfg, require_keys=need_keys)
     except ConfigError as exc:
