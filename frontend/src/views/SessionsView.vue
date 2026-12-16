@@ -9,23 +9,27 @@
             <button
               v-for="f in filters" :key="f.key" type="button"
               :class="['pg-seg-item', { 'is-active': filter === f.key }]"
+              :aria-pressed="filter === f.key"
               @click="filter = f.key"
             >{{ f.label }}</button>
           </div>
           <button
             type="button" class="pg-seg-item pg-fav-toggle"
             :class="{ 'is-active': favOnly }"
+            :aria-pressed="favOnly"
             @click="favOnly = !favOnly"
           >★ 只看收藏</button>
-          <label class="pg-search">
-            <AppIcon name="search" :size="14" class="pg-search-ic" />
-            <input
-              v-model="search" class="pg-search-input" type="text"
-              placeholder="搜会话标题；回车搜问答内容"
-              aria-label="搜索会话标题或问答内容"
-              @keyup.enter="runContentSearch"
-            >
-          </label>
+          <form class="pg-search-form" role="search" @submit.prevent="runContentSearch">
+            <label class="pg-search">
+              <AppIcon name="search" :size="14" class="pg-search-ic" />
+              <input
+                v-model="search" class="pg-search-input" type="text"
+                placeholder="搜索会话标题"
+                aria-label="搜索会话标题或问答内容"
+              >
+            </label>
+            <el-button native-type="submit" :disabled="!search.trim() || searching">搜正文</el-button>
+          </form>
         </div>
       </template>
     </PageHeader>
@@ -47,11 +51,15 @@
     </div>
 
     <!-- 问答内容搜索结果（v1.10.0：回车触发，替代会话表展示） -->
-    <div v-if="contentHits !== null" class="pg-table-card" style="margin-bottom: 16px;">
+    <div v-if="searching || searchFailed || contentHits !== null" class="pg-table-card">
       <div class="pg-row pg-row-head pg-hit-head">
-        <span class="pg-col-title">问答内容命中 {{ contentHits.length }} 条（关键词：{{ search.trim() }}）</span>
+        <span class="pg-col-title" role="status">
+          <template v-if="searching">正在搜索「{{ search.trim() }}」</template>
+          <template v-else-if="searchFailed">搜索「{{ search.trim() }}」失败</template>
+          <template v-else>「{{ search.trim() }}」命中 {{ contentHits?.length }} 条</template>
+        </span>
         <span class="pg-hit-back">
-          <a href="javascript:void(0)" class="pg-link" @click="clearContentSearch">返回会话列表</a>
+          <button type="button" class="pg-link pg-return" @click="clearContentSearch">返回会话列表</button>
         </span>
       </div>
       <div v-for="h in contentHits" :key="h.turn_id" class="pg-row pg-row-data pg-hit-row">
@@ -65,7 +73,10 @@
           <RouterLink class="pg-link" :to="{ name: 'chat', query: { thread: h.session_id } }">查看会话</RouterLink>
         </span>
       </div>
-      <div v-if="!contentHits.length" class="pg-empty">没有命中的问答内容（仅搜索你可见的会话）</div>
+      <div v-if="searchFailed" class="pg-empty">
+        <el-button @click="runContentSearch">重试搜索</el-button>
+      </div>
+      <div v-else-if="contentHits?.length === 0" class="pg-empty">没有命中的问答内容</div>
     </div>
 
     <!-- 会话表卡（内容搜索结果展示时隐藏） -->
@@ -109,10 +120,6 @@
       <div v-if="!filtered.length" class="pg-empty">暂无符合条件的会话</div>
     </div>
 
-    <!-- 底部行 -->
-    <div class="pg-footer">
-      <span class="pg-note">如需清理历史数据，请联系管理员在数据库中操作</span>
-    </div>
   </div>
 </template>
 
@@ -136,6 +143,8 @@ interface ContentHit {
   created_at: string
 }
 const contentHits = ref<ContentHit[] | null>(null)
+const searching = ref(false)
+const searchFailed = ref(false)
 let searchVersion = 0
 const forkingId = ref('')
 // v1.12 会话收藏：星标切换 + 「只看收藏」筛选
@@ -306,22 +315,26 @@ async function forkSession(s: any) {
 
 // v1.10.0 问答内容搜索（对齐 WeKnora messages/search）：回车触发
 async function runContentSearch() {
-  const version = ++searchVersion
   const q = search.value.trim()
-  if (!q) {
-    contentHits.value = null
-    return
-  }
+  if (!q || searching.value) return
+  const version = ++searchVersion
+  searching.value = true
+  searchFailed.value = false
+  contentHits.value = null
   try {
     const { data } = await api.get<ContentHit[]>('/sessions/search', { params: { q } })
     if (version === searchVersion) contentHits.value = data
   } catch {
-    /* 错误提示由 axios 拦截器统一弹出 */
+    if (version === searchVersion) searchFailed.value = true
+  } finally {
+    if (version === searchVersion) searching.value = false
   }
 }
 
 function clearContentSearch() {
   searchVersion++
+  searching.value = false
+  searchFailed.value = false
   contentHits.value = null
 }
 
@@ -343,12 +356,12 @@ onMounted(async () => {
 .pg-sub { margin: 4px 0 0; font-size: 13px; color: var(--zhiku-ink-2); }
 
 /* 筛选组 */
-.pg-filters { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.pg-filters, .pg-search-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-width: 100%; }
 .pg-seg { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); }
 .pg-seg-item { appearance: none; border: 0; background: transparent; height: 28px; padding: 0 12px; border-radius: 7px; font-family: inherit; font-size: 12.5px; line-height: 1; color: var(--zhiku-ink-2); cursor: pointer; }
 .pg-seg-item:hover { color: var(--zhiku-ink); }
 .pg-seg-item.is-active { background: var(--zhiku-surface-2); color: var(--zhiku-ink); font-weight: 500; }
-.pg-search { display: flex; align-items: center; gap: 8px; width: 224px; height: 36px; padding: 0 12px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); cursor: text; }
+.pg-search { display: flex; flex: 1 1 128px; align-items: center; gap: 8px; width: 184px; min-width: 0; height: 36px; padding: 0 12px; background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-md); cursor: text; }
 .pg-search:focus-within { border-color: var(--zhiku-ring); }
 .pg-search-ic { flex-shrink: 0; color: var(--zhiku-ink-3); }
 .pg-search-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-family: inherit; font-size: 13px; color: var(--zhiku-ink); }
@@ -363,21 +376,17 @@ onMounted(async () => {
 
 /* 会话表卡 */
 .pg-table-card { background: var(--zhiku-card); border: 1px solid var(--zhiku-border); border-radius: var(--zhiku-radius-lg); overflow: hidden; }
-.pg-row { display: grid; grid-template-columns: 1fr 90px 110px 120px; align-items: center; padding: 0 16px; }
+.pg-row { display: grid; grid-template-columns: minmax(0, 1fr) 72px 104px minmax(200px, 32%); align-items: center; padding: 0 16px; }
 .pg-row-head { padding-top: 10px; padding-bottom: 10px; background: var(--zhiku-surface-2); font-size: 12px; color: var(--zhiku-ink-2); }
-.pg-row-data { height: 48px; border-top: 1px solid var(--zhiku-border); font-size: 13px; }
+.pg-row-data { min-height: 48px; border-top: 1px solid var(--zhiku-border); font-size: 13px; }
 .pg-row-data:hover { background: var(--zhiku-surface-2); }
 .pg-col-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 16px; color: var(--zhiku-ink); }
 .pg-col-turns { font-family: var(--zhiku-font-mono); color: var(--zhiku-ink-2); font-variant-numeric: tabular-nums; }
 .pg-col-time { font-family: var(--zhiku-font-mono); font-size: 12px; color: var(--zhiku-ink-3); font-variant-numeric: tabular-nums; }
-.pg-col-action { font-size: 12px; }
+.pg-col-action { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
 .pg-link { font-size: 12px; color: var(--zhiku-brand-mid); text-decoration: none; }
 .pg-link:hover { text-decoration: underline; }
 .pg-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--zhiku-ink-3); border-top: 1px solid var(--zhiku-border); }
-
-/* 底部行 */
-.pg-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
-.pg-note { font-size: 12px; color: var(--zhiku-ink-3); }
 
 /* ---- v1.10.0 问答内容搜索结果卡 ---- */
 .pg-hit-head { grid-template-columns: 1fr 120px; }
@@ -385,13 +394,25 @@ onMounted(async () => {
 .pg-hit-row { grid-template-columns: 1fr 150px 100px 100px; height: auto; min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
 .pg-hit-q { display: block; font-weight: 500; color: var(--zhiku-ink); }
 .pg-hit-snippet { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pg-link-fork { margin-left: 10px; }
-.pg-link-fav { margin-left: 10px; }
-.pg-link-pin, .pg-link-del { margin-left: 10px; }
+.pg-return { font-family: inherit; background: transparent; border: 0; cursor: pointer; }
 .pg-link-pin.is-pinned { color: var(--zhiku-state-warning); }
 .pg-link-del { color: var(--zhiku-state-error); }
 .pg-link-fav.is-faved { color: var(--zhiku-state-warning, #f59e0b); }
 .pg-fav-toggle { margin-left: 6px; }
 .pg-fav-toggle.is-active { background: var(--zhiku-brand-wash, #ecfdf5); color: var(--zhiku-brand-mid); font-weight: 500; }
 .pg-link-fork.is-busy { color: var(--zhiku-ink-3); pointer-events: none; }
+@media (max-width: 700px) {
+  .page-inner { padding-inline: 12px; }
+  .pg-stats { padding: 12px; }
+  .pg-stat + .pg-stat { padding-left: 12px; }
+  .pg-row-head:not(.pg-hit-head) { display: none; }
+  .pg-row-data, .pg-hit-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px;
+  }
+  .pg-row-data .pg-col-title, .pg-row-data .pg-col-action { grid-column: 1 / -1; }
+  .pg-hit-row .pg-col-turns { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg-col-action .pg-link { padding-block: 5px; }
+}
 </style>

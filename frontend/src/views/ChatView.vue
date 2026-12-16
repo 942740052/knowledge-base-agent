@@ -37,7 +37,6 @@
           <textarea
             v-model="input" rows="2" class="pw-field"
             placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
-            @keydown.enter.exact.prevent="send"
             @keydown="onInputKey"
           ></textarea>
           <div class="pw-toolbar">
@@ -288,7 +287,6 @@
           <textarea
             v-model="input" rows="1" class="pgt-field"
             placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
-            @keydown.enter.exact.prevent="send"
             @keydown="onInputKey"
           ></textarea>
           <div class="pgt-toolbar">
@@ -995,6 +993,12 @@ async function toggleMentionPop(e: MouseEvent) {
 
 // 输入 @ 键唤起弹层（锚定 textarea 所在输入卡左缘）
 function onInputKey(e: KeyboardEvent) {
+  if (e.isComposing || e.keyCode === 229) return
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault()
+    void send()
+    return
+  }
   if (e.key === '@' && !mentionPop.value) {
     const r = (e.target as HTMLElement).getBoundingClientRect()
     const W = 300
@@ -2251,6 +2255,17 @@ watch(
 .ol-tx { font-size: 12px; color: var(--zhiku-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ol-item:hover .ol-tx { color: var(--zhiku-ink); }
 @media (max-width: 1360px) { .pgt-outline { display: none; } }
+
+@media (max-width: 700px) {
+  .pw-toolbar, .pgt-toolbar { flex-wrap: wrap; }
+  .pw-agent, .pw-model, .pgt-agent, .pgt-model { max-width: 100%; }
+  :is(.pw-agent, .pw-model, .pgt-agent, .pgt-model) span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pw-send, .pgt-send { margin-left: auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .sk-bar { animation: none; }

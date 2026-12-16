@@ -139,3 +139,7 @@
 - **User**：id / username / role（admin | employee），认证通过后的会话上下文（JWT payload 内容）
 - **JWT Token**：HS256 签名令牌，payload = `{sub=user.id, username, role, iat, exp=now+24h}`；前端存 localStorage 并经 `Authorization: Bearer` 头携带（v1.2 起 SSR 的 `session_state` 存储已随 SSR 移除），服务端无会话记录，过期/篡改自动登出
 - **QARecord**：session_id / question / answer / refused / citations（引用溯源审计）
+
+### Web 交互回归（v1.53.2）
+
+应用壳将当前角色可用的导航传入命令面板。命令面板借助浏览器原生模态框管理键盘焦点。搜索页面自行维护请求视图状态，沿用已有服务接口。

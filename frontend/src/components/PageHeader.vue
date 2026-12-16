@@ -25,7 +25,8 @@ defineProps<{ icon: string; title: string; sub?: string }>()
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 12px 16px;
   padding: 24px 0 18px;
 }
 .pg-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -39,5 +40,5 @@ defineProps<{ icon: string; title: string; sub?: string }>()
 .pg-col { min-width: 0; }
 .pg-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
 .pg-sub { margin: 2px 0 0; font-size: 13px; color: var(--zhiku-muted-foreground); }
-.pg-actions { flex-shrink: 0; display: flex; align-items: center; gap: 8px; }
+.pg-actions { max-width: 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 </style>

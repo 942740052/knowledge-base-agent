@@ -15,7 +15,10 @@
         <!-- 演示环境标识（demo 无登录、数据每日重置；收起态隐藏） -->
         <span v-if="demo" class="zk-demo-badge" title="演示环境 · 数据每日自动重置">演示 · 每日重置</span>
         <div class="zk-brand-actions">
-          <button v-if="!demo" type="button" class="zk-icon-btn zk-bell" title="通知" @click="toggleNotif">
+          <button
+            v-if="!demo" type="button" class="zk-icon-btn zk-bell" title="通知"
+            :aria-expanded="notifOpen" @click="toggleNotif"
+          >
             <AppIcon name="bell" :size="16" />
             <span v-if="notifUnread > 0" class="zk-bell-badge">{{ notifUnread > 99 ? '99+' : notifUnread }}</span>
           </button>
@@ -39,6 +42,7 @@
           <router-link
             v-for="n in mainNav" :key="n.name" :to="n.to"
             class="zk-nav" :data-active="route.name === n.name"
+            :aria-label="n.label" :title="n.label"
           >
             <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
             <span class="zk-nav-label">{{ n.label }}</span>
@@ -52,6 +56,7 @@
             <router-link
               v-for="n in adminNav" :key="n.name" :to="n.to"
               class="zk-nav" :data-active="route.name === n.name"
+              :aria-label="n.label" :title="n.label"
             >
               <AppIcon :name="n.icon" :size="18" class="zk-nav-ic" />
               <span class="zk-nav-label">{{ n.label }}</span>
@@ -85,7 +90,7 @@
         trigger="click" class="zk-user-drop" popper-class="zk-user-popper"
         @command="onCommand" @visible-change="onUserPopVisible"
       >
-        <button ref="userBtn" type="button" class="zk-user">
+        <button ref="userBtn" type="button" class="zk-user" aria-label="账号菜单">
           <span class="zk-avatar" aria-hidden="true"><AppIcon name="user-round" :size="14" /></span>
           <span class="zk-user-col">
             <span class="zk-user-row">
@@ -127,7 +132,7 @@
       <div v-if="!isNarrow" class="zk-drag-bar" title="拖动调整侧栏宽度" @mousedown.prevent="onDragStart"></div>
     </aside>
     <!-- v1.12 通知下拉面板（fixed，锚定侧栏右缘） -->
-    <div v-if="notifOpen" class="zk-notif-panel" @click.stop>
+    <div v-if="notifOpen" class="zk-notif-panel" :class="{ 'is-compact': collapsed || isNarrow }" @click.stop>
       <div class="zk-notif-head">
         <span>通知</span>
         <button
@@ -154,7 +159,7 @@
     </main>
 
     <!-- ⌘K 命令面板（v1.7）：Ctrl/⌘+K 全局唤起 -->
-    <CommandPalette ref="palette" />
+    <CommandPalette ref="palette" :commands="paletteCommands" @new-chat="newChat" />
   </div>
 </template>
 
@@ -246,6 +251,15 @@ const adminNav = [
   { name: 'toolbox', to: '/toolbox', icon: 'wrench', label: '工具箱' },
   { name: 'integrations', to: '/integrations', icon: 'plug', label: '集成中心' },
   { name: 'models', to: '/models', icon: 'cpu', label: '模型目录' },
+]
+
+const paletteCommands = [
+  ...(isAdmin ? adminNav : mainNav),
+  ...(!isAdmin && !demo ? [
+    { name: 'sessions', to: '/sessions', icon: 'history', label: '会话列表' },
+    { name: 'models', to: '/models', icon: 'cpu', label: '模型目录' },
+  ] : []),
+  ...(!demo ? [{ name: 'profile', to: '/profile', icon: 'user-round', label: '个人中心' }] : []),
 ]
 
 // 依据后端 updated_at 生成短时间：今天 → HH:MM，否则 MM-DD
@@ -343,7 +357,7 @@ function onUserPopVisible(visible: boolean) {
   if (!visible) return
   nextTick(() => {
     const pop = document.querySelector<HTMLElement>('.zk-user-popper')
-    if (pop && userBtn.value) pop.style.width = `${userBtn.value.offsetWidth}px`
+    if (pop && userBtn.value) pop.style.width = `${Math.max(180, userBtn.value.offsetWidth)}px`
   })
 }
 
@@ -585,8 +599,6 @@ function onDocClick(e: MouseEvent) {
 /* 手动收起（panel-left 按钮）与窄视口：72px 图标栏 */
 @media (max-width: 959.98px) {
   .zk-sidebar { width: 72px; }
-  /* v1.20.1：通知面板锚点随图标栏收窄 */
-  .zk-notif-panel { left: 82px; }
 }
 .zk-sidebar.is-collapsed { width: 72px; }
 .zk-sidebar.is-collapsed .zk-brand-name,
@@ -596,10 +608,8 @@ function onDocClick(e: MouseEvent) {
 .zk-sidebar.is-collapsed .zk-nav-title,
 .zk-sidebar.is-collapsed .zk-sess-area,
 .zk-sidebar.is-collapsed .zk-user-col { display: none; }
-/* v1.18.3fix：收起态保留展开按钮（原把整组 brand-actions 藏掉，
-   收起按钮自身也被隐藏——收起后无入口展开的死局）；只隐藏通知/命令面板两钮 */
-.zk-sidebar.is-collapsed .zk-brand-actions .zk-icon-btn:not(.zk-toggle) { display: none; }
-.zk-sidebar.is-collapsed .zk-brand-actions { gap: 0; }
+.zk-sidebar.is-collapsed .zk-brand-actions { flex-direction: column; gap: 4px; margin-left: 0; }
+.zk-sidebar.is-collapsed .zk-brand-actions .zk-icon-btn { width: 40px; height: 36px; }
 .zk-sidebar.is-collapsed .zk-brand-row { justify-content: center; padding: 14px 12px 10px; }
 .zk-sidebar.is-collapsed .zk-navgroup { padding: 8px 12px; }
 .zk-sidebar.is-collapsed .zk-nav { justify-content: center; padding: 10px 0; }
@@ -626,6 +636,7 @@ function onDocClick(e: MouseEvent) {
   border-radius: var(--zhiku-radius-lg); box-shadow: var(--zhiku-shadow-2);
   overflow: hidden;
 }
+.zk-notif-panel.is-compact { left: 80px; width: min(320px, calc(100vw - 88px)); }
 .zk-notif-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 14px; border-bottom: 1px solid var(--zhiku-border);

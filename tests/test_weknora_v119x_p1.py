@@ -107,12 +107,11 @@ class TestSidebarCollapsedSource:
         assert "window.removeEventListener('resize', syncNarrow)" in source
         assert '<div v-if="!isNarrow" class="zk-drag-bar"' in source
 
-    def test_toggle_is_the_only_top_icon_left_visible(self, source):
-        # 收起态只隐藏「非 toggle」的图标按钮，toggle 自身必须保留（否则无法展开）
+    def test_collapsed_header_keeps_toggle_and_stacks_actions(self, source):
+        # 收起态纵向排列通知、命令面板和展开按钮。
         assert "class=\"zk-icon-btn zk-toggle\"" in source
         assert "@click=\"collapsed = !collapsed\"" in source
-        assert ".zk-sidebar.is-collapsed .zk-brand-actions .zk-icon-btn:not(.zk-toggle)" in source
-        assert "display: none;" in source
+        assert ".zk-sidebar.is-collapsed .zk-brand-actions { flex-direction: column;" in source
 
     def test_labels_hidden_icons_kept_and_centered(self, source):
         # 文案/会话区/用户列隐藏，图标按钮仍以 inline-flex 显示；品牌/导航/用户三块居中

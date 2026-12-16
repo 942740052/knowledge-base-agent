@@ -1,6 +1,6 @@
 # 企业知识库 Agent
 
-一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统，当前版本 **v1.53.1**（2026-12-16）。
+一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统，当前版本 **v1.53.2**（2026-12-16）。
 
 ## 这是什么
 
@@ -13,8 +13,8 @@
 
 ## 能力概览
 
-- **会话历史**：输入关键词可筛选标题，按回车可搜索问答正文。从结果打开原对话后，刷新页面仍可查看历史。命令行 `sessions` 支持首次使用空库及无模型密钥查询。
-
+- 会话历史支持按标题筛选和搜索问答正文。用“搜正文”按钮或回车提交，从结果打开原对话后，刷新页面仍可查看历史。命令行 `sessions` 可以直接查询本地历史。
+- 窄屏保留通知和命令面板入口，会话与文档列表的操作自动换行。命令面板支持 Ctrl / ⌘ + K、方向键、回车和 Esc。知识搜索可重试失败请求，并展开命中文档的完整片段。
 - **文档处理**：md / txt / pdf / docx 加载、中文分隔符 + 节标题块头切分、幂等入库、增量更新、按来源删除（同步撤销发布授权）。
 - **检索增强**：BM25（jieba 分词）+ bge-m3 向量双通道，RRF 融合后由 bge-reranker-v2-m3 重排，双分数口径联动拒答。
 - **智能问答**：查询改写（指代消解）、提示词构建、带引用 SSE 流式生成、多轮对话（SqliteSaver 检查点）。
@@ -108,7 +108,7 @@ docker compose up -d --build
 ├── frontend/                        # Vue 3 SPA（Vite + Element Plus + Pinia）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（v1.53.1 实测 603 passed / 29 skipped）
+└── tests/                           # pytest（v1.53.2 实测 611 passed / 29 skipped）
 ```
 
 ## 当前指标
@@ -121,7 +121,7 @@ docker compose up -d --build
 | v2 题集 | **67/67 正 + 22/22 负**（无 source 标注，严格判据 NA） | `logs/_diag/eval_v2_dual_v142.log` |
 | H 小测集 | **10/10** | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.1 |
 | L 小测集 | **15/15**（历史区间 **14–15/15**） | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.2 |
-| pytest | **603 passed / 29 skipped** | 前端构建后设置 `RUN_SESSION_UI=1`，执行 `python -m pytest tests -q` |
+| pytest | **611 passed / 29 skipped** | 前端构建后设置 `RUN_SESSION_UI=1`，执行 `python -m pytest tests -q` |
 | 幻觉编造率 | 裸调 **25%** → RAG + 拒答闸 **0%**（8 题） | `python src/main.py experiment` |
 | 员工可见 / 未发布 | **107 篇 / 2,164 块**、**20 篇 / 376 块** | 指标卡 §6 |
 | 全量 / 默认库语料 | **127 篇 / 2,540 块**、**124 来源 / 2532 块** | 指标卡 §6 |

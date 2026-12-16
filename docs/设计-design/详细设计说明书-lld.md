@@ -4098,3 +4098,14 @@ tools is None            → 全量匹配 _TOOL_PATTERNS（原语义不变）
 
 
 
+
+### Web 交互回归签名（v1.53.2）
+
+| 位置 | 签名与行为 |
+|---|---|
+| `CommandPalette.vue` | `commands` 接收壳层导航，`open(): void` / `close(): void` 使用原生模态框。`onInputKey(event: KeyboardEvent): void` 支持方向键、回车与输入法选词。 |
+| `ChatView.vue` | `onInputKey(e: KeyboardEvent): void` 先判断输入法状态，再处理无修饰键的回车发送和 @ 选取。 |
+| `KnowledgeSearchView.vue` | `doSearch(term?: string): Promise<void>` 记录已提交的关键词，显示进行中、失败、有结果或无结果。长正文先显示摘要。 |
+| `SessionsView.vue` | 正文搜索使用按钮及表单提交。显示请求进度，切回列表时旧请求失效。小屏会话操作自动换行。 |
+| `PageHeader.vue` | 页头与操作区按空间换行，供员工页与管理页复用。 |
+| `DocsView.vue` | 按文档列表容器宽度切换表格与卡片网格。文件名、计数、状态和操作各有位置，工具条换行，切片抽屉宽度不超过视口。 |

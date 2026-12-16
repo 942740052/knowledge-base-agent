@@ -1,134 +1,108 @@
 <template>
-  <!-- ⌘K 命令面板（v1.7 Stage3）：全局快捷键唤起，导航跳转 + 快捷新建
-       自绘模态（非 el-dialog）：毛玻璃遮罩 + 居中 560px 面板，键盘上下/回车/Esc -->
   <Teleport to="body">
-    <div v-if="visible" class="cpal-mask" @click.self="close">
-      <div class="cpal" role="dialog" aria-label="命令面板">
+    <dialog ref="dialogEl" class="cpal" aria-label="命令面板" @click.self="close">
+      <div class="cpal-panel">
         <div class="cpal-input-row">
           <AppIcon name="search" :size="15" class="cpal-search-ic" />
           <input
-            ref="inputEl" v-model="query" class="cpal-input" type="text"
-            placeholder="搜索页面或操作…"
-            @keydown.down.prevent="move(1)"
-            @keydown.up.prevent="move(-1)"
-            @keydown.enter.prevent="exec(active)"
-            @keydown.esc.prevent="close"
+            v-model="query" class="cpal-input" type="text" autofocus
+            aria-label="搜索页面或操作" placeholder="搜索页面或操作…"
+            @keydown="onInputKey"
           >
-          <span class="cpal-kbd">Esc</span>
+          <button type="button" class="cpal-kbd cpal-close" @click="close">关闭</button>
         </div>
-        <div class="cpal-list">
+        <div ref="listEl" class="cpal-list">
           <button
-            v-for="(c, i) in filtered" :key="c.id" type="button"
-            class="cpal-item" :class="{ 'is-active': i === active }"
-            @mouseenter="active = i" @click="exec(i)"
+            v-for="(command, index) in filtered" :key="command.name" type="button"
+            class="cpal-item" :class="{ 'is-active': index === active }"
+            @focus="active = index" @mouseenter="active = index" @click="execute(index)"
           >
-            <AppIcon :name="c.icon" :size="15" class="cpal-item-ic" />
-            <span class="cpal-item-label">{{ c.label }}</span>
-            <span class="cpal-item-hint">{{ c.hint }}</span>
+            <AppIcon :name="command.icon" :size="15" class="cpal-item-ic" />
+            <span class="cpal-item-label">{{ command.label }}</span>
           </button>
-          <div v-if="!filtered.length" class="cpal-empty">没有匹配的命令</div>
+          <div v-if="!filtered.length" class="cpal-empty" role="status">没有匹配的命令</div>
         </div>
         <div class="cpal-foot">
-          <span><i class="cpal-kbd">↑↓</i> 选择</span>
-          <span><i class="cpal-kbd">↵</i> 打开</span>
-          <span class="cpal-foot-tip">按 Ctrl / ⌘ + K 随时唤起</span>
+          <span><kbd class="cpal-kbd">↑↓</kbd> 选择</span>
+          <span><kbd class="cpal-kbd">↵</kbd> 打开</span>
+          <span class="cpal-foot-tip"><kbd class="cpal-kbd">Esc</kbd> 关闭</span>
         </div>
       </div>
-    </div>
+    </dialog>
   </Teleport>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
 import AppIcon from './AppIcon.vue'
-import { useAuthStore } from '../stores/auth'
 
 interface Command {
-  id: string
+  name: string
   label: string
   icon: string
-  hint: string
-  to?: string
-  action?: () => void
+  to: RouteLocationRaw
 }
 
+const props = defineProps<{ commands: Command[] }>()
+const emit = defineEmits<{ newChat: [] }>()
 const router = useRouter()
-const auth = useAuthStore()
-
-const visible = ref(false)
+const dialogEl = ref<HTMLDialogElement | null>(null)
+const listEl = ref<HTMLElement | null>(null)
 const query = ref('')
 const active = ref(0)
-const inputEl = ref<HTMLInputElement | null>(null)
-
-const commands = computed<Command[]>(() => {
-  // v1.29.0 角色分离：管理员命令面板不给员工侧入口（含新对话/会话列表），
-  // 否则菜单隐藏后仍可从这里绕过
-  if (auth.isAdmin) {
-    return [
-      { id: 'admin-dashboard', label: '管理总览', icon: 'layout-dashboard', hint: '管理', to: '/admin/dashboard' },
-      { id: 'admin-docs', label: '文档管理', icon: 'file-text', hint: '管理', to: '/admin/docs' },
-      { id: 'admin-tasks', label: '任务中心', icon: 'clock', hint: '管理', to: '/admin/tasks' },
-      { id: 'admin-users', label: '用户与权限', icon: 'users', hint: '管理', to: '/admin/users' },
-      { id: 'admin-spaces', label: '知识库发布', icon: 'folder-open', hint: '管理', to: '/admin/spaces' },
-      { id: 'admin-logs', label: '运行日志', icon: 'scroll-text', hint: '管理', to: '/admin/logs' },
-      { id: 'toolbox', label: '工具箱', icon: 'wrench', hint: 'MCP 服务 / 技能 / 评测集', to: '/toolbox' },
-      { id: 'models', label: '模型目录', icon: 'cpu', hint: '管理', to: '/models' },
-      { id: 'profile', label: '个人中心', icon: 'user-round', hint: '账号与偏好', to: '/profile' },
-    ]
-  }
-  return [
-    { id: 'chat', label: '新对话', icon: 'message-square-plus', hint: '开始一次问答', to: '/' },
-    { id: 'kb-overview', label: '知识库', icon: 'library', hint: '概览与导航', to: '/kb-overview' },
-    { id: 'agents', label: '智能体', icon: 'bot', hint: '预设开场白', to: '/agents' },
-    { id: 'artifacts', label: '产物', icon: 'package', hint: '引用产物', to: '/artifacts' },
-    { id: 'toolbox', label: '工具箱', icon: 'wrench', hint: '内置与 MCP 工具', to: '/toolbox' },
-    { id: 'sessions', label: '会话列表', icon: 'history', hint: '历史对话', to: '/sessions' },
-    { id: 'profile', label: '个人中心', icon: 'user-round', hint: '记忆与偏好', to: '/profile' },
-  ]
-})
 
 const filtered = computed(() => {
-  const q = query.value.trim().toLowerCase()
-  if (!q) return commands.value
-  return commands.value.filter(
-    (c) => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q),
-  )
+  const term = query.value.trim().toLowerCase()
+  return props.commands.filter((command) => command.label.toLowerCase().includes(term))
 })
 
-watch([query, filtered], () => {
+watch(filtered, () => {
   active.value = 0
+  if (listEl.value) listEl.value.scrollTop = 0
 })
 
 function open() {
-  visible.value = true
+  if (!dialogEl.value || dialogEl.value.open) return
   query.value = ''
   active.value = 0
-  void nextTick(() => inputEl.value?.focus())
+  if (listEl.value) listEl.value.scrollTop = 0
+  dialogEl.value.showModal()
 }
 
 function close() {
-  visible.value = false
+  dialogEl.value?.close()
 }
 
-function move(d: number) {
-  const n = filtered.value.length
-  if (!n) return
-  active.value = (active.value + d + n) % n
-}
-
-function exec(i: number) {
-  const c = filtered.value[i]
-  if (!c) return
+function execute(index: number) {
+  const command = filtered.value[index]
+  if (!command) return
   close()
-  if (c.action) c.action()
-  else if (c.to) router.push(c.to)
+  if (command.name === 'chat') emit('newChat')
+  else void router.push(command.to)
 }
 
-function onKeydown(e: KeyboardEvent) {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-    e.preventDefault()
-    visible.value ? close() : open()
+function onInputKey(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    execute(active.value)
+    return
+  }
+  const count = filtered.value.length
+  if (!count || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return
+  event.preventDefault()
+  const direction = event.key === 'ArrowDown' ? 1 : -1
+  active.value = (active.value + direction + count) % count
+  void nextTick(() => listEl.value?.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' }))
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.repeat) return
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    if (dialogEl.value?.open) close()
+    else open()
   }
 }
 
@@ -139,26 +113,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <style scoped>
-.cpal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 3200;
-  background: rgba(20, 26, 23, .45);
-  backdrop-filter: blur(2px);
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 12vh 16px 0;
-}
 .cpal {
-  width: 560px;
-  max-width: 100%;
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: min(12vh, 96px) auto auto;
+  padding: 0;
   background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
+  border-radius: var(--radius-card);
   box-shadow: var(--zhiku-shadow-2);
-  overflow: hidden;
 }
+.cpal::backdrop { background: color-mix(in srgb, var(--zhiku-ink) 45%, transparent); }
+.cpal-panel { display: flex; flex-direction: column; max-height: calc(100dvh - min(12vh, 96px) - 16px); }
+.cpal :focus-visible { outline: 2px solid var(--zhiku-ring); outline-offset: -2px; }
 .cpal-input-row {
   display: flex;
   align-items: center;
@@ -212,12 +179,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .cpal-item.is-active .cpal-item-ic,
 .cpal-item.is-active .cpal-item-label { color: var(--zhiku-brand-mid); }
 .cpal-item-label { font-size: 13.5px; color: var(--zhiku-ink); }
-.cpal-item-hint {
-  margin-left: auto;
-  font-size: 11px;
-  color: var(--zhiku-ink-3);
-}
-.cpal-empty { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--zhiku-ink-3); }
+.cpal-close { cursor: pointer; }
+.cpal-empty { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--zhiku-ink-2); }
 .cpal-foot {
   display: flex;
   align-items: center;
@@ -225,7 +188,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   padding: 9px 16px;
   border-top: 1px solid var(--zhiku-border);
   font-size: 11px;
-  color: var(--zhiku-ink-3);
+  color: var(--zhiku-ink-2);
 }
 .cpal-foot-tip { margin-left: auto; }
 </style>

@@ -9,21 +9,28 @@
     </div>
 
     <!-- 搜索区 -->
-    <div class="ks-search-card">
+    <form class="ks-search-card" role="search" @submit.prevent="doSearch()">
       <AppIcon name="search" :size="18" class="ks-search-ic" />
       <input
         v-model.trim="query" type="text" class="ks-input"
         placeholder="输入关键词，语义搜索知识库内容…"
-        @keyup.enter="doSearch"
+        aria-label="搜索知识库内容"
       >
-      <button type="button" class="ks-btn" :disabled="loading || !query" @click="doSearch">
+      <button type="submit" class="ks-btn" :disabled="loading || !query">
         {{ loading ? '搜索中…' : '搜索' }}
       </button>
-    </div>
+    </form>
 
     <!-- 结果 -->
-    <div v-if="searched" class="ks-results">
-      <div class="ks-meta">找到 {{ results.length }} 个相关切片（按相似度排序）</div>
+    <div v-if="submittedQuery" class="ks-results">
+      <div class="ks-meta" role="status">
+        <template v-if="loading">正在搜索「{{ submittedQuery }}」</template>
+        <template v-else-if="failed">搜索「{{ submittedQuery }}」失败</template>
+        <template v-else>「{{ submittedQuery }}」找到 {{ results.length }} 个相关切片</template>
+      </div>
+      <div v-if="failed" class="ks-empty">
+        <button type="button" class="ks-btn" @click="doSearch(submittedQuery)">重试搜索</button>
+      </div>
       <article v-for="(r, i) in results" :key="i" class="ks-card">
         <div class="ks-card-head">
           <AppIcon name="file-text" :size="14" class="ks-card-ic" />
@@ -31,13 +38,14 @@
           <span v-if="r.section" class="ks-card-sec">{{ r.section }}</span>
           <span class="ks-badge" :class="simClass(r.similarity)">{{ (r.similarity * 100).toFixed(1) }}%</span>
         </div>
-        <p class="ks-card-content" :class="{ 'is-folded': folded.has(i) }">{{ r.content }}</p>
+        <p :id="`search-result-${i}`" class="ks-card-content">{{ r.content.length > previewLength && !expanded.has(i) ? r.content.slice(0, previewLength) + '…' : r.content }}</p>
         <button
-          v-if="r.content.length > 220" type="button" class="ks-fold"
-          @click="toggleFold(i)"
-        >{{ folded.has(i) ? '展开全文' : '收起' }}</button>
+          v-if="r.content.length > previewLength" type="button" class="ks-fold"
+          :aria-expanded="expanded.has(i)" :aria-controls="`search-result-${i}`"
+          @click="toggleExpanded(i)"
+        >{{ expanded.has(i) ? '收起' : '展开全文' }}</button>
       </article>
-      <div v-if="!results.length" class="ks-empty">
+      <div v-if="!loading && !failed && !results.length" class="ks-empty">
         <div class="ks-empty-ic"><AppIcon name="search" :size="28" /></div>
         <div class="ks-empty-title">没有找到相关内容</div>
         <div class="ks-empty-desc">
@@ -58,10 +66,19 @@ const auth = useAuthStore()
 const isAdmin = auth.isAdmin
 const query = ref('')
 const loading = ref(false)
-const searched = ref(false)
-const results = ref<any[]>([])
+const submittedQuery = ref('')
+const failed = ref(false)
+interface SearchResult {
+  source: string
+  name: string
+  section: string
+  similarity: number
+  content: string
+}
+const results = ref<SearchResult[]>([])
 const docCount = ref<number | null>(null)
-const folded = ref<Set<number>>(new Set())
+const previewLength = 220
+const expanded = ref(new Set<number>())
 
 const emptyHint = computed(() => {
   if (docCount.value === 0) {
@@ -76,23 +93,23 @@ function simClass(v: number) {
   return 'is-low'
 }
 
-function toggleFold(i: number) {
-  const next = new Set(folded.value)
-  if (next.has(i)) next.delete(i)
-  else next.add(i)
-  folded.value = next
+function toggleExpanded(i: number) {
+  if (expanded.value.has(i)) expanded.value.delete(i)
+  else expanded.value.add(i)
 }
 
-async function doSearch() {
-  if (!query.value || loading.value) return
+async function doSearch(term = query.value) {
+  if (!term || loading.value) return
+  submittedQuery.value = term
   loading.value = true
-  folded.value = new Set()
+  failed.value = false
+  results.value = []
+  expanded.value.clear()
   try {
-    const { data } = await api.post('/knowledge/search', { query: query.value, top_k: 10 })
+    const { data } = await api.post<{ results: SearchResult[] }>('/knowledge/search', { query: term, top_k: 10 })
     results.value = data.results
-    searched.value = true
   } catch {
-    /* 拦截器已提示 */
+    failed.value = true
   } finally {
     loading.value = false
   }
@@ -143,7 +160,7 @@ onMounted(async () => {
 .ks-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 .ks-results { display: flex; flex-direction: column; gap: 12px; }
-.ks-meta { font-size: 12px; color: var(--zhiku-ink-3); }
+.ks-meta { font-size: 12px; color: var(--zhiku-ink-2); overflow-wrap: anywhere; }
 .ks-card {
   background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border); border-radius: 12px;
@@ -172,11 +189,6 @@ onMounted(async () => {
   margin: 0; font-size: 13px; line-height: 1.75; color: var(--zhiku-ink-2);
   white-space: pre-wrap; word-break: break-word;
 }
-.ks-card-content.is-folded {
-  max-height: 132px; overflow: hidden;
-  mask-image: linear-gradient(180deg, #000 70%, transparent);
-  -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
-}
 .ks-fold {
   border: none; background: transparent; font-family: inherit;
   font-size: 12px; color: var(--zhiku-brand-mid); cursor: pointer; padding: 6px 0 0;
@@ -196,5 +208,10 @@ onMounted(async () => {
   margin-bottom: 4px;
 }
 .ks-empty-title { font-size: 15px; font-weight: 600; color: var(--zhiku-ink); }
-.ks-empty-desc { font-size: 12.5px; color: var(--zhiku-ink-3); text-align: center; }
+.ks-empty-desc { font-size: 12.5px; color: var(--zhiku-ink-2); text-align: center; }
+@media (max-width: 640px) {
+  .ks-page { padding-inline: 12px; }
+  .ks-card-head { flex-wrap: wrap; }
+  .ks-card-sec { max-width: 70%; }
+}
 </style>

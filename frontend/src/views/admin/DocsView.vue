@@ -65,7 +65,7 @@
         <div class="docs-toolbar">
           <div class="docs-search">
             <AppIcon name="search" :size="14" class="docs-search-ic" />
-            <input v-model="search" type="text" placeholder="搜索文件名…">
+            <input v-model="search" type="text" aria-label="搜索文件名" placeholder="搜索文件名…">
           </div>
           <select v-model="uploadKbId" class="docs-kb-select" title="上传目标知识库">
             <option :value="0">上传到：默认知识库</option>
@@ -75,6 +75,7 @@
             <button
               v-for="t in extFilters" :key="t" type="button"
               :class="['docs-seg-item', { 'is-active': extFilter === t }]"
+              :aria-pressed="extFilter === t"
               @click="extFilter = t"
             >{{ t }}</button>
           </div>
@@ -96,8 +97,8 @@
                 <span v-for="t in r.tags" :key="t" class="docs-tag">{{ t }}</span>
               </span>
             </div>
-            <div class="docs-cell-2">{{ r.sections }}</div>
-            <div class="docs-chunks">{{ r.chunks }}</div>
+            <div class="docs-cell-2"><span class="docs-mobile-label">内容节 </span>{{ r.sections }}</div>
+            <div class="docs-chunks"><span class="docs-mobile-label">切块 </span>{{ r.chunks }}</div>
             <div><span class="docs-badge" :class="'is-' + r.status">{{ statusLabel(r.status) }}</span></div>
             <div class="docs-actions">
               <a href="javascript:void(0)" class="docs-act" @click="openChunks(r)">切片</a>
@@ -115,7 +116,7 @@
 
     <!-- ===== 切片抽屉（SQLite 真身浏览 + 编辑） ===== -->
     <el-drawer
-      v-model="drawer" :title="drawerDoc?.name || '切片浏览'" size="560px"
+      v-model="drawer" :title="drawerDoc?.name || '切片浏览'" size="min(560px, 100vw)"
       class="chunk-drawer" :append-to-body="true"
     >
       <div v-if="drawerLegacy" class="dk-legacy">
@@ -574,12 +575,13 @@ onMounted(async () => {
 }
 .docs-body {
   display: grid;
-  grid-template-columns: 232px 1fr;
+  grid-template-columns: 232px minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
+.docs-main { container-type: inline-size; }
 @media (max-width: 960px) {
-  .docs-body { grid-template-columns: 1fr; }
+  .docs-body { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---- 左侧文件夹面板 ---- */
@@ -765,6 +767,7 @@ onMounted(async () => {
 .docs-toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -894,6 +897,27 @@ onMounted(async () => {
 .docs-col-action { text-align: right; }
 .docs-actions a { font-size: 12px; text-decoration: none; }
 .docs-actions a:hover { text-decoration: underline; }
+.docs-mobile-label { display: none; }
+
+@media (max-width: 700px) {
+  .docs-page { padding-inline: 12px; }
+}
+
+@container (max-width: 480px) {
+  .docs-search, .docs-kb-select { max-width: 100%; }
+  .docs-seg { flex-wrap: wrap; height: auto; }
+  .docs-thead { display: none; }
+  .docs-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    height: auto;
+    padding: 12px;
+  }
+  .docs-file, .docs-actions { grid-column: 1 / -1; }
+  .docs-actions { justify-content: flex-start; flex-wrap: wrap; }
+  .docs-actions a { padding-block: 5px; }
+  .docs-mobile-label { display: inline; }
+}
 .docs-act { color: var(--zhiku-ink-2); }
 .docs-act:hover { color: var(--zhiku-brand-mid); }
 .docs-act-del { color: var(--zhiku-state-error); }
