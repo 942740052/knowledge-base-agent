@@ -129,7 +129,8 @@ CREATE TABLE IF NOT EXISTS wiki_page (
     status     TEXT NOT NULL DEFAULT 'generating' CHECK(status IN ('generating','ready','failed')),
     sources    TEXT,
     error      TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    generation_mode TEXT NOT NULL DEFAULT 'unknown'
 );
 CREATE TABLE IF NOT EXISTS wiki_edge (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -454,6 +455,7 @@ def _init_db_once(db_path: str) -> None:
                 ("owner_id", "INTEGER"),  # v1.43.0
                 ("api_format", "TEXT NOT NULL DEFAULT 'openai-chat'"),
             ])
+            _ensure_columns(conn, "wiki_page", [("generation_mode", "TEXT NOT NULL DEFAULT 'unknown'")])
             for table, cols in _ENRICH_COLUMNS.items():  # v1.11.0：入库增强列
                 _ensure_columns(conn, table, cols)
             if conn.execute("SELECT COUNT(*) FROM user").fetchone()[0] == 0:
@@ -940,17 +942,9 @@ def save_message_usage(
     任一键缺失或值为 None 时对应列存 NULL（上游未上报 ≠ 0，聚合口径
     with_tokens 区分）；total 缺失但 input/output 均上报时按和补齐。
     """
-    def _int(*keys: str) -> int | None:
-        for key in keys:
-            if usage and usage.get(key) is not None:
-                return int(usage[key])
-        return None
+    from obs.usage import normalize_usage
 
-    prompt = _int("prompt_tokens", "input_tokens")
-    completion = _int("completion_tokens", "output_tokens")
-    total = _int("total_tokens", "total")
-    if total is None and prompt is not None and completion is not None:
-        total = prompt + completion
+    reported = normalize_usage(usage)
 
     now = datetime.now().isoformat(timespec="seconds")
     conn = get_conn(db_path)
@@ -964,7 +958,8 @@ def save_message_usage(
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     session_id, user_id, route, model_name,
-                    prompt, completion, total, int(duration_ms), now,
+                    reported.get("input_tokens"), reported.get("output_tokens"),
+                    reported.get("total_tokens"), int(duration_ms), now,
                 ),
             )
     finally:
@@ -976,72 +971,66 @@ def usage_summary(
     user_id: int | None = None,
     days: int = 30,
 ) -> dict:
-    """用量聚合（v1.10.0）：总量 / 按路由 / 按天（近 days 天，含空白天）。
+    """用量聚合：总量、路由和日期序列使用同一个本地日历区间。
 
     user_id 为 None 时不过滤（admin 全量口径，同 list_sessions）。
     token 三列 NULL（上游未上报）不计入 token 合计，轮次照计。
     """
+    today = datetime.now().date()
+    days = max(1, int(days))
+    start = today - timedelta(days=days - 1)
+    end = today + timedelta(days=1)
+    user_filter = "AND user_id = ?" if user_id is not None else ""
+    params = (start.isoformat(), end.isoformat())
+    if user_id is not None:
+        params += (user_id,)
     conn = get_conn(db_path)
     try:
-        where = "WHERE user_id = ?" if user_id is not None else ""
-        params = (user_id,) if user_id is not None else ()
         rows = conn.execute(
-            f"""SELECT route, prompt_tokens, completion_tokens, total_tokens,
-                       duration_ms, created_at
-                FROM message_usage {where}""",
+            f"""SELECT substr(created_at, 1, 10) AS day,
+                       COALESCE(NULLIF(route, ''), 'unknown') AS route,
+                       COUNT(*) AS turns, COUNT(total_tokens) AS with_tokens,
+                       COALESCE(SUM(CASE WHEN total_tokens IS NOT NULL THEN prompt_tokens END), 0)
+                           AS prompt_tokens,
+                       COALESCE(SUM(CASE WHEN total_tokens IS NOT NULL THEN completion_tokens END), 0)
+                           AS completion_tokens,
+                       COALESCE(SUM(total_tokens), 0) AS total_tokens,
+                       COALESCE(SUM(duration_ms), 0) AS duration_ms_total
+                FROM message_usage
+                WHERE created_at >= ? AND created_at < ? {user_filter}
+                GROUP BY day, COALESCE(NULLIF(route, ''), 'unknown')""",
             params,
         ).fetchall()
-
-        days = max(1, int(days))
-        day_keys = [
-            (datetime.now() - timedelta(days=offset)).strftime("%Y-%m-%d")
-            for offset in range(days - 1, -1, -1)
-        ]
-        by_day: dict[str, dict] = {
-            d: {"day": d, "turns": 0, "total_tokens": 0} for d in day_keys
-        }
-        totals = {
-            "turns": 0, "with_tokens": 0,
-            "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0,
-            "duration_ms_total": 0,
-        }
-        by_route: dict[str, dict] = {}
-        for r in rows:
-            totals["turns"] += 1
-            totals["duration_ms_total"] += r["duration_ms"] or 0
-            p, c, t = r["prompt_tokens"], r["completion_tokens"], r["total_tokens"]
-            if t is not None:
-                totals["with_tokens"] += 1
-                totals["prompt_tokens"] += p or 0
-                totals["completion_tokens"] += c or 0
-                totals["total_tokens"] += t
-            day = (r["created_at"] or "")[:10]
-            if day in by_day:
-                by_day[day]["turns"] += 1
-                if t is not None:
-                    by_day[day]["total_tokens"] += t
-            route = r["route"] or "unknown"
-            bucket = by_route.setdefault(
-                route, {"route": route, "turns": 0, "total_tokens": 0}
-            )
-            bucket["turns"] += 1
-            if t is not None:
-                bucket["total_tokens"] += t
-
-        routes = sorted(by_route.values(), key=lambda x: -x["turns"])
-        return {
-            "totals": {
-                **totals,
-                "avg_duration_ms": (
-                    round(totals["duration_ms_total"] / totals["turns"])
-                    if totals["turns"] else 0
-                ),
-            },
-            "by_route": routes,
-            "by_day": [by_day[d] for d in day_keys],
-        }
     finally:
         conn.close()
+
+    by_day = {}
+    for offset in range(days):
+        day = (start + timedelta(days=offset)).isoformat()
+        by_day[day] = {"day": day, "turns": 0, "with_tokens": 0, "total_tokens": 0}
+    totals = dict.fromkeys(("turns", "with_tokens", "prompt_tokens", "completion_tokens",
+                            "total_tokens", "duration_ms_total"), 0)
+    by_route = {}
+    for row in rows:
+        for key in totals:
+            totals[key] += row[key]
+        day_bucket = by_day[row["day"]]
+        route = row["route"]
+        route_bucket = by_route.setdefault(route, {"route": route, "turns": 0, "total_tokens": 0})
+        for key in ("turns", "total_tokens"):
+            day_bucket[key] += row[key]
+            route_bucket[key] += row[key]
+        day_bucket["with_tokens"] += row["with_tokens"]
+
+    totals["avg_duration_ms"] = (
+        round(totals["duration_ms_total"] / totals["turns"]) if totals["turns"] else 0
+    )
+    return {
+        "window": {"start_day": start.isoformat(), "end_day": today.isoformat()},
+        "totals": totals,
+        "by_route": sorted(by_route.values(), key=lambda item: (-item["turns"], item["route"])),
+        "by_day": list(by_day.values()),
+    }
 
 
 # ===== v1.10.0 会话分叉（对齐 WeKnora session_fork）=====
@@ -1946,6 +1935,7 @@ def list_wiki_pages(db_path: str) -> list[dict]:
     try:
         rows = conn.execute(
             """SELECT p.id, p.title, p.slug, p.status, p.sources, p.error, p.created_at,
+                      p.generation_mode,
                       (SELECT COUNT(*) FROM wiki_edge e WHERE e.src_page_id = p.id) AS links
                FROM wiki_page p ORDER BY p.id DESC"""
         ).fetchall()
@@ -2006,6 +1996,46 @@ def delete_wiki_page(db_path: str, page_id: int) -> bool:
             )
             cur = conn.execute("DELETE FROM wiki_page WHERE id = ?", (page_id,))
         return cur.rowcount > 0
+    finally:
+        conn.close()
+
+
+def claim_wiki_retry(db_path: str, page_id: int) -> bool:
+    """只允许一个后台任务接手同一页面。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cursor = conn.execute(
+                """UPDATE wiki_page SET status = 'generating', error = NULL
+                   WHERE id = ? AND status != 'generating'""",
+                (page_id,),
+            )
+            return cursor.rowcount > 0
+    finally:
+        conn.close()
+
+
+def complete_wiki_page(db_path: str, page_id: int, content_md: str, generation_mode: str,
+                      edges: list[tuple[int, str | None]]) -> bool:
+    """一起写入正文和仍有效的关联，页面删除后丢弃任务结果。"""
+    conn = get_conn(db_path)
+    try:
+        with conn:
+            cursor = conn.execute(
+                """UPDATE wiki_page SET status = 'ready', content_md = ?, generation_mode = ?,
+                                        error = NULL
+                   WHERE id = ? AND status = 'generating'""",
+                (content_md, generation_mode, page_id),
+            )
+            if not cursor.rowcount:
+                return False
+            conn.execute("DELETE FROM wiki_edge WHERE src_page_id = ?", (page_id,))
+            conn.executemany(
+                """INSERT OR IGNORE INTO wiki_edge (src_page_id, dst_page_id, label)
+                   SELECT ?, id, ? FROM wiki_page WHERE id = ? AND status = 'ready'""",
+                [(page_id, label, dst) for dst, label in edges if dst != page_id],
+            )
+            return True
     finally:
         conn.close()
 

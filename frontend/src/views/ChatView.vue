@@ -3,7 +3,7 @@
        会话列表已上移至应用壳侧栏，本页为全宽单栏；欢迎态居中 720px 大输入卡，对话态 860px 消息流 -->
   <div class="pgt-root">
     <!-- ============ 欢迎态：无消息且未流式 ============ -->
-    <div v-if="!messages.length && !streaming" class="pgt-welcome-zone">
+    <div v-if="!messages.length && !streaming && !composeLocked" class="pgt-welcome-zone">
       <div class="pgt-welcome">
         <div class="pw-badge" aria-hidden="true"><AppIcon :name="selectedAgent?.icon || 'library'" :size="18" /></div>
         <h1 class="pw-title">{{ heroTitle }}</h1>
@@ -34,6 +34,7 @@
               <button type="button" class="mc-x" title="移除附件" @click="removeAttach(a.id)">×</button>
             </span>
           </div>
+          <p v-if="requestNotice" class="pgt-request-notice" role="status">{{ requestNotice }}</p>
           <textarea
             v-model="input" rows="2" class="pw-field"
             placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
@@ -68,7 +69,7 @@
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
-              type="button" class="pw-send" :class="{ 'is-stop': streaming }" aria-label="发送"
+              type="button" class="pw-send" :class="{ 'is-stop': streaming }" :aria-label="streaming ? '停止生成' : '发送'"
               :disabled="!input.trim() && !streaming"
               @click="streaming ? stop() : send()"
             >
@@ -87,8 +88,14 @@
 
     <!-- ============ 对话态：消息流 ============ -->
     <template v-else>
-      <div ref="flowEl" class="pgt-thread-zone" @scroll="chunkPop = null">
+      <div ref="flowEl" class="pgt-thread-zone" @scroll="onThreadScroll">
         <div class="pgt-flow" @click="onFlowClick">
+          <div v-if="historyLoading" class="pgt-history-status" role="status">正在加载会话记录…</div>
+          <div v-else-if="historyError" class="pgt-history-status">
+            <span role="status">{{ historyError }}</span>
+            <el-button @click="loadHistory(threadId)">重试加载</el-button>
+            <el-button @click="startNewChat">新建会话</el-button>
+          </div>
           <template v-for="(m, i) in messages" :key="i">
             <div v-if="m.role === 'user'" :id="`q-${i}`" class="msg-user">{{ m.content }}</div>
             <div v-else class="msg-ai" :data-mi="i">
@@ -106,6 +113,7 @@
               <div v-if="m.citations?.length" class="ma-refs">
                 <button
                   type="button" class="mar-summary"
+                  :aria-expanded="openRefs.has(i)"
                   @click="toggleRefs(i)"
                 >
                   <AppIcon name="quote" :size="12" class="mar-sum-ic" />
@@ -123,6 +131,7 @@
                   <div v-for="g in groupCites(m.citations)" :key="g.key" class="ma-ref">
                     <button
                       type="button" class="mar-doc-row"
+                      :aria-expanded="openRefDocs.has(`${i}:${g.key}`)"
                       @click="toggleRefDoc(i, g.key)"
                     >
                       <span class="mar-doc-ic">
@@ -139,16 +148,15 @@
                     </button>
                     <div v-if="openRefDocs.has(`${i}:${g.key}`)" class="mar-chunks">
                       <div v-for="c in g.items" :key="c.no" class="mar-chunk">
-                        <div
-                          :id="`ref-${c.no}`" class="mar-sec"
+                        <button
+                          type="button" class="mar-sec"
                           :class="{ 'is-web': g.kind === 'web' }"
                           :data-no="c.no" :data-href="c.href" :title="g.kind === 'web' ? c.href : c.section"
-                          @click="openChunkByRef($event.currentTarget as HTMLElement)"
                         ><span class="mar-no">{{ c.no }}</span><span class="mar-sec-t">{{ c.section || (g.kind === 'web' ? c.href : '未命名节') }}</span><span
                           v-if="c.score != null" class="mar-score"
                           :class="c.score >= 0.8 ? 'is-high' : c.score >= 0.5 ? 'is-mid' : 'is-low'"
                         >{{ (c.score * 100).toFixed(1) }}%</span><span
-                          v-if="g.kind === 'web'" class="mar-ext">打开</span></div>
+                          v-if="g.kind === 'web'" class="mar-ext">打开</span></button>
                         <template v-if="g.kind === 'web'">
                           <p class="mar-chunk-text mar-web-url">{{ c.href }}</p>
                         </template>
@@ -170,11 +178,6 @@
                     </div>
                   </div>
                 </template>
-              </div>
-              <div v-if="m.citations?.length && !demo" class="ma-artifact">
-                <router-link to="/artifacts" class="ma-artifact-link">
-                  查看产物 <AppIcon name="arrow-right" :size="12" />
-                </router-link>
               </div>
               <!-- v1.18.1 消息操作条（对齐 WeKnora：复制 / 反馈 / 从这里分叉）
                    demo 无 sessions 接口 → 反馈与分叉不渲染 -->
@@ -199,9 +202,9 @@
                 >
                   <AppIcon name="git-branch" :size="12" /> 从这里分叉
                 </button>
-                <button v-if="i === messages.length - 1" type="button" class="ma-regen" @click="regenerate">
+                <button v-if="i === messages.length - 1 && m.question" type="button" class="ma-regen" @click="ask(m.question)">
                   <AppIcon name="history" :size="12" />
-                  重新生成
+                  再次提问
                 </button>
               </div>
               <!-- v1.12 追问推荐（SSE suggest 事件，点击即问） -->
@@ -224,7 +227,7 @@
             <div class="think" :class="{ 'is-done': !!streamHtml }">
               <div class="think-head">
                 <AppIcon name="sparkles" :size="13" class="think-ic" :class="{ spin: !streamHtml }" />
-                <span class="think-label">{{ streamHtml ? '思考完成' : '正在思考' }}</span>
+                <span class="think-label">{{ streamHtml ? '正在输出回答' : '正在处理问题' }}</span>
               </div>
               <div v-if="!streamHtml" class="think-steps">
                 <div
@@ -240,7 +243,7 @@
                 </div>
               </div>
               <div v-else class="think-sum">
-                <span v-for="s in STAGE_STEPS" :key="s.key" class="think-sum-i">
+                <span v-for="s in STAGE_STEPS.filter((step) => stages[step.key] === 'done')" :key="s.key" class="think-sum-i">
                   <AppIcon name="check" :size="10" />
                   {{ s.label }}<template v-if="stageDetails[s.key]"> · {{ stageDetails[s.key] }}</template>
                 </span>
@@ -259,6 +262,7 @@
 
       <!-- 对话态底部输入区（吸底） -->
       <div class="pgt-input-zone">
+        <button v-if="!followLatest && messages.length" type="button" class="pgt-latest" @click="goToLatest">回到最新消息</button>
         <div class="pgt-input-card">
           <!-- @ 限定文档 chips（v1.8 StageC）：发送即清空，单发生效 -->
           <div v-if="mentionDocs.length" class="mention-chips">
@@ -284,9 +288,10 @@
               <button type="button" class="mc-x" title="移除附件" @click="removeAttach(a.id)">×</button>
             </span>
           </div>
+          <p v-if="requestNotice" class="pgt-request-notice" role="status">{{ requestNotice }}</p>
           <textarea
             v-model="input" rows="1" class="pgt-field"
-            placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming"
+            placeholder="向知识库提问…（输入 @ 限定检索范围）" :disabled="streaming || composeLocked"
             @keydown="onInputKey"
           ></textarea>
           <div class="pgt-toolbar">
@@ -318,8 +323,8 @@
               <AppIcon name="paperclip" :size="14" />
             </button>
             <button
-              type="button" class="pgt-send" :class="{ 'is-stop': streaming }" aria-label="发送"
-              :disabled="!input.trim() && !streaming"
+              type="button" class="pgt-send" :class="{ 'is-stop': streaming }" :aria-label="streaming ? '停止生成' : '发送'"
+              :disabled="composeLocked || (!input.trim() && !streaming)"
               @click="streaming ? stop() : send()"
             >
               <AppIcon :name="streaming ? 'square' : 'arrow-up'" :size="14" />
@@ -618,8 +623,16 @@ function restoreDraft(tid: string) {
 const streaming = ref(false)
 const streamHtml = ref('')
 const flowEl = ref<HTMLElement | null>(null)
+const followLatest = ref(true)
+const requestNotice = ref('')
+const historyLoading = ref(false)
+const historyError = ref('')
+const composeLocked = computed(() => historyLoading.value || !!historyError.value)
 
 let abort: AbortController | null = null
+let responseVersion = 0
+let historyVersion = 0
+let pendingTurn: { question: string; mentions: MentionDoc[]; attachments: AttachFile[] } | null = null
 
 // RAG 管线步骤条（v1.7）：stage 事件驱动，粒度=图节点（rewrite/retrieve/generate）
 // v1.18.1：第三步动态——收到 tools stage 事件显示「调用工具」（WeKnora 工具调用展示）
@@ -629,9 +642,9 @@ const STAGE_STEPS = computed(() => {
     : { key: 'generate', label: '生成回答' }
   return [
     { key: 'rewrite', label: '理解问题' },
-    { key: 'retrieve', label: '检索知识库' },
+    { key: 'retrieve', label: '查询依据' },
     third,
-  ]
+  ].filter((step) => !!stages.value[step.key])
 })
 const stages = ref<Record<string, string>>({})
 const stageDetails = ref<Record<string, string>>({})  // v1.19.4 思考过程：各阶段真实中间结果
@@ -648,6 +661,7 @@ function stageState(key: string): 'wait' | 'run' | 'done' {
 interface SourceBadge { label: string; icon: string; tone: string }
 const BADGE = {
   kb: { label: '知识库依据', icon: 'library', tone: 'kb' },
+  catalog: { label: '当前知识库清单', icon: 'library', tone: 'kb' },
   web: { label: '联网检索', icon: 'globe', tone: 'web' },
   nobasis: { label: '无知识库依据（模型通用知识）', icon: 'sparkles', tone: 'fallback' },
   tools: { label: '工具调用 · 无知识库依据', icon: 'wrench', tone: 'fallback' },
@@ -665,6 +679,7 @@ function badgeFor(route: string, citations: Citation[]): SourceBadge | null {
   if ((citations || []).length) return BADGE.kb
   switch (route) {
     case 'casual': return BADGE.casual
+    case 'catalog': return BADGE.catalog
     case 'clarify': return BADGE.clarify
     case 'refuse': return BADGE.refuse
     case 'kb': return BADGE.kbDown      // kb 空上下文 → 暂不可用，不是「知识库依据」
@@ -1012,10 +1027,10 @@ function onInputKey(e: KeyboardEvent) {
 }
 
 const suggestions = [
-  '这个知识库覆盖了哪些内容？',
+  '介绍一下我们的知识库',
+  '你能帮我做什么？',
   '文档是如何切分和向量化的？',
-  '检索用的什么策略？阈值是多少？',
-  '怎么上传新文档？',
+  '怎么根据制度找到原文出处？',
 ]
 
 // 智能体页入口兼容（v1.8 StageB 前为前端常量 key，现改为后端 agent 表）：
@@ -1051,10 +1066,12 @@ function onAttach() {
 async function onAttachChange(e: Event) {
   const el = e.target as HTMLInputElement
   const files = Array.from(el.files || [])
+  const version = historyVersion
   el.value = ''  // 清空以允许重复选择同一文件
   for (const f of files) {
     try {
       const r = await uploadChatAttachment(f)
+      if (version !== historyVersion) return
       attachFiles.value.push({ id: r.id, name: r.name, chars: r.chars })
       ElMessage.success(`附件已解析：${r.name}（${r.chars} 字）`)
     } catch (err) {
@@ -1127,13 +1144,14 @@ function renderAnswer(text: string): string {
 
 // 拉取指定会话历史并按问答交错重建消息流
 async function loadHistory(id: string) {
-  // 接口不可用（demo 无 sessions 路由 / 会话已删除）→ 静默降级为空对话，不白屏
-  const resp = await api.get(`/sessions/${id}/history`).catch(() => null)
+  const version = ++historyVersion
+  historyLoading.value = true
+  historyError.value = ''
+  const resp = await api.get(`/sessions/${encodeURIComponent(id)}/history`).catch(() => null)
+  if (version !== historyVersion || threadId.value !== id) return
+  historyLoading.value = false
   if (!resp) {
-    messages.value = []
-    openRefs.value = new Set()
-    openRefDocs.value = new Set()
-    chunkTexts.value = {}
+    historyError.value = '会话记录加载失败，可以重试或新建会话。'
     return
   }
   const data = resp.data
@@ -1157,40 +1175,50 @@ async function loadHistory(id: string) {
     })
   })
   messages.value = merged
-  openRefs.value = new Set()
-  openRefDocs.value = new Set()
-  chunkTexts.value = {}
+  goToLatest()
 }
 
 async function ask(q: string) {
+  if (streaming.value || composeLocked.value) return
   input.value = q
   await send()
 }
 
 function streamQuestion(q: string) {
+  abort?.abort()
+  const version = ++responseVersion
   streaming.value = true
   streamHtml.value = ''
-  stages.value = { rewrite: 'running' }
+  stages.value = {}
   stageDetails.value = {}
+  requestNotice.value = ''
   suggestChips.value = []  // v1.12：新一轮开始清空上一轮追问推荐
-  if (!threadId.value) threadId.value = crypto.randomUUID()
+  if (!threadId.value) {
+    threadId.value = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      (byte) => byte.toString(16).padStart(2, '0')).join('')
+  }
+  const id = threadId.value
+  const isCurrent = () => responseVersion === version && threadId.value === id
   let full = ''
   // @ 限定（v1.8 StageC）：发送前快照，extras 带上后立即清空（单发生效）；
   // 快照数用于 AI 消息「已限定 N 篇文档」徽标
-  const mentionSources = mentionDocs.value.map((d) => d.source)
+  pendingTurn = { question: q, mentions: mentionDocs.value, attachments: attachFiles.value }
+  const mentionSources = pendingTurn.mentions.map((d) => d.source)
   const usedMentions = mentionSources.length
   mentionDocs.value = []
   // 附件（v1.8 StageD）：发送前快照进 extras，发送即清空（单发生效）
-  const usedAttach = attachFiles.value.map((a) => ({ id: a.id, name: a.name }))
+  const usedAttach = pendingTurn.attachments.map((a) => ({ id: a.id, name: a.name }))
   attachFiles.value = []
   abort = chatStream(
     q,
-    threadId.value,
+    id,
     (delta) => {
+      if (!isCurrent()) return
       full += delta
       streamHtml.value = renderAnswer(full)
     },
     (final: FinalEvent) => {
+      if (!isCurrent()) return
       // 终态：无 token 事件的分支（拒答/闲聊）也从 final.answer 补全
       const answer = final.answer || full
       const citations = final.citations || []
@@ -1205,17 +1233,19 @@ function streamQuestion(q: string) {
       })
       streaming.value = false
       streamHtml.value = ''
+      pendingTurn = null
       // v1.29.0：新会话首答结束把 session id 回写到 URL。
       // 之前 threadId 只存在于组件内，URL 始终是 /：侧栏无法高亮当前会话，
       // 且再次点「新建会话」时路由不变、watch 不触发，后续提问会续写同一 thread。
-      if (route.name === 'chat' && !route.query.thread && threadId.value) {
-        draftThread = threadId.value
-        void router.replace({ name: 'chat', query: { thread: threadId.value } })
+      if (!demo && route.name === 'chat' && !route.query.thread) {
+        draftThread = id
+        void router.replace({ name: 'chat', query: { thread: id } })
       }
       // 通知应用壳侧栏刷新会话列表
       window.dispatchEvent(new Event('zhiku:sessions-updated'))
     },
     (stage, status, detail) => {
+      if (!isCurrent()) return
       stages.value = { ...stages.value, [stage]: status }
       // v1.19.4：思考过程面板——阶段事件携带的真实中间结果（改写词/命中片段）
       if (detail) stageDetails.value = { ...stageDetails.value, [stage]: detail }
@@ -1232,27 +1262,24 @@ function streamQuestion(q: string) {
     // v1.9.8：请求级 400（@ 引用不存在 / 参数非法 / 智能体停用等）——
     // 终止生成态并弹出后端文案，不再让流式指示条永远停在「生成中」
     (msg: string) => {
-      streaming.value = false
-      streamHtml.value = ''
-      stages.value = {}
-      stageDetails.value = {}
-      ElMessage.error(msg || '对话请求失败')
+      if (isCurrent()) discardStream(msg || '对话请求失败')
     },
     // v1.10.0：首轮回答后后端自动生成会话标题（event: meta）——
     // 刷新侧栏会话列表即可看到新标题（离线/失败后端不触发）
     () => {
-      window.dispatchEvent(new Event('zhiku:sessions-updated'))
+      if (isCurrent()) window.dispatchEvent(new Event('zhiku:sessions-updated'))
     },
     // v1.12.0：追问推荐（event: suggest，瞬时事件）——渲染在最后一条回答下方
     (data: { questions?: string[] }) => {
-      suggestChips.value = (data.questions || []).slice(0, 3)
+      if (isCurrent()) suggestChips.value = (data.questions || []).slice(0, 3)
     },
   )
 }
 
 async function send() {
   const q = input.value.trim()
-  if (!q || streaming.value) return
+  if (!q || streaming.value || composeLocked.value) return
+  followLatest.value = true
   messages.value.push({ role: 'user', content: q })
   input.value = ''
   // v1.19.3：发送成功即清除该会话的草稿
@@ -1263,17 +1290,55 @@ async function send() {
 
 // v1.29.0：空白会话页内点「新建会话」——路由已是 /，router.push 不会触发 watch，
 // 必须显式复位，否则下一次提问仍写入上一条 thread，侧栏自然看不到新会话。
-function startNewChat() {
+function discardStream(notice = '') {
+  responseVersion++
   abort?.abort()
   abort = null
+  if (pendingTurn) {
+    if (messages.value.at(-1)?.role === 'user') messages.value.pop()
+    input.value = pendingTurn.question
+    mentionDocs.value = [...new Map(
+      [...pendingTurn.mentions, ...mentionDocs.value].map((doc) => [doc.source, doc]),
+    ).values()]
+    attachFiles.value = [...new Map(
+      [...pendingTurn.attachments, ...attachFiles.value].map((file) => [file.id, file]),
+    ).values()]
+    pendingTurn = null
+    stashDraft()
+  }
   streaming.value = false
-  threadId.value = ''
-  messages.value = []
   streamHtml.value = ''
   stages.value = {}
   stageDetails.value = {}
+  requestNotice.value = notice
+}
+
+function enterThread(id: string) {
+  discardStream()
+  stashDraft()
+  historyVersion++
+  historyLoading.value = false
+  historyError.value = ''
+  threadId.value = id
+  messages.value = []
+  followLatest.value = true
   suggestChips.value = []
-  restoreDraft('')
+  openRefs.value = new Set()
+  openRefDocs.value = new Set()
+  openChunkText.value = new Set()
+  chunkTexts.value = {}
+  chunkPop.value = null
+  mentionDocs.value = []
+  attachFiles.value = []
+  clearKbs()
+  mentionPop.value = null
+  restoreDraft(id)
+  if (id) void loadHistory(id)
+}
+
+function startNewChat() {
+  if (route.query.thread && !demo) void router.push({ name: 'chat' })
+  else enterThread('')
 }
 function onNewChatRequest() {
   if (route.name === 'chat') startNewChat()
@@ -1320,12 +1385,15 @@ async function fetchChunkText(mi: number, c: Citation) {
     chunkTexts.value = { ...chunkTexts.value, [key]: { err: '旧版索引无切片定位，重新入库后可查看原文' } }
     return
   }
+  const version = historyVersion
   try {
     const { data } = await api.get('/docs/chunk',
       { params: { source: c.source, chunk_index: c.chunk_index } })
+    if (version !== historyVersion) return
     chunkTexts.value = { ...chunkTexts.value,
       [key]: { text: data.content, chars: (data.content || '').length } }
   } catch {
+    if (version !== historyVersion) return
     chunkTexts.value = { ...chunkTexts.value, [key]: { err: '片段原文加载失败' } }
   }
 }
@@ -1359,21 +1427,10 @@ async function forkFromMessage(index: number) {
   try {
     const { data } = await api.post(`/sessions/${encodeURIComponent(threadId.value)}/fork`, { turns })
     ElMessage.success(`已分叉出新会话（复制前 ${data.copied_turns} 轮）`)
-    localStorage.setItem('zhiku_thread', data.session_id)
-    router.push('/')
+    await router.push({ name: 'chat', query: { thread: data.session_id } })
   } catch {
     /* 拦截器已提示 */
   }
-}
-
-// 重新生成（v1.7，纯前端）：移除最后一轮 AI 回答，重发同问题
-function regenerate() {
-  if (streaming.value || !messages.value.length) return
-  if (messages.value[messages.value.length - 1].role !== 'assistant') return
-  const q = [...messages.value].reverse().find((m) => m.role === 'user')?.content
-  if (!q) return
-  messages.value.pop()
-  streamQuestion(q)
 }
 
 // 引用交互（v1.7）：正文角标 / 来源芯片点击 → 切片原文浮层（事件委托）
@@ -1461,17 +1518,26 @@ function onDocClick(e: MouseEvent) {
 }
 
 function stop() {
-  abort?.abort()
-  streaming.value = false
+  discardStream('已停止生成，问题已恢复到输入框。')
 }
 
-// 流式与消息变化时滚动到底部
+function onThreadScroll() {
+  chunkPop.value = null
+  const flow = flowEl.value
+  if (flow) followLatest.value = flow.scrollHeight - flow.clientHeight - flow.scrollTop < 72
+}
+
+function goToLatest() {
+  followLatest.value = true
+  void nextTick(() => {
+    if (followLatest.value && flowEl.value) flowEl.value.scrollTop = flowEl.value.scrollHeight
+  })
+}
+
 watch(
   [streamHtml, () => messages.value.length],
   () => {
-    nextTick(() => {
-      if (flowEl.value) flowEl.value.scrollTop = flowEl.value.scrollHeight
-    })
+    if (followLatest.value) goToLatest()
   },
 )
 
@@ -1481,29 +1547,24 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  discardStream()
+  stashDraft()
+  historyVersion++
   document.removeEventListener('click', onDocClick)
   window.removeEventListener('zhiku:new-chat', onNewChatRequest)
 })
 
 onMounted(async () => {
+  if (!demo && !route.query.thread) {
+    const pending = localStorage.getItem('zhiku_thread')
+    if (pending) {
+      localStorage.removeItem('zhiku_thread')
+      void router.replace({ name: 'chat', query: { thread: pending } })
+    }
+  }
   // 智能体/模型元数据先就位（v1.8.2）：欢迎语、推荐问题、附件开关、
   // 智能体专属模型展示都依赖它，即使 URL 未带 ?agent 也要加载
   await Promise.all([loadAgents(), loadModelConfigs()])
-  // 续聊入口 1：会话列表「查看」写入 zhiku_thread（demo 无 sessions 接口，跳过）
-  const pending = demo ? null : localStorage.getItem('zhiku_thread')
-  if (pending) {
-    localStorage.removeItem('zhiku_thread')
-    threadId.value = pending
-    restoreDraft(pending)
-    await loadHistory(pending)
-  }
-  // 续聊入口 2：侧栏会话点击 → /?thread=<id>
-  const tid = demo ? undefined : (route.query.thread as string | undefined)
-  if (tid && tid !== threadId.value) {
-    threadId.value = tid
-    restoreDraft(tid)
-    await loadHistory(tid)
-  }
   // 智能体入口（v1.8 StageB）：/?agent=<id 或 legacy key> → 选中智能体 + 预填开场白
   const agent = route.query.agent as string | undefined
   if (agent) {
@@ -1530,24 +1591,15 @@ onMounted(async () => {
   }
 })
 
-// 侧栏切换会话：/ 的 thread query 变化时重载（v1.19.3：草稿按会话独立存取）
+restoreDraft('')
 watch(
   () => route.query.thread,
-  async (tid) => {
-    if (route.name !== 'chat') return
-    if (demo) return  // demo 无 sessions 接口：不拉历史，也不清空当前对话
-    stashDraft() // 切走前保存当前会话的草稿
-    if (tid && typeof tid === 'string' && tid !== threadId.value) {
-      threadId.value = tid
-      restoreDraft(tid)
-      await loadHistory(tid)
-    } else if (!tid && threadId.value) {
-      // 新建会话：消息区与 thread 归零，草稿独立于所有历史会话
-      threadId.value = ''
-      messages.value = []
-      restoreDraft('')
-    }
+  (tid) => {
+    if (route.name !== 'chat' || demo) return
+    const id = typeof tid === 'string' ? tid : ''
+    if (id !== threadId.value) enterThread(id)
   },
+  { immediate: true },
 )
 </script>
 
@@ -1557,6 +1609,7 @@ watch(
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 /* ============ 欢迎态 ============ */
@@ -1773,6 +1826,7 @@ watch(
 .mar-secs { display: flex; flex-wrap: wrap; gap: 6px; }
 .mar-sec {
   display: inline-flex; align-items: center; gap: 5px;
+  font-family: inherit; background: var(--zhiku-card);
   border: 1px solid var(--zhiku-border);
   border-radius: 999px; padding: 2px 8px 2px 3px;
   max-width: 100%;
@@ -1817,13 +1871,22 @@ watch(
   font-size: 11.5px; color: var(--zhiku-ink-3);
 }
 .mar-chunk-err { color: var(--zhiku-state-warning); }
-.ma-artifact { display: flex; justify-content: flex-end; }
-.ma-artifact-link {
-  display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; color: var(--zhiku-brand-mid); text-decoration: none;
-  padding: 3px 8px; border-radius: var(--zhiku-radius-md);
+.pgt-history-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--zhiku-ink-2); }
+.pgt-request-notice { margin: 0; font-size: 13px; color: var(--zhiku-ink-2); }
+.pgt-latest {
+  border: 1px solid var(--zhiku-border);
+  background: var(--zhiku-card);
+  color: var(--zhiku-brand-mid);
+  border-radius: var(--radius-comp);
+  padding: 6px 10px;
+  font: inherit;
+  cursor: pointer;
 }
-.ma-artifact-link:hover { background: var(--zhiku-brand-wash); }
+.pgt-latest:hover { background: var(--zhiku-brand-wash); }
+.pgt-latest:focus-visible, .mar-sec:focus-visible {
+  outline: 2px solid var(--zhiku-ring);
+  outline-offset: 2px;
+}
 
 /* 流式骨架 */
 .ma-skeleton { display: flex; flex-direction: column; gap: 8px; }

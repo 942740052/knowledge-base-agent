@@ -256,10 +256,10 @@ def _list_sources_all(cfg) -> list[dict]:
     from db import list_kbs
     seen: dict[str, dict] = {}
     kbs = list_kbs(cfg.db_path_abs, enabled_only=True)
-    names = [k["collection_name"] for k in kbs] or [cfg.collection_name]
+    names = [k["collection_name"] for k in kbs]
     for coll_name in dict.fromkeys(names):  # 保序去重
         try:
-            for row in list_sources(coll_name, cfg.persist_dir_abs, get_embedder(cfg)):
+            for row in list_sources(coll_name, cfg.persist_dir_abs, None):
                 seen.setdefault(row["source"], row)
         except Exception as e:  # noqa: BLE001 —— 单库不可达跳过（FR-026）
             logger.warning("知识库 collection「%s」不可达，跳过列示：%s", coll_name, e)

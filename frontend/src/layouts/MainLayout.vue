@@ -241,6 +241,7 @@ const mainNav = [
 const adminNav = [
   { name: 'admin-dashboard', to: '/admin/dashboard', icon: 'layout-dashboard', label: '管理总览' },
   { name: 'admin-docs', to: '/admin/docs', icon: 'file-text', label: '文档管理' },
+  { name: 'wiki', to: '/wiki', icon: 'book-open', label: 'Wiki' },
   { name: 'admin-tasks', to: '/admin/tasks', icon: 'clock', label: '任务中心' },
   { name: 'admin-users', to: '/admin/users', icon: 'users', label: '用户与权限' },
   { name: 'admin-spaces', to: '/admin/spaces', icon: 'folder-open', label: '知识库发布' },

@@ -94,39 +94,51 @@
     <!-- Token 用量卡（v1.10.0，对齐 WeKnora message_usage / chat-history-stats） -->
     <section class="pg-card" aria-label="Token 用量">
       <div class="pg-card-head">
-        <h2 class="pg-card-title">Token 用量（近 30 天）</h2>
-        <span class="pg-usage-note">token 由上游模型上报，未上报的轮次不计入合计</span>
+        <h2 class="pg-card-title">作答 Token 用量</h2>
+        <select v-model.number="usagePeriod" class="pg-period" aria-label="用量统计区间" @change="loadUsage">
+          <option v-for="days in [7, 14, 30]" :key="days" :value="days">近 {{ days }} 天</option>
+        </select>
       </div>
+      <p class="pg-usage-note">汇总已完成问答中作答模型上报的用量。查目录等直接回答也计入问答轮次。</p>
+      <div v-if="usageLoading" class="pg-empty" role="status">正在加载用量…</div>
+      <div v-else-if="!usage" class="pg-empty">
+        <span role="status">用量加载失败</span>
+        <el-button @click="loadUsage">重试</el-button>
+      </div>
+      <template v-else>
+      <p class="pg-usage-note">{{ usage.window.start_day }} 至 {{ usage.window.end_day }} · 服务端日期</p>
       <div class="pg-usage-kpi">
         <div class="pg-usage-seg">
           <div class="pg-kpi-num">{{ usage.totals.turns }}</div>
           <div class="pg-kpi-meta"><span class="pg-kpi-label">问答轮次</span></div>
         </div>
         <div class="pg-usage-seg">
-          <div class="pg-kpi-num">{{ fmtTokens(usage.totals.total_tokens) }}</div>
-          <div class="pg-kpi-meta"><span class="pg-kpi-label">总 token</span></div>
+          <div class="pg-kpi-num">{{ usage.totals.with_tokens ? fmtTokens(usage.totals.total_tokens) : '—' }}</div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">已上报 Token</span></div>
         </div>
         <div class="pg-usage-seg">
           <div class="pg-kpi-num">{{ usage.totals.with_tokens }}</div>
-          <div class="pg-kpi-meta"><span class="pg-kpi-label">含 token 统计轮次</span></div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">有用量记录的轮次</span></div>
         </div>
         <div class="pg-usage-seg">
-          <div class="pg-kpi-num">{{ usage.totals.avg_duration_ms }}ms</div>
-          <div class="pg-kpi-meta"><span class="pg-kpi-label">平均耗时</span></div>
+          <div class="pg-kpi-num">{{ usage.totals.turns ? usage.totals.avg_duration_ms + ' ms' : '—' }}</div>
+          <div class="pg-kpi-meta"><span class="pg-kpi-label">平均答复耗时</span></div>
         </div>
       </div>
-      <div class="pg-usage-days">
+      <p v-if="!usage.totals.with_tokens" class="pg-usage-note">该区间暂无 Token 上报记录。</p>
+      <div v-else class="pg-usage-days">
         <div v-for="d in usageDays" :key="d.day" class="pg-usage-day">
           <span class="pg-usage-day-label">{{ d.day.slice(5) }}</span>
           <span class="pg-usage-day-track">
             <span class="pg-usage-day-bar" :style="{ width: barWidth(d.total_tokens) }"></span>
           </span>
-          <span class="pg-usage-day-num">{{ d.total_tokens || '—' }}</span>
+          <span class="pg-usage-day-num" :title="d.with_tokens ? '已上报' : '无上报'">{{ d.with_tokens ? fmtTokens(d.total_tokens) : '—' }}</span>
         </div>
       </div>
       <div v-if="usage.by_route.length" class="pg-usage-routes">
-        <span v-for="r in usage.by_route" :key="r.route" class="pg-route-badge">{{ r.route }} · {{ r.turns }} 轮</span>
+        <span v-for="r in usage.by_route" :key="r.route" class="pg-route-badge">{{ routeLabel(r.route) }} · {{ r.turns }} 轮</span>
       </div>
+      </template>
     </section>
 
     <!-- 双栏区 -->
@@ -134,11 +146,9 @@
       <section class="pg-card pg-card-sessions">
         <div class="pg-card-head">
           <h2 class="pg-card-title">最近会话</h2>
-          <router-link to="/sessions" class="pg-card-more">查看全部</router-link>
         </div>
         <div class="pg-sess">
           <div v-for="s in recentSessions" :key="s.id" class="pg-sess-row">
-            <span class="pg-sess-user" :title="s.user_id">{{ s.user_id }}</span>
             <span class="pg-sess-q" :title="s.title">{{ s.title || '（无标题）' }}</span>
             <span class="pg-sess-route"><span class="pg-route-badge">{{ s.turns }} 轮</span></span>
             <span class="pg-sess-time">{{ fmtTime(s.updated_at) }}</span>
@@ -179,11 +189,30 @@ const sessions = ref<any[]>([])
 const trend = ref<any>({ total: 0, days: [] })
 const users = ref<any[]>([])
 const logs = ref<any[]>([])
-// v1.10.0 Token 用量（admin 全量口径，all=true）
-const usage = ref<any>({
-  totals: { turns: 0, with_tokens: 0, total_tokens: 0, avg_duration_ms: 0 },
-  by_route: [], by_day: [],
-})
+interface UsageSummary {
+  window: { start_day: string; end_day: string }
+  totals: { turns: number; with_tokens: number; total_tokens: number; avg_duration_ms: number }
+  by_route: Array<{ route: string; turns: number }>
+  by_day: Array<{ day: string; turns: number; with_tokens: number; total_tokens: number }>
+}
+const usage = ref<UsageSummary | null>(null)
+const usagePeriod = ref(30)
+const usageLoading = ref(true)
+let usageVersion = 0
+async function loadUsage() {
+  const version = ++usageVersion
+  usageLoading.value = true
+  try {
+    const { data } = await api.get<UsageSummary>('/usage/summary', {
+      params: { all: true, days: usagePeriod.value },
+    })
+    if (version === usageVersion) usage.value = data
+  } catch {
+    if (version === usageVersion) usage.value = null
+  } finally {
+    if (version === usageVersion) usageLoading.value = false
+  }
+}
 
 // v1.46.0 仪表盘增强：核心功能入口（复用现有管理端路由）+ 系统状态概览
 const health = ref<any>(null)
@@ -199,11 +228,16 @@ const quickLinks = [
   { to: '/integrations', icon: 'plug', name: '集成中心', desc: 'MCP 与搜索源' },
 ]
 
-const usageDays = computed(() => usage.value.by_day.slice(-14))
-const maxDayTokens = computed(() => Math.max(1, ...usageDays.value.map((d: any) => d.total_tokens || 0)))
+const usageDays = computed(() => usage.value?.by_day ?? [])
+const maxDayTokens = computed(() => Math.max(1, ...usageDays.value.map((d) => d.total_tokens)))
+const routeNames: Record<string, string> = {
+  kb: '知识库作答', catalog: '文档清单', web: '联网', tools: '工具',
+  casual: '对话', direct: '直答', fallback: '通用回答', refuse: '未作答', clarify: '澄清',
+}
+const routeLabel = (route: string) => routeNames[route] || '其他'
 
 function fmtTokens(n: number) {
-  return n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(n || 0)
+  return n.toLocaleString('zh-CN')
 }
 
 function barWidth(n: number) {
@@ -294,24 +328,22 @@ function fmtClock(v?: string) {
 
 onMounted(async () => {
   // v1.49.0：会话趋势/总数走服务端聚合端点（~200B），会话列表仅取最近 5 条
-  const [d, t, s, u, l, usageResp, healthResp] = await Promise.all([
+  void loadUsage()
+  const [d, t, s, u, l, healthResp] = await Promise.allSettled([
     api.get('/docs'),
-    api.get('/stats/session-trend', { params: { days: 14 } }).catch(() => null),
+    api.get('/stats/session-trend', { params: { days: 14 } }),
     api.get('/sessions', { params: { limit: 5 } }),
     api.get('/admin/users'),
     api.get('/admin/logs'),
-    // v1.10.0：admin 全量用量（本接口本人/全量双口径，非 admin 传 all 403）
-    api.get('/usage/summary', { params: { all: true, days: 30 } }).catch(() => null),
     // v1.46.0：系统状态概览（服务健康 + 离线模式标识）
-    api.get('/health').catch(() => null),
+    api.get('/health'),
   ])
-  docs.value = d.data
-  if (t) trend.value = t.data
-  sessions.value = s.data
-  users.value = u.data
-  logs.value = l.data
-  if (usageResp) usage.value = usageResp.data
-  if (healthResp) health.value = healthResp.data
+  if (d.status === 'fulfilled') docs.value = d.value.data
+  if (t.status === 'fulfilled') trend.value = t.value.data
+  if (s.status === 'fulfilled') sessions.value = s.value.data
+  if (u.status === 'fulfilled') users.value = u.value.data
+  if (l.status === 'fulfilled') logs.value = l.value.data
+  if (healthResp.status === 'fulfilled') health.value = healthResp.value.data
 })
 </script>
 
@@ -420,19 +452,13 @@ onMounted(async () => {
 .pg-sess { display: flex; flex-direction: column; }
 .pg-sess-row {
   display: grid;
-  grid-template-columns: 70px 1fr 64px 90px;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   height: 44px;
   font-size: 13px;
 }
 .pg-sess-row + .pg-sess-row { border-top: 1px solid var(--zhiku-border); }
-.pg-sess-user {
-  color: var(--zhiku-ink-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .pg-sess-q {
   color: var(--zhiku-ink);
   overflow: hidden;
@@ -490,17 +516,20 @@ onMounted(async () => {
 .pg-empty { padding: 16px 0; font-size: 13px; color: var(--zhiku-ink-3); }
 
 /* ---- v1.10.0 Token 用量卡 ---- */
-.pg-usage-note { font-size: 12px; color: var(--zhiku-ink-2); }
+.pg-usage-note { font-size: 12px; color: var(--zhiku-ink-2); margin: 8px 0; }
+.pg-period { border: 1px solid var(--zhiku-border); background: var(--zhiku-card); color: var(--zhiku-ink); border-radius: var(--radius-comp); padding: 6px 8px; }
+.pg-period:focus-visible { outline: 2px solid var(--zhiku-ring); }
 .pg-usage-kpi {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 12px;
   padding: 14px 0 12px;
   border-bottom: 1px solid var(--zhiku-border);
 }
 .pg-usage-seg { flex: 1; min-width: 0; }
-.pg-usage-seg + .pg-usage-seg { border-left: 1px solid var(--zhiku-border); padding-left: 24px; }
 .pg-usage-days {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
   gap: 8px 18px;
   padding: 14px 0 4px;
 }

@@ -32,6 +32,7 @@ import re
 import sqlite3
 import threading
 import time
+from functools import cache
 from typing import Annotated, TypedDict
 
 from langchain_core.documents import Document
@@ -41,9 +42,11 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
+from agent.intent import ASSISTANT_INTRO, assistant_intent
 from agent.skills import build_skill_prompt
 from agent.tools import (
     bind_tools,
+    format_doc_list,
     get_local_tools,
     get_tools_by_ids,
     invoke_tool,
@@ -64,7 +67,7 @@ from db import (
     list_memories,
     save_qa_record,
 )
-from document.indexer import get_collection
+from document.indexer import get_collection, list_collection_sources
 from document.structured_splitter import expand_to_parent
 from guard.citation import (
     citation_details,
@@ -95,7 +98,7 @@ from guard.refuse import (
 from guard.web_sources import WEB_NO_SOURCE_ANSWER, WEB_NO_SOURCE_MESSAGE
 from obs import timing as obs_timing
 from qa.answerability import is_high_confidence_answerable, judge_answerability
-from qa.generator import stream_answer_safe
+from qa.generator import message_text, stream_answer_safe
 from qa.prompt import ATTACHMENT_SECTION, build_prompt, format_docs
 from qa.query_expand import expand_and_retrieve
 from qa.rewrite import rewrite_query
@@ -114,11 +117,7 @@ _CASUAL_PATTERNS = [
     for p in (
         r"^(你好|您好|hi|hello|嗨|哈喽)[,，。！!～~\s]*$",
         r"^(再见|拜拜|bye)[,，。！!\s]*$",
-        r"(谢谢|感谢|多谢)",
-        r"(你是谁|你叫什么|你的名字|介绍一?下你(自己)?|你能做什么|你会什么|你能帮我)",
-        # 元能力问句（v1.4）：「你能回答什么问题」等问系统能力的问题
-        # 属于闲聊而非知识检索——正则放检索之前，避免被拒答闸误杀
-        r"(你能(回答|答|处理|查|解决)(什么|哪些|什么样)|什么(问题|事)(你)?(都|能)|你能干什么|你擅长什么)",
+        r"^(谢谢(?:你)?|感谢(?:你)?|多谢)[,，。！!～~\s]*$",
     )
 ]
 
@@ -218,6 +217,8 @@ class State(TypedDict):
     internal_refuse: bool                            # 内部组织问题无依据拒答（v1.20.3，V-01）
     scope_refuse: bool                               # 近域能力维度未收录拒答（v1.24.0）
     answerability_refuse: bool                       # 可答性判定拒答（v1.27.0）
+    scoped_refuse: bool                              # 用户明确限定了知识范围
+    local_answer: bool                               # 无模型作答的助手说明或目录
     mentions: list                                   # @ 限定检索的文档 source 列表（v1.8 StageC，空=不限定）
     web_sources: list                                # 联网检索来源 [{source:url, section:title}]（v1.19.4，产物归档用）
     messages: Annotated[list, add_messages]        # 多轮历史（FR-012/023）
@@ -317,34 +318,31 @@ def build_graph(config: Config, user: dict | None = None,
     _init_db(config.db_path_abs)
     embedder = get_embedder(config)
     chat_model = chat_model or get_chat_model(config)
-    # v1.17.0 多知识库：按注册表解析目标 collections（保序去重；
-    # 注册表为空/解析失败回落 config.collection_name 单库）
-    collections: list = []
-    kb_rows = list_kbs(config.db_path_abs, enabled_only=True)
+    # 按注册表解析目标 collections。仅未登记任何知识库时兼容旧的默认单库。
+    registered_kbs = list_kbs(config.db_path_abs)
+    kb_rows = [kb for kb in registered_kbs if kb["enabled"]]
     if kb_ids:
         wanted = set(kb_ids)
         kb_rows = [k for k in kb_rows if k["id"] in wanted]
+    elif not registered_kbs:
+        kb_rows = [{"id": 0, "name": "默认知识库", "collection_name": config.collection_name}]
+    kb_collections = []
     for kb in kb_rows:
         try:
-            collections.append(get_collection(
-                kb["collection_name"], config.persist_dir_abs, embedder))
+            kb_collections.append((kb, get_collection(
+                kb["collection_name"], config.persist_dir_abs, embedder)))
         except Exception:
             # v1.39.1：不再静默降级——ERROR + 堆栈留痕，便于发现初始化失败
             # 被误当成「库不存在」。首次构造已由 indexer.chroma_init_guard 串行化。
             logger.exception("知识库「%s」向量库不可达，跳过（FR-026 降级）", kb["name"])
-    if not collections:
-        collection = get_collection(
-            config.collection_name, config.persist_dir_abs, embedder
-        )
-        collections = [collection]
-    collection = collections[0]  # 兼容既有引用（memory 等）
-    # 混合检索上下文（FR-016/017）：hybrid 模式预构建 BM25 语料 + 索引，
-    # 逐题复用；vector / 离线模式为 (None, None)，走纯向量零开销。
-    # 多库：语料跨库拼接（hybrid_ctx[1]=None，BM25 在检索时惰性构建）
-    if len(collections) > 1:
-        hybrid_ctx = build_hybrid_ctx_multi(collections, config)
-    else:
-        hybrid_ctx = build_hybrid_ctx(collection, config)
+    collections = [coll for _, coll in kb_collections]
+    collection = collections[0] if collections else None
+
+    @cache
+    def retrieval_context():
+        if len(collections) > 1:
+            return build_hybrid_ctx_multi(collections, config)
+        return build_hybrid_ctx(collection, config)
     # v1.18.0 FAQ 优先：faq 库全部 source（doc_meta.kb_id → kb_type），
     # classify_node 对这些块的 cosine 分加权并支持直答；空集零开销
     faq_sources: set[str] = set()
@@ -462,12 +460,13 @@ def build_graph(config: Config, user: dict | None = None,
     # 离线标记（v1.7）：闭包快照供 memory_node 使用——audit_node 的经验表明
     # 节点参数名 config 会遮蔽外层 Config，故提前取标量
     is_offline = config.offline
+    scoped_request = bool(mentions or kb_ids or bound)
 
-    # 工具集装载（FR-024/025，LLD §1.5）：本地演示工具 + 可选 MCP 工具。
-    # tools_enabled=False → 空集（classify_node 不进工具分支）；
-    # MCP 连接失败在 load_mcp_tools 内降级为 []，本地工具兜底（FR-026）
-    tool_set: list = []
-    if config.tools_enabled:
+    @cache
+    def load_tools():
+        """先判断本地说明和限定范围，再按需加载工具。"""
+        if not config.tools_enabled:
+            return []
         if has_agent:
             # 智能体配置的勾选工具（未勾选不装载）；网络搜索开关并入；
             # 离线不装载 web_search（避免测试触网，web_node 走演示文案）
@@ -492,8 +491,15 @@ def build_graph(config: Config, user: dict | None = None,
         # （visible + 当前可用知识库）构造的受限实例，工具本身不再有全量视野
         if tool_set and any(t.name == "list_docs" for t in tool_set):
             from agent.tools import build_list_docs_tool
-            scoped = build_list_docs_tool(kb_rows, visible)
+            scoped = build_list_docs_tool(kb_rows, visible, cfg=config)
             tool_set = [scoped if t.name == "list_docs" else t for t in tool_set]
+        return tool_set
+
+    def tools_for(question: str):
+        tool_set = load_tools()
+        if is_internal_org_question(question):
+            return [tool for tool in tool_set if tool.name != "web_search"]
+        return tool_set
 
     # ---------------- 节点 ----------------
 
@@ -502,6 +508,8 @@ def build_graph(config: Config, user: dict | None = None,
 
         改写结果仅供检索通道；生成仍用原始问题（历史已在 prompt 中）。
         """
+        if not mentions and not attachment_docs and assistant_intent(state["question"]):
+            return {"rewritten_question": state["question"]}
         _t = time.perf_counter()
         rewritten = rewrite_query(
             state["question"], state.get("messages", []), chat_model, config.offline
@@ -553,6 +561,19 @@ def build_graph(config: Config, user: dict | None = None,
         return {"route": CLARIFY_ROUTE, "context": [], "clarify": detected}
 
     def classify_node(state: State) -> dict:
+        """临时字段属于本轮，检查点只延续对话历史。"""
+        if has_agent and mode == "fast":
+            state = {**state, "rewritten_question": state["question"]}
+        return {
+            "rewritten_question": state.get("rewritten_question") or state["question"],
+            "context": [], "web_sources": [], "clarify": {},
+            "degraded": False, "strict_refuse": False, "internal_refuse": False,
+            "scope_refuse": False, "answerability_refuse": False,
+            "scoped_refuse": False, "local_answer": False,
+            **classify_question(state),
+        }
+
+    def classify_question(state: State) -> dict:
         """意图分类（FR-022/024）：工具意图 → 闲聊 → 检索分数路由。
 
         工具意图匹配 rewritten_question（多轮追问「那上海呢」经改写后可正确
@@ -570,24 +591,32 @@ def build_graph(config: Config, user: dict | None = None,
         try:
             question = state["question"]
             query = state.get("rewritten_question") or question
+            local_intent = assistant_intent(question) if not mentions and not attachment_docs else ""
+            if local_intent:
+                return {"route": "casual" if local_intent == "identity" else "catalog",
+                        "local_answer": True}
+            internal_question = is_internal_org_question(question)
+            tool_set = tools_for(question) if not scoped_request and not attachment_docs else []
             if tool_set and is_tool_intent(query, tool_set):
                 logger.info("意图路由 → 工具调用：%s", question)
                 return {"route": "tools"}
-            if _is_casual(question):
+            if not scoped_request and not attachment_docs and _is_casual(question):
                 logger.info("意图路由 → 闲聊：%s", question)
                 return {"route": "casual", "context": []}
             # v1.8.2 智能体配置分流：全网搜索类型跳过知识库直连检索；
             # 知识库检索关闭且未启用网络搜索 → 纯对话
-            if agent_type == "web":
-                logger.info("意图路由 → 全网搜索（智能体类型 web）")
-                return {"route": "web", "context": []}
-            if not kb_enabled:
-                if web_enabled:
-                    logger.info("意图路由 → 全网搜索（知识库检索关闭）")
-                    return {"route": "web", "context": []}
-                logger.info("意图路由 → 纯对话（知识库检索关闭）")
-                return {"route": "direct", "context": []}
+            if (agent_type == "web" or not kb_enabled) and not scoped_request:
+                if attachment_docs:
+                    return {"route": "kb"}
+                if internal_question:
+                    return {"route": "refuse", "internal_refuse": True}
+                return {"route": "web" if web_enabled else "direct"}
+            if collection is None:
+                return {"route": "kb"} if attachment_docs else {
+                    "route": "refuse", "degraded": bool(kb_rows), "scoped_refuse": scoped_request,
+                }
             try:
+                hybrid_ctx = retrieval_context()
                 scored, metric = hybrid_retrieve(
                     query, collection, config, *hybrid_ctx, visible=visible,
                     collections=collections if len(collections) > 1 else None,
@@ -637,13 +666,13 @@ def build_graph(config: Config, user: dict | None = None,
                     max2 = max((s for _, s in scored2), default=0.0)
                     thr2 = (config.rerank_refuse_threshold if metric2 == "rerank"
                             else config.effective_refuse_threshold)
-                    if not should_refuse(max2, thr2) and max2 > max_score:
+                    if scored2 and not should_refuse(max2, thr2):
                         logger.info("意图路由 → 知识库（改写检索未命中 %.4f，原话复检命中 %.4f）",
                                     max_score, max2)
                         scored, metric, max_score, threshold = scored2, metric2, max2, thr2
                 except Exception as e:  # noqa: BLE001 —— 复检失败沿用改写检索判定
                     logger.warning("原话复检失败（沿用改写检索判定）：%s", e)
-            if should_refuse(max_score, threshold):
+            if not scored or should_refuse(max_score, threshold):
                 # 附件在场（v1.8 StageD）：检索未命中/低分仍走 kb——附件
                 # 内容已编入编号资料，以附件作答而非兜底闲聊/拒答。
                 # v1.9.9：context 传 [] 丢弃低于阈值的检索片段——用户显式
@@ -666,7 +695,7 @@ def build_graph(config: Config, user: dict | None = None,
                 # 本部门…）且知识库无依据时，不得把外部公开信息当作本组织
                 # 内部事实（全网搜索会把别家公司数据答成「我们公司目标」）。
                 # 选择「明确拒答」落地：先不联网，说明内部资料缺失边界。
-                if is_internal_org_question(question):
+                if internal_question:
                     logger.info("意图路由 → 拒答（内部组织问题，知识库未命中 %.4f）",
                                 max_score)
                     return {"route": "refuse", "context": [],
@@ -677,6 +706,8 @@ def build_graph(config: Config, user: dict | None = None,
                     logger.info("意图路由 → 严格库拒答（strict_kb，最高分 %.4f < 阈值 %.4f）",
                                 max_score, threshold)
                     return {"route": "refuse", "context": [], "strict_refuse": True}
+                if scoped_request:
+                    return {"route": "refuse", "scoped_refuse": True}
                 # 混合检索类型（v1.8.2）：知识库未命中转全网搜索兜底
                 # v1.37.0：总开关 web_fallback_enabled 关闭时不进此分支，
                 # 继续按既定优先级往下走（检索恒空拒答 / clarify / 查询改写 /
@@ -894,6 +925,10 @@ def build_graph(config: Config, user: dict | None = None,
 
     def casual_node(state: State) -> dict:
         """闲聊回应（FR-022 casual 分支）：不走检索，直接生成。"""
+        if state.get("local_answer"):
+            return {"answer": ASSISTANT_INTRO,
+                    "messages": [HumanMessage(content=state["question"]),
+                                 AIMessage(content=ASSISTANT_INTRO)]}
         messages = [SystemMessage(content="你是企业知识库智能问答助手，请简短友好地回应闲聊。")]
         # 智能体设定注入（v1.8 StageB）：紧跟主 system，先于 human
         if agent_prompt:
@@ -911,6 +946,34 @@ def build_graph(config: Config, user: dict | None = None,
         messages.append(HumanMessage(content=state["question"]))
         answer = stream_answer_safe(chat_model, messages)
         return {"answer": answer,
+                "messages": [HumanMessage(content=state["question"]),
+                             AIMessage(content=answer)]}
+
+    def catalog_node(state: State) -> dict:
+        """直接展示索引清单，按本轮可见范围取样。"""
+        rows = []
+        unavailable = len(kb_collections) != len(kb_rows)
+        allowed = set(visible) if visible is not None else None
+        for kb, coll in kb_collections:
+            try:
+                sources = list_collection_sources(coll)
+            except Exception:
+                logger.exception("知识库目录读取失败：%s", kb["name"])
+                unavailable = True
+                continue
+            rows.extend(
+                {"kb_id": kb["id"], "kb_name": kb["name"], "chunks": row["chunks"],
+                 "source": row["source"].replace("\\", "/").rsplit("/", 1)[-1]}
+                for row in sources if allowed is None or row["source"] in allowed
+            )
+        answer = format_doc_list(rows, [] if visible is not None and not rows else None, limit=8)
+        if unavailable:
+            answer = ("部分知识库暂时无法读取，以下是当前可查的文档。\n\n" + answer
+                      if rows else UNAVAILABLE_MESSAGE)
+        elif rows:
+            answer += "\n\n你可以直接提问，也可以到「知识库」查看完整清单。"
+        return {"answer": answer,
+                "route": "refuse" if scoped_request and not rows else "catalog",
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=answer)]}
 
@@ -943,7 +1006,7 @@ def build_graph(config: Config, user: dict | None = None,
                 "messages": [HumanMessage(content=state["question"]),
                              AIMessage(content=answer)]}
 
-    def _rule_tool_answer(question: str) -> str:
+    def _rule_tool_answer(question: str, tool_set: list) -> str:
         """离线/降级工具回答（FR-026/038）：规则选工具 → 执行 → 模板组织。"""
         fn, kwargs = select_tool_by_rule(question, tool_set)
         if fn is None:
@@ -963,6 +1026,7 @@ def build_graph(config: Config, user: dict | None = None,
         终答，保持多轮历史干净）；节点整体异常 → 「暂不可用」提示。
         """
         question = state["question"]
+        tool_set = tools_for(question)
         try:
             bound_model, bound = (None, False)
             if not config.offline and tool_set:
@@ -977,7 +1041,7 @@ def build_graph(config: Config, user: dict | None = None,
                     msgs = msgs + list(history)
                 msgs.append(HumanMessage(content=question))
                 ai, called = _react_with_tools(bound_model, msgs, tool_set)
-                answer = (ai.content or "").strip()
+                answer = message_text(ai.content).strip()
                 if not answer:
                     answer = (
                         "已执行工具查询，但模型未给出文字结论；"
@@ -989,7 +1053,7 @@ def build_graph(config: Config, user: dict | None = None,
                 else:
                     logger.info("模型未发起工具调用，直接回答")
             else:
-                answer = _rule_tool_answer(question)
+                answer = _rule_tool_answer(question, tool_set)
         except Exception as e:  # noqa: BLE001 —— 工具链路异常降级，不崩溃
             logger.warning("工具调用链路异常（降级：暂不可用提示）：%s", e)
             answer = UNAVAILABLE_MESSAGE
@@ -1022,6 +1086,15 @@ def build_graph(config: Config, user: dict | None = None,
         web_sources: list[dict] = []
         for m in re.finditer(r"^\s*\d+\.\s*(.+?)（(https?://[^）]+)）", result, re.MULTILINE):
             web_sources.append({"source": m.group(2).strip(), "section": m.group(1).strip()[:80]})
+        if not config.offline and not web_sources:
+            if result.startswith("网络搜索未启用"):
+                message = "当前未配置联网搜索。可以换一个知识库内的问题，或联系管理员启用联网搜索。"
+            elif result.startswith("网络搜索请求失败"):
+                message = "联网搜索暂时不可用，请稍后重试。"
+            else:
+                message = WEB_NO_SOURCE_ANSWER
+            return {"answer": message, "web_sources": [],
+                    "messages": [HumanMessage(content=state["question"]), AIMessage(content=message)]}
         messages = [SystemMessage(content=_sys(_WEB_SYSTEM))]
         if agent_prompt:
             messages.append(SystemMessage(content=f"【智能体设定】{agent_prompt}"))
@@ -1059,6 +1132,8 @@ def build_graph(config: Config, user: dict | None = None,
             msg = UNAVAILABLE_MESSAGE
         elif state.get("internal_refuse"):
             msg = INTERNAL_ORG_MESSAGE
+        elif state.get("scoped_refuse"):
+            msg = "所选知识库或文档中暂无足够依据。可以调整检索范围，或补充相关资料后再问。"
         elif state.get("strict_refuse"):
             msg = STRICT_KB_MESSAGE
         elif state.get("answerability_refuse"):
@@ -1093,6 +1168,7 @@ def build_graph(config: Config, user: dict | None = None,
         判定通过后再进 kb_node 生成。
         """
         return {"kb": "answerability_node", "casual": "casual_node",
+                "catalog": "catalog_node",
                 "fallback": "fallback_node",
                 "refuse": "refuse_node", "tools": "tools_node",
                 "web": "web_node", "direct": "direct_node",
@@ -1150,7 +1226,8 @@ def build_graph(config: Config, user: dict | None = None,
         参数名 config 须为 RunnableConfig（thread_id 注入，同 audit_node）。
         db / 模型异常只记日志，不影响问答主流程。
         """
-        if is_offline or not use_memory or state["route"] not in ("kb", "casual"):
+        if (is_offline or not use_memory or state.get("local_answer")
+                or state["route"] not in ("kb", "casual")):
             return {}
         if defer_memory:
             # v1.28.1：API 侧把记忆抽取挪到 final 之后（deferred_memory），
@@ -1174,6 +1251,7 @@ def build_graph(config: Config, user: dict | None = None,
     graph.add_node("answerability_node", answerability_node)
     graph.add_node("kb_node", kb_node)
     graph.add_node("casual_node", casual_node)
+    graph.add_node("catalog_node", catalog_node)
     graph.add_node("fallback_node", fallback_node)
     graph.add_node("tools_node", tools_node)
     graph.add_node("web_node", web_node)
@@ -1194,7 +1272,7 @@ def build_graph(config: Config, user: dict | None = None,
     graph.add_conditional_edges(
         "answerability_node",
         lambda s: "refuse_node" if s.get("route") == "refuse" else "kb_node")
-    for node in ("kb_node", "casual_node", "fallback_node", "tools_node",
+    for node in ("kb_node", "casual_node", "catalog_node", "fallback_node", "tools_node",
                  "web_node", "direct_node", "refuse_node", "clarify_node"):
         graph.add_edge(node, "audit_node")
     graph.add_edge("audit_node", "memory_node")

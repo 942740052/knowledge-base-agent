@@ -285,11 +285,17 @@ def list_sources(collection_name: str, persist_dir: str, embedder) -> list[dict]
         [{"source": 来源路径, "chunks": 块数, "sections": 节标题列表}]，
         按来源名排序，供文档管理界面（FR-031）与 CLI --list-sources 展示。
     """
-    collection = get_collection(collection_name, persist_dir, embedder)
+    return list_collection_sources(get_collection(collection_name, persist_dir, embedder))
+
+
+def list_collection_sources(collection) -> list[dict]:
+    """从已打开的索引聚合文档来源，无需嵌入调用。"""
     got = collection.get(include=["metadatas"])
     stats: dict[str, dict] = {}
     for meta in got.get("metadatas", []):
         source = (meta or {}).get("source", "")
+        if not source:
+            continue
         entry = stats.setdefault(source, {"source": source, "chunks": 0, "sections": set()})
         entry["chunks"] += 1
         section = (meta or {}).get("section", "")

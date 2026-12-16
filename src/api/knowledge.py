@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from api.deps import get_cfg, get_current_user
 from auth import visible_sources
 from config import get_embedder
-from db import init_db
-from document.indexer import get_collection
+from db import init_db, list_kbs
+from document.indexer import get_collection, list_collection_sources
 from utils.logger import get_logger
 
 router = APIRouter()
@@ -38,26 +38,23 @@ def search(body: SearchBody, user: dict = Depends(get_current_user)):
     cfg = get_cfg()
     init_db(cfg.db_path_abs)  # 老库兼容（与其他入口一致的幂等纪律）
     # v1.17 多知识库：全部启用库（可选 kb_id 过滤）逐库检索跨库归并
-    from db import list_kbs
     from retrieval.hybrid import vector_search_multi
     kbs = list_kbs(cfg.db_path_abs, enabled_only=True)
     if body.kb_id:
         kbs = [k for k in kbs if k["id"] == body.kb_id]
+        if not kbs:
+            raise HTTPException(404, "所选知识库不存在或已停用")
     collections = []
+    embedder = get_embedder(cfg) if kbs else None
     for kb in kbs:
         try:
             collections.append(get_collection(
-                kb["collection_name"], cfg.persist_dir_abs, get_embedder(cfg)))
+                kb["collection_name"], cfg.persist_dir_abs, embedder))
         except Exception:
             # v1.39.1：ERROR + 堆栈留痕，不再静默降级。
             logger.exception("知识库「%s」向量库不可达，跳过", kb["name"])
-    if not collections:
-        try:
-            collections = [get_collection(
-                cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))]
-        except KeyError:
-            collections = [get_collection(
-                cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))]
+    if kbs and not collections:
+        raise HTTPException(503, "知识库暂时不可用，请稍后重试")
     visible = visible_sources(cfg.db_path_abs, user)
     hits = vector_search_multi(query, collections, min(body.top_k, 20), visible)
     results = []
@@ -81,9 +78,11 @@ def hint(user: dict = Depends(get_current_user)):
     """文档计数（空库前端引导用；admin 全量 / employee 可见口径）。"""
     cfg = get_cfg()
     init_db(cfg.db_path_abs)
-    from document.indexer import list_sources
-    rows = list_sources(cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))
-    if user["role"] != "admin":
-        visible = set(visible_sources(cfg.db_path_abs, user) or [])
-        rows = [r for r in rows if r["source"] in visible]
-    return {"doc_count": len(rows)}
+    visible = visible_sources(cfg.db_path_abs, user)
+    allowed = set(visible) if visible is not None else None
+    sources = set()
+    for kb in list_kbs(cfg.db_path_abs, enabled_only=True):
+        coll = get_collection(kb["collection_name"], cfg.persist_dir_abs, None)
+        sources.update(row["source"] for row in list_collection_sources(coll)
+                       if allowed is None or row["source"] in allowed)
+    return {"doc_count": len(sources)}

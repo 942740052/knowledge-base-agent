@@ -4109,3 +4109,17 @@ tools is None            → 全量匹配 _TOOL_PATTERNS（原语义不变）
 | `SessionsView.vue` | 正文搜索使用按钮及表单提交。显示请求进度，切回列表时旧请求失效。小屏会话操作自动换行。 |
 | `PageHeader.vue` | 页头与操作区按空间换行，供员工页与管理页复用。 |
 | `DocsView.vue` | 按文档列表容器宽度切换表格与卡片网格。文件名、计数、状态和操作各有位置，工具条换行，切片抽屉宽度不超过视口。 |
+
+### 问答流程与数据来源（v1.54.0）
+
+| 签名或入口 | 行为约定 |
+|---|---|
+| `assistant_intent(question: str) -> str` | 识别独立的身份询问或当前知识库总览，业务问题沿用意图分类。 |
+| `build_graph(...)` | 分类节点初始化本轮引用、拒答和澄清状态。知识库清单基于本轮选库、授权及绑定范围。显式范围不回退默认库或全网。联网没有可引用来源时说明情况并结束。 |
+| `list_collection_sources(collection) -> list[dict]` | 从已选索引读取文档来源、切片数与节标题。 |
+| `stream_answer(...)` / `chatStream(...)` | 服务端失败只发送错误终态。浏览器收到错误、断流或切换会话时收口，迟到响应不覆盖当前视图。 |
+| `usage_summary(db_path, user_id=None, days=30) -> dict` | 本地日历起止日期限定统计，SQL 先按日及路由分组。用量以作答模型响应上报为准，同次响应不重复累计。 |
+| `visible_wiki_pages(cfg, user)` / `wiki_source_key(source, data_dir)` | 读时基于全部源文档发布授权过滤，支持同一数据目录下的旧绝对路径。 |
+| `collect_docs_text(collections, sources, data_dir)` / `complete_wiki_page(...)` | 逐一确认来源具有索引片段，按总预算摘录。正文、生成方式和有效关联同事务落库。 |
+| `WikiView.selectPage(id)` | 当前页面详情与列表分开加载，轮询就绪时刷新全文，丢弃过期请求。 |
+| `message_text(content) -> str` | 兼容普通字符串和供应商文本块，流式与非流式输出只提取可展示文本。 |

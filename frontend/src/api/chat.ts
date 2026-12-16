@@ -110,6 +110,7 @@ export function chatStream(
   const token = sessionStorage.getItem('zhiku_token')
 
   void (async () => {
+    let completed = false
     try {
       const resp = await fetch('/api/chat', {
         method: 'POST',
@@ -125,7 +126,9 @@ export function chatStream(
         // 交 onError 提示并终止，不 throw——本函数 async 体内 throw 无人接，
         // 会变成未处理 rejection 且 streaming 永远停在「生成中」
         const j = await resp.json().catch(() => ({}))
-        onError?.(j.detail || `HTTP ${resp.status}`)
+        if (!controller.signal.aborted) {
+          onError?.(typeof j.detail === 'string' ? j.detail : `HTTP ${resp.status}`)
+        }
         return
       }
       if (!resp.body) {
@@ -136,35 +139,41 @@ export function chatStream(
       const reader = resp.body.getReader()
       const decoder = new TextDecoder('utf-8')
       let buf = ''
-
-      const consume = (): Promise<void> => {
-        return reader.read().then(({ done, value }) => {
-          if (done) return
+      try {
+        while (!controller.signal.aborted) {
+          const { done, value } = await reader.read()
+          if (done || controller.signal.aborted) break
           buf += decoder.decode(value, { stream: true })
-          // 按空行切分 SSE 事件
-          let idx: number
-          while ((idx = buf.indexOf('\n\n')) >= 0) {
-            const raw = buf.slice(0, idx)
-            buf = buf.slice(idx + 2)
-            const eventLine = raw.split('\n').find((l) => l.startsWith('event: '))
-            const dataLine = raw.split('\n').find((l) => l.startsWith('data: '))
-            if (!dataLine) continue
-            const data = JSON.parse(dataLine.slice(6))
-            const event = eventLine ? eventLine.slice(7) : 'message'
-            if (event === 'token') onDelta(data.delta)
-            else if (event === 'stage') onStage?.(data.stage, data.status, data.detail)
-            else if (event === 'final') onFinal(data)
-            else if (event === 'meta') onMeta?.(data)
-            else if (event === 'suggest') onSuggest?.(data)
+          let separator: RegExpMatchArray | null
+          while ((separator = buf.match(/\r?\n\r?\n/)) !== null) {
+            const end = separator.index!
+            const lines = buf.slice(0, end).split(/\r?\n/)
+            buf = buf.slice(end + separator[0].length)
+            const event = lines.find((line) => line.startsWith('event:'))?.slice(6).trim()
+            const payload = lines.filter((line) => line.startsWith('data:'))
+              .map((line) => line.slice(5).trimStart()).join('\n')
+            if (!payload) continue
+            const data = JSON.parse(payload)
+            if (event === 'error' && !completed) throw new Error(data.message || '对话请求失败')
+            if (event === 'token' && !completed) onDelta(data.delta)
+            else if (event === 'stage' && !completed) onStage?.(data.stage, data.status, data.detail)
+            else if (event === 'final' && !completed) {
+              if (typeof data.answer !== 'string' || !data.answer.trim()) throw new Error('回答未完成')
+              completed = true
+              onFinal(data)
+            } else if (event === 'meta' && completed) onMeta?.(data)
+            else if (event === 'suggest' && completed) onSuggest?.(data)
           }
-          return consume()
-        })
+        }
+      } finally {
+        void reader.cancel().catch(() => {})
+        reader.releaseLock()
       }
-      await consume()
+      if (!completed && !controller.signal.aborted) onError?.('连接已结束，回答未完成')
     } catch (e: unknown) {
-      if ((e as Error).name === 'AbortError') return
-      // 网络断开 / 流中途异常：同样交 onError，不让 rejection 悬空
-      onError?.((e as Error).message || '对话请求失败')
+      if (!completed && !controller.signal.aborted) {
+        onError?.((e as Error).message || '对话请求失败')
+      }
     }
   })()
 

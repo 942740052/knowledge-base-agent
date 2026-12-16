@@ -30,6 +30,8 @@ from pydantic import BaseModel
 from agent.graph import build_graph, export_citations
 from api.deps import get_cfg, get_current_user, require_admin
 from obs import timing as obs_timing
+from obs.usage import normalize_usage
+from qa.generator import message_text
 from utils.logger import get_logger
 
 logger = get_logger("api.chat")
@@ -44,6 +46,7 @@ _NODE_STAGES = {
     "classify_node": ("retrieve", "generate"),
     "kb_node": ("generate", None),
     "casual_node": ("generate", None),
+    "catalog_node": ("generate", None),
     "fallback_node": ("generate", None),
     # v1.18.1：工具分支独立阶段（前端第三步动态显示「调用工具」）
     "tools_node": ("tools", None),
@@ -84,8 +87,7 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
         (gen, final, usage)：gen 为事件生成器，产出 ("token", 文本) /
         ("stage", 阶段, 状态) 元组（供手动消费），final 为 dict
         （消费完 gen 后写入终态：route / answer / context 等），usage
-        为 dict——流式块携带 usage_metadata 时记录（累积，末块为准），
-        上游未上报则保持空 dict（落库存 NULL，不伪造 0）。
+        为 dict——每个作答模型响应取一次已上报用量，上游未上报保持空值。
     """
     final: dict = {}
     usage: dict = {}
@@ -96,9 +98,8 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
 
     def gen():
         from langchain_core.messages import AIMessageChunk
-        # v1.8.2 快速问答模式无改写节点：直接从检索阶段开始报进度
-        if not skip_rewrite:
-            yield ("stage", "rewrite", "running")
+        reports: dict[str, dict] = {}
+        yield ("stage", "retrieve" if skip_rewrite else "rewrite", "running")
         for mode_key, payload in graph.stream(
             graph_input, invoke_cfg,
             stream_mode=["messages", "values", "updates"],
@@ -108,20 +109,20 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
                 # v1.28.1 关键修复：messages 通道会捕获图内**所有**模型调用
                 # （记忆抽取等节点的输出也会作为 chunk 流出），此前被当作
                 # 答案 token 推给前端，导致答案尾部混入记忆提炼文本、末 token
-                # 时刻被拖到记忆抽取结束。这里按 langgraph_node 白名单过滤，
-                # 仅透出「作答节点」的增量；用量同步只取作答节点（避免被
-                # 记忆抽取的 usage 覆盖）。
+                # 时刻被拖到记忆抽取结束。按节点过滤，只采集作答输出与用量。
                 node_name = (chunk_meta or {}).get("langgraph_node")
                 if node_name is not None and node_name not in _ANSWER_NODES:
                     continue
-                # v1.10.0 用量采集：上游（OpenAI 兼容）在流式块上报
-                # token 用量时累积记录，末块为准；未上报保持空
                 meta = getattr(chunk, "usage_metadata", None)
                 if meta:
-                    usage.clear()
-                    usage.update(meta)
-                if isinstance(chunk, AIMessageChunk) and chunk.content:
-                    yield ("token", chunk.content)
+                    response_id = getattr(chunk, "id", None) or node_name or ""
+                    reports.setdefault(response_id, {}).update(
+                        {key: value for key, value in meta.items() if value is not None}
+                    )
+                if isinstance(chunk, AIMessageChunk) and node_name != "tools_node":
+                    content = message_text(chunk.content)
+                    if content:
+                        yield ("token", content)
             elif mode_key == "updates":
                 for node in payload:
                     step = _NODE_STAGES.get(node)
@@ -137,7 +138,16 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
                             detail = f"检索词改写：{str(rq)[:60]}"
                     elif done_stage == "retrieve":
                         ctx = node_out.get("context") or []
-                        if ctx:
+                        chosen_route = node_out.get("route")
+                        if node_out.get("local_answer"):
+                            detail = "读取当前可见文档清单" if chosen_route == "catalog" else "助手身份说明"
+                        elif chosen_route == "web":
+                            detail = "查询公开网页"
+                        elif chosen_route == "tools":
+                            detail = "选择查询工具"
+                        elif chosen_route == "direct":
+                            detail = "直接处理当前问题"
+                        elif ctx:
                             names: list[str] = []
                             for it in ctx:
                                 doc = it[0] if isinstance(it, (tuple, list)) else it
@@ -145,7 +155,7 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
                                 names.append(src.replace("\\", "/").rsplit("/", 1)[-1])
                             uniq = "、".join(dict.fromkeys(names))
                             detail = f"命中 {len(ctx)} 个片段 · {uniq[:44]}{'…' if len(uniq) > 44 else ''}"
-                        else:
+                        elif chosen_route in ("kb", "refuse", "fallback"):
                             detail = "知识库未命中片段"
                     yield ("stage", done_stage, "done", detail)
                     if next_stage:
@@ -153,6 +163,11 @@ def stream_answer(graph, question, thread_id, skip_rewrite=False, seed_messages=
             else:
                 final.clear()
                 final.update(payload)
+        for report in reports.values():
+            counts = normalize_usage(report)
+            if "total_tokens" in counts:
+                for key, count in counts.items():
+                    usage[key] = usage.get(key, 0) + count
 
     return gen(), final, usage
 
@@ -243,7 +258,7 @@ def usage_summary_api(
     """消息用量统计（v1.10.0，对齐 WeKnora message_usage / chat-history-stats）。
 
     默认本人口径；admin 传 `all=true` 看全量（非 admin 传 all → 403，
-    与 RBAC 矩阵一致）。days 控制按天序列长度（1–90）。
+    与 RBAC 矩阵一致）。days 控制所有统计指标的本地日历窗口（1–90）。
     """
     if all and user["role"] != "admin":
         raise HTTPException(403, "权限不足：全量用量仅管理员可查")
@@ -295,7 +310,8 @@ def _resolve_agent(cfg, agent_id: int | None) -> dict | None:
     return agent
 
 
-def _validate_mentions(cfg, user: dict | None, mentions: list[str] | None) -> None:
+def _validate_mentions(cfg, user: dict | None, mentions: list[str] | None,
+                       kb_rows: list[dict]) -> None:
     """@ 引用校验（v1.9.8）：不存在 / 用户不可见的 source 一律 400。
 
     此前越权与不存在的 source 都在图构建时静默过滤（不泄露存在性），
@@ -308,14 +324,22 @@ def _validate_mentions(cfg, user: dict | None, mentions: list[str] | None) -> No
     if not mentions:
         return
     from auth import visible_sources
-    from config import get_embedder
-    from document.indexer import list_sources
-    existing = {r["source"] for r in list_sources(
-        cfg.collection_name, cfg.persist_dir_abs, get_embedder(cfg))}
+    from document.indexer import get_collection
+
+    wanted = set(mentions)
     visible = visible_sources(cfg.db_path_abs, user)
-    for m in mentions:
-        if m not in existing or (visible is not None and m not in visible):
-            raise HTTPException(400, "引用文档不存在或不可见")
+    if visible is not None and not wanted.issubset(visible):
+        raise HTTPException(400, "引用文档不存在或不可见")
+    for kb in kb_rows:
+        try:
+            coll = get_collection(kb["collection_name"], cfg.persist_dir_abs, None)
+            matches = coll.get(where={"source": {"$in": sorted(wanted)}}, include=["metadatas"])
+            wanted.difference_update((row or {}).get("source") for row in matches["metadatas"])
+            if not wanted:
+                return
+        except Exception:
+            logger.exception("检查引用文档失败，知识库：%s", kb["name"])
+    raise HTTPException(400, "引用文档不存在或不可见，也可能不在所选知识库")
 
 
 # ===== v1.8 StageD 对话附件（临时解析，不入库）=====
@@ -492,8 +516,13 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     # 老库兼容（v1.8 收口实测发现）：chat 端点在 build_graph 之前就要读
     # model_config / agent 表，而建表原本只在图构建时执行——老库直接
     # OperationalError。此处幂等 init_db（CREATE TABLE IF NOT EXISTS）兜底
-    from db import init_db
+    from db import get_session_user, init_db, list_kbs
     init_db(cfg.db_path_abs)
+    tid = body.thread_id or str(uuid.uuid4())
+    if body.thread_id and user["role"] != "admin":
+        owner = get_session_user(cfg.db_path_abs, tid)
+        if owner is not None and owner != user["id"]:
+            raise HTTPException(404, "会话不存在")
     # v1.8.2 智能体先行解析：模型优先级 / 附件开关 / 停用状态都依赖它
     agent = _resolve_agent(cfg, body.agent_id)
     if agent is not None and not agent.get("enabled", True):
@@ -504,7 +533,14 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         raise HTTPException(400, "该智能体未开启附件上传")
     # @ 引用校验（v1.9.8）：不存在 / 不可见的 source 显式 400，
     # 不再静默过滤（交集空转 web 违背用户显式限定意图）
-    _validate_mentions(cfg, user, body.mention_sources)
+    if body.kb_ids or body.mention_sources:
+        kb_rows = list_kbs(cfg.db_path_abs, enabled_only=True)
+        if body.kb_ids:
+            wanted = set(body.kb_ids)
+            kb_rows = [kb for kb in kb_rows if kb["id"] in wanted]
+            if len(kb_rows) != len(wanted):
+                raise HTTPException(400, "所选知识库不存在或已停用，请重新选择")
+        _validate_mentions(cfg, user, body.mention_sources, kb_rows)
     # 模型优先级（v1.8.2）：显式 model_id → 智能体专属 model_config_id →
     # 全局默认行 → .env 全局配置；智能体采样参数（temperature/top_p/
     # max_tokens）覆盖模型行与全局默认
@@ -553,15 +589,6 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                         attachments=attachments,
                         kb_ids=body.kb_ids or None,
                         defer_memory=True)
-    tid = body.thread_id or str(uuid.uuid4())
-    # v1.50.0（上线前评审修复，高危）：非 admin 续聊他人会话一律 404，
-    # 不泄露存在性（与 /sessions/{id}/history 口径一致）。新会话 tid 尚未
-    # 落库（audit_node 首轮写入），get_session_user 返回 None 放行。
-    if body.thread_id and user["role"] != "admin":
-        from db import get_session_user
-        _owner = get_session_user(cfg.db_path_abs, tid)
-        if _owner is not None and _owner != user["id"]:
-            raise HTTPException(404, "会话不存在")
     # ===== v1.10.0 分叉会话上下文播种（对齐 WeKnora session_fork）=====
     # 检查点无历史但 qa_record 有轮次 = 分叉会话（复制了问答记录而无
     # 检查点）。把历史 QA 对经图输入播种进 messages 通道（add_messages
@@ -583,10 +610,10 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                     seed_messages.append(AIMessage(content=h.get("answer") or ""))
     except Exception as e:  # noqa: BLE001 —— 播种失败退化为无上下文续聊
         logger.warning("分叉会话历史播种检测失败（降级续聊）：%s", e)
-    stream_start = time.time()
+    stream_start = time.perf_counter()
     gen, final, usage = stream_answer(
         graph, question, tid,
-        skip_rewrite=bool(agent) and agent.get("mode") == "fast",
+        skip_rewrite=bool(agent) and (agent.get("mode") or "fast") == "fast",
         seed_messages=seed_messages,
     )
 
@@ -615,7 +642,7 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
                         {"message": "服务执行异常，请稍后重试"}, ensure_ascii=False)
             if _error_payload is not None:
                 yield ("event: error\ndata: " + _error_payload + "\n\n")
-                break
+                return
             if item[0] == "stage":
                 data = {"stage": item[1], "status": item[2]}
                 if len(item) > 3 and item[3]:
@@ -631,6 +658,9 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
         # 图执行结束（audit_node / memory_node 已在图内完成）
         if trace is not None:
             trace.mark("graph_end")
+        if not final.get("route") or not final.get("answer"):
+            yield ('event: error\ndata: {"message":"回答未完成，请重试"}\n\n')
+            return
         # 终态（route / answer / score / citations）
         context = final.get("context") or []
         score = max((s for _, s in context), default=None) if context else None
@@ -646,29 +676,27 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
             "score": score,
             "citations": citations,
         }
-        if trace is not None:
-            trace.mark("final")
-        yield f"event: final\ndata: {json.dumps(final_event, ensure_ascii=False)}\n\n"
-        # v1.28.1：记忆抽取从图内挪到 final 之后执行——它不影响 answer /
-        # citations / route 与审计字段（节点本就返回空状态），原先却让终态
-        # 事件多等 0.7–1.8s。判定条件与图内 memory_node 一致。
-        deferred_memory = getattr(graph, "deferred_memory", None)  # 执行点在 suggest 之后
-        # ===== v1.10.0 用量落库（对齐 WeKnora message_usage）=====
-        # duration 为「流开始 → 终态消费完毕」全程；tokens 取流式块上报值
-        # （上游未上报为空 dict → 落库 NULL，不伪造 0）。失败只 WARN：
-        # 用量是观测数据，不能影响已产出的回答（FR-026 降级纪律）
+        # 先记录确实完成的一轮，避免客户端接收 final 即结束造成统计丢失。
         _t = time.perf_counter()
-        duration_ms = int((time.time() - stream_start) * 1000)
+        duration_ms = int((_t - stream_start) * 1000)
         try:
             from db import save_message_usage
+            model_name = _model_display_name(chat_model)
+            if usage and not model_name and not cfg.offline:
+                model_name = cfg.chat_model
             save_message_usage(
-                cfg.db_path_abs, tid, user["id"], final.get("route", ""),
-                _model_display_name(chat_model), usage or None, duration_ms,
+                cfg.db_path_abs, tid, user["id"], final["route"],
+                model_name, usage or None, duration_ms,
             )
         except Exception as e:  # noqa: BLE001
             logger.warning("消息用量落库失败（降级跳过）：%s", e)
         if trace is not None:
             trace.phase("usage", (time.perf_counter() - _t) * 1000)
+            trace.mark("final")
+        yield f"event: final\ndata: {json.dumps(final_event, ensure_ascii=False)}\n\n"
+        if final.get("local_answer"):
+            return
+        deferred_memory = getattr(graph, "deferred_memory", None)
         # ===== v1.10.0 首轮标题自动生成（对齐 WeKnora generate_session_title）=====
         # 仅首轮（count_turns==1）触发：模型把截断标题换成 4–10 字意图标题；
         # 离线 / 无模型 / 非首轮 / 生成失败一律跳过（保持截断标题）

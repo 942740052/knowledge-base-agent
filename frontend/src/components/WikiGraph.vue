@@ -24,11 +24,6 @@
       </g>
     </svg>
     <div v-if="!nodes.length" class="wgraph-empty">暂无页面——生成 Wiki 页后此处展示关联图谱</div>
-    <div class="wgraph-legend">
-      <span><i class="wg-dot is-ready"></i>就绪</span>
-      <span><i class="wg-dot is-generating"></i>生成中</span>
-      <span><i class="wg-dot is-failed"></i>失败</span>
-    </div>
   </div>
 </template>
 

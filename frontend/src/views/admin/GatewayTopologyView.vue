@@ -195,7 +195,7 @@ const refuseRate = computed(() => stats.value?.kpi.refuse_rate ?? 0)
 
 // ===== 路由分布：按 count 降序，refuse 用状态警示色 =====
 const ROUTE_LABELS: Record<string, string> = {
-  kb: '知识库', web: '联网', fallback: '兜底', tools: '工具',
+  kb: '知识库', catalog: '文档清单', web: '联网', fallback: '兜底', tools: '工具',
   casual: '闲聊', direct: '直答', refuse: '拒答', clarify: '澄清', unknown: '未知',
 }
 function routeLabel(r: string) { return ROUTE_LABELS[r] || r }

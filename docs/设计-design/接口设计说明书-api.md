@@ -900,3 +900,12 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | v1.24.0 | 表格重排补偿 + 多信号拒答 | 纯检索内部行为，接口形状不变 |
 | v1.26.0（FR-048） | 查询改写门禁 | 纯检索内部行为；仅对已判定拒答的请求触发改写重检索 |
 | v1.27.0（可答性判定） | 证据可答性闸门 | 纯检索内部行为；判定失败降级为"不拒"；SSE `final` 事件形状不变 |
+
+### 对话、Wiki 与用量接口补充（v1.54.0）
+
+| 接口 | 变更 |
+|---|---|
+| `POST /api/chat` | 新增 `catalog` 路由值。不可用的指定知识库返回明确的客户端错误。流内失败发送 `error` 并结束。 |
+| `GET /api/usage/summary` | `days` 决定所有聚合区间，响应附 `window.start_day` 与 `window.end_day`，每日包含 `with_tokens`。全量入口仍只对管理员开放。 |
+| `GET /api/wiki/pages`、`GET /api/wiki/pages/{id}`、`GET /api/wiki/graph` | 员工端只返回全部来源均已发布的就绪页面。不可访问的详情返回 404。页面返回 `generation_mode`，图谱只返回可见节点之间的边。 |
+| `POST /api/knowledge/search` | 指定库需启用且存在，失效的选择不会自动搜索其他库。 |

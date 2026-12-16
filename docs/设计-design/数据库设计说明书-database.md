@@ -410,3 +410,7 @@ v1.32.0（TTFT 优化验证）**未触碰任何存储结构**，核对结论如�
 | SQLite（`app.db`） | 无。会话 / 审计 / 检查点表结构未动 |
 
 唯一新增的是 **3 个 `Config` 配置项**（非数据库项，落在 `src/config.py`）：`answerability_skip_high_confidence`、`answerability_skip_min_score`、`answerability_skip_max_chars`。它们只决定「何时调用可答性判定」，不写库、不改索引，关掉即完全回退 v1.31.1 行为。详见 `docs/审查-review/v1.32.0-ttft/report.md` §2。
+
+### Wiki 与问答用量（v1.54.0）
+
+`wiki_page.generation_mode` 存储 `online` 或 `offline`。旧行保留 `unknown`，兼容旧的来源路径。正文与关联边在同一事务内更新。`message_usage` 保留旧记录，聚合按 `created_at` 限定本地日历日期，未上报的 Token 值保留 NULL。

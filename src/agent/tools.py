@@ -535,18 +535,19 @@ def format_doc_list(rows: list[dict], visible: list[str] | None = None,
     lines = [f"知识库收录文档：共 {len(rows)} 篇。"]
     shown = 0
     for (_, name), items in sorted(groups.items(), key=lambda x: x[0][0]):
+        if shown >= limit:
+            break
         items.sort(key=lambda r: r["source"])
         lines.append(f"【{name}】{len(items)} 篇")
-        for r in items:
-            if shown >= limit:
-                lines.append(f"…（其余 {len(rows) - limit} 篇已省略）")
-                break
+        for r in items[:limit - shown]:
             lines.append(f"- {r['source']}（{r['chunks']} 分块）")
             shown += 1
+    if shown < len(rows):
+        lines.append(f"…（其余 {len(rows) - shown} 篇已省略）")
     return "\n".join(lines)
 
 
-def _kb_list_rows(kb_rows: list[dict] | None = None) -> list[dict]:
+def _kb_list_rows(kb_rows: list[dict] | None = None, *, cfg=None) -> list[dict]:
     """逐库读取向量库来源清单（v1.20.1）。
 
     kb_rows=None → 读取全部已启用知识库（无注册表时回退默认 collection）；
@@ -556,7 +557,8 @@ def _kb_list_rows(kb_rows: list[dict] | None = None) -> list[dict]:
     from db import list_kbs
     from document.indexer import list_sources
 
-    cfg = load_config()
+    if cfg is None:
+        cfg = load_config()
     if kb_rows is None:
         kb_rows = list_kbs(cfg.db_path_abs, enabled_only=True)
         if not kb_rows:
@@ -599,13 +601,12 @@ def list_docs(kb_id: int = 0) -> str:
 
 
 def build_list_docs_tool(kb_rows: list[dict] | None,
-                         visible: list[str] | None) -> BaseTool:
+                         visible: list[str] | None, *, cfg=None) -> BaseTool:
     """按请求上下文生成受限的文档清单工具（v1.20.1，graph 装载时替换注册表版本）。"""
     from langchain_core.tools import StructuredTool
 
-    rows = _kb_list_rows(kb_rows)
-
     def _run(kb_id: int = 0) -> str:
+        rows = _kb_list_rows(kb_rows, cfg=cfg)
         return format_doc_list(rows, visible, kb_id or None)
 
     return StructuredTool.from_function(

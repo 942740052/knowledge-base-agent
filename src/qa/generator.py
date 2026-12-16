@@ -14,6 +14,23 @@ from collections.abc import Iterator
 from langchain_core.messages import BaseMessage
 
 
+def message_text(content: str | list | None) -> str:
+    """只提取正文文本，兼容 OpenAI Responses 等接口的内容块。"""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    parts = []
+    for block in content:
+        if isinstance(block, str):
+            parts.append(block)
+        elif isinstance(block, dict) and block.get("type") in ("text", "output_text"):
+            text = block.get("text")
+            if isinstance(text, str):
+                parts.append(text)
+    return "".join(parts)
+
+
 def stream_answer(model, messages: list[BaseMessage]) -> Iterator[str]:
     """流式生成（FR-011）：逐块 yield 文本增量。
 
@@ -24,14 +41,14 @@ def stream_answer(model, messages: list[BaseMessage]) -> Iterator[str]:
         每个 chunk 的文本增量。
     """
     for chunk in model.stream(messages):
-        content = chunk.content
+        content = message_text(chunk.content)
         if content:  # 过滤空增量（个别模型 / 假模型的空块）
             yield content
 
 
 def generate_answer(model, messages: list[BaseMessage]) -> str:
     """非流式生成（评测 / 离线自检取整答案用）。"""
-    return model.invoke(messages).content
+    return message_text(model.invoke(messages).content)
 
 
 # 生成中断尾部标记（FR-026，接口设计说明书 §4.2「生成中断」行）
