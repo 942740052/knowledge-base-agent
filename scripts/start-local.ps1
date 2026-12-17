@@ -66,25 +66,16 @@ function Show-Logs {
 if ($Stop) { Stop-LocalServer; exit 0 }
 if ($Logs) { Show-Logs; exit 0 }
 
-# 1. 前置检查：.env 必需密钥
-$envFile = Join-Path $root ".env"
-if (-not (Test-Path $envFile)) {
-    throw "缺少 .env：请先 Copy-Item .env.example .env，并填入 DEEPSEEK_API_KEY / SILICONFLOW_API_KEY"
-}
-$envText = Get-Content $envFile -Raw
-foreach ($key in @("DEEPSEEK_API_KEY", "SILICONFLOW_API_KEY")) {
-    $m = [regex]::Match($envText, "(?m)^\s*$key\s*=\s*(.+?)\s*$")
-    $val = if ($m.Success) { $m.Groups[1].Value.Trim().Trim('"').Trim("'") } else { "" }
-    # .env 未写时允许使用系统环境变量（本项目实际部署即如此）
-    if (-not $val -or $val -match "x{6,}") {
-        $val = [Environment]::GetEnvironmentVariable($key)
-    }
-    if (-not $val -or $val -match "x{6,}") {
-        throw ".env 或系统环境变量中 $key 未配置（或仍是模板占位值），请填入真实 Key 后重试"
-    }
-}
+# 1. 与后端共用配置校验
 if (-not (Test-Path $py)) {
     throw "未找到项目 venv 解释器：$py（请先创建 .venv 并安装 requirements.txt）"
+}
+Push-Location $root
+try {
+    & $py -c "import os; from src.config import load_config, validate_config; validate_config(load_config(), require_keys=os.getenv('KB_ALLOW_OFFLINE')!='1')"
+    if ($LASTEXITCODE -ne 0) { throw '项目配置校验失败，请检查以上输出。' }
+} finally {
+    Pop-Location
 }
 
 # 2. 已在运行则拒绝重复启动

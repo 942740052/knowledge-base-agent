@@ -909,3 +909,6 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 | `GET /api/usage/summary` | `days` 决定所有聚合区间，响应附 `window.start_day` 与 `window.end_day`，每日包含 `with_tokens`。全量入口仍只对管理员开放。 |
 | `GET /api/wiki/pages`、`GET /api/wiki/pages/{id}`、`GET /api/wiki/graph` | 员工端只返回全部来源均已发布的就绪页面。不可访问的详情返回 404。页面返回 `generation_mode`，图谱只返回可见节点之间的边。 |
 | `POST /api/knowledge/search` | 指定库需启用且存在，失效的选择不会自动搜索其他库。 |
+### 免费模型接口（v1.55.0）
+
+`GET /api/models` 与 `GET /api/model-configs/effective` 返回当前免费模型及调用地址，密钥仅以布尔状态展示。`POST /api/chat` 沿用流式事件契约。免费提供方拒绝调用时保留原有失败反馈。

@@ -716,11 +716,13 @@ function scrollToQ(i: number) {
 // 模型选择器（v1.8）：内置默认 + /models 返回的第三方配置，选中 id 持久化
 const modelId = ref(localStorage.getItem('zhiku_model_id') || '')
 const modelConfigs = ref<any[]>([])
+const freeModelName = ref('')
 const modelPop = ref<{ x: number; y: number } | null>(null)
 
 const modelLabel = computed(() => {
   const sel = modelConfigs.value.find((c) => String(c.id) === modelId.value)
   if (sel) return sel.name
+  if (freeModelName.value) return freeModelName.value
   // 未手动选模型：展示所选智能体的专属模型（与后端 agent.model_config_id 口径一致）
   const agent = agents.value.find((a) => String(a.id) === agentId.value)
   const agentCfg = modelConfigs.value.find((c) => c.id === agent?.model_config_id)
@@ -733,6 +735,7 @@ const modelLabel = computed(() => {
 // v1.8.5：「默认（内置）」不是某个内置模型，而是按优先级链回落——
 // 这里把它的实际落点写出来，避免用户误以为是另一个模型
 const builtinMeta = computed(() => {
+  if (freeModelName.value) return `${freeModelName.value} · 免费额度`
   const agent = agents.value.find((a) => String(a.id) === agentId.value)
   const agentCfg = modelConfigs.value.find((c) => c.id === agent?.model_config_id)
   if (agentCfg) return `智能体专属：${agentCfg.model_name}`
@@ -745,6 +748,14 @@ async function loadModelConfigs() {
   try {
     const { data } = await api.get('/models')
     modelConfigs.value = data?.configs || []
+    freeModelName.value = data?.chat?.free ? data.chat.model : ''
+    if (freeModelName.value && localStorage.getItem('zhiku_model_profile') !== 'free') {
+      modelId.value = ''
+      localStorage.removeItem('zhiku_model_id')
+    }
+    if (typeof data?.chat?.free === 'boolean' && !data.offline) {
+      localStorage.setItem('zhiku_model_profile', data.chat.free ? 'free' : 'custom')
+    }
   } catch { /* 拉取失败仍可使用内置默认 */ }
 }
 

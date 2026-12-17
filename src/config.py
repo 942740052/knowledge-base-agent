@@ -222,13 +222,41 @@ class Config:
     # --- 外部接口（接口设计说明书 §1） ---
     deepseek_base_url: str = "https://api.deepseek.com/v1"
     siliconflow_base_url: str = "https://api.siliconflow.cn/v1"
+    chat_provider: str = "deepseek"  # 应用入口 load_config 默认选择免费服务
 
     # --- 密钥（FR-034：仅从环境变量取，默认空字符串占位） ---
     deepseek_api_key: str = ""
     siliconflow_api_key: str = ""
+    openrouter_api_key: str = ""
+    modelscope_api_key: str = ""
 
     # --- 运行模式（FR-038） ---
     offline: bool = False
+
+    @property
+    def free_chat(self) -> bool:
+        return self.chat_provider in ("modelscope-free", "openrouter-free")
+
+    @property
+    def chat_endpoint(self) -> str:
+        if self.chat_provider == "modelscope-free":
+            return "https://api-inference.modelscope.cn/v1"
+        if self.chat_provider == "openrouter-free":
+            return "https://openrouter.ai/api/v1"
+        return self.deepseek_base_url
+
+    @property
+    def chat_credential(self) -> str:
+        if self.chat_provider == "modelscope-free":
+            return self.modelscope_api_key
+        if self.chat_provider == "openrouter-free":
+            return self.openrouter_api_key
+        return self.deepseek_api_key
+
+    @property
+    def chat_key_env(self) -> str:
+        return {"modelscope-free": "MODELSCOPE_API_KEY", "openrouter-free": "OPENROUTER_API_KEY"}.get(
+            self.chat_provider, "DEEPSEEK_API_KEY")
 
     # ---- 路径解析 -------------------------------------------------------
     def abs_path(self, relative: str) -> str:
@@ -284,11 +312,29 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
     cfg = Config(
         deepseek_api_key=os.environ.get("DEEPSEEK_API_KEY", ""),
         siliconflow_api_key=os.environ.get("SILICONFLOW_API_KEY", ""),
+        openrouter_api_key=os.environ.get("OPENROUTER_API_KEY", "").strip(),
+        modelscope_api_key=os.environ.get("MODELSCOPE_API_KEY", "").strip(),
         offline=offline,
     )
+    secret_fields = {"deepseek_api_key", "siliconflow_api_key", "openrouter_api_key", "modelscope_api_key"}
     for key, value in overrides.items():
-        if hasattr(cfg, key) and key not in ("deepseek_api_key", "siliconflow_api_key"):
+        if key in Config.__dataclass_fields__ and key not in secret_fields | {"chat_provider"}:
             setattr(cfg, key, value)
+
+    if not cfg.offline:
+        provider = str(os.getenv("KB_CHAT_PROVIDER") or overrides.get("chat_provider") or "free").strip().lower()
+        if provider not in ("free", "deepseek"):
+            raise ConfigError("KB_CHAT_PROVIDER 仅支持 free 或 deepseek")
+        cfg.chat_provider = provider
+        if provider == "free":
+            use_openrouter = not cfg.modelscope_api_key and bool(cfg.openrouter_api_key)
+            cfg.chat_provider = "openrouter-free" if use_openrouter else "modelscope-free"
+            cfg.chat_model = "openrouter/free" if use_openrouter else "deepseek-ai/DeepSeek-V4.1-Flash"
+            cfg.embed_model = "BAAI/bge-m3"
+            cfg.rerank_model = "BAAI/bge-reranker-v2-m3"
+            cfg.siliconflow_base_url = "https://api.siliconflow.cn/v1"
+        elif provider == "deepseek" and "chat_model" not in overrides:
+            cfg.chat_model = "deepseek-flash"
 
     # 连接测试 token 预算（v1.19.5）：环境变量 / 配置文件均可覆盖，
     # 但统一夹紧到 ≥512，避免再次出现「推理模型预算耗尽 → 空正文」
@@ -386,9 +432,11 @@ def validate_config(cfg: Config, require_keys: bool = True) -> None:
     """
     errors: list[str] = []
 
+    if not cfg.offline and cfg.chat_provider != "deepseek" and not cfg.free_chat:
+        errors.append("KB_CHAT_PROVIDER 仅支持 free 或 deepseek")
     if require_keys and not cfg.offline:
-        if not (cfg.deepseek_api_key or "").strip():
-            errors.append("DEEPSEEK_API_KEY 未配置（在线模式生成模型必需）")
+        if not (cfg.chat_credential or "").strip():
+            errors.append(f"{cfg.chat_key_env} 未配置（默认对话模型需要服务商密钥）")
         if not (cfg.siliconflow_api_key or "").strip():
             errors.append("SILICONFLOW_API_KEY 未配置（在线模式向量化/重排必需）")
         # v1.50.1（上线前安全专项，高危）：在线模式强制独立 JWT_SECRET——
@@ -483,10 +531,16 @@ def get_chat_model(cfg: Config, overrides: dict | None = None):
     extra = {}
     if ov.get("timeout"):
         extra["timeout"] = float(ov["timeout"])
+    if cfg.chat_provider == "openrouter-free":
+        extra.update(max_retries=0, stream_usage=True, extra_body={
+            "provider": {"max_price": {"prompt": 0, "completion": 0, "request": 0}},
+        })
+    elif cfg.chat_provider == "modelscope-free":
+        extra.update(max_retries=0, stream_usage=True)
     return ChatOpenAI(
         model=cfg.chat_model,
-        api_key=cfg.deepseek_api_key,
-        base_url=cfg.deepseek_base_url,
+        api_key=cfg.chat_credential,
+        base_url=cfg.chat_endpoint,
         streaming=True,
         **_sampling_kwargs(
             ov.get("temperature", cfg.chat_temperature),

@@ -88,7 +88,7 @@
           <div v-for="c in visibleConfigs" :key="c.id" class="md-cfg" :data-default="c.is_default">
             <div class="md-cfg-main">
               <span class="md-cfg-name">{{ c.name }}</span>
-              <span v-if="c.is_default" class="md-cfg-default">默认</span>
+              <span v-if="c.is_default" class="md-cfg-default">{{ cat.chat.free ? '云模式默认' : '默认' }}</span>
               <!-- v1.43.0 归属徽标：公共=全员可见；我的=本人私有；他人=admin 视角下的别人私有行 -->
               <span v-if="c.owner_id == null" class="md-cfg-owner">公共</span>
               <span v-else-if="c.owner_id === me.id" class="md-cfg-owner is-mine">我的</span>
@@ -119,8 +119,8 @@
     </div>
 
     <div class="md-note">
-      内置模型修改请在项目根目录 <code>.env</code> 中配置后重启服务（DEEPSEEK_API_KEY /
-      SILICONFLOW_API_KEY 等）；第三方模型配置保存即生效（对话请求即时构建模型实例）。
+      在项目根目录 <code>.env</code> 配置魔搭或 OpenRouter、硅基流动密钥，重启后生效。
+      在对话页也可以手动选用已配置的第三方模型。
     </div>
 
     <div v-if="!cat" class="md-empty">加载中…</div>
@@ -220,6 +220,7 @@ const effective = ref<any>(null)
 const effectiveLabel = computed(() => {
   const e = effective.value
   if (!e) return '—'
+  if (e.source === 'free') return `${e.env.model}（免费额度）`
   if (e.source === 'db') return `${e.config.name} · ${e.config.model_name}`
   if (e.source === 'env') return `${e.env.model}（.env / 环境变量）`
   if (e.source === 'offline') return '离线演示模型'
@@ -228,6 +229,7 @@ const effectiveLabel = computed(() => {
 const effectiveSource = computed(() => {
   const e = effective.value
   if (!e) return ''
+  if (e.source === 'free') return `免费服务 · ${e.env.base_url}`
   if (e.source === 'db') return `数据库默认行 · ${e.config.base_url}`
   if (e.source === 'env') return `全局配置 · ${e.env.base_url}`
   if (e.source === 'offline') return '离线模式，不调用外部模型'

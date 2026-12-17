@@ -1,6 +1,6 @@
 # 企业知识库 Agent
 
-一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统，当前版本 **v1.54.0**（2026-12-17）。
+一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统，当前版本 **v1.55.0**（2026-12-17）。
 
 ## 这是什么
 
@@ -13,6 +13,7 @@
 
 ## 能力概览
 
+- 默认通过魔搭 API-Inference（外部推理接口）使用免费额度内的 DeepSeek V4.1 Flash。只配置 OpenRouter 时使用它的免费入口。知识库保留硅基流动的免费 BGE-M3 向量与重排，可沿用现有索引。
 - 会话历史支持按标题筛选和搜索问答正文。用“搜正文”按钮或回车提交，从结果打开原对话后，刷新页面仍可查看历史。命令行 `sessions` 可以直接查询本地历史。
 - 询问助手身份时直接说明能力。询问当前知识库收录范围时，按账号授权和本轮选库返回真实文档清单。会话切换会隔离历史和流式响应，断流后可继续编辑原问题。
 - Wiki（从文档生成的知识页面）显示源文档与生成方式。员工可查看全部来源已发布的页面，管理员可生成或重试。管理总览按统一日期区间汇总已上报的作答 Token（模型处理文本的计量单位）。
@@ -30,15 +31,15 @@
 
 ## 快速开始
 
-> 前置：项目根目录 `.env` 配置 `DEEPSEEK_API_KEY` / `SILICONFLOW_API_KEY`（模板 `.env.example`，密钥不入 Git）；用项目 venv 解释器运行。
+在项目根目录 `.env` 配置 `MODELSCOPE_API_KEY`、`SILICONFLOW_API_KEY` 与 `JWT_SECRET`。使用 [魔搭访问令牌](https://modelscope.cn/my/myaccesstoken) 调用 DeepSeek 免费额度。也可只配 [OpenRouter API 密钥](https://openrouter.ai/keys) 作为对话入口，模型会随免费池变化。定量使用按服务商当期免费额度执行。密钥保存在本机，不随仓库发布。
 
 ```powershell
 # 0. 安装依赖
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -r requirements.txt
 
-# 1. 配置（不填密钥则自动进入离线自检模式）
-Copy-Item .env.example .env
+# 1. 首次初始化配置。已有 .env 时直接编辑
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 
 # 2. 文档入库 / 增量 / 来源列表
 python src/main.py build --rebuild
@@ -62,6 +63,8 @@ powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1
 docker compose up -d --build
 #    验证：curl http://127.0.0.1:8080/api/health → 200；访问 http://127.0.0.1:8080
 ```
+
+同时配置两种对话密钥时优先魔搭 DeepSeek。配额耗尽时可以清空魔搭令牌并启用 OpenRouter 免费入口。默认配置不把请求切到付费模型。需要使用 DeepSeek 官方付费接口时，显式设置 `KB_CHAT_PROVIDER=deepseek` 并提供其密钥。离线命令行自检使用 `--offline`。
 
 **登录**：浏览器打开 `http://127.0.0.1:8000`。注册默认 `employee`；管理员用 `python src/main.py user --register boss --role admin` 创建。CLI 加 `--user 用户名` 注入登录态，检索按可见性过滤。
 
@@ -110,10 +113,12 @@ docker compose up -d --build
 ├── frontend/                        # Vue 3 SPA（Vite + Element Plus + Pinia）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（v1.54.0 实测 627 passed / 29 skipped）
+└── tests/                           # pytest（v1.55.0 实测 630 passed / 29 skipped）
 ```
 
 ## 当前指标
+
+题集成绩记录的是既有模型配置的历史基线。魔搭 DeepSeek 的同口径成绩需配置令牌后重新测量。
 
 | 指标 | 当前值 | 出处 |
 |------|--------|------|
@@ -123,7 +128,7 @@ docker compose up -d --build
 | v2 题集 | **67/67 正 + 22/22 负**（无 source 标注，严格判据 NA） | `logs/_diag/eval_v2_dual_v142.log` |
 | H 小测集 | **10/10** | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.1 |
 | L 小测集 | **15/15**（历史区间 **14–15/15**） | [指标卡](docs/计划-plan/指标卡-metrics-card.md) §3.2 |
-| pytest | **627 passed / 29 skipped** | 前端构建后设置 `RUN_SESSION_UI=1`，执行 `python -m pytest tests -q` |
+| pytest | **630 passed / 29 skipped** | 前端构建后设置 `RUN_SESSION_UI=1`，执行 `python -m pytest tests -q` |
 | 幻觉编造率 | 裸调 **25%** → RAG + 拒答闸 **0%**（8 题） | `python src/main.py experiment` |
 | 员工可见 / 未发布 | **107 篇 / 2,164 块**、**20 篇 / 376 块** | 指标卡 §6 |
 | 全量 / 默认库语料 | **127 篇 / 2,540 块**、**124 来源 / 2532 块** | 指标卡 §6 |

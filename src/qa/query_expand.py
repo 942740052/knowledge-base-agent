@@ -44,7 +44,7 @@ _MODEL_CACHE: dict = {}
 def _build_model(cfg):
     from config import get_chat_model
     key = (
-        cfg.chat_model, cfg.deepseek_base_url, cfg.deepseek_api_key,
+        cfg.chat_model, cfg.chat_endpoint, cfg.chat_credential,
         int(getattr(cfg, "query_expand_max_tokens", 96)),
         float(cfg.query_expand_timeout_s),
     )

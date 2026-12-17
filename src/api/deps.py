@@ -4,6 +4,7 @@ get_cfg / get_current_user / require_admin 集中在此，避免 `api/app.py` �
 各路由模块互相 import 造成循环导入。测试 monkeypatch 点也在此。
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -22,8 +23,10 @@ _security = HTTPBearer(auto_error=False)
 
 def get_cfg():
     """API 配置（在线/离线自动降级，语义与 config.load_config 一致）。"""
+    if os.getenv("KB_ALLOW_OFFLINE") == "1":
+        return _load_config(offline=True)
     online = _load_config(offline=False)
-    if online.deepseek_api_key and online.siliconflow_api_key:
+    if online.chat_credential and online.siliconflow_api_key:
         return online
     return _load_config(offline=True)
 

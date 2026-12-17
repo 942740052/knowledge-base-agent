@@ -211,7 +211,8 @@ def _build_model(cfg):
     model_name = getattr(cfg, "answerability_model", "") or "Qwen/Qwen2.5-14B-Instruct"
     max_tokens = int(cfg.answerability_max_tokens)
     timeout = float(cfg.answerability_timeout_s)
-    if "/" in model_name:
+    free = getattr(cfg, "free_chat", False)
+    if not free and "/" in model_name:
         key = (model_name, cfg.siliconflow_base_url,
                cfg.siliconflow_api_key, max_tokens, timeout)
         cached = _MODEL_CACHE.get(key)
@@ -229,7 +230,7 @@ def _build_model(cfg):
         )
         _MODEL_CACHE[key] = model
         return model
-    key = (model_name, max_tokens, timeout)
+    key = (cfg.chat_model, cfg.chat_endpoint, cfg.chat_credential, max_tokens, timeout)
     cached = _MODEL_CACHE.get(key)
     if cached is not None:
         return cached

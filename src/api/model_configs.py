@@ -164,13 +164,17 @@ def _resolve_effective(cfg, row: dict | None) -> dict:
     这里只解析「未显式指定时」的最终来源，并把隐患变成可读告警：
     默认行缺密钥、无默认行且 .env 无密钥（此时对话必然失败）。
     """
+    free = getattr(cfg, "free_chat", False)
     env = {
         "model": cfg.chat_model,
-        "base_url": cfg.deepseek_base_url,
-        "key_configured": bool(cfg.deepseek_api_key),
+        "base_url": cfg.chat_endpoint if free else cfg.deepseek_base_url,
+        "key_configured": bool(cfg.chat_credential if free else cfg.deepseek_api_key),
     }
     if getattr(cfg, "offline", False):
         return {"source": "offline", "config": None, "env": env, "warnings": []}
+    if free:
+        warnings = [] if env["key_configured"] else [f"请配置 {cfg.chat_key_env} 后使用免费对话模型"]
+        return {"source": "free", "config": None, "env": env, "warnings": warnings}
     if row:
         config = {
             "id": row["id"],

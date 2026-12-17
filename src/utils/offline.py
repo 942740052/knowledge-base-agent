@@ -82,7 +82,7 @@ class OfflineChatModel(BaseChatModel):
                 return (
                     f"【离线自检模式】根据知识库资料 [{no}] 作答（原文摘录）："
                     f"{excerpt}……\n说明：当前为离线自检（FR-038），未调用外部模型；"
-                    "联机后将由 deepseek-chat 基于以上资料生成完整回答。[1]"
+                    "启用对话模型后，系统会基于以上资料生成完整回答。[1]"
                 )
         return (
             "【离线自检模式】你好！我是企业知识库智能问答助手。"

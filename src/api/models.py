@@ -21,9 +21,10 @@ def model_catalog(user: dict = Depends(get_current_user)):
         "offline": cfg.offline,
         "chat": {
             "model": cfg.chat_model,
-            "base_url": cfg.deepseek_base_url,
+            "base_url": cfg.chat_endpoint,
             "temperature": cfg.chat_temperature,
-            "key_configured": bool(cfg.deepseek_api_key),
+            "key_configured": bool(cfg.chat_credential),
+            "free": cfg.free_chat and not cfg.offline,
         },
         "embed": {
             "model": cfg.embed_model,

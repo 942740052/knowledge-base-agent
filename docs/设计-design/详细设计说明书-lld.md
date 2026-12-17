@@ -4123,3 +4123,12 @@ tools is None            → 全量匹配 _TOOL_PATTERNS（原语义不变）
 | `collect_docs_text(collections, sources, data_dir)` / `complete_wiki_page(...)` | 逐一确认来源具有索引片段，按总预算摘录。正文、生成方式和有效关联同事务落库。 |
 | `WikiView.selectPage(id)` | 当前页面详情与列表分开加载，轮询就绪时刷新全文，丢弃过期请求。 |
 | `message_text(content) -> str` | 兼容普通字符串和供应商文本块，流式与非流式输出只提取可展示文本。 |
+### 外部免费默认模型（v1.55.0）
+
+| 签名或入口 | 行为约定 |
+|---|---|
+| `load_config(path=None, offline=False) -> Config` | 默认 `KB_CHAT_PROVIDER=free`。读取魔搭、OpenRouter 与硅基流动密钥。离线自检继续使用隔离库和测试替身。 |
+| `Config.chat_endpoint / chat_credential / chat_key_env` | 返回生效的调用地址、凭据和缺失时的变量名。配置魔搭时优先 DeepSeek。只配置 OpenRouter 时用免费入口。 |
+| `get_chat_model(cfg, overrides=None)` / `qa.answerability._build_model(cfg)` | 魔搭请求固定模型 `deepseek-ai/DeepSeek-V4.1-Flash`。OpenRouter 请求固定 `openrouter/free` 并设零单价上限。证据判定使用同一配置。 |
+| `chat(body, user)` / `_resolve_effective(cfg, row)` | 免费模式优先于数据库全局默认及智能体绑定。显式选中的第三方模型继续经过模型所有权校验。 |
+| `get_embedder(cfg)` / `rerank(...)` | 默认保留 `BAAI/bge-m3` 与 `BAAI/bge-reranker-v2-m3` 非 Pro 模型。 |

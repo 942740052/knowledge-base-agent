@@ -414,3 +414,6 @@ v1.32.0（TTFT 优化验证）**未触碰任何存储结构**，核对结论如�
 ### Wiki 与问答用量（v1.54.0）
 
 `wiki_page.generation_mode` 存储 `online` 或 `offline`。旧行保留 `unknown`，兼容旧的来源路径。正文与关联边在同一事务内更新。`message_usage` 保留旧记录，聚合按 `created_at` 限定本地日历日期，未上报的 Token 值保留 NULL。
+### 免费模型默认项（v1.55.0）
+
+运行配置默认使用免费提供方，原 `model_config` 的管理员设定可在显式 DeepSeek 模式下再次生效。文档向量模型与维数维持兼容，无需重建索引。

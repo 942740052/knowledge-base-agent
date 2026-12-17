@@ -557,7 +557,7 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
     if "chat_temperature" in params:
         overrides["temperature"] = params["chat_temperature"]
     model_id = body.model_id
-    if model_id is None and agent is not None:
+    if model_id is None and agent is not None and not cfg.free_chat:
         model_id = agent.get("model_config_id")
     chat_model = None
     if model_id is not None:
@@ -570,7 +570,7 @@ def chat(body: ChatBody, user: dict = Depends(get_current_user)):
             raise HTTPException(403, "无权使用该模型配置")
         from config import build_chat_model_from_config
         chat_model = build_chat_model_from_config(cfg, row, overrides)
-    elif not cfg.offline:
+    elif not cfg.offline and not cfg.free_chat:
         from db import get_default_model_config
         # v1.43.0 默认行按视角解析：员工视角下他人私有默认行视为无默认行（回退 .env）
         default_row = get_default_model_config(
