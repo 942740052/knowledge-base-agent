@@ -167,6 +167,48 @@ def test_wiki_multi_collection_generation_and_source_permissions(indexed_scope, 
     assert not client.get("/api/wiki/graph").json()["edges"]
 
 
+def test_wiki_windows_migration_respects_the_registered_root_and_all_grants(
+    indexed_scope, role_client,
+):
+    cfg, _ = indexed_scope
+    client, role = role_client
+    root = r"D:\old-project\data"
+    cfg.wiki_legacy_windows_data_dir = root
+    archived = [
+        ("已发布旧页", [root + r"\日常安排.md"]),
+        ("相邻目录", [root + r"-other\日常安排.md"]),
+        ("上级目录跳转", [root + r"\child\..\日常安排.md"]),
+        ("混合来源", [root + r"\日常安排.md", root + r"\未发布草稿.md"]),
+    ]
+    ids = []
+    for title, sources in archived:
+        page_id = create_wiki_page(cfg.db_path_abs, title, sources)["id"]
+        complete_wiki_page(cfg.db_path_abs, page_id, "正文", "offline", [])
+        ids.append(page_id)
+
+    response = client.post(f"/api/wiki/pages/{ids[0]}/retry")
+    assert response.status_code == 200
+    detail = client.get(f"/api/wiki/pages/{ids[0]}").json()
+    assert detail["employee_visible"] is True
+    assert detail["sources"] == ["日常安排.md"]
+    assert "办公室开放" in detail["content_md"]
+    pages = client.get("/api/wiki/pages").json()
+    assert {p["id"]: p["employee_visible"] for p in pages} == dict(
+        zip(ids, [True, False, False, False], strict=True)
+    )
+
+    role["role"] = "employee"
+    rows = client.get("/api/wiki/pages").json()
+    assert [p["id"] for p in rows] == ids[:1]
+    assert "employee_visible" not in rows[0]
+    assert [n["id"] for n in client.get("/api/wiki/graph").json()["nodes"]] == ids[:1]
+    for page_id in ids[1:]:
+        assert client.get(f"/api/wiki/pages/{page_id}").status_code == 404
+
+    cfg.wiki_legacy_windows_data_dir = ""
+    assert client.get("/api/wiki/pages").json() == []
+
+
 def test_scoped_requests_reject_unavailable_kb_and_allow_cross_kb_mention(indexed_scope, role_client):
     _, kb = indexed_scope
     client, role = role_client

@@ -28,14 +28,15 @@ class WikiSourceError(ValueError):
     """可通过调整源文档或重新入库修复的错误。"""
 
 
-def collect_docs_text(collections: list, sources: list[str], data_dir: str) -> str:
+def collect_docs_text(collections: list, sources: list[str], data_dir: str,
+                      legacy_windows_data_dir: str = "") -> str:
     """在全部启用库中读取每个指定来源，平分摘录预算。"""
     if not sources:
         raise WikiSourceError("请选择至少一个已入库文档")
     limit = min(_PER_DOC_CHARS, max(1, _TOTAL_CHARS // len(sources)))
     parts = []
     for source in sources:
-        key = wiki_source_key(source, data_dir)
+        key = wiki_source_key(source, data_dir, legacy_windows_data_dir)
         name = key.replace("\\", "/").rsplit("/", 1)[-1]
         legacy_path = str(Path(data_dir) / key)
         candidates = list(dict.fromkeys((key, source, legacy_path)))
@@ -77,7 +78,8 @@ def generate_page_task(cfg, page_id: int, title: str, sources: list[str]) -> Non
             get_collection(kb["collection_name"], cfg.persist_dir_abs, None)
             for kb in list_kbs(cfg.db_path_abs, enabled_only=True)
         ]
-        corpus = collect_docs_text(collections, sources, cfg.data_dir_abs)
+        corpus = collect_docs_text(collections, sources, cfg.data_dir_abs,
+                                  cfg.wiki_legacy_windows_data_dir)
         edges = []
         if cfg.offline:
             mode = "offline"
@@ -87,10 +89,10 @@ def generate_page_task(cfg, page_id: int, title: str, sources: list[str]) -> Non
 
             mode = "online"
             published = wiki_visible_sources(cfg, {"role": "employee"}) or set()
-            same_sources = set(wiki_source_keys({"sources": sources}, cfg.data_dir_abs))
+            same_sources = set(wiki_source_keys({"sources": sources}, cfg))
             page_titles = {}
             for page in list_wiki_pages(cfg.db_path_abs):
-                related = set(wiki_source_keys(page, cfg.data_dir_abs))
+                related = set(wiki_source_keys(page, cfg))
                 if (page["status"] == "ready" and page["title"] != title and related
                         and (related.issubset(published) or related.issubset(same_sources))):
                     page_titles.setdefault(page["title"], page["id"])

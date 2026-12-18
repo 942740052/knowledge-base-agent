@@ -4139,3 +4139,12 @@ tools is None            → 全量匹配 _TOOL_PATTERNS（原语义不变）
 |---|---|
 | `load_config(path=None, offline=False) -> Config` | 魔搭免费模式固定使用已验证可推理的 `deepseek-ai/DeepSeek-V4.1-Flash-1017`。同系列未标日期的条目可能可查询但没有推理提供方。OpenRouter 免费模式、显式云模式与离线模式沿用原有选路。 |
 | `cmd_chat(cfg, thread_id, user=None) -> None` | 在线模式的启动提示显示当前配置生效的模型标识，离线模式显示离线自检。 |
+
+### Wiki 阅读、生成提示与迁移来源（v1.55.2）
+
+| 签名或入口 | 行为约定 |
+|---|---|
+| `wiki_source_key(source: str, data_dir: str, legacy_windows_data_dir: str = "") -> str` | 使用现有数据根归一绝对路径。旧 Windows 绝对路径仅在属于部署方显式登记的同一语料根时转换为完整相对键，拒绝含父目录跳转的映射。员工发布授权仍按完整来源键、全部来源和就绪状态判定。 |
+| `wiki_source_keys(page: dict, cfg: Config) -> list[str]` / `collect_docs_text(..., legacy_windows_data_dir="")` | 列表、详情、关联和重新生成统一解析旧路径。授权记录不改写。 |
+| `GET /api/wiki/pages` / `GET /api/wiki/pages/{page_id}` | 管理端就绪页面额外返回 `employee_visible`，根据当前发布授权即时计算。 |
+| `WikiView` | 无页面时显示单卡指引。员工可转知识库或知识搜索，管理员可生成和进入知识库发布。阅读时提供标题筛选、源文档和有效关联，正文与来源归入同一张阅读卡。 |

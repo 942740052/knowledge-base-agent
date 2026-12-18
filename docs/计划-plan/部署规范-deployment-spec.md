@@ -120,3 +120,7 @@ v1.51.0 引入网关模式（docker compose 双容器）后，Docker 按部署�
 - 遗留：~~注册了 2 个 SSE 冒烟临时账号（smoke*）待清理~~（已清）；~~8080 公网放行需控制台防火墙操作（§7）~~（已放行）
 - **收尾记录（2026-11-25）**：防火墙禁用 TCP 8000 入方向规则（公网入口唯一为网关 :8080，外网复验 8000 连接拒绝、8080 health/SPA 均 200）；删除云端库 3 个 smoke* 冒烟账号（id 52/53/54）及其关联数据（qa_record 1 行、session 1 行），`pragma foreign_key_check` 为空，已跟 VACUUM。注意删除顺序坑：session 被 message_usage **和 qa_record** 两表引用，必须先删 qa_record/message_usage 再删 session（首次按关联表清单删除触发 FOREIGN KEY constraint failed）。该删除为容器内直连数据库操作（非管理端 UI）。
 - **收口记录（2026-11-25）**：稳定性观察达标（双容器 RestartCount=0 / 无 OOM / 网关 0 错误 / 内存余 571Mi）后执行 `systemctl disable --now kbagent`，8000 直连退役，公网入口唯一为网关 :8080；旧生产库原位保留备查
+
+### 9 Windows Wiki 数据迁移
+
+如果从 Windows 部署迁入旧 Wiki，先核实旧来源与目标库属于同一份语料，再在目标服务的私有环境配置中填写 `KB_WIKI_LEGACY_WINDOWS_DATA_DIR`。值为旧机器原始 `data` 目录的绝对路径，例如 `D:/your-project/data`。重启后，历史路径按完整相对来源匹配现有索引和发布授权。分别以员工和管理员身份核对名单、正文及关联，确认包含未发布来源的页面仍只对管理员可见。

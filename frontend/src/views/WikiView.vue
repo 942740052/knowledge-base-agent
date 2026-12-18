@@ -2,38 +2,67 @@
   <!-- 知识库 Wiki v1.7 Stage4（对齐 WeKnora Wiki）：双栏——左页面列表 + 右阅读区
        阅读区底部内嵌知识图谱（自绘 SVG）；admin 可生成 / 重试 / 删除页面 -->
   <div class="wiki-page">
-    <PageHeader icon="book-open" title="知识库 Wiki" sub="基于源文档生成的页面与关联图谱">
+    <PageHeader icon="book-open" title="知识库 Wiki" sub="按主题阅读从知识库资料整理出的文章">
       <template #actions>
-        <button v-if="isAdmin" type="button" class="wiki-gen-btn" @click="openGenerate">
-          <AppIcon name="sparkles" :size="14" />
+        <el-button v-if="isAdmin && pages.length" type="primary" @click="openGenerate">
           生成页面
-        </button>
+        </el-button>
       </template>
     </PageHeader>
 
-    <div class="wiki-body">
+    <section v-if="!pages.length" class="wiki-state" aria-labelledby="wiki-state-title">
+      <div class="wiki-state-icon" aria-hidden="true"><AppIcon name="book-open" :size="22" /></div>
+      <div v-if="loadingList" role="status">
+        <h2 id="wiki-state-title">正在加载 Wiki…</h2>
+      </div>
+      <div v-else-if="listError">
+        <h2 id="wiki-state-title">Wiki 加载失败</h2>
+        <p>请重试加载页面列表。</p>
+        <el-button @click="load">重试</el-button>
+      </div>
+      <div v-else>
+        <h2 id="wiki-state-title">{{ isAdmin ? '生成第一篇 Wiki' : '暂无可阅读的 Wiki' }}</h2>
+        <p v-if="isAdmin">从已入库文档生成主题文章。页面生成完成后，所有来源均已发布时，员工即可阅读。</p>
+        <p v-else>管理员从已入库文档生成页面后，页面的所有来源都已发布时，你就能在这里阅读。现在也可以直接查找原文。</p>
+        <div class="wiki-actions">
+          <template v-if="isAdmin">
+            <el-button type="primary" @click="openGenerate">选择文档生成</el-button>
+            <router-link :to="{ name: 'admin-spaces' }">知识库发布</router-link>
+          </template>
+          <template v-else>
+            <router-link class="wiki-link-btn" :to="{ name: 'kb-overview' }">浏览知识库</router-link>
+            <router-link :to="{ name: 'knowledge-search' }">搜索资料</router-link>
+          </template>
+        </div>
+      </div>
+    </section>
+    <div v-else class="wiki-body">
       <!-- ===== 左栏：页面列表 ===== -->
-      <aside class="wiki-side">
-        <div class="ws-head"><span class="ws-title">页面 · {{ pages.length }}</span></div>
+      <aside class="wiki-side" aria-label="Wiki 目录">
+        <div class="ws-head">
+          <h2>页面目录</h2>
+          <span>{{ pages.length }} 篇</span>
+        </div>
+        <el-input v-if="pages.length > 1" v-model="titleFilter" clearable
+          placeholder="筛选页面标题" aria-label="筛选页面标题" />
+        <div v-if="listError" class="ws-empty">
+          <span role="status">目录更新失败</span>
+          <el-button text @click="load">重试</el-button>
+        </div>
+        <div class="ws-list">
         <button
-          v-for="p in pages" :key="p.id" type="button"
+          v-for="p in filteredPages" :key="p.id" type="button"
           class="ws-item" :class="{ 'is-active': currentId === p.id }"
           :aria-current="currentId === p.id ? 'page' : undefined"
           @click="selectPage(p.id)"
         >
           <span class="ws-item-top">
-            <span class="ws-item-title">{{ p.title }}</span>
-            <span class="ws-badge" :class="'is-' + p.status">{{ statusLabel(p.status) }}</span>
+            <span class="ws-item-title" :title="p.title">{{ p.title }}</span>
+            <span v-if="p.status !== 'ready'" class="wm-badge" :class="'is-' + p.status">{{ statusLabel(p.status) }}</span>
           </span>
-          <span class="ws-item-meta">{{ p.links }} 条关联 · {{ shortTime(p.created_at) }}</span>
+          <span class="ws-item-meta">{{ p.sources.length }} 份来源<span v-if="p.links"> · {{ p.links }} 篇关联</span></span>
         </button>
-        <div v-if="loadingList" class="ws-empty" role="status">正在加载页面…</div>
-        <div v-else-if="listError" class="ws-empty">
-          <p role="status">页面列表加载失败</p>
-          <el-button @click="load">重试</el-button>
-        </div>
-        <div v-else-if="!pages.length" class="ws-empty">
-          {{ isAdmin ? '暂无页面，可选择源文档生成' : '暂无可阅读的 Wiki 页面' }}
+        <p v-if="!filteredPages.length" class="ws-empty" role="status">没有匹配的页面</p>
         </div>
       </aside>
 
@@ -45,12 +74,20 @@
           <el-button @click="loadDetail(currentId)">重试</el-button>
         </div>
         <template v-else-if="current">
-          <div class="wm-head">
+          <article class="wm-reader">
+          <header class="wm-head">
             <h2 ref="articleHeading" class="wm-title" tabindex="-1">{{ current.title }}</h2>
             <div class="wm-meta">
-              <span class="wm-badge" :class="'is-' + current.status">{{ statusLabel(current.status) }}</span>
               <span>生成于 {{ shortTime(current.created_at) }}</span>
               <span v-if="current.status === 'ready'">{{ generationLabel(current.generation_mode) }}</span>
+            </div>
+            <div v-if="isAdmin && current.status === 'ready'" class="wm-visibility">
+              <span class="wm-badge" :class="{ 'is-ready': current.employee_visible }">
+                {{ current.employee_visible ? '员工可阅读' : '仅管理员可阅读' }}
+              </span>
+              <router-link v-if="current.employee_visible === false" :to="{ name: 'admin-spaces' }">
+                检查来源发布状态
+              </router-link>
             </div>
             <div v-if="isAdmin" class="wm-acts">
               <button
@@ -63,33 +100,41 @@
               <summary>源文档（{{ current.sources.length }}）</summary>
               <ul><li v-for="source in current.sources" :key="source" :title="source">{{ fileName(source) }}</li></ul>
             </details>
-          </div>
+          </header>
 
-          <div v-if="current.status === 'failed'" class="wm-error">
+          <div v-if="current.status === 'failed'" class="wm-error" role="status">
             {{ current.error || '生成失败' }}
           </div>
-          <div v-else-if="current.status === 'generating'" class="wm-loading">
+          <div v-else-if="current.status === 'generating'" class="wm-loading" role="status">
             <AppIcon name="loader" :size="16" class="wm-spin" />
             正在生成页面内容…
           </div>
           <!-- 阅读区：mini Markdown 渲染 + [[页面标题]] 内部跳转 -->
           <div v-else class="wm-body" @click="onBodyClick" v-html="html"></div>
+          </article>
 
-          <details v-if="graphNodes.length" class="wm-graph" @toggle="graphOpen = ($event.currentTarget as HTMLDetailsElement).open">
-            <summary class="wm-graph-sum">关联图谱</summary>
+          <section v-if="relatedPages.length" class="wm-related" aria-label="关联页面">
+            <h3>关联页面</h3>
+            <ul>
+              <li v-for="page in relatedPages" :key="page.id">
+                <router-link :to="{ name: 'wiki', query: { page: page.id } }" @click="focusAfterNavigation(page.id)">
+                  {{ page.title }}
+                </router-link>
+              </li>
+            </ul>
+          </section>
+          <details v-if="relatedPages.length" class="wm-graph" @toggle="graphOpen = ($event.currentTarget as HTMLDetailsElement).open">
+            <summary>查看关联图谱</summary>
             <WikiGraph
               v-if="graphOpen"
-              :nodes="graphNodes" :edges="graphEdges" :selected-id="currentId"
+              :nodes="articleNodes" :edges="articleEdges" :selected-id="currentId"
               @select="selectPage"
             />
-            <div v-if="graphNodes.length && !graphEdges.length" class="wm-graph-hint">
-              当前可见页面之间暂无已建立的关联
-            </div>
           </details>
         </template>
         <div v-else-if="!loadingList && !listError" class="wm-placeholder">
-          <AppIcon name="book-open" :size="28" />
-          <p>{{ route.query.page ? '该页面不存在或当前账号无法访问' : '选择一个页面开始阅读' }}</p>
+          <p>该页面无法查看，请从目录中选择其他页面。</p>
+          <el-button @click="router.replace({ name: 'wiki' })">打开首篇页面</el-button>
         </div>
       </div>
     </div>
@@ -97,27 +142,37 @@
     <!-- ===== 生成对话框 ===== -->
     <el-dialog v-model="genOpen" title="生成 Wiki 页面" width="min(480px, calc(100vw - 32px))">
       <form @submit.prevent="submitGenerate">
-        <input v-model="genTitle" type="text" class="gen-input" aria-label="页面标题" placeholder="如「知识库问答指南」">
-        <div class="gen-sub">选择源文档（切片内容将交给模型撰写）</div>
+        <label for="wiki-new-title" class="gen-label">页面标题</label>
+        <input id="wiki-new-title" v-model="genTitle" type="text" class="gen-input" placeholder="如「知识库问答指南」">
+        <div class="gen-sub">选择源文档。页面生成后，全部来源均已发布时员工可见。</div>
         <div v-if="docLoading" class="gen-nodocs" role="status">正在加载已入库文档…</div>
         <div v-else-if="docError" class="gen-nodocs">
           <span role="status">文档加载失败</span>
           <el-button @click="loadDocOptions">重试</el-button>
         </div>
-        <div v-else class="gen-docs">
-          <label v-for="d in docOptions" :key="d" class="gen-doc">
-            <input v-model="genSources" type="checkbox" :value="d">
-            <span>{{ fileName(d) }}</span>
-          </label>
-          <div v-if="!docOptions.length" class="gen-nodocs">暂无已入库文档，请先在「文档管理」上传</div>
-        </div>
+        <template v-else>
+          <div v-if="docOptions.length">
+            <el-input v-model="docFilter" class="gen-filter" clearable placeholder="按文件名或路径筛选" aria-label="筛选源文档" />
+            <div class="gen-docs">
+              <label v-for="d in filteredDocOptions" :key="d" class="gen-doc" :title="d">
+                <input v-model="genSources" type="checkbox" :value="d">
+                <span>{{ d }}</span>
+              </label>
+              <p v-if="!filteredDocOptions.length" class="ws-empty" role="status">没有匹配的源文档</p>
+            </div>
+          </div>
+          <div v-else class="gen-nodocs">
+            暂无已入库文档。
+            <router-link :to="{ name: 'admin-docs' }">前往文档管理</router-link>
+          </div>
+        </template>
         <div class="gen-bar">
           <button
             type="submit" class="gen-btn is-primary"
             :disabled="!genTitle.trim() || !genSources.length || creating"
           >
             <AppIcon name="sparkles" :size="13" />
-            开始生成
+            {{ creating ? '正在提交…' : `生成页面（${genSources.length} 份来源）` }}
           </button>
           <button type="button" class="gen-btn" @click="genOpen = false">取消</button>
         </div>
@@ -137,7 +192,7 @@ import WikiGraph from '../components/WikiGraph.vue'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
-const isAdmin = auth.isAdmin
+const isAdmin = computed(() => auth.isAdmin)
 const route = useRoute()
 const router = useRouter()
 
@@ -152,9 +207,15 @@ interface WikiPage {
   content_md?: string
   created_at: string
   generation_mode?: 'online' | 'offline' | 'unknown'
+  employee_visible?: boolean
 }
 
 const pages = ref<WikiPage[]>([])
+const titleFilter = ref('')
+const filteredPages = computed(() => {
+  const query = titleFilter.value.trim().toLocaleLowerCase()
+  return pages.value.filter((page) => page.title.toLocaleLowerCase().includes(query))
+})
 const selected = computed(() => {
   const requested = route.query.page
   if (typeof requested === 'string') return pages.value.find((p) => String(p.id) === requested)
@@ -165,6 +226,23 @@ const current = ref<WikiPage | null>(null)
 const graphNodes = ref<Array<{ id: number; title: string; status: string }>>([])
 const graphEdges = ref<Array<{ id: number; src_page_id: number; dst_page_id: number; label?: string }>>([])
 const graphOpen = ref(false)
+const relatedIds = computed(() => {
+  const id = currentId.value
+  return new Set(graphEdges.value.flatMap((edge) => {
+    if (edge.src_page_id === id) return [edge.dst_page_id]
+    if (edge.dst_page_id === id) return [edge.src_page_id]
+    return []
+  }))
+})
+const relatedPages = computed(() => pages.value.filter(
+  (page) => page.id !== currentId.value && page.status === 'ready' && relatedIds.value.has(page.id),
+))
+const articleNodes = computed(() => graphNodes.value.filter(
+  (node) => node.id === currentId.value || relatedIds.value.has(node.id),
+))
+const articleEdges = computed(() => graphEdges.value.filter(
+  (edge) => edge.src_page_id === currentId.value || edge.dst_page_id === currentId.value,
+))
 const articleHeading = ref<HTMLElement | null>(null)
 const loadingList = ref(true)
 const listError = ref(false)
@@ -255,6 +333,7 @@ async function load() {
   const version = ++listVersion
   if (pollTimer != null) clearTimeout(pollTimer)
   pollTimer = null
+  if (!pages.value.length) loadingList.value = true
   const [listResponse, graphResponse] = await Promise.allSettled([
     api.get<WikiPage[]>('/wiki/pages'),
     api.get<{ nodes: typeof graphNodes.value; edges: typeof graphEdges.value }>('/wiki/graph'),
@@ -292,6 +371,10 @@ function selectPage(id: number) {
   void router.push({ name: 'wiki', query: { page: id } })
 }
 
+function focusAfterNavigation(id: number) {
+  scrollTarget = id
+}
+
 async function loadDetail(id: number | null) {
   const version = ++detailVersion
   detailError.value = false
@@ -324,12 +407,18 @@ const genSources = ref<string[]>([])
 const creating = ref(false)
 const retrying = ref(false)
 const docOptions = ref<string[]>([])
+const docFilter = ref('')
+const filteredDocOptions = computed(() => {
+  const query = docFilter.value.trim().toLocaleLowerCase()
+  return docOptions.value.filter((source) => source.toLocaleLowerCase().includes(query))
+})
 const docLoading = ref(false)
 const docError = ref(false)
 
 function openGenerate() {
   genTitle.value = ''
   genSources.value = []
+  docFilter.value = ''
   genOpen.value = true
   void loadDocOptions()
 }
@@ -414,61 +503,89 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: 0 28px 28px;
 }
-.wiki-gen-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--zhiku-brand-mid);
-  color: var(--zhiku-primary-foreground);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  border: none;
-  padding: 9px 18px;
-  border-radius: var(--zhiku-radius-md);
-  cursor: pointer;
-}
-.wiki-gen-btn:hover { background: var(--zhiku-brand-deep); }
-
 .wiki-body {
   display: grid;
-  grid-template-columns: minmax(180px, 235px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
 @media (max-width: 960px) { .wiki-body { grid-template-columns: 1fr; } }
+
+.wiki-state, .wiki-side, .wm-reader, .wm-related, .wm-placeholder, .wm-graph {
+  background: var(--zhiku-card);
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+  box-shadow: var(--zhiku-shadow-1);
+}
+.wiki-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 660px;
+  padding: clamp(16px, 3vw, 32px);
+}
+.wiki-state-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background: var(--zhiku-brand-wash);
+  color: var(--zhiku-brand-mid);
+  border-radius: var(--zhiku-radius-md);
+}
+.wiki-state h2, .ws-head h2, .wm-related h3 { margin: 0; color: var(--zhiku-ink); font-weight: 600; }
+.wiki-state h2 { font-size: 16px; line-height: 24px; }
+.wiki-state p { margin: 6px 0 16px; line-height: 1.65; color: var(--zhiku-ink-2); }
+.wiki-actions { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.wiki-actions a, .wm-visibility a, .wm-related a, .gen-nodocs a {
+  color: var(--zhiku-brand-mid);
+  text-underline-offset: 3px;
+}
+.wiki-actions a:hover, .wm-visibility a:hover, .wm-related a:hover, .gen-nodocs a:hover {
+  color: var(--zhiku-ink);
+}
+.wiki-actions .wiki-link-btn {
+  padding: 7px 12px;
+  border: 1px solid var(--zhiku-border);
+  border-radius: var(--zhiku-radius-md);
+  text-decoration: none;
+  font-weight: 500;
+}
+.wiki-link-btn:hover { background: var(--zhiku-brand-wash); }
 
 /* ---- 左栏列表 ---- */
 .wiki-side {
   position: sticky;
   top: 12px;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  box-shadow: var(--zhiku-shadow-1);
   padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 10px;
   max-height: 72vh;
+}
+.ws-list {
+  display: grid;
+  gap: 4px;
+  padding: 2px;
+  min-height: 0;
   overflow-y: auto;
 }
 @media (max-width: 960px) { .wiki-side { position: static; max-height: 36vh; } }
-@media (max-width: 640px) { .wiki-page { padding-inline: 12px; } }
-.ws-head { padding: 0 4px 8px; }
-.ws-title {
-  font-size: 11px;
-  font-family: var(--zhiku-font-mono);
-  color: var(--zhiku-ink-3);
-  letter-spacing: .08em;
+@media (max-width: 640px) {
+  .wiki-page { padding-inline: 12px; }
+  .wiki-state { gap: 12px; }
 }
+.ws-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-inline: 2px; }
+.ws-head h2, .wm-related h3 { font-size: 14px; line-height: 22px; }
+.ws-head span, .ws-item-meta { font-size: 12px; color: var(--zhiku-ink-2); }
 .ws-item {
   display: flex;
   flex-direction: column;
   gap: 3px;
   width: 100%;
   padding: 9px 10px;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   border-radius: var(--zhiku-radius-md);
   font-family: inherit;
@@ -476,7 +593,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .ws-item:hover { background: var(--zhiku-surface-2); }
-.ws-item.is-active { background: var(--zhiku-brand-wash); }
+.ws-item.is-active { background: var(--zhiku-brand-wash); border-color: var(--zhiku-brand-wash); }
 .ws-item-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .ws-item-title {
   flex: 1;
@@ -489,20 +606,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .ws-item.is-active .ws-item-title { color: var(--zhiku-brand-mid); }
-.ws-badge {
-  flex-shrink: 0;
-  font-family: var(--zhiku-font-mono);
-  font-size: 9.5px;
-  line-height: 1;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--zhiku-surface-2);
-  color: var(--zhiku-ink-2);
-}
-.ws-badge.is-ready { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
-.ws-badge.is-failed { background: var(--zhiku-state-error-bg, #fdecea); color: var(--zhiku-state-error); }
-.ws-item-meta { font-size: 11px; color: var(--zhiku-ink-3); }
-.ws-empty { padding: 28px 10px; text-align: center; font-size: 12.5px; color: var(--zhiku-ink-3); }
+.ws-empty { margin: 0; padding: 10px 6px; font-size: 12px; color: var(--zhiku-ink-2); }
 
 /* ---- 右栏阅读区 ---- */
 .wiki-main {
@@ -511,14 +615,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 14px;
 }
-.wm-head {
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  box-shadow: var(--zhiku-shadow-1);
-  padding: 16px 20px;
-}
-.wm-title { margin: 0; font-size: 19px; font-weight: 600; color: var(--zhiku-ink); }
+.wm-reader { min-width: 0; padding: clamp(16px, 3vw, 28px); }
+.wm-head { padding-bottom: 16px; border-bottom: 1px solid var(--zhiku-border); }
+.wm-title { margin: 0; overflow-wrap: anywhere; font-size: 20px; font-weight: 600; color: var(--zhiku-ink); }
 .wm-meta {
   display: flex;
   flex-wrap: wrap;
@@ -529,23 +628,25 @@ onBeforeUnmount(() => {
   color: var(--zhiku-ink-2);
 }
 .wm-badge {
-  font-family: var(--zhiku-font-mono);
-  font-size: 10px;
-  line-height: 1;
-  padding: 3px 8px;
-  border-radius: 999px;
+  flex: none;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 1px 6px;
+  border-radius: var(--zhiku-radius-sm);
   background: var(--zhiku-surface-2);
   color: var(--zhiku-ink-2);
 }
 .wm-badge.is-ready { background: var(--zhiku-brand-wash); color: var(--zhiku-brand-mid); }
-.wm-badge.is-failed { background: var(--zhiku-state-error-bg, #fdecea); color: var(--zhiku-state-error); }
+.wm-badge.is-failed { color: var(--zhiku-state-error); }
+.wm-visibility { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin-top: 10px; font-size: 12px; }
 .wm-sources { margin-top: 12px; font-size: 12px; color: var(--zhiku-ink-2); overflow-wrap: anywhere; }
 .wm-sources summary { cursor: pointer; }
 .wm-sources ul { padding-inline-start: 20px; margin-bottom: 0; }
 .wm-acts { display: flex; gap: 12px; margin-top: 8px; }
 .wm-act { font: inherit; font-size: 12px; color: var(--zhiku-brand-mid); background: transparent; border: 0; padding: 4px 0; cursor: pointer; }
 .wm-act:disabled { color: var(--zhiku-ink-2); cursor: default; }
-.wm-act:focus-visible, .ws-item:focus-visible, .wm-sources summary:focus-visible {
+.wm-act:focus-visible, .ws-item:focus-visible, .wiki-page a:focus-visible,
+.wm-sources summary:focus-visible, .wm-graph summary:focus-visible {
   outline: 2px solid var(--zhiku-ring);
   outline-offset: 2px;
 }
@@ -553,7 +654,7 @@ onBeforeUnmount(() => {
 .wm-act.is-del { color: var(--zhiku-state-error); }
 .wm-error {
   padding: 12px 16px;
-  background: var(--zhiku-state-error-bg, #fdecea);
+  background: var(--zhiku-card);
   border-radius: var(--zhiku-radius-md);
   font-size: 12.5px;
   color: var(--zhiku-state-error);
@@ -564,7 +665,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   padding: 20px;
-  color: var(--zhiku-ink-3);
+  color: var(--zhiku-ink-2);
   font-size: 13px;
 }
 .wm-spin { animation: wmSpin 1s linear infinite; }
@@ -572,14 +673,11 @@ onBeforeUnmount(() => {
 
 .wm-body {
   overflow-wrap: anywhere;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  box-shadow: var(--zhiku-shadow-1);
-  padding: 20px 24px;
-  font-size: 13.5px;
+  max-width: 76ch;
+  padding-top: 16px;
+  font-size: 14px;
   line-height: 1.85;
-  color: var(--zhiku-ink-2);
+  color: var(--zhiku-ink);
 }
 .wm-body :deep(h2) { margin: 4px 0 10px; font-size: 17px; color: var(--zhiku-ink); }
 .wm-body :deep(h3) { margin: 18px 0 8px; font-size: 15px; color: var(--zhiku-ink); }
@@ -615,61 +713,13 @@ onBeforeUnmount(() => {
   color: var(--zhiku-ink-2);
 }
 
-.wm-graph { background: transparent; }
-.wm-graph-hint {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--zhiku-ink-3);
-  padding: 8px 12px;
-  border: 1px dashed var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  background: var(--zhiku-card);
-}
-.wm-graph-sum {
-  cursor: pointer;
-  font-size: 12px;
-  font-family: var(--zhiku-font-mono);
-  color: var(--zhiku-ink-3);
-  letter-spacing: .06em;
-  margin-bottom: 8px;
-  user-select: none;
-}
-.wm-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 80px 20px;
-  color: var(--zhiku-ink-3);
-  background: var(--zhiku-card);
-  border: 1px dashed var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  font-size: 13px;
-}
+.wm-related, .wm-graph, .wm-placeholder { padding: 12px 16px; font-size: 14px; color: var(--zhiku-ink-2); }
+.wm-related ul { display: grid; gap: 6px; padding-inline-start: 20px; margin: 8px 0 0; }
+.wm-graph summary { cursor: pointer; }
+.wm-graph[open] summary { margin-bottom: 12px; }
+.wm-placeholder p { margin: 0 0 10px; }
 
 /* ---- 生成对话框 ---- */
-.gen-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 3000;
-  background: rgba(20, 26, 23, .4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.gen-card {
-  width: 440px;
-  max-width: calc(100vw - 32px);
-  max-height: 80vh;
-  overflow-y: auto;
-  background: var(--zhiku-card);
-  border: 1px solid var(--zhiku-border);
-  border-radius: var(--zhiku-radius-lg);
-  box-shadow: var(--zhiku-shadow-2);
-  padding: 18px;
-}
-.gen-title { font-size: 14.5px; font-weight: 600; color: var(--zhiku-ink); margin-bottom: 12px; }
 .gen-input {
   width: 100%;
   height: 38px;
@@ -684,7 +734,9 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
 }
 .gen-input:focus { border-color: var(--zhiku-ring); }
-.gen-sub { margin: 12px 0 8px; font-size: 12px; color: var(--zhiku-ink-3); }
+.gen-label { display: block; margin-bottom: 6px; font-size: 14px; color: var(--zhiku-ink); }
+.gen-filter { margin-bottom: 8px; }
+.gen-sub { margin: 12px 0 8px; font-size: 12px; color: var(--zhiku-ink-2); }
 .gen-docs {
   display: flex;
   flex-direction: column;
@@ -708,8 +760,8 @@ onBeforeUnmount(() => {
 .gen-doc:hover { background: var(--zhiku-surface-2); }
 .gen-doc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gen-doc input { accent-color: var(--zhiku-brand-mid); }
-.gen-nodocs { padding: 14px; text-align: center; font-size: 12px; color: var(--zhiku-ink-3); }
-.gen-bar { display: flex; gap: 8px; margin-top: 14px; }
+.gen-nodocs { padding: 14px; text-align: center; font-size: 12px; color: var(--zhiku-ink-2); }
+.gen-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .gen-btn {
   display: inline-flex;
   align-items: center;

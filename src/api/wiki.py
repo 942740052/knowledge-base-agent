@@ -38,6 +38,11 @@ def pages(user: dict = Depends(get_current_user)):
     cfg = get_cfg()
     rows = visible_wiki_pages(cfg, user)
     counts = Counter(edge["src_page_id"] for edge in _visible_edges(cfg.db_path_abs, rows))
+    if user["role"] == "admin":
+        shared = wiki_visible_sources(cfg, {"role": "employee"})
+        return [{**page, "links": counts[page["id"]],
+                 "employee_visible": can_read_wiki_page(page, page["sources"], shared)}
+                for page in rows]
     return [{**page, "links": counts[page["id"]]} for page in rows]
 
 
@@ -48,7 +53,7 @@ def page_detail(page_id: int, user: dict = Depends(get_current_user)):
     if got is None:
         raise HTTPException(404, "页面不存在")
     visible = wiki_visible_sources(cfg, user)
-    sources = wiki_source_keys(got, cfg.data_dir_abs)
+    sources = wiki_source_keys(got, cfg)
     if not can_read_wiki_page(got, sources, visible):
         raise HTTPException(404, "页面不存在")
     got["sources"] = sources
@@ -56,13 +61,16 @@ def page_detail(page_id: int, user: dict = Depends(get_current_user)):
         all_pages = list_wiki_pages(cfg.db_path_abs)
         readable_titles = {
             row["title"] for row in all_pages
-            if can_read_wiki_page(row, wiki_source_keys(row, cfg.data_dir_abs), visible)
+            if can_read_wiki_page(row, wiki_source_keys(row, cfg), visible)
         }
         private_titles = {row["title"] for row in all_pages} - readable_titles
         got["content_md"] = WIKI_LINK.sub(
             lambda match: "关联页面" if match.group(1).strip() in private_titles else match.group(0),
             got["content_md"] or "",
         )
+    else:
+        shared = wiki_visible_sources(cfg, {"role": "employee"})
+        got["employee_visible"] = can_read_wiki_page(got, sources, shared)
     return got
 
 
@@ -90,7 +98,7 @@ def retry(page_id: int, background: BackgroundTasks,
     page = get_wiki_page(cfg.db_path_abs, page_id)
     if page is None:
         raise HTTPException(404, "页面不存在")
-    if not wiki_source_keys(page, cfg.data_dir_abs):
+    if not wiki_source_keys(page, cfg):
         raise HTTPException(400, "该页面没有源文档记录，请删除后重新生成")
     if not claim_wiki_retry(cfg.db_path_abs, page_id):
         raise HTTPException(409, "该页面正在生成中或状态已变更")

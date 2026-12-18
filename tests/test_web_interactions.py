@@ -208,8 +208,8 @@ def test_wiki_links_only_existing_edges_and_admin_entry(browser_page):
 
     page = browser_page
     one = {"id": 1, "title": "入职指南", "status": "ready", "sources": ["指南.md"], "created_at": "",
-           "generation_mode": "online"}
-    two = {**one, "id": 2, "title": "办工牌"}
+           "generation_mode": "online", "employee_visible": True}
+    two = {**one, "id": 2, "title": "办工牌", "employee_visible": False}
     page.route("**/api/wiki/pages", lambda route: route.fulfill(json=[one, two]))
     page.route("**/api/wiki/graph", lambda route: route.fulfill(json={
         "nodes": [one, two], "edges": [{"id": 1, "src_page_id": 1, "dst_page_id": 2}],
@@ -221,10 +221,13 @@ def test_wiki_links_only_existing_edges_and_admin_entry(browser_page):
     page.goto("http://admin.workspace.test/wiki")
     expect(page.get_by_role("button", name="生成页面")).to_be_visible()
     expect(page.get_by_text("模型根据源文档生成")).to_be_visible()
+    expect(page.get_by_text("员工可阅读", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="未生成页面")).to_have_count(0)
-    page.get_by_role("link", name="办工牌").click()
+    expect(page.get_by_role("region", name="关联页面").get_by_role("link", name="办工牌")).to_be_visible()
+    page.get_by_role("article").get_by_role("link", name="办工牌").click()
     expect(page).to_have_url("http://admin.workspace.test/wiki?page=2")
     expect(page.get_by_text("前台领取")).to_be_visible()
+    expect(page.get_by_text("仅管理员可阅读")).to_be_visible()
     page.reload()
     expect(page.get_by_text("前台领取")).to_be_visible()
 

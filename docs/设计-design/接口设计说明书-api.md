@@ -912,3 +912,7 @@ data: {"route": "kb", "answer": "…", "score": 0.9993,
 ### 免费模型接口（v1.55.0）
 
 `GET /api/models` 与 `GET /api/model-configs/effective` 返回当前免费模型及调用地址，密钥仅以布尔状态展示。`POST /api/chat` 沿用流式事件契约。免费提供方拒绝调用时保留原有失败反馈。
+
+### Wiki 员工可见状态（v1.55.2）
+
+`GET /api/wiki/pages` 与 `GET /api/wiki/pages/{id}` 对管理员额外返回布尔字段 `employee_visible`。当且仅当页面就绪并且全部源文档已发布时为真。员工仅收到自己可阅读的页面。已登记的旧 Windows 数据根用于解析迁移来源，响应保留文档的相对路径。

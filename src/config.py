@@ -209,6 +209,7 @@ class Config:
     data_dir: str = "data"            # 原始文档目录（FR-001）
     log_file: str = "logs/run.log"    # 运行日志（FR-037）
     db_path: str = "app.db"           # SQLite（会话/审计/检查点，FR-023）
+    wiki_legacy_windows_data_dir: str = ""  # 部署迁移前的可信 Wiki 数据根
 
     # --- app.db 增长治理（v1.40.0，F-05；冻结期例外，用户授权） ---
     # 默认只裁「图执行态」旧检查点（用户不可见）；业务历史保留策略默认关闭。
@@ -380,6 +381,9 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
     raw_db = os.environ.get("KB_DB_PATH", "").strip()
     if raw_db:
         cfg.db_path = raw_db
+    cfg.wiki_legacy_windows_data_dir = os.environ.get(
+        "KB_WIKI_LEGACY_WINDOWS_DATA_DIR", cfg.wiki_legacy_windows_data_dir
+    ).strip()
 
     # v1.40.0 app.db 增长治理（F-05）：全部有默认值，环境变量仅在显式设置时覆盖。
     # 业务历史保留默认 0=关闭——上线不会自动删任何用户数据。
