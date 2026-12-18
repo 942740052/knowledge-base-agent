@@ -28,7 +28,7 @@ def test_prefers_deepseek_with_cloud_free_allowance(configured, monkeypatch):
     cfg = config.load_config()
     config.validate_config(cfg)
     assert cfg.free_chat and cfg.chat_provider == "modelscope-free"
-    assert config.get_chat_model(cfg).model_name == "deepseek-ai/DeepSeek-V4.1-Flash"
+    assert config.get_chat_model(cfg).model_name == "deepseek-ai/DeepSeek-V4.1-Flash-1017"
     assert answerability._build_model(cfg).openai_api_base == "https://api-inference.modelscope.cn/v1"
     assert cfg.embed_model == "BAAI/bge-m3" and cfg.rerank_model == "BAAI/bge-reranker-v2-m3"
 
@@ -77,7 +77,7 @@ def test_saved_cloud_default_does_not_override_free_mode(configured, monkeypatch
     catalog = client.get("/api/models").json()
     assert catalog["chat"]["free"] is True
     assert catalog["chat"]["base_url"] == "https://api-inference.modelscope.cn/v1"
-    assert '"answer": "deepseek-ai/DeepSeek-V4.1-Flash"' in client.post(
+    assert '"answer": "deepseek-ai/DeepSeek-V4.1-Flash-1017"' in client.post(
         "/api/chat", json={"question": "请回答"}).text
     explicit = client.post("/api/chat", json={"question": "请回答", "model_id": cloud["id"]})
     assert '"answer": "paid-model"' in explicit.text

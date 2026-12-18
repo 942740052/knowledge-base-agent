@@ -329,7 +329,7 @@ def load_config(path: str | None = None, offline: bool = False) -> Config:
         if provider == "free":
             use_openrouter = not cfg.modelscope_api_key and bool(cfg.openrouter_api_key)
             cfg.chat_provider = "openrouter-free" if use_openrouter else "modelscope-free"
-            cfg.chat_model = "openrouter/free" if use_openrouter else "deepseek-ai/DeepSeek-V4.1-Flash"
+            cfg.chat_model = "openrouter/free" if use_openrouter else "deepseek-ai/DeepSeek-V4.1-Flash-1017"
             cfg.embed_model = "BAAI/bge-m3"
             cfg.rerank_model = "BAAI/bge-reranker-v2-m3"
             cfg.siliconflow_base_url = "https://api.siliconflow.cn/v1"

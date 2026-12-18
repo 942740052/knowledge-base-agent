@@ -4132,3 +4132,10 @@ tools is None            → 全量匹配 _TOOL_PATTERNS（原语义不变）
 | `get_chat_model(cfg, overrides=None)` / `qa.answerability._build_model(cfg)` | 魔搭请求固定模型 `deepseek-ai/DeepSeek-V4.1-Flash`。OpenRouter 请求固定 `openrouter/free` 并设零单价上限。证据判定使用同一配置。 |
 | `chat(body, user)` / `_resolve_effective(cfg, row)` | 免费模式优先于数据库全局默认及智能体绑定。显式选中的第三方模型继续经过模型所有权校验。 |
 | `get_embedder(cfg)` / `rerank(...)` | 默认保留 `BAAI/bge-m3` 与 `BAAI/bge-reranker-v2-m3` 非 Pro 模型。 |
+
+### 魔搭默认推理模型（v1.55.1）
+
+| 签名或入口 | 行为约定 |
+|---|---|
+| `load_config(path=None, offline=False) -> Config` | 魔搭免费模式固定使用已验证可推理的 `deepseek-ai/DeepSeek-V4.1-Flash-1017`。同系列未标日期的条目可能可查询但没有推理提供方。OpenRouter 免费模式、显式云模式与离线模式沿用原有选路。 |
+| `cmd_chat(cfg, thread_id, user=None) -> None` | 在线模式的启动提示显示当前配置生效的模型标识，离线模式显示离线自检。 |

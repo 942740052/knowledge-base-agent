@@ -1,6 +1,6 @@
 # 企业知识库 Agent
 
-一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统，当前版本 **v1.55.0**（2026-12-17）。
+一个基于 LLM + RAG + Agent 编排的企业内部知识库智能问答系统，当前版本 **v1.55.1**（2026-12-18）。
 
 ## 这是什么
 
@@ -13,7 +13,7 @@
 
 ## 能力概览
 
-- 默认通过魔搭 API-Inference（外部推理接口）使用免费额度内的 DeepSeek V4.1 Flash。只配置 OpenRouter 时使用它的免费入口。知识库保留硅基流动的免费 BGE-M3 向量与重排，可沿用现有索引。
+- 默认通过魔搭 API-Inference（外部推理接口）使用免费额度内的 DeepSeek V4.1 Flash 1017。只配置 OpenRouter 时使用它的免费入口。知识库保留硅基流动的免费 BGE-M3 向量与重排，可沿用现有索引。
 - 会话历史支持按标题筛选和搜索问答正文。用“搜正文”按钮或回车提交，从结果打开原对话后，刷新页面仍可查看历史。命令行 `sessions` 可以直接查询本地历史。
 - 询问助手身份时直接说明能力。询问当前知识库收录范围时，按账号授权和本轮选库返回真实文档清单。会话切换会隔离历史和流式响应，断流后可继续编辑原问题。
 - Wiki（从文档生成的知识页面）显示源文档与生成方式。员工可查看全部来源已发布的页面，管理员可生成或重试。管理总览按统一日期区间汇总已上报的作答 Token（模型处理文本的计量单位）。
@@ -31,7 +31,7 @@
 
 ## 快速开始
 
-在项目根目录 `.env` 配置 `MODELSCOPE_API_KEY`、`SILICONFLOW_API_KEY` 与 `JWT_SECRET`。使用 [魔搭访问令牌](https://modelscope.cn/my/myaccesstoken) 调用 DeepSeek 免费额度。也可只配 [OpenRouter API 密钥](https://openrouter.ai/keys) 作为对话入口，模型会随免费池变化。定量使用按服务商当期免费额度执行。密钥保存在本机，不随仓库发布。
+在项目根目录 `.env` 配置 `MODELSCOPE_API_KEY`、`SILICONFLOW_API_KEY` 与 `JWT_SECRET`。在魔搭的「账号设置 → 访问令牌」创建仅限推理的 [细粒度令牌](https://www.modelscope.cn/my/settings/token)。也可只配 [OpenRouter API 密钥](https://openrouter.ai/keys) 作为对话入口，模型会随免费池变化。定量使用按服务商当期免费额度执行。密钥保存在私有部署配置中。
 
 ```powershell
 # 0. 安装依赖
@@ -82,7 +82,7 @@ docker compose up -d --build
 
 ### 技术栈
 
-- **模型服务**：DeepSeek `deepseek-chat`（OpenAI 兼容）；硅基流动 `BAAI/bge-m3`（1024 维向量）+ `BAAI/bge-reranker-v2-m3`（Cross-Encoder，`/v1/rerank`）
+- **模型服务**：魔搭 `deepseek-ai/DeepSeek-V4.1-Flash-1017`（OpenAI 兼容）；硅基流动 `BAAI/bge-m3`（1024 维向量）+ `BAAI/bge-reranker-v2-m3`（Cross-Encoder，`/v1/rerank`）
 - **检索组件**：rank-bm25 + jieba 中文分词；Chroma（嵌入式，cosine 距离）
 - **存储**：SQLite（会话 / 审计 / LangGraph 检查点）
 - **编排框架**：LangChain + LangGraph
@@ -113,7 +113,7 @@ docker compose up -d --build
 ├── frontend/                        # Vue 3 SPA（Vite + Element Plus + Pinia）
 ├── mcp_demo_server.py               # MCP 演示 Server（FastMCP stdio，公告查询）
 ├── data/                            # 知识库素材 + 评测集 + 诱导幻觉评测集
-└── tests/                           # pytest（v1.55.0 实测 630 passed / 29 skipped）
+└── tests/                           # pytest（630 passed / 29 skipped）
 ```
 
 ## 当前指标

@@ -214,7 +214,7 @@ def cmd_chat(cfg, thread_id: str, user: dict | None = None) -> None:
 
     graph = build_graph(cfg, user)
     invoke_cfg = {"configurable": {"thread_id": thread_id}}
-    mode = "离线自检" if cfg.offline else "在线（deepseek-chat）"
+    mode = "离线自检" if cfg.offline else f"在线（{cfg.chat_model}）"
     who = f" | 用户 {user['username']}（{user['role']}）" if user else ""
     print(f"[chat] 会话 {thread_id}{who} | {mode} | 输入 exit 退出")
     while True:

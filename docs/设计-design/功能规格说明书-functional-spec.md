@@ -1670,3 +1670,7 @@ v1.28.0 的 `total_ms` 是单值，把「首 token 之前」「流式进行中�
 ## v1.55.0 外部免费模型
 
 FR-004 与 FR-017 沿用硅基流动免费的 BGE-M3 向量和重排模型。FR-010 优先使用魔搭 API-Inference 免费额度内的 DeepSeek V4.1 Flash。只配置 OpenRouter 时使用它的免费入口。免费模式保留已有模型记录，自动作答只选择免费入口。
+
+### v1.55.1 魔搭在线作答
+
+FR-010 使用支持 API-Inference 的 DeepSeek V4.1 Flash 1017 版本，消耗魔搭账户的免费额度。
